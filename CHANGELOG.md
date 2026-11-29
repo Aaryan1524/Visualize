@@ -2,6 +2,10 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased
+
+- **Studio controls can have fixed stops (`controls[].values`).** A KV-cache explainer needed a "KV heads" slider for 8, 16 or 32 only. With `min`/`max`/`step` alone, step 8 let the slider show 24 while the model snapped to 32, so the readout and the telemetry disagreed. A control with `values` now renders an index slider and sets the parameter to `values[index]`. Non-number entries are dropped, and the stops are deduplicated and sorted. Controls without `values` are unchanged.
+
 ## [2.0.0] (2026-11-23) — The Visual Design Engine
 
 Cross-model testing exposed why LLMs still produced clunky diagrams on multi-part physical subjects: forcing models to hand-guess raw `(x, y, z)` coordinates led to floating unmeshed gears in empty "ashtray" interiors, overlapping wheels, clunky rectangular watch lugs, closed opaque Step 0 dials, missing callouts, and 35,000+ raw SVG paths. 2.0.0 elevates Visualize above any single model into a **3-Layer Visual Design Engine** — backward-compatible with all shipped pages.

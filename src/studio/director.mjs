@@ -137,7 +137,18 @@ function normalizeControls(controls) {
     max: Number(c?.max ?? 1),
     step: Number(c?.step ?? 0.01),
     unit: String(c?.unit ?? ""),
+    // Optional fixed stops: the slider moves by index and sets params[id] to values[index].
+    // min/max/step still describe the value range (the QA sweep and readout use them).
+    values: fixedStops(c?.values),
   }));
+}
+
+function fixedStops(values) {
+  if (!Array.isArray(values)) return null;
+  // Only real numbers or numeric strings count; " ", true, false and null never become 0 or 1.
+  const ok = (v) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v));
+  const nums = [...new Set(values.filter(ok).map(Number))].sort((a, b) => a - b);
+  return nums.length >= 2 ? nums : null;
 }
 
 // Browser-side Director runtime. Serialized via toString() into the standalone HTML page,
@@ -370,7 +381,13 @@ function directorRuntime(CONFIG, externalSimModel) {
       const input = tunePanel.querySelector(`input[data-control="${ctrl.id}"]`);
       const out = tunePanel.querySelector(`[data-control-val="${ctrl.id}"]`);
       const val = state.params[ctrl.id];
-      if (input && val != null) input.value = String(val);
+      if (input && val != null) {
+        if (ctrl.values) {
+          let best = 0;
+          ctrl.values.forEach((v, i) => { if (Math.abs(v - val) < Math.abs(ctrl.values[best] - val)) best = i; });
+          input.value = String(best);
+        } else input.value = String(val);
+      }
       if (out && val != null) out.textContent = formatControlValue(ctrl, val);
     }
   }
@@ -997,7 +1014,9 @@ function directorRuntime(CONFIG, externalSimModel) {
       const input = e.target.closest("input[data-control]");
       if (!input) return;
       const id = input.dataset.control;
-      const val = Number(input.value);
+      const ctrl = CONTROLS.find((c) => c.id === id);
+      const raw = Number(input.value);
+      const val = ctrl?.values ? ctrl.values[Math.round(raw)] : raw;
       if (Number.isFinite(val)) setSim({ [id]: val });
     });
   }
@@ -1266,7 +1285,7 @@ export function studioPage(o = {}) {
   const controlsHtml = controls
     .map(
       (c) =>
-        `<label class="sd-control"><span class="sd-control-label">${esc(c.label)}</span><input type="range" data-control="${esc(c.id)}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.min}" aria-label="${esc(c.label)}"><span class="sd-control-val" data-control-val="${esc(c.id)}"></span></label>`,
+        `<label class="sd-control"><span class="sd-control-label">${esc(c.label)}</span><input type="range" data-control="${esc(c.id)}" min="${c.values ? 0 : c.min}" max="${c.values ? c.values.length - 1 : c.max}" step="${c.values ? 1 : c.step}" value="${c.values ? 0 : c.min}" aria-label="${esc(c.label)}"><span class="sd-control-val" data-control-val="${esc(c.id)}"></span></label>`,
     )
     .join("");
 
