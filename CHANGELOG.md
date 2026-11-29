@@ -2,6 +2,10 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased
+
+- **Studio steps can name their variant (`steps[].variant`).** When a page was played straight through, a step whose narration described one variant could still show another, whichever the learner or an earlier step had left selected. Entering a step with `variant` now selects that variant and syncs the variant buttons. Leave it off a `tryOut` step that asks the learner to switch.
+
 ## [2.0.0] (2026-11-23) — The Visual Design Engine
 
 Cross-model testing exposed why LLMs still produced clunky diagrams on multi-part physical subjects: forcing models to hand-guess raw `(x, y, z)` coordinates led to floating unmeshed gears in empty "ashtray" interiors, overlapping wheels, clunky rectangular watch lugs, closed opaque Step 0 dials, missing callouts, and 35,000+ raw SVG paths. 2.0.0 elevates Visualize above any single model into a **3-Layer Visual Design Engine** — backward-compatible with all shipped pages.

@@ -99,6 +99,9 @@ function normalizeSteps(steps) {
         ? { preset: String(s.camera.preset ?? "hero"), zoom: Number(s.camera.zoom ?? 1) }
         : { preset: "hero", zoom: 1 },
       sim: s?.sim && typeof s.sim === "object" ? { ...s.sim } : {},
+      // Optional: the variant this step's narration describes. Entering the step selects it,
+      // so passive playback never shows one variant while the words describe another.
+      ...(s?.variant ? { variant: String(s.variant) } : {}),
       rawCalloutCount: rawCallouts.length,
       callouts,
       tryOut,
@@ -810,6 +813,10 @@ function directorRuntime(CONFIG, externalSimModel) {
     state.userTouched.clear();
 
     const step = STEPS[clamped];
+    if (step.variant && VARIANTS.some((v) => v.name === step.variant)) {
+      state.variant = step.variant;
+      syncVariantButtons();
+    }
     const vObj = getVariantObj(state.variant);
     const nextParams = { ...(vObj.defaults || {}), ...(step.sim || {}) };
     // Preserve active non-default variant's distinguishing parameters across steps

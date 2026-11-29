@@ -101,6 +101,15 @@ test("studioPage generates standalone HTML with zero external script/link depend
   assert.doesNotThrow(() => new vm.Script(script));
 });
 
+test("a step's optional variant is serialized and applied by seekStep", () => {
+  const spec = sampleSpec();
+  spec.steps[1].variant = "fighter";
+  const html = studioPage(spec);
+  assert.match(html, /"variant":"fighter"/);
+  assert.match(html, /if \(step\.variant && VARIANTS\.some/);
+  assert.doesNotMatch(JSON.stringify(studioPage(sampleSpec())), /\\"variant\\":\\"fighter\\"/);
+});
+
 test("studioPage embeds simModel (export stripped) and engineBundle", () => {
   const html = studioPage(sampleSpec());
   const script = extractInlineScript(html);
