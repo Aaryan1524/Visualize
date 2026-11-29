@@ -101,6 +101,25 @@ test("studioPage generates standalone HTML with zero external script/link depend
   assert.doesNotThrow(() => new vm.Script(script));
 });
 
+test("controls with values render an index slider; plain controls and junk values stay on min/max/step", () => {
+  const spec = sampleSpec();
+  spec.controls = [
+    { id: "heads", label: "Heads", min: 8, max: 32, step: 8, values: [8, 16, 32], unit: "" },
+    { id: "junk", label: "Junk", min: 1, max: 5, step: 1, values: [4, "x", null, " ", true, false, ""], unit: "" },
+    { id: "messy", label: "Messy", min: 1, max: 9, step: 1, values: [9, "3", 9, 1, true], unit: "" },
+    ...spec.controls,
+  ];
+  const html = studioPage(spec);
+  assert.match(html, /"id":"junk"[^}]*"values":null/);
+  assert.match(html, /"id":"messy"[^}]*"values":\[1,3,9\]/);
+  const attrs = (id) => html.match(new RegExp(`data-control="${id}" min="([^"]*)" max="([^"]*)" step="([^"]*)" value="([^"]*)"`)).slice(1);
+  assert.deepEqual(attrs("heads"), ["0", "2", "1", "0"]);
+  assert.deepEqual(attrs("junk"), ["1", "5", "1", "1"]);
+  assert.deepEqual(attrs("messy"), ["0", "2", "1", "0"]);
+  assert.deepEqual(attrs("throttle"), ["0.2", "1", "0.05", "0.2"]);
+  assert.match(html, /"values":\[8,16,32\]/);
+});
+
 test("studioPage embeds simModel (export stripped) and engineBundle", () => {
   const html = studioPage(sampleSpec());
   const script = extractInlineScript(html);
