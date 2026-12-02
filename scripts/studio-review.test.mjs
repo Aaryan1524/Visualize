@@ -678,4 +678,78 @@ describe("scripts/studio-review.mjs fresh-context final verifier gate", () => {
     const validStamp = verifyReviewFile({ htmlPath, reviewPath, shotsDir });
     assert.equal(validStamp.ok, true);
   });
+
+  it("v3.2 adversarial facts-first protocol: passes visual shots to Verifier 1, enforces pro/cross-model dispatch, and validates verifiedFacts[]", () => {
+    const dir = join(TMP_ROOT, "v32-adversarial");
+    mkdirSync(dir, { recursive: true });
+    const htmlPath = join(dir, "page.html");
+    const modelPath = join(dir, "model.mjs");
+    const shotsDir = join(dir, "shots");
+    const reviewPath = join(dir, "review.json");
+    const html = makeFixtureHtml("raptor-test");
+    writeFileSync(htmlPath, html, "utf8");
+    writeFileSync(modelPath, "export function simModel() { return { press: 70, dropKpa: 12 }; }\n", "utf8");
+    const shotSha256s = writeFreshShots(shotsDir, 4000, html);
+
+    const brief = buildReviewBrief({ htmlPath, shotsDir, modelPath, outPath: reviewPath });
+    // Verifier 1 now receives step0-light.png + mid-focus.png to close the Geometry-Physics Crack
+    assert.match(brief.verifier1Prompt, /ADVERSARIAL FACTS-FIRST PROTOCOL/);
+    assert.match(brief.verifier1Prompt, /FALSIFY/);
+    assert.match(brief.verifier1Prompt, /step0-light\.png/);
+    assert.match(brief.verifier1Prompt, /mid-focus\.png/);
+    assert.match(brief.verifier1Prompt, /Geometry–Physics Crack/);
+    assert.match(brief.verifier1Prompt, /verifiedFacts/);
+    // Verifier 2 enforces anti-halo adversarial check
+    assert.match(brief.verifier2Prompt, /ADVERSARIAL VISUAL PROTOCOL/);
+    // Dispatch packet encourages distinct model / pro tier
+    assert.match(brief.text, /Model: "pro"/);
+
+    // Valid review with verifiedFacts[] passes
+    writeFileSync(
+      reviewPath,
+      JSON.stringify({
+        reviewer: "independent",
+        round: 1,
+        htmlSha256: brief.htmlSha256,
+        modelSha256: brief.modelSha256,
+        shotSha256s,
+        sceneId: "raptor-test",
+        conceptual: {
+          status: "pass",
+          summary: "All facts verified against model and PNGs.",
+          verifiedFacts: ["Fact 1", "Fact 2", "Fact 3"],
+          blockers: [],
+          nits: [],
+        },
+        visual: { status: "pass", summary: "Clean CAD.", blockers: [], nits: [] },
+      }),
+      "utf8",
+    );
+    assert.equal(verifyReviewFile({ htmlPath, reviewPath, modelPath, shotsDir }).ok, true);
+
+    // Malformed verifiedFacts (string instead of array) fails
+    writeFileSync(
+      reviewPath,
+      JSON.stringify({
+        reviewer: "independent",
+        round: 1,
+        htmlSha256: brief.htmlSha256,
+        modelSha256: brief.modelSha256,
+        shotSha256s,
+        sceneId: "raptor-test",
+        conceptual: {
+          status: "pass",
+          summary: "ok",
+          verifiedFacts: "not-an-array",
+          blockers: [],
+          nits: [],
+        },
+        visual: { status: "pass", summary: "ok", blockers: [], nits: [] },
+      }),
+      "utf8",
+    );
+    const badFacts = verifyReviewFile({ htmlPath, reviewPath, modelPath, shotsDir });
+    assert.equal(badFacts.ok, false);
+    assert.ok(badFacts.errors.some((e) => /"conceptual\.verifiedFacts" must be an array/.test(e)));
+  });
 });

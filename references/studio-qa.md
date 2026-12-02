@@ -22,6 +22,8 @@ node scripts/new-studio.mjs <slug> --topic "<user prompt>" --dir examples/<slug>
 
 *(Pass `--engine A|C` if the topic is ambiguous or `routeTopic` reports low confidence.)*
 
+**Mandatory Step 1.25 (Real-World Reference Grounding):** For any named real-world physical machine, vehicle, hardware device, or biological organ, verify its real component placement/asymmetry, physical flow or load path, and 3–5 canonical operating numbers (via web search or official engineering references) BEFORE writing `model.mjs` or `scene.mjs`, and record a concise `VERIFIED_ARCHITECTURE` block at the top of `scene.mjs`. Never guess a symmetric textbook schematic from memory.
+
 **Mandatory Step 1.5:** Before writing `scene.mjs`, read the closest flagship scene (`examples/turbofan-studio/scene.mjs`, `examples/venturi-atomizer/scene.mjs`, or `examples/lru-studio/scene.mjs`) to match geometry, camera framing, anchor placement, and `removeMissing` hygiene.
 
 Before writing code, lock a crisp 10-line plan:
@@ -93,16 +95,16 @@ This prints the exact `htmlSha256`, `modelSha256`, and `shotSha256s` along with 
 
 ### 4.2 Dispatch Both Fresh Verifiers in Parallel (Cross-Harness)
 
-Spawn **two disjoint read-only agents with zero prior build context** at the same time:
-- **Claude Code:** call the `Agent` tool twice in parallel (read-only).
-- **Codex:** call `spawn_agent` twice in parallel **with `fork_turns="none"`** (strict context isolation so neither verifier inherits build turns; or two fresh read-only `codex exec` runs).
-- **Antigravity:** call `invoke_subagent` twice in parallel using the read-only `research` subagent.
+Spawn **two disjoint read-only agents with zero prior build context** at the same time — **preferring a separate model family or stronger `pro` reasoning tier** to avoid correlated single-model blind spots:
+- **Claude Code:** call the `Agent` tool twice in parallel (read-only; use a distinct/stronger model if available).
+- **Codex:** call `spawn_agent` twice in parallel **with `fork_turns="none"`** (strict context isolation so neither verifier inherits build turns; or two fresh read-only `codex exec` runs on a distinct model).
+- **Antigravity:** call `invoke_subagent` twice in parallel using the read-only `research` subagent with `Model: "pro"`.
 - **No subagent tool available:** stop and hand the printed briefs + screenshot paths to the user — **never self-review**.
 
 | Verifier | Inputs (Read-Only) | Scope & Pass Criteria |
 | :--- | :--- | :--- |
-| **Verifier 1 — End-to-End Concept & Physics Auditor** | `<dir>/model.mjs` + `STUDIO_CONFIG` extracted from `dist/<slug>.html` | 1. Real-world physics / algorithmic accuracy (correct laws, conservation, order of magnitude, no inverted causes).<br>2. `simModel` directionality (sliders & variants move every output in the true physical/algorithmic direction; no variant keys overwritten by `step.sim`).<br>3. Narration ↔ telemetry ↔ `tryOut` challenge alignment (every number spoken matches `simModel` defaults; challenge `checkSrc` is reachable from `controls` / `variants`).<br>4. End-to-end learner sense (steps build one clear causal story with zero jargon gaps or contradictions). |
-| **Verifier 2 — Visual Design Director** | **ONLY** the 4 fresh PNGs with vision (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) | 1. **3D CAD / 2D Tactile silhouette & framing**: recognizable physical 3D CAD cutaway (Engine A) or calm Braun/Rams tactile instrument (Engine C); zero dead space or edge cropping.<br>2. **Zero floating or clipped parts**: all shafts, blades, pipes, vessels, plungers, or tiles connect physically and stay clear of top bar, subtitle pill, bottom dock, and `Now you try` card.<br>3. **Zero overlapping labels / threads**: ≤ 2 callouts (≤ 1 outer-margin in Engine C), crisp leaders landing on named features, zero crossed active threads or badge soup.<br>4. **Crisp Light & Light-Faithful Dark contrast**: warm gallery paper (`#f6f5f0`) and obsidian (`#111317`) both show bright, legible solids/matte-ivory tiles, vivid saturated invisible forces (`ACCENT_TOKENS`), and clear Dim & Illuminate focus. |
+| **Verifier 1 — End-to-End Concept & Physics Auditor (Facts-First Adversarial)** | `<dir>/model.mjs` + `STUDIO_CONFIG` extracted from `dist/<slug>.html` **+ `step0-light.png` & `mid-focus.png`** | 0. **Facts-First Protocol:** state 3–5 non-negotiable real-world facts (`verifiedFacts[]`) *before* grading, then actively try to falsify the build against them.<br>1. Real-world physics / algorithmic accuracy (correct laws, conservation, order of magnitude, no inverted causes).<br>2. **Visual–Physical Layout Fidelity (closes the Geometry–Physics Crack):** inspect `step0-light.png` & `mid-focus.png` to confirm real hardware/anatomy placement (not an invented or over-symmetrized diagram).<br>3. `simModel` directionality (sliders & variants move every output in the true direction; no variant keys overwritten by `step.sim`).<br>4. Narration ↔ telemetry ↔ `tryOut` challenge alignment & end-to-end learner sense. |
+| **Verifier 2 — Visual Design Director (Adversarial, PNGs Only)** | **ONLY** the 4 fresh PNGs with vision (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) | 1. **3D CAD / 2D Tactile silhouette, proportions & framing**: physically plausible 3D CAD cutaway (Engine A) or calm Braun/Rams tactile instrument (Engine C); zero dead space or edge cropping.<br>2. **Zero floating, clipped, or implausible joints**: all shafts, blades, pipes, actuators, vessels, plungers, or tiles connect physically and stay clear of top bar, subtitle pill, bottom dock, and `Now you try` card.<br>3. **Zero overlapping labels / threads**: ≤ 2 callouts (≤ 1 outer-margin in Engine C), crisp leaders landing on named features, zero crossed active threads or badge soup.<br>4. **Crisp Light & Light-Faithful Dark contrast**: warm gallery paper (`#f6f5f0`) and obsidian (`#111317`) both show bright, legible solids/matte-ivory tiles, vivid saturated invisible forces (`ACCENT_TOKENS`), and clear Dim & Illuminate focus. |
 
 ### 4.3 Mandatory Fix Loop (`max_rounds = 2`)
 
