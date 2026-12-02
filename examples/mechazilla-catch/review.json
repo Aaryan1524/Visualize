@@ -1,0 +1,39 @@
+{
+  "reviewer": "independent",
+  "round": 2,
+  "htmlSha256": "fa7536345e2d8499365d091fef9915c0f27a3928a14b018622eceb5bce2a25cf",
+  "modelSha256": "98845fd309ba0fcf86114145ae870c87ca6892be4016a4cbff345f47a00ce576",
+  "shotSha256s": {
+    "step0-light.png": "53d9b71af7233b45d25192f21f7c16ff4064e5a70332025ca7c1eb887543c70a",
+    "step0-dark.png": "c0962623bb9fe82aa9bdfa4637c0e5a0ba2b2af0a8f9520f75727a9bab2bc4ab",
+    "mid-focus.png": "400cf59ca56441261e1023f00be1cbf3fdf61a98348dbc6503f48b6f7fa602ef",
+    "final-step.png": "dba68e7a24d3e87f698c95617b99c6bbaea09605f43d5b65fb8d56ae9def3d0f"
+  },
+  "sceneId": "mechazilla-catch",
+  "conceptual": {
+    "status": "pass",
+    "summary": "Concept, physics, real-world Mechazilla/Booster 12 hardware topology, narration-telemetry alignment, and interactive Crosswind tryOut contract all pass across model.mjs, STUDIO_CONFIG, and the rendered PNGs.",
+    "verifiedFacts": [
+      "Stage 0 Mechazilla (~146 m steel lattice tower) mounts twin vertical guide rails on its catch face, crown sheaves at the top, return hoist cables running down to a ground-level drawworks winch house at the tower base, a sliding carriage, and twin outboard hydraulic swing rams actuating two ~36 m chopstick arms with inner shock-absorbing cushion catch rails.",
+      "Super Heavy Booster 12 (~71 m tall, 9 m diameter, ~275 t landing mass / ~2,697 kN weight) uses 4 electric grid fins in an asymmetric 120°-60°-120°-60° layout leaving wide 120° clearance gaps facing toward and away from the tower, with 2 opposing structural catch pins (180° apart) positioned directly below each 60° fin pair.",
+      "Landing propulsion uses a 33-Raptor cluster (20 fixed outer ring off throughout landing, 10 gimbaling middle ring, 3 gimbaling center): 13 inner engines (10 middle + 3 center) perform the >2g braking burn, then the 10 middle engines shut down near hover leaving only the 3 center gimbaling Raptors for inverted-pendulum TVC translation and final hover.",
+      "Chopstick arms remain open (~26°) during braking burn and close parallel (0°) around the 9 m stainless hull beneath the catch pins before touchdown; inner hydraulic/crush cushion rails soak residual vertical momentum and bear the full ~2,697 kN booster weight at engine cutoff.",
+      "Under positive lateral drift (+X away from tower), inverted-pendulum TVC tilts the booster nose toward the tower (-X) while gimbaling the 3 center Raptor nozzles to vector exhaust +X (generating -X corrective thrust) until lateral error converges to zero."
+    ],
+    "blockers": [],
+    "nits": [
+      "In model.mjs, altitudeM has a minor 0.1 m non-monotonic bump at the phase boundary between catchProgress=34 (11.9 m) and catchProgress=35 (12.0 m).",
+      "In scene.mjs, the booster cutawayCylinder opening faces away from the hero camera rather than toward +X/+Z; external rendering looks clean and narration does not reference internal tanks."
+    ]
+  },
+  "visual": {
+    "status": "pass",
+    "summary": "All four rendered screenshots (step0-light, step0-dark, mid-focus, final-step) pass the Engine A 3D matte-clay CAD studio bar with clean contour edges, physically plausible Stage 0 tower/drawworks/chopstick/Super Heavy geometry, zero floating or disconnected parts, zero clipping behind the bottom subtitle, dock, or floating challenge card, clean two-callout budgets without overlapping labels or leader lines, and crisp legibility in both light and dark modes.",
+    "blockers": [],
+    "nits": [
+      "In mid-focus.png, zooming into the lower booster and 3-engine cluster brings dimmed tower truss geometry directly behind the top-left subtitle and 'Drag to orbit · Scroll to zoom' badge.",
+      "In final-step.png, the vertical leader line for 'Dampers bearing full weight' crosses over the booster's top rim and front grid fin on its way down to the rail/pin contact dot, though the label pill sits cleanly in open space above the booster.",
+      "In step0-light.png and step0-dark.png, the '2 opposing catch pins' pill rests over the rear chopstick/carriage silhouette rather than open canvas, though target pin, dot, and text remain unobstructed."
+    ]
+  }
+}
