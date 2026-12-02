@@ -2,6 +2,21 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## [3.2.0] (2026-12-02) — Real-World Reference Grounding & Adversarial Fresh-Context Verifiers
+
+Building a complex aerospace cutaway (`raptor-engine`) exposed a **Geometry–Physics Crack** in v3.1: without a mandatory reference-grounding step, the builder defaulted to a tidy symmetric textbook schematic instead of the real asymmetric hardware layout; Verifier 1 audited `model.mjs` and text without seeing the PNG screenshots, while Verifier 2 audited only design hygiene (silhouettes, overlaps, contrast) without checking real-world engineering anatomy. 3.2.0 closes that gap permanently across the skill, review harness, and QA manuals.
+
+- **Mandatory Step 1.25 — Real-World Reference Grounding (`SKILL.md`, `references/studio-qa.md`):**
+  - Before authoring `model.mjs` or `scene.mjs` for any named real-world machine, vehicle, hardware system, or biological organ, the builder must verify real-world component placement/asymmetry, flow or load paths, and 3–5 canonical operating specs, documenting them in a `VERIFIED_ARCHITECTURE` block at the top of `scene.mjs` and `model.mjs`.
+- **Closed the Geometry–Physics Crack + Facts-First Adversarial Verification (`scripts/studio-review.mjs`, `scripts/studio-review.test.mjs`):**
+  - **Verifier 1 (Concept & Physics Auditor)** now inspects `step0-light.png` and `mid-focus.png` alongside `model.mjs` and `STUDIO_CONFIG` and follows an **Adversarial Facts-First Protocol**: state 3–5 non-negotiable real-world facts (`verifiedFacts[]`) *before* grading, then actively try to falsify the math, narration, `tryOut` contract, and rendered 3D hardware layout (any stylized or invented topology is a mandatory `blocker`).
+  - **Verifier 2 (Visual Design Director)** adds an **Adversarial Visual Protocol** (anti-halo bias) checking physically plausible proportions and CAD joints alongside overlap, clipping, and light/dark contrast.
+  - Dispatch guidance defaults to a **separate model family or stronger `pro` reasoning tier** (`Model: "pro"` in Antigravity `invoke_subagent`) to break correlated single-model blind spots.
+  - `verifyReviewFile()` validates `verifiedFacts[]` while remaining 100% backward-compatible with v3.1 reviews; expanded `scripts/studio-review.test.mjs` to 16 passing tests.
+- **Two New Verified SpaceX Flagship Studios (`examples/raptor-engine/`, `examples/mechazilla-catch/`):**
+  - `examples/raptor-engine/`: Authentic **SpaceX Raptor 2 (`34:1`) ↔ Raptor Vacuum (`90:1`)** full-flow staged combustion cutaway (coaxial on-axis LOX turbopump & O₂-rich preburner, side-mounted CH₄ turbopump & fuel-rich preburner, visible LOX/CH₄ cross-bleeds, upstream cryogenic methane regenerative wall cooling, Newton-Raphson supersonic isentropic nozzle solver, and flush-extending RVac bell skirt).
+  - `examples/mechazilla-catch/`: Authentic **Stage 0 Mechazilla Chopsticks & Super Heavy Booster 12** catch studio (lattice truss tower, crown sheaves + back-tower return hoist cables to ground-level drawworks winch, sliding carriage + twin hydraulic swing rams, enclosed hydraulic shock-absorber cushion rails, full-diameter upper CH₄ / lower LOX common-dome tanks + central methane downcomer, asymmetric `120°–60°–120°–60°` paired grid fins, 2 opposing catch pins, 33-engine `20-10-3` Raptor cluster, and coherent inverted-pendulum TVC gimbal stabilization) — battle-tested directly through the v3.2 adversarial `pro` verifiers.
+
 ## [2.0.0] (2026-11-23) — The Visual Design Engine
 
 Cross-model testing exposed why LLMs still produced clunky diagrams on multi-part physical subjects: forcing models to hand-guess raw `(x, y, z)` coordinates led to floating unmeshed gears in empty "ashtray" interiors, overlapping wheels, clunky rectangular watch lugs, closed opaque Step 0 dials, missing callouts, and 35,000+ raw SVG paths. 2.0.0 elevates Visualize above any single model into a **3-Layer Visual Design Engine** — backward-compatible with all shipped pages.
