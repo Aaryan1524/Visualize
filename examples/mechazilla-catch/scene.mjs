@@ -88,42 +88,73 @@ function makeChopstickArm(zSign) {
   });
   pivot.add(knuckle);
 
-  const rootBeam = boxPlate({ w: 2.15, h: 0.34, d: 0.28, tone: "clayLight", roughness: 0.66, metalness: 0.12 });
-  rootBeam.position.set(1.12, 0, 0);
+  const rootBeam = boxPlate({ w: 2.86, h: 0.34, d: 0.28, tone: "clayLight", roughness: 0.66, metalness: 0.12 });
+  rootBeam.position.set(1.48, 0, 0);
   pivot.add(rootBeam);
 
-  const tipBeam = boxPlate({ w: 1.38, h: 0.26, d: 0.22, tone: "clayLight", roughness: 0.66, metalness: 0.12 });
-  tipBeam.position.set(2.82, -0.02, 0);
+  const tipBeam = boxPlate({ w: 0.68, h: 0.26, d: 0.22, tone: "clayLight", roughness: 0.66, metalness: 0.12 });
+  tipBeam.position.set(3.23, -0.02, 0);
   pivot.add(tipBeam);
 
-  for (const xPos of [0.65, 1.35, 2.05, 2.75, 3.4]) {
+  for (const xPos of [0.65, 1.3, 2.05, 2.88, 3.46]) {
     const rib = boxPlate({ w: 0.07, h: 0.36, d: 0.32, tone: "clayMid", roughness: 0.6 });
     rib.position.set(xPos, 0, 0);
     pivot.add(rib);
   }
 
-  const lug = boxPlate({ w: 0.18, h: 0.14, d: 0.14, tone: "graphite", roughness: 0.46 });
-  lug.position.set(0.85, 0, zSign * 0.18);
-  pivot.add(lug);
+  // Welded steel clevis fork + vertical hinge pin on outer arm face for hydraulic swing ram
+  const clevisBase = boxPlate({ w: 0.28, h: 0.26, d: 0.05, tone: "clayMid", roughness: 0.56, metalness: 0.18 });
+  clevisBase.position.set(0.85, 0, zSign * 0.165);
+  pivot.add(clevisBase);
+  for (const ey of [-0.085, 0.085]) {
+    const ear = boxPlate({ w: 0.22, h: 0.045, d: 0.15, tone: "clayMid", roughness: 0.56, metalness: 0.18 });
+    ear.position.set(0.85, ey, zSign * 0.215);
+    pivot.add(ear);
+  }
+  const clevisPin = shaft({ x0: -0.13, length: 0.26, r: 0.032, collars: 2, tone: "graphite" });
+  clevisPin.rotation.z = Math.PI / 2;
+  clevisPin.position.set(0.85, 0, zSign * 0.23);
+  pivot.add(clevisPin);
+  const rodEye = cutawayCylinder({
+    x0: -0.05,
+    length: 0.1,
+    rOuter: 0.058,
+    rInner: 0.028,
+    openDeg: 0,
+    axis: "y",
+    tone: "graphite",
+    roughness: 0.42,
+    metalness: 0.36,
+    segments: 20,
+  });
+  rodEye.position.set(0.85, 0, zSign * 0.23);
+  pivot.add(rodEye);
 
-  // Inner top shock-absorbing cushion rail with enclosed hydraulic/crush shock cylinders + load cradle
+  // Inner top shock-absorbing cushion rail seated solidly atop full-height rootBeam (zero floating overhang)
   const cushionGroup = new THREE.Group();
   cushionGroup.name = "cushion_rail_assembly";
   pivot.add(cushionGroup);
 
-  const innerZ = -zSign * 0.06;
-  const baseTrack = boxPlate({ w: 1.56, h: 0.05, d: 0.22, tone: "clayDark", roughness: 0.56 });
-  baseTrack.position.set(2.12, 0.185, innerZ);
+  const innerZ = -zSign * 0.02;
+  const baseTrack = boxPlate({ w: 1.62, h: 0.055, d: 0.25, tone: "clayDark", roughness: 0.56 });
+  baseTrack.position.set(2.1, 0.195, innerZ);
   cushionGroup.add(baseTrack);
 
-  // 4 enclosed hydraulic/crush shock-absorber damper cylinders (lower barrel + telescoping upper rod)
+  // Twin end guide stanchion housings framing the hydraulic damper bay solidly into rootBeam
+  for (const xEnd of [1.36, 2.84]) {
+    const stanchion = boxPlate({ w: 0.11, h: 0.125, d: 0.22, tone: "clayMid", roughness: 0.56, metalness: 0.18 });
+    stanchion.position.set(xEnd, 0.265, innerZ);
+    cushionGroup.add(stanchion);
+  }
+
+  // 4 chunky enclosed hydraulic/crush shock-absorber damper cylinders (lower barrel + telescoping piston)
   const damperRods = [];
-  for (const xOff of [1.52, 1.92, 2.32, 2.72]) {
+  for (const xOff of [1.58, 1.92, 2.28, 2.62]) {
     const barrel = cutawayCylinder({
       x0: 0,
-      length: 0.11,
-      rOuter: 0.052,
-      rInner: 0.032,
+      length: 0.095,
+      rOuter: 0.068,
+      rInner: 0.044,
       openDeg: 0,
       axis: "y",
       tone: "clayDark",
@@ -131,14 +162,14 @@ function makeChopstickArm(zSign) {
       metalness: 0.26,
       segments: 20,
     });
-    barrel.position.set(xOff, 0.2, innerZ);
+    barrel.position.set(xOff, 0.205, innerZ);
     cushionGroup.add(barrel);
 
     const rod = cutawayCylinder({
       x0: 0,
-      length: 0.14,
-      rOuter: 0.03,
-      rInner: 0.008,
+      length: 0.115,
+      rOuter: 0.046,
+      rInner: 0.014,
       openDeg: 0,
       axis: "y",
       tone: "graphite",
@@ -146,18 +177,18 @@ function makeChopstickArm(zSign) {
       metalness: 0.42,
       segments: 16,
     });
-    rod.position.set(xOff, 0.23, innerZ);
+    rod.position.set(xOff, 0.235, innerZ);
     cushionGroup.add(rod);
     damperRods.push(rod);
   }
 
-  // Floating load-bearing cushion rail (compresses hydraulic shock dampers cleanly under pin load!)
+  // Load-bearing cushion rail seated cleanly onto the 4 damper pistons + end guide stanchions
   const railCap = new THREE.Group();
-  railCap.position.set(2.12, 0.36, innerZ);
-  const railBeam = boxPlate({ w: 1.62, h: 0.075, d: 0.24, tone: "graphite", roughness: 0.44, metalness: 0.32 });
+  railCap.position.set(2.1, 0.34, innerZ);
+  const railBeam = boxPlate({ w: 1.64, h: 0.07, d: 0.24, tone: "graphite", roughness: 0.44, metalness: 0.32 });
   railCap.add(railBeam);
-  const cradlePad = boxPlate({ w: 0.36, h: 0.04, d: 0.26, tone: "clayDark", roughness: 0.5 });
-  cradlePad.position.set(0, 0.045, 0);
+  const cradlePad = boxPlate({ w: 0.4, h: 0.04, d: 0.26, tone: "clayDark", roughness: 0.5 });
+  cradlePad.position.set(0, 0.055, 0);
   railCap.add(cradlePad);
   cushionGroup.add(railCap);
 
@@ -244,10 +275,15 @@ export function mount(canvas, ctx = {}) {
     }
   }
 
-  // Twin vertical carriage guide rails bolted to the catch-facing (+X) tower columns
-  for (const dz of [-0.46, 0.46]) {
+  // Three vertical carriage guide rails along three tower legs (Starbase wrap-around carriage geometry!)
+  const guideRailPositions = [
+    [tx + hw + 0.08, 0.46],
+    [tx + hw + 0.08, -0.46],
+    [tx - hw - 0.08, 0.46],
+  ];
+  for (const [rx, rz] of guideRailPositions) {
     const rail = boxPlate({ w: 0.09, h: towerH - 0.16, d: 0.1, tone: "graphite", roughness: 0.46, metalness: 0.3 });
-    rail.position.set(tx + hw + 0.08, yBot + towerH * 0.5, dz);
+    rail.position.set(rx, yBot + towerH * 0.5, rz);
     towerPart.add(rail);
   }
 
@@ -357,7 +393,7 @@ export function mount(canvas, ctx = {}) {
     accent: "gold",
   });
 
-  // 3. VERTICAL SLIDING CARRIAGE & TWIN HYDRAULIC SWING ACTUATORS
+  // 3. WRAP-AROUND SLIDING CARRIAGE (3-LEG GUIDE SKATES) & TWIN HYDRAULIC SWING ACTUATORS
   const carriagePart = new THREE.Group();
   carriagePart.name = "part_carriage";
 
@@ -365,10 +401,23 @@ export function mount(canvas, ctx = {}) {
   carriageBody.position.set(-1.46, 1.05, 0);
   carriagePart.add(carriageBody);
 
+  // Side wrap-around frame beam + vertical 3rd-leg tie column embracing the front (+Z) tower face
+  const wrapBeam = boxPlate({ w: 1.18, h: 0.26, d: 0.16, tone: "clayDark", roughness: 0.56, metalness: 0.2 });
+  wrapBeam.position.set(tx + 0.06, 1.05, 0.56);
+  carriagePart.add(wrapBeam);
+  const wrapColumn = boxPlate({ w: 0.22, h: 0.86, d: 0.18, tone: "clayDark", roughness: 0.56, metalness: 0.2 });
+  wrapColumn.position.set(tx - hw - 0.04, 1.05, 0.52);
+  carriagePart.add(wrapColumn);
+
+  // Guide-rail grabber skates clasping all 3 tower-leg rails cleanly
   for (const dy of [-0.34, 0.34]) {
-    for (const dz of [-0.46, 0.46]) {
-      const shoe = boxPlate({ w: 0.26, h: 0.16, d: 0.18, tone: "graphite", roughness: 0.44 });
-      shoe.position.set(-1.66, 1.05 + dy, dz);
+    for (const [sx, sz] of [
+      [-1.66, 0.46],
+      [-1.66, -0.46],
+      [tx - hw - 0.08, 0.46],
+    ]) {
+      const shoe = boxPlate({ w: 0.24, h: 0.16, d: 0.18, tone: "graphite", roughness: 0.44 });
+      shoe.position.set(sx, 1.05 + dy, sz);
       carriagePart.add(shoe);
     }
   }
@@ -379,18 +428,31 @@ export function mount(canvas, ctx = {}) {
     hingePin.position.set(-1.22, 1.05, zSign * 0.66);
     carriagePart.add(hingePin);
 
-    const outrigger = boxPlate({ w: 0.26, h: 0.22, d: 0.42, tone: "clayMid", roughness: 0.6 });
+    const outrigger = boxPlate({ w: 0.28, h: 0.22, d: 0.46, tone: "clayMid", roughness: 0.6 });
     outrigger.position.set(-1.46, 1.05, zSign * 0.86);
     carriagePart.add(outrigger);
+
+    const rearClevisPin = shaft({ x0: -0.14, length: 0.28, r: 0.032, collars: 2, tone: "graphite" });
+    rearClevisPin.rotation.z = Math.PI / 2;
+    rearClevisPin.position.set(-1.46, 1.05, zSign * 0.96);
+    carriagePart.add(rearClevisPin);
   }
 
-  const ramGeo = new THREE.CylinderGeometry(0.044, 0.044, 1.0, 12);
-  const ramMat = createClayMaterial("graphite", { roughness: 0.42, metalness: 0.34 });
-  const frontRam = new THREE.Mesh(ramGeo, ramMat);
-  const rearRam = new THREE.Mesh(ramGeo, ramMat);
-  addArchitecturalEdges(frontRam, 26);
-  addArchitecturalEdges(rearRam, 26);
-  carriagePart.add(frontRam, rearRam);
+  // Two-stage telescoping hydraulic swing rams (outer barrel + inner rod pinned at both clevises)
+  const ramBarrelGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.0, 14);
+  const ramBarrelMat = createClayMaterial("clayDark", { roughness: 0.48, metalness: 0.26 });
+  const ramRodGeo = new THREE.CylinderGeometry(0.036, 0.036, 1.0, 12);
+  const ramRodMat = createClayMaterial("graphite", { roughness: 0.36, metalness: 0.42 });
+  function makeHydraulicRam() {
+    const barrel = new THREE.Mesh(ramBarrelGeo, ramBarrelMat);
+    const rod = new THREE.Mesh(ramRodGeo, ramRodMat);
+    addArchitecturalEdges(barrel, 26);
+    addArchitecturalEdges(rod, 26);
+    carriagePart.add(barrel, rod);
+    return { barrel, rod };
+  }
+  const frontRam = makeHydraulicRam();
+  const rearRam = makeHydraulicRam();
 
   stage.registerPart("carriage", carriagePart, {
     anchor: [-1.45, 1.48, 0.72],
@@ -429,7 +491,7 @@ export function mount(canvas, ctx = {}) {
     accent: "orange",
   });
   stage.registerPart("cushion_rails", cushionPart, {
-    anchor: [1.56, 1.46, 0.62],
+    anchor: [1.94, 1.44, 0.64],
     accent: "teal",
   });
 
@@ -732,7 +794,7 @@ export function mount(canvas, ctx = {}) {
   });
 
   const BOOSTER_CENTER_X = 0.9;
-  const RAIL_TOP_Y = 1.05 + 0.36 + 0.065 + 0.056; // Pin underside rests tangent on flat cradle pad!
+  const RAIL_TOP_Y = 1.05 + 0.34 + 0.075 + 0.056; // Pin underside rests tangent on flat cradle pad!
   let curArmOpen = 26;
   let curAltY = 0.4;
   let curLatX = 0;
@@ -745,10 +807,10 @@ export function mount(canvas, ctx = {}) {
   const vDir = new THREE.Vector3();
   const upY = new THREE.Vector3(0, 1, 0);
 
-  function positionRam(mesh, zSign, armRad) {
-    vStart.set(-1.46, 1.05, zSign * 0.94);
+  function positionRam(ram, zSign, armRad) {
+    vStart.set(-1.46, 1.05, zSign * 0.96);
     const lx = 0.85;
-    const lz = zSign * 0.18;
+    const lz = zSign * 0.23;
     const cosA = Math.cos(armRad);
     const sinA = Math.sin(armRad);
     const wx = -1.22 + lx * cosA + lz * sinA;
@@ -756,9 +818,14 @@ export function mount(canvas, ctx = {}) {
     vEnd.set(wx, 1.05, wz);
     vDir.copy(vEnd).sub(vStart);
     const len = vDir.length();
-    mesh.position.copy(vStart).addScaledVector(vDir, 0.5);
-    mesh.scale.set(1, len, 1);
-    mesh.quaternion.setFromUnitVectors(upY, vDir.normalize());
+    const dirNorm = vDir.clone().normalize();
+    const barrelLen = len * 0.56;
+    ram.barrel.position.copy(vStart).addScaledVector(dirNorm, barrelLen * 0.5);
+    ram.barrel.scale.set(1, barrelLen, 1);
+    ram.barrel.quaternion.setFromUnitVectors(upY, dirNorm);
+    ram.rod.position.copy(vStart).addScaledVector(dirNorm, len * 0.5);
+    ram.rod.scale.set(1, len, 1);
+    ram.rod.quaternion.setFromUnitVectors(upY, dirNorm);
   }
 
   return {
@@ -825,11 +892,11 @@ export function mount(canvas, ctx = {}) {
       positionRam(rearRam, -1, openRad);
 
       // 2. Compress enclosed hydraulic shock-absorber pistons smoothly under pin load
-      const damperDrop = curDamper * 0.1;
+      const damperDrop = curDamper * 0.065;
       for (const arm of [frontArm, rearArm]) {
-        arm.railCap.position.y = 0.36 - damperDrop;
+        arm.railCap.position.y = 0.34 - damperDrop;
         for (const rod of arm.damperRods) {
-          rod.position.y = 0.23 - damperDrop;
+          rod.position.y = 0.235 - damperDrop;
         }
       }
 

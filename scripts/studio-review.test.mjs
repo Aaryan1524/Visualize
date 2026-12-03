@@ -698,6 +698,8 @@ describe("scripts/studio-review.mjs fresh-context final verifier gate", () => {
     assert.match(brief.verifier1Prompt, /step0-light\.png/);
     assert.match(brief.verifier1Prompt, /mid-focus\.png/);
     assert.match(brief.verifier1Prompt, /Geometry–Physics Crack/);
+    assert.match(brief.verifier1Prompt, /a_net = T\/m - g/);
+    assert.match(brief.verifier1Prompt, /epistemic honesty/i);
     assert.match(brief.verifier1Prompt, /verifiedFacts/);
     // Verifier 2 enforces anti-halo adversarial check
     assert.match(brief.verifier2Prompt, /ADVERSARIAL VISUAL PROTOCOL/);
