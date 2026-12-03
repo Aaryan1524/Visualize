@@ -12,7 +12,7 @@
   <a href="#install"><img src="https://img.shields.io/badge/Antigravity-skill-1b1b19?style=flat-square" alt="Antigravity skill"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent_Skills-open_standard-1b1b19?style=flat-square" alt="Agent Skills open standard"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2024-1b1b19?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24 or later"></a>
-  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-3.1.0-c85a17?style=flat-square" alt="Version 3.1.0"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-3.2.0-c85a17?style=flat-square" alt="Version 3.2.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1b1b19?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml"><img src="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -57,12 +57,12 @@ Every animation and screenshot below is captured directly from a standalone, off
     <td><sub><b>V6 Internal Combustion Engine — Dark Studio</b><br>Interactive orbit &amp; zoom, real RPM / power-strokes-per-second telemetry, and a live <b>Now You Try</b> challenge verified against the physics model.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/assets/venturi-atomizer.gif" alt="Venturi Perfume Atomizer 3D cutaway animated live with feathered blue throat airflow, amber liquid rising up the dip tube, and spraying micro-droplet mist cone."></td>
-    <td width="50%"><img src=".github/assets/multiagent-orchestration.gif" alt="Multi-Agent Orchestration animated live in Engine C showing a Braun-style tactile switchboard pipeline strip, milled worker execution rail, and live pulsing Bezier links."></td>
+    <td width="50%"><img src=".github/assets/raptor-engine-light.jpg" alt="SpaceX Raptor rocket engine 3D cutaway showing the coaxial oxygen turbopump, side-mounted methane turbopump, 300 bar main chamber, regeneratively cooled bell nozzle, and an orange exhaust plume with Mach shock diamonds."></td>
+    <td width="50%"><img src=".github/assets/raptor-engine-core.jpg" alt="Close-up of the Raptor main chamber highlighted in red, with the gas-on-gas swirl injector plate and the 3,600 K combustion core."></td>
   </tr>
   <tr>
-    <td><sub><b>Venturi Perfume Atomizer — Live (Engine A · Fluid &amp; Glass 3D)</b><br><code>/visualize explain how a perfume atomizer works</code><br>Cutaway <code>glassVessel()</code>, Bernoulli pressure drop, feathered throat airflow, rising amber liquid, and an animated micro-droplet <code>mistCone()</code>.</sub></td>
-    <td><sub><b>Multi-Agent Orchestration — Live (Engine C · Tactile Conceptual Studio)</b><br><code>/visualize explain how multi-agent orchestration works</code><br>Braun/Rams instrument on drafting paper: switchboard <code>strip</code> pipeline, milled <code>track</code> worker rail with spring lift-arc motion, and live <code>flowPipe</code> dispatch.</sub></td>
+    <td><sub><b>SpaceX Raptor Rocket Engine — Live Studio (Engine A · 3D CAD + WebGL)</b><br><code>/visualize explain how a Raptor rocket engine works</code><br>Full-flow staged combustion in cutaway: coaxial oxygen and side-mounted methane turbopumps, regeneratively cooled bell, and a supersonic Mach-diamond plume.</sub></td>
+    <td><sub><b>SpaceX Raptor — 300 bar Combustion Core</b><br>Dim &amp; Illuminate isolates the gas-on-gas swirl injector and main chamber. Switch <b>Sea Level (34:1)</b> ↔ <b>Vacuum (90:1)</b> to stretch the bell and watch Isp and thrust update live.</sub></td>
   </tr>
 </table>
 
