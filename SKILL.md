@@ -4,12 +4,12 @@ description: Build interactive, voice-guided visual explanations powered by a De
 license: MIT
 compatibility: Works in Claude Code, Codex and Antigravity. Needs Node.js 24+ (runs TypeScript directly) and Google Chrome or Chromium for the checks. Run `npm install` (or `pnpm install`) once in this folder.
 metadata:
-  version: "3.1.0"
+  version: "3.2.0"
 ---
 
-# Visualize Studio (`v3.1`) — Deterministic 2-Engine Kit + Fresh-Context Verifier Pipeline
+# Visualize Studio (`v3.2`) — Grounded 2-Engine Kit + Adversarial Fresh-Context Verifiers
 
-Every `/visualize` topic is built by **1 focused Builder** routing to **2 Deterministic Studio Engines** wrapped inside **1 Unified Frameless Director Shell**, verified by headless Chrome, and signed off by **2 Parallel Read-Only Fresh-Context Final Verifiers** before recording offline Kokoro voiceover.
+Every `/visualize` topic is built by **1 focused Builder** grounded in real-world engineering references, routing to **2 Deterministic Studio Engines** wrapped inside **1 Unified Frameless Director Shell**, verified by headless Chrome, and signed off by **2 Parallel Read-Only Fresh-Context Adversarial Verifiers** (on a separate model family or stronger `pro` tier whenever available) before recording offline Kokoro voiceover.
 
 ## The 6-Step Studio Pipeline (Claude Code, Codex, Antigravity)
 
@@ -20,6 +20,12 @@ Auto-select **Engine A** (3D Physical CAD) or **Engine C** (2D Tactile Conceptua
 ```sh
 node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" --dir <folder> [--engine A|C]
 ```
+
+### Step 1.25 (MANDATORY for Real-World Objects & Machines) — Real-World Reference Grounding
+Before writing a single line of `model.mjs` or `scene.mjs` for any named real-world machine, vehicle, hardware system, or biological organ, **verify its real physical layout and specs** (via web search or official engineering docs — never invent a symmetric textbook diagram from memory!):
+1. Verify **exact component placement & asymmetry** (e.g., where pumps, turbines, actuators, rails, pins, valves, and mounts physically sit on the real hardware).
+2. Verify **real flow / load / control paths** (including cross-bleeds, shock absorbers, return loops, and clearances).
+3. Verify **3–5 canonical operating numbers** (pressures, masses, thrusts, speeds, dimensions) and record them in a concise `VERIFIED_ARCHITECTURE` header comment at the top of `scene.mjs` and `model.mjs`.
 
 ### Step 1.5 (MANDATORY) — Read Closest Flagship Scene Before Writing `scene.mjs`
 Open and inspect the closest golden reference **before** authoring `scene.mjs` so geometry, camera framing, part registration, and `removeMissing` patterns match the verified baseline:
@@ -41,17 +47,17 @@ Verify offline loading, zero runtime/WebGL errors, valid telemetry, callout budg
 node <skill>/scripts/check-studio.mjs dist/<slug>.html --shots <folder>/shots
 ```
 
-### Step 4 — Mandatory 2 Parallel Read-Only Fresh-Context Final Verifiers (NEVER Self-Review!)
-Generate 2 ready-to-send verifier prompts + exact `htmlSha256` / `modelSha256` / `shotSha256s`:
+### Step 4 — Mandatory 2 Parallel Read-Only Fresh-Context Adversarial Verifiers (NEVER Self-Review!)
+Generate 2 ready-to-send adversarial verifier prompts + exact `htmlSha256` / `modelSha256` / `shotSha256s`:
 ```sh
 node <skill>/scripts/studio-review.mjs brief dist/<slug>.html --shots <folder>/shots --model <folder>/model.mjs --out <folder>/review.json
 ```
-Dispatch **both** disjoint read-only verifiers **in parallel** with zero prior build context:
-- **Claude Code:** `Agent` tool (2 parallel read-only calls)
-- **Codex:** `spawn_agent` with `fork_turns="none"` (2 parallel calls)
-- **Antigravity:** `invoke_subagent` with `research` (2 parallel calls)
-- **Verifier 1 — Concept & Physics Auditor:** audits `model.mjs` + `STUDIO_CONFIG` for real-world accuracy, `simModel` directionality, and narration ↔ telemetry ↔ `tryOut` agreement.
-- **Verifier 2 — Visual Design Director:** inspects **ONLY** the 4 fresh PNGs (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) — zero code bias.
+Dispatch **both** disjoint read-only verifiers **in parallel** with zero prior build context — **preferring a separate model family or stronger reasoning tier** whenever supported to break single-model blind spots:
+- **Claude Code:** `Agent` tool (2 parallel read-only calls; use a stronger/distinct model when available)
+- **Codex:** `spawn_agent` with `fork_turns="none"` (2 parallel calls; distinct model if configured)
+- **Antigravity:** `invoke_subagent` with `research` and `Model: "pro"` (2 parallel calls; or a cross-family verifier when configured)
+- **Verifier 1 — End-to-End Concept & Physics Auditor (Facts-First Adversarial + Visual Fidelity):** inspects `model.mjs` + `STUDIO_CONFIG` **AND** `step0-light.png` / `mid-focus.png` to close the Geometry–Physics Crack. Must list 3–5 non-negotiable real-world facts *first*, then actively try to falsify the math, narration, `tryOut`, and **real-world 3D component layout** (flagging stylized/invented geometry as a `blocker`).
+- **Verifier 2 — Visual Design Director:** inspects **ONLY** the 4 fresh PNGs (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) — zero code bias — grading silhouette, grounded connections, proportions, callout clearance, and Light/Dark contrast.
 - **Fix Loop:** Any `blockers[]` triggers fix → rebuild → re-shoot → re-verify (up to `max_rounds = 2`). Non-blocking `nits[]` are logged without blocking.
 
 ### Step 5 — Seal & Verify Review Gate (Before Voiceover)

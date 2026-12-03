@@ -216,15 +216,24 @@ export function buildReviewBrief({
     .filter(Boolean)
     .join(" ");
 
+  const v1VisualShots = shots
+    .filter((s) => s.path && (s.name === "step0-light.png" || s.name === "mid-focus.png"))
+    .map((s) => `  - Visual fidelity screenshot (${s.name}): ${s.path}`);
+
   const verifier1Prompt = [
     `You are VERIFIER 1 — End-to-End Concept & Physics Auditor (read-only, zero shared memory with the author).`,
     `Audit the Visualize Studio page "${title}" (sceneId: ${sceneId}, round ${reviewRound} of max ${MAX_REVIEW_ROUNDS}).`,
+    "",
+    "ADVERSARIAL FACTS-FIRST PROTOCOL (anti-sycophancy / kill prettiness bias):",
+    "  STEP A (BEFORE grading): From real-world engineering/scientific knowledge, state 3–5 non-negotiable real-world facts for this topic (exact physical component placement & asymmetry, load/flow/control paths, governing laws, and canonical operating numbers). Put them in `verifiedFacts[]`.",
+    "  STEP B (FALSIFY): Assume the build has subtle errors or a stylized/invented layout until proven otherwise. Actively attempt to FALSIFY `model.mjs`, `STUDIO_CONFIG`, narration, and the rendered PNGs against your Step A facts.",
     "",
     "Inputs to inspect:",
     absModelPath
       ? `  - Simulation model: ${absModelPath} (sha256: ${modelSha256 ?? "missing"})`
       : `  - Embedded simModel inside: ${absHtml}`,
     `  - Live HTML SHA-256: ${htmlSha256}`,
+    ...v1VisualShots,
     `  - STUDIO_CONFIG summary:`,
     `    Variants:  ${variantsSummary || "none"}`,
     `    Controls:  ${controlsSummary || "none"}`,
@@ -234,18 +243,22 @@ export function buildReviewBrief({
     "",
     "Checklist:",
     "  1. Domain & physical/algorithmic accuracy: equations, causal mechanisms, labels, and units are scientifically and technically accurate.",
-    "  2. simModel directionality & sanity: check min/max slider bounds and every variant; verify monotonic/expected signs and zero NaN/Infinity.",
-    "  3. Exact agreement across narration text, telemetry readouts, and tryOut verification predicate (`checkSrc` matches `prompt` and `successText`).",
-    "  4. End-to-end learner flow: stepping 0 -> N tells a coherent, progressively revealed story without unexplained jumps.",
+    "  2. Real-world visual-physical layout fidelity (closes the Geometry–Physics Crack): inspect the provided PNGs and verify the rendered hardware/anatomy matches the REAL physical device (exact component placement, asymmetry, actuator/pipe/mount topology — NOT a generic or over-symmetrized textbook diagram). Flag any invented or wrong component layout as a `blocker`.",
+    "  3. simModel directionality & sanity: check min/max slider bounds and every variant; verify monotonic/expected signs and zero NaN/Infinity.",
+    "  4. Exact agreement across narration text, telemetry readouts, and tryOut verification predicate (`checkSrc` matches `prompt` and `successText`).",
+    "  5. End-to-end learner flow: stepping 0 -> N tells a coherent, progressively revealed story without unexplained jumps.",
     "",
     "Return JSON ONLY for the `conceptual` section:",
-    '  { "status": "pass" | "fail", "summary": "...", "blockers": [...], "nits": [...] }',
-    "Severity rule: put ONLY genuine factual/math/contract errors in `blockers[]` (and set status='fail'). Put optional minor wording/polish suggestions in `nits[]` — nits never block shipping.",
+    '  { "status": "pass" | "fail", "summary": "...", "verifiedFacts": [...], "blockers": [...], "nits": [...] }',
+    "Severity rule: put ONLY genuine factual/math/contract/physical-layout errors in `blockers[]` (and set status='fail'). Put optional minor wording/polish suggestions in `nits[]` — nits never block shipping.",
   ].join("\n");
 
   const verifier2Prompt = [
     `You are VERIFIER 2 — Visual Design Director (read-only, PNGs ONLY — ZERO CODE BIAS).`,
     `DO NOT read scene.mjs, model.mjs, build.mjs, or HTML — judge ONLY the rendered screenshots below for "${title}" (sceneId: ${sceneId}, round ${reviewRound} of max ${MAX_REVIEW_ROUNDS}).`,
+    "",
+    "ADVERSARIAL VISUAL PROTOCOL (anti-halo bias):",
+    "  Do NOT give a free pass because the color palette or lighting looks clean. Actively hunt for misproportioned hardware, floating or clipped assemblies, ambiguous mechanical connections, label/leader overlaps, or low-contrast elements.",
     "",
     "Screenshots to inspect:",
     ...shots.map((s) => `  - ${s.path ?? s.name}`),
@@ -256,13 +269,13 @@ export function buildReviewBrief({
     "",
     "Checklist:",
     "  1. Correct studio medium: 3D matte-clay CAD cutaway for physical objects (Engine A); Braun/Rams tactile instrument for conceptual topics (Engine C).",
-    "  2. Recognizable silhouette, zero floating/disconnected parts, and zero clipping behind the subtitle, bottom dock, or floating challenge card.",
+    "  2. Recognizable, physically plausible silhouette & proportions: zero floating/disconnected parts, zero implausible or broken CAD joints, and zero clipping behind the subtitle, bottom dock, or floating challenge card.",
     "  3. Zero overlapping labels, leader lines, threads, or callouts (hard max 2 callouts per step).",
     "  4. Clean figure-ground contrast and crisp legibility in BOTH light (step0-light.png) and dark (step0-dark.png) modes.",
     "",
     "Return JSON ONLY for the `visual` section:",
     '  { "status": "pass" | "fail", "summary": "...", "blockers": [...], "nits": [...] }',
-    "Severity rule: put ONLY real visual defects (overlap, clipping, unreadable text, wrong medium, broken geometry) in `blockers[]` (and set status='fail'). Put minor aesthetic taste preferences in `nits[]` — nits never block shipping.",
+    "Severity rule: put ONLY real visual defects (overlap, clipping, unreadable text, wrong medium, broken/implausible geometry) in `blockers[]` (and set status='fail'). Put minor aesthetic taste preferences in `nits[]` — nits never block shipping.",
   ].join("\n");
 
   const lines = [
@@ -289,10 +302,10 @@ export function buildReviewBrief({
 
   lines.push(
     "",
-    "Dispatch 2 PARALLEL read-only fresh-context subagents:",
-    "  - Claude Code: `Agent` (new subagent per verifier)",
-    '  - Codex:       `spawn_agent` with `fork_turns="none"` (strict zero-context isolation)',
-    "  - Antigravity: `invoke_subagent` (read-only research subagent)",
+    "Dispatch 2 PARALLEL read-only fresh-context adversarial subagents (prefer a distinct model family or stronger `pro` reasoning tier):",
+    "  - Claude Code: `Agent` (new read-only subagent per verifier; distinct/stronger model if available)",
+    '  - Codex:       `spawn_agent` with `fork_turns="none"` (strict zero-context isolation; distinct model if configured)',
+    '  - Antigravity: `invoke_subagent` with `TypeName: "research"` and `Model: "pro"` (2 parallel calls)',
     "Note: studio-review.mjs verify enforces independent metadata, live HTML/model/screenshot SHA-256 freshness, and zero open blockers (dispatch fresh zero-context subagents per SKILL.md).",
     "",
     "=== COPY-PASTE PROMPT: VERIFIER 1 ===",
@@ -365,6 +378,12 @@ function validateSection(name, section, errors, nitsOut) {
       const msg = typeof f === "string" ? f : JSON.stringify(f);
       errors.push(`Open ${name} finding [${i + 1}]: ${msg}`);
     }
+  }
+
+  if (section.verifiedFacts !== undefined && !Array.isArray(section.verifiedFacts)) {
+    errors.push(
+      `"${name}.verifiedFacts" must be an array when provided (got ${typeof section.verifiedFacts}).`,
+    );
   }
 
   if (section.nits !== undefined) {
