@@ -1,6 +1,56 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import {
+  createStudioSoftboxScene,
+  type AirfoilWingOptions,
+  type FastenerRingOptions,
+  type FinArrayOptions,
+  type ForgedWheelHandle,
+  type ForgedWheelOptions,
+  type LoftStation,
+  type LoftedShellOptions,
+  type StrutBatchOptions,
+  type StrutOptions,
+  type StrutSegment,
+  type SurfaceFinish,
+  type SurfaceMaterialOptions,
+  airfoilWing,
+  buildLoftedShellGeometry,
+  createSurfaceMaterial,
+  fastenerRing,
+  finArray,
+  forgedWheel,
+  getSurfaceTextures,
+  loftedShell,
+  strut,
+  strutBatch,
+} from "./engine-a-detail.ts";
+
+export {
+  airfoilWing,
+  buildLoftedShellGeometry,
+  createStudioSoftboxScene,
+  createSurfaceMaterial,
+  fastenerRing,
+  finArray,
+  forgedWheel,
+  getSurfaceTextures,
+  loftedShell,
+  strut,
+  strutBatch,
+  type AirfoilWingOptions,
+  type FastenerRingOptions,
+  type FinArrayOptions,
+  type ForgedWheelHandle,
+  type ForgedWheelOptions,
+  type LoftStation,
+  type LoftedShellOptions,
+  type StrutBatchOptions,
+  type StrutOptions,
+  type StrutSegment,
+  type SurfaceFinish,
+  type SurfaceMaterialOptions,
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Color Lock & Material Tokens                                              */
@@ -785,11 +835,13 @@ export function spring(opts: SpringOptions): THREE.Group {
   const group = new THREE.Group();
   group.name = "spring";
 
-  const r = Math.max(1e-3, opts.r);
-  const length = Math.max(1e-3, opts.length);
-  const turns = Math.max(1, opts.turns);
+  const r = Math.max(1e-3, Number.isFinite(opts.r) ? opts.r : 0.08);
+  const length = Math.max(1e-3, Number.isFinite(opts.length) ? opts.length : 0.4);
+  const turns = Math.max(1, Number.isFinite(opts.turns) ? opts.turns : 5);
   const wireR =
-    opts.wireR ?? Math.max(1e-3, Math.min(r * 0.16, length / (turns * 3.5)));
+    Number.isFinite(opts.wireR)
+      ? Math.max(1e-3, opts.wireR!)
+      : Math.max(1e-3, Math.min(r * 0.16, length / (turns * 3.5)));
 
   const curve = new HelixCurve(r, length, turns);
   const tubularSegs = Math.max(32, opts.tubularSegments ?? Math.round(turns * 28));
@@ -3846,6 +3898,7 @@ interface MaterialEntry {
   isLiquid: boolean;
   isGas: boolean;
   isMistCone: boolean;
+  lockColor: boolean;
 }
 
 interface EdgeEntry {
@@ -3910,12 +3963,18 @@ export function createStudioStage(
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // PMREM Studio Room Environment
+  // PMREM Custom Automotive/CAD Studio Softbox Environment
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const roomEnv = new RoomEnvironment();
-  const envTarget = pmrem.fromScene(roomEnv, 0.04);
+  const softboxEnv = createStudioSoftboxScene();
+  const envTarget = pmrem.fromScene(softboxEnv, 0.03);
   scene.environment = envTarget.texture;
-  roomEnv.dispose();
+  softboxEnv.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) m.dispose();
+    }
+  });
 
   // Four-Point Architectural Museum Lighting Rig
   const keyLight = new THREE.DirectionalLight(0xfff6ea, 1.85);
@@ -4168,6 +4227,9 @@ export function createStudioStage(
                 obj.userData.isMistCone ||
                   child.userData.isMistCone ||
                   targetMat.userData.isMistCone,
+              ),
+              lockColor: Boolean(
+                child.userData.lockColor || targetMat.userData.lockColor,
               ),
             });
           }
@@ -4432,14 +4494,14 @@ export function createStudioStage(
 
         tmpColor.copy(m.baseColor);
         if (part.dimWeight > 0.001) {
-          tmpColor.lerp(dimTint, part.dimWeight * 0.56);
+          tmpColor.lerp(dimTint, part.dimWeight * (m.lockColor ? 0.34 : 0.56));
         }
-        if (part.focusWeight > 0.001) {
+        if (part.focusWeight > 0.001 && !m.lockColor) {
           tmpColor.lerp(accentColor, part.focusWeight * 0.66);
         }
         m.material.color.copy(tmpColor);
 
-        if (part.focusWeight > 0.001) {
+        if (part.focusWeight > 0.001 && !m.lockColor) {
           m.material.emissive.copy(accentColor);
           m.material.emissiveIntensity = part.focusWeight * 0.16;
         } else {

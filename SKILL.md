@@ -4,10 +4,10 @@ description: Build interactive, voice-guided visual explanations powered by a De
 license: MIT
 compatibility: Works in Claude Code, Codex and Antigravity. Needs Node.js 24+ (runs TypeScript directly) and Google Chrome or Chromium for the checks. Run `npm install` (or `pnpm install`) once in this folder.
 metadata:
-  version: "3.2.0"
+  version: "3.3.0"
 ---
 
-# Visualize Studio (`v3.2`) — Grounded 2-Engine Kit + Adversarial Fresh-Context Verifiers
+# Visualize Studio (`v3.3`) — Grounded 2-Engine Kit + Tier 1 Sculpted CAD + Adversarial Verifiers
 
 Every `/visualize` topic is built by **1 focused Builder** grounded in real-world engineering references, routing to **2 Deterministic Studio Engines** wrapped inside **1 Unified Frameless Director Shell**, verified by headless Chrome, and signed off by **2 Parallel Read-Only Fresh-Context Adversarial Verifiers** (on a separate model family or stronger `pro` tier whenever available) before recording offline Kokoro voiceover.
 
@@ -21,15 +21,17 @@ Auto-select **Engine A** (3D Physical CAD) or **Engine C** (2D Tactile Conceptua
 node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" --dir <folder> [--engine A|C]
 ```
 
-### Step 1.25 (MANDATORY for Real-World Objects & Machines) — Real-World Reference Grounding
-Before writing a single line of `model.mjs` or `scene.mjs` for any named real-world machine, vehicle, hardware system, or biological organ, **verify its real physical layout and specs** (via web search or official engineering docs — never invent a symmetric textbook diagram from memory!):
+### Step 1.25 (MANDATORY for Real-World Objects & Machines) — Real-World Reference Grounding & Silhouette Lock
+Before writing a single line of `model.mjs` or `scene.mjs` for any named real-world machine, vehicle, hardware system, or biological organ, **verify its real physical layout, proportions, and specs** (via web search or official engineering docs — never invent a symmetric textbook diagram or stacked-box proxy from memory!):
 1. Verify **exact component placement & asymmetry** (e.g., where pumps, turbines, actuators, rails, pins, valves, and mounts physically sit on the real hardware).
-2. Verify **real flow / load / control paths** (including cross-bleeds, shock absorbers, return loops, and clearances).
-3. Verify **3–5 canonical operating numbers** (pressures, masses, thrusts, speeds, dimensions) and record them in a concise `VERIFIED_ARCHITECTURE` header comment at the top of `scene.mjs` and `model.mjs`.
+2. Verify **real silhouette & key dimensions** (overall length/width/height, wheelbase, wing span, wheel radius, roofline rake, nozzle ratio) and choose sculpted **`loftedShell()` / `airfoilWing()`** for compound-curved bodywork, aircraft, hulls, or organs — **never approximate sculpted vehicles or aircraft with stacked rectangular `boxPlate` slabs!**
+3. Verify **real flow / load / control paths** (including cross-bleeds, shock absorbers, return loops, and clearances).
+4. Verify **3–5 canonical operating numbers** (pressures, masses, thrusts, speeds, dimensions) and record them in a concise `VERIFIED_ARCHITECTURE` header comment at the top of `scene.mjs` and `model.mjs`.
 
 ### Step 1.5 (MANDATORY) — Read Closest Flagship Scene Before Writing `scene.mjs`
 Open and inspect the closest golden reference **before** authoring `scene.mjs` so geometry, camera framing, part registration, and `removeMissing` patterns match the verified baseline:
-- **Engine A (3D Physical CAD):** `examples/turbofan-studio/scene.mjs` (rotary / aerospace / mechanical) or `examples/venturi-atomizer/scene.mjs` (vessels / fluids / pistons / sprays).
+- **Engine A (Rotary / Axisymmetric & Fluid CAD):** `examples/turbofan-studio/scene.mjs` (rotary / aerospace / mechanical) or `examples/venturi-atomizer/scene.mjs` (vessels / fluids / pistons / sprays).
+- **Engine A (Sculpted Compound-Curved Vehicle / Aerospace / Hardware CAD):** `examples/tesla-roadster-thrusters/scene.mjs` (multi-station `loftedShell`, `airfoilWing`, `forgedWheel`, `fastenerRing`, `finArray`, `strutBatch`, `createSurfaceMaterial` carbon/brushed/clearcoat/glass).
 - **Engine C (2D Tactile Conceptual):** `examples/lru-studio/scene.mjs` (switchboards, sliding rails, lift-arc physics, active threads, `stage.removeMissing`).
 
 ### Step 2 — Single Focused Builder (`model.mjs` + `model.test.mjs` + `scene.mjs` + `build.mjs`)
@@ -75,7 +77,7 @@ node <folder>/build.mjs && node <skill>/scripts/check-studio.mjs dist/<slug>.htm
 
 ## Studio Manuals (Read Before Your First Build)
 
-- **`references/studio-engines.md`** — Strict 2-Engine routing table (`A` vs `C`), Color Lock, 3D CAD + Volumetric WebGL craft rules, and type-exact cheat-sheets for `engine-a.ts` (all 17 primitives including `airVolume` and `jetPlume`) and `engine-c.ts` (all 5 kinetic primitives + `removeMissing`).
+- **`references/studio-engines.md`** — Strict 2-Engine routing table (`A` vs `C`), Color Lock, Tier 1 Sculpted CAD + Volumetric WebGL craft rules, and type-exact cheat-sheets for `engine-a.ts` (all 24 primitives including `loftedShell`, `airfoilWing`, `createSurfaceMaterial`, `forgedWheel`, `fastenerRing`, `finArray`, `strut`, `strutBatch`, `airVolume`, and `jetPlume`) and `engine-c.ts` (all 5 kinetic primitives + `removeMissing`).
 - **`references/studio-director.md`** — `studioPage()` contract (`hint`, outer-margin callout `place`), storyboard schema, `simModel(params, variant, t?)`, variant-key rule, Dim & Illuminate, Progressive Reveal, `tryOut` challenges, and `window.__studio` + `diagnostics()`.
 - **`references/studio-qa.md`** — End-to-end QA pipeline, `studio-review.mjs` v3.1 schema (`conceptual` / `visual` with `blockers[]` & `nits[]`, `round`, `max_rounds = 2`, SHA-256 locks), cross-harness verifier dispatch, and failure-recovery triage.
 
@@ -83,12 +85,13 @@ node <folder>/build.mjs && node <skill>/scripts/check-studio.mjs dist/<slug>.htm
 
 | Engine | Kit Module | Route Here For | Flagship Examples |
 |---|---|---|---|
-| **Engine A — 3D Physical CAD Studio** | `src/studio/engine-a.ts` (Three.js Orthographic Matte-Clay + `EdgesGeometry` + `RoomEnvironment` + Volumetric WebGL GLSL Shaders + damped `OrbitControls`) | **EVERY physical object, machine, fluid/thermal/optical device, hardware, watch, battery, atomizer, or organ** — **NO flat 2D drawings for physical objects!** (`cutawayCylinder`, `bladeRing`, `combustorRing`, `shaft`, `pipe`, `spring`, `gear`, `glassVessel`, `liquidVolume`, `pistonPlunger`, `mistCone`, `baseMount`, `flowRibbon`, `airVolume`, `jetPlume`, `boxPlate`, `gasVolume`) | `examples/turbofan-studio/` (`dist/turbofan-studio.html`), `examples/venturi-atomizer/` (`dist/venturi-atomizer.html`) |
+| **Engine A — 3D Physical CAD Studio** | `src/studio/engine-a.ts` (Three.js Orthographic Matte-Clay + Tier 1 Sculpted Lofted CAD + Procedural PBR `DataTexture`s + `InstancedMesh` Hardware Kits + Custom Studio Softbox PMREM + `EdgesGeometry` + Volumetric WebGL GLSL Shaders + damped `OrbitControls`) | **EVERY physical object, machine, fluid/thermal/optical device, hardware, watch, battery, atomizer, vehicle, aircraft, or organ** — **NO flat 2D drawings or stacked-box proxies!** (`cutawayCylinder`, `loftedShell`, `airfoilWing`, `createSurfaceMaterial`, `forgedWheel`, `fastenerRing`, `finArray`, `strut`, `strutBatch`, `bladeRing`, `combustorRing`, `shaft`, `pipe`, `spring`, `gear`, `glassVessel`, `liquidVolume`, `pistonPlunger`, `mistCone`, `baseMount`, `flowRibbon`, `airVolume`, `jetPlume`, `boxPlate`, `gasVolume`) | `examples/turbofan-studio/`, `examples/venturi-atomizer/`, `examples/tesla-roadster-thrusters/` |
 | **Engine C — 2D Tactile Conceptual Studio** | `src/studio/engine-c.ts` (Braun/Rams tactile instruments on warm drafting paper: switchboard strips, milled sliding rails with lift-arc spring reorder & drop-off eviction, single-active-thread Bézier arcs — ZERO nested dashed SaaS boxes or badge soup!) | **EVERY conceptual / abstract topic**: algorithms, data structures, protocols, distributed systems, ML/transformers, math, finance, circuits/logic (`strip`, `track`, `arcLink`, `stageNode`, `flowPipe`, `removeMissing`, `hint: ""`, max 1 outer-margin callout with `place: "top"\|"bottom"`) | `examples/lru-studio/` (`dist/lru-studio.html`) |
 
 ## Hardcoded "Anti-Slop" Guardrails (Enforced in Code)
 
-1. **Color Lock:** Structural geometry uses only 4 monochrome tokens (`clayLight`, `clayMid`, `clayDark`, `graphite`). Saturated color (`orange`, `cobalt`, `ember`, `teal`, `gold`) is reserved strictly for `focus[]` highlights and invisible forces (airflow, liquid, gas, mist, heat, pressure, electric current, active packets).
+1. **Color Lock & Physical Micro-Detail:** Structural geometry uses the 4 monochrome tokens (`clayLight`, `clayMid`, `clayDark`, `graphite`), optionally elevated with `createSurfaceMaterial()` procedural PBR finishes (`carbon`, `brushed`, `hexMesh`, `panelSeams`, `tread`), clearcoat bodywork, and tinted physical glass (`lockColor: true` preserves natural rubber/caliper/LED hues during `focus[]`). Saturated color (`orange`, `cobalt`, `ember`, `teal`, `gold`) stays reserved for `focus[]` highlights and invisible forces.
+2. **Sculpted Compound CAD + Single-Draw-Call Mechanical Density (Engine A):** Use `loftedShell()` + `airfoilWing()` for sculpted vehicles, aircraft, hulls, and organic shells (never stacked rectangular `boxPlate` approximations), and use `InstancedMesh` helpers (`forgedWheel`, `fastenerRing`, `finArray`, `strutBatch`) to add bolts, fins, louvers, brake rotors, and trusses at 1 draw call each.
 2. **Volumetric WebGL Over Rigid Tubes (Engine A):** Whenever visualizing physical invisible forces in Engine A, **use full WebGL procedural GLSL shaders** — `airVolume()` for wide diffused air/wind/cooling mist (optical rim-depth weighted so cutaway internals stay razor-sharp), `jetPlume()` for strong fiery exhaust/rockets/afterburners (Mach shock diamonds + turbulent shear sheath), volumetric `combustorRing()` flames, `mistCone()` for sprays, and feathered `flowRibbon({ colorStops })` only for narrow channeled conduits/throats. Never draw rigid opaque rods for air or flames, and always adapt shader luminance across Light & Dark themes (`uDarkMode`).
 3. **Tactile Instruments Over Bare Flowcharts (Engine C):** Never collapse an Engine C topic into a plain `stageNode`-only box-and-arrow tree when it has sequential stages, queues, token lists, active pools, or message channels. Map pipelines/queues/tokens/registers to `strip`, active worker pools/windows/recency rails to `track`, and directional message/packet channels to `flowPipe` (using `±laneOffset` for opposite directions). Reserve `stageNode` for discrete endpoints, state-machine states, or true tree/graph vertices.
 4. **Light-Faithful Dark Mode:** Warm gallery paper (`#f6f5f0`) in Light mode; obsidian studio mat (`#111317`) in Dark mode with luminous 3D matte-clay solids and crisp matte-ivory 2D ceramic tiles.

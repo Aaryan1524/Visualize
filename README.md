@@ -12,7 +12,7 @@
   <a href="#install"><img src="https://img.shields.io/badge/Antigravity-skill-1b1b19?style=flat-square" alt="Antigravity skill"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent_Skills-open_standard-1b1b19?style=flat-square" alt="Agent Skills open standard"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2024-1b1b19?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24 or later"></a>
-  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-3.2.0-c85a17?style=flat-square" alt="Version 3.2.0"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-3.3.0-c85a17?style=flat-square" alt="Version 3.3.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1b1b19?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml"><img src="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -103,11 +103,12 @@ Visualize routes every prompt automatically (`src/studio/router.mjs`) to one of 
 
 | Engine | Visual Idiom | Used For | Key Primitives |
 |---|---|---|---|
-| **Engine A — 3D Physical CAD Studio** (`src/studio/engine-a.ts`) | Three.js Orthographic Matte-Clay + `EdgesGeometry` + `RoomEnvironment` + procedural GLSL volumetric shaders + damped `OrbitControls` | **Every physical object, machine, fluid/thermal/optical device, hardware, or organ** | `cutawayCylinder`, `bladeRing`, `combustorRing`, `shaft`, `pipe`, `spring`, `gear`, `glassVessel`, `liquidVolume`, `gasVolume`, `pistonPlunger`, `mistCone`, `airVolume`, `jetPlume`, `flowRibbon`, `boxPlate`, `baseMount` |
+| **Engine A — 3D Physical CAD Studio** (`src/studio/engine-a.ts`) | Three.js Orthographic Sculpted 3D CAD + Procedural PBR `DataTexture`s + `InstancedMesh` Hardware Kits + Studio Softbox PMREM + `EdgesGeometry` + procedural GLSL volumetric shaders + damped `OrbitControls` | **Every physical object, machine, vehicle, aircraft, fluid/thermal/optical device, hardware, or organ** | `loftedShell`, `airfoilWing`, `createSurfaceMaterial`, `forgedWheel`, `fastenerRing`, `finArray`, `strut`, `strutBatch`, `cutawayCylinder`, `bladeRing`, `combustorRing`, `shaft`, `pipe`, `spring`, `gear`, `glassVessel`, `liquidVolume`, `gasVolume`, `pistonPlunger`, `mistCone`, `airVolume`, `jetPlume`, `flowRibbon`, `boxPlate`, `baseMount` |
 | **Engine C — 2D Tactile Conceptual Studio** (`src/studio/engine-c.ts`) | Braun/Rams tactile instruments on warm drafting paper (`#f6f5f0`) / obsidian dark (`#111317`) | **Algorithms, data structures, protocols, distributed systems, ML/transformers, math, finance, circuits** | `strip` (switchboard stages/keys), `track` (milled rail with lift-arc spring reorder & eviction), `flowPipe` (packet lanes), `arcLink` (single-active-thread Bézier), `stageNode` |
 
 ### Built-in Guardrails
-- **Color Lock:** Structural hardware uses strictly 4 monochrome tokens (`clayLight`, `clayMid`, `clayDark`, `graphite`). Saturated accents (`orange`, `cobalt`, `ember`, `teal`, `gold`) are reserved for active `focus[]` highlights and invisible forces (airflow, flames, pressure, liquids, active packets).
+- **Color Lock & Physical Micro-Detail:** Structural hardware uses strictly 4 monochrome tokens (`clayLight`, `clayMid`, `clayDark`, `graphite`), optionally elevated with zero-copy procedural PBR finishes (`carbon`, `brushed`, `hexMesh`, `panelSeams`, `tread`), clearcoat bodywork, and physical tinted glass (`lockColor: true` preserves natural rubber/caliper/LED colors during `focus[]`). Saturated accents (`orange`, `cobalt`, `ember`, `teal`, `gold`) are reserved for active `focus[]` highlights and invisible forces.
+- **Sculpted Compound CAD + Single-Draw-Call Hardware:** Compound-curved vehicles, aircraft, hulls, and organs use smooth multi-station `loftedShell()` + `airfoilWing()` surfaces paired with single-draw-call `InstancedMesh` detail (`forgedWheel`, `fastenerRing`, `finArray`, `strutBatch`) — never stacked-box proxies.
 - **Volumetric WebGL Over Rigid Tubes:** Invisible physical forces use real procedural GLSL shaders (`airVolume` fBM mist, `jetPlume` Mach-diamond exhaust, volumetric `combustorRing` flames) with automatic Light/Dark `uDarkMode` adaptation.
 - **Single Source of Truth (`simModel`):** One pure function drives 3D/2D animation, quiet top-right telemetry, and live `Now You Try` challenge verification — zero arithmetic drift.
 - **Cinema-Minimal Chrome:** ≥85% unobstructed canvas, Dim & Illuminate, Progressive Reveal, hard callout budget (≤2 per step, collision-resolved), floating subtitle bar, and compact bottom pill dock.
