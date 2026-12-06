@@ -37,32 +37,68 @@
 
 ## Showcase
 
-Every animation and screenshot below is captured directly from a standalone, offline HTML page built with **Visualize Studio v3.1**.
+One preview per lesson. Select a linked figure to open its interactive lesson.
 
 <table>
   <tr>
-    <td width="50%"><img src=".github/assets/turbofan-studio.gif" alt="Turbofan Jet Engine 3D cutaway animated live in light mode with volumetric blue bypass air, flickering combustor flames, glowing red-orange core exhaust, and Airliner to Fighter morph."></td>
-    <td width="50%"><img src=".github/assets/turbofan-studio-dark.jpg" alt="Turbofan Jet Engine 3D cutaway in dark obsidian studio mode with luminous matte-clay blades, volumetric cobalt bypass mist, and blazing Mach-diamond exhaust."></td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/raptor-engine.html"><img src="gallery/previews/raptor-engine.webp" width="380" alt="Cutaway of the rocket combustion chamber and propellant plumbing."></a><br>
+      <b>Raptor Rocket Engine</b>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/turbofan-studio.html"><img src="gallery/previews/turbofan-studio.webp" width="380" alt="Airflow through the fan, bypass duct, and engine core."></a><br>
+      <b>High-Bypass Turbofan</b>
+    </td>
   </tr>
   <tr>
-    <td><sub><b>Turbofan Jet Engine — Live Light Studio (Engine A · 3D CAD + WebGL)</b><br><code>/visualize explain how a jet engine works</code><br>Diffused fBM <code>airVolume()</code> bypass mist, volumetric flickering <code>combustorRing()</code> flames, and supersonic <code>jetPlume()</code> exhaust.</sub></td>
-    <td><sub><b>Turbofan Jet Engine — Dark Obsidian Studio</b><br>Every page ships with one-click <b>Dark</b> mode (<code>uDarkMode</code>-adaptive shaders) keeping matte-clay solids and volumetric forces razor-sharp in both themes.</sub></td>
+    <td width="50%" valign="top">
+      <img src=".github/assets/showcase-helion-polaris.jpg" width="380" alt="Cutaway of the pulsed-fusion chamber and magnets."><br>
+      <b>Helion Polaris Pulsed Fusion</b>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/v6-engine.html"><img src="gallery/previews/v6-engine.webp" width="380" alt="Six cylinders driving a shared crankshaft."></a><br>
+      <b>V6 Internal Combustion Engine</b>
+    </td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/assets/v6-engine.gif" alt="V6 Internal Combustion Engine 3D cutaway animated live showing six slanted cylinders pumping on a shared crankshaft with 4-stroke combustion flashes."></td>
-    <td width="50%"><img src=".github/assets/v6-engine-dark.jpg" alt="V6 Internal Combustion Engine 3D cutaway in dark mode showing glowing orange power-stroke combustion and machined matte-clay pistons on a dark studio floor."></td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/asml-euv.html"><img src="gallery/previews/asml-euv.webp" width="380" alt="The light path through an EUV lithography machine."></a><br>
+      <b>ASML EUV Lithography</b>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/mechazilla-catch.html"><img src="gallery/previews/mechazilla-catch.webp" width="380" alt="A launch tower catching a returning booster."></a><br>
+      <b>Mechazilla Booster Catch</b>
+    </td>
   </tr>
   <tr>
-    <td><sub><b>V6 Internal Combustion Engine — Live Light Studio (Engine A · 3D CAD)</b><br><code>/visualize explain how a V6 engine works</code><br>Six slanted cutaway cylinders in two V-banks linked to a shared crankshaft, live 4-stroke gas cycles, and High/Low gear variants.</sub></td>
-    <td><sub><b>V6 Internal Combustion Engine — Dark Studio</b><br>Interactive orbit &amp; zoom, real RPM / power-strokes-per-second telemetry, and a live <b>Now You Try</b> challenge verified against the physics model.</sub></td>
+    <td width="50%" valign="top">
+      <img src=".github/assets/showcase-neuralink-n1.jpg" width="380" alt="The implant and electrode threads beneath the skull."><br>
+      <b>Neuralink N1</b>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/nvidia-rubin-nvl72.html"><img src="gallery/previews/nvidia-rubin-nvl72.webp" width="380" alt="Inside a rack-scale computing system."></a><br>
+      <b>NVIDIA Vera Rubin NVL72</b>
+    </td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/assets/raptor-engine-light.jpg" alt="SpaceX Raptor rocket engine 3D cutaway showing the coaxial oxygen turbopump, side-mounted methane turbopump, 300 bar main chamber, regeneratively cooled bell nozzle, and an orange exhaust plume with Mach shock diamonds."></td>
-    <td width="50%"><img src=".github/assets/raptor-engine-core.jpg" alt="Close-up of the Raptor main chamber highlighted in red, with the gas-on-gas swirl injector plate and the 3,600 K combustion core."></td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/morphing-evtol.html"><img src="gallery/previews/morphing-evtol.webp" width="380" alt="The aircraft and its movable flight surfaces."></a><br>
+      <b>Morphing eVTOL</b>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://aaryan1524.github.io/Visualize/lessons/tesla-roadster-thrusters.html"><img src="gallery/previews/tesla-roadster-thrusters.webp" width="380" alt="An illustrative thruster layout on a Roadster."></a><br>
+      <b>Tesla Roadster Thruster Concept</b>
+    </td>
   </tr>
   <tr>
-    <td><sub><b>SpaceX Raptor Rocket Engine — Live Studio (Engine A · 3D CAD + WebGL)</b><br><code>/visualize explain how a Raptor rocket engine works</code><br>Full-flow staged combustion in cutaway: coaxial oxygen and side-mounted methane turbopumps, regeneratively cooled bell, and a supersonic Mach-diamond plume.</sub></td>
-    <td><sub><b>SpaceX Raptor — 300 bar Combustion Core</b><br>Dim &amp; Illuminate isolates the gas-on-gas swirl injector and main chamber. Switch <b>Sea Level (34:1)</b> ↔ <b>Vacuum (90:1)</b> to stretch the bell and watch Isp and thrust update live.</sub></td>
+    <td width="50%" valign="top">
+      <img src=".github/assets/showcase-concert-grand-piano.jpg" width="380" alt="The piano and the mechanism that strikes its strings."><br>
+      <b>Concert Grand Piano</b>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/assets/showcase-mitochondria-atp.jpg" width="380" alt="ATP synthase embedded in the inner mitochondrial membrane."><br>
+      <b>How Mitochondria Make ATP</b>
+    </td>
   </tr>
 </table>
 
