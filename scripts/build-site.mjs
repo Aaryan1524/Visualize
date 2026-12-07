@@ -128,8 +128,11 @@ function sectionsOf(main) {
   for (const m of main.matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)) {
     const id = m[1].match(/\bid="([^"]+)"/)?.[1];
     if (!id || /\bdata-nospy\b/.test(m[1])) continue;
-    const label = m[1].match(/\bdata-label="([^"]+)"/)?.[1] ?? m[2].replace(/<span class="soft">[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").trim();
-    out.push({ id, label: label.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"') });
+    let text = m[2].replace(/<span class="soft">[\s\S]*?<\/span>/g, "");
+    for (let prev; prev !== text;) { prev = text; text = text.replace(/<[^<>]*>/g, ""); } // until no tag is left
+    const label = m[1].match(/\bdata-label="([^"]+)"/)?.[1] ?? text.trim();
+    // one pass over the entities, so "&amp;lt;" becomes "&lt;" and not "<"; the rail escapes labels again when it prints them
+    out.push({ id, label: label.replace(/&(amp|lt|gt|quot);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"' })[e]) });
   }
   return out;
 }

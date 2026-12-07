@@ -124,7 +124,7 @@ for (const p of community) {
   }
   const review = reviewFor(p, site);
   failures.push(...bad);
-  report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\|/g, "\\|")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why})`} |`);
+  report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why})`} |`);
 }
 await browser?.close();
 
