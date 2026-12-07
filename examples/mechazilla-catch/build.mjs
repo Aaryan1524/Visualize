@@ -48,16 +48,16 @@ const STEPS = [
   {
     step: 0,
     tab: "Overview",
-    title: "Catching a 275-ton booster mid-air",
+    title: "Catching Super Heavy mid-air without legs",
     narration:
-      "How does SpaceX catch a seventy-one-meter, two-hundred-seventy-five-ton Super Heavy booster without landing legs? Look at the Stage Zero Mechazilla tower: a cable-hoisted sliding carriage swings two giant chopstick arms around the hovering rocket so two tiny catch pins land on shock-absorbing rails.",
+      "How does SpaceX catch a seventy-one-meter Super Heavy booster without landing legs? Look at the Stage Zero Mechazilla tower: a cable-hoisted sliding carriage swings two giant chopstick arms around the hovering rocket so two forward catch fittings settle onto shock-absorbing rails.",
     focus: null,
     reveal: ALL_PARTS,
     camera: { preset: "hero", zoom: 0.86 },
     sim: { catchProgress: 75 },
     callouts: [
       { target: "chopstick_arms", label: "Articulating chopstick arms", place: "right" },
-      { target: "catch_pins", label: "2 opposing catch pins", place: "left" },
+      { target: "catch_pins", label: "2 opposing catch fittings", place: "top" },
     ],
     tryOut: null,
   },
@@ -66,7 +66,7 @@ const STEPS = [
     tab: "Tower & hoist",
     title: "Steel lattice tower, drawworks, and carriage",
     narration:
-      "Start with the tower. A one-hundred-forty-six-meter steel lattice supports two vertical guide rails. Steel hoist cables loop over top crown sheaves down to a ground-level drawworks winch at the tower base, suspending the sliding carriage while twin hydraulic rams swing the arms.",
+      "Start with the tower. A roughly one-hundred-forty-six-meter steel lattice carries guide rails along three tower legs. Steel hoist cables loop over top crown sheaves down to a ground-level drawworks winch at the base, suspending the wrap-around carriage while hydraulic rams swing the arms.",
     focus: ["tower_truss", "drawworks", "carriage"],
     accents: { tower_truss: "cobalt", drawworks: "gold", carriage: "orange" },
     reveal: ALL_PARTS,
@@ -74,7 +74,7 @@ const STEPS = [
     sim: { catchProgress: 50 },
     callouts: [
       { target: "drawworks", label: "Crown sheaves & drawworks", place: "top" },
-      { target: "carriage", label: "Sliding rail carriage", place: "right" },
+      { target: "carriage", label: "3-leg wrap-around carriage", place: "right" },
     ],
     tryOut: null,
   },
@@ -83,7 +83,7 @@ const STEPS = [
     tab: "Braking burn",
     title: "Paired grid fins steer, 13 inner Raptors brake",
     narration:
-      "On final descent, four electric grid fins—arranged in asymmetric pairs that leave wide one-hundred-twenty-degree gaps facing the tower—steer the booster and lock its roll alignment. Meanwhile, thirteen inner Raptor engines ignite to brake at over two g while the arms wait twenty-six degrees wide open.",
+      "On final descent, four electric grid fins—arranged in asymmetric pairs that leave wide one-hundred-twenty-degree gaps facing the tower—steer the booster and lock its roll alignment. Thirteen inner Raptors ignite past three-to-one thrust-to-weight, delivering over two g of net upward braking while the arms wait wide open.",
     focus: ["grid_fins", "raptor_cluster", "landing_plume"],
     accents: { grid_fins: "gold", raptor_cluster: "ember", landing_plume: "ember" },
     reveal: ALL_PARTS,
@@ -91,16 +91,16 @@ const STEPS = [
     sim: { catchProgress: 15 },
     callouts: [
       { target: "grid_fins", label: "120°–60° paired grid fins", place: "top" },
-      { target: "landing_plume", label: "13-engine braking burn", place: "right" },
+      { target: "landing_plume", label: "13-engine >2g net brake", place: "right" },
     ],
     tryOut: null,
   },
   {
     step: 3,
-    tab: "3-engine gimbal",
-    title: "Center Raptors balance the inverted pendulum",
+    tab: "3-engine divert",
+    title: "Center Raptors steer sideways into the arms",
     narration:
-      "Near the tower, the ten middle-ring landing engines shut down—the twenty outer engines stay off throughout landing—leaving only the three gimbaling center Raptors. By leaning into crosswind drift and swiveling their thrust vector like balancing a broomstick on your palm, those three engines guide the booster to a gentle hover.",
+      "Near the tower, the ten middle-ring landing engines shut down—the twenty outer engines stay off throughout landing—leaving only the three gimbaling center Raptors. Even on a nominal catch, the booster approaches offset from the tower for safety and actively gimbals sideways into the arms like balancing a broomstick on your palm.",
     focus: ["raptor_cluster", "landing_plume", "super_heavy"],
     accents: { raptor_cluster: "orange", landing_plume: "ember", super_heavy: "cobalt" },
     reveal: ALL_PARTS,
@@ -108,50 +108,50 @@ const STEPS = [
     sim: { catchProgress: 50 },
     callouts: [
       { target: "raptor_cluster", label: "3 gimbaling center Raptors", place: "left" },
-      { target: "landing_plume", label: "Active thrust vectoring", place: "right" },
+      { target: "landing_plume", label: "Lateral divert thrust vector", place: "right" },
     ],
     tryOut: null,
   },
   {
     step: 4,
     tab: "Arms close",
-    title: "Chopsticks swing shut beneath the catch pins",
+    title: "Chopsticks swing shut beneath the catch fittings",
     narration:
-      "As the booster eases below one meter per second directly between the open arms, the hydraulic rams swing both chopsticks parallel to zero degrees. The arms never crush the thin stainless tank—they close just outside the nine-meter hull, directly underneath two catch pins nestled below each sixty-degree fin pair.",
+      "As the booster eases down toward a slow hover directly between the open arms, the hydraulic rams swing both chopsticks parallel. The arms never crush the thin stainless tank—they close just outside the nine-meter hull, directly underneath two reinforced catch fittings nestled below each sixty-degree fin pair.",
     focus: ["chopstick_arms", "catch_pins", "carriage"],
     accents: { chopstick_arms: "orange", catch_pins: "gold", carriage: "cobalt" },
     reveal: ALL_PARTS,
     camera: { preset: "arms_close", zoom: 1.28 },
     sim: { catchProgress: 75 },
     callouts: [
-      { target: "catch_pins", label: "Pins below 60° fin pairs", place: "top" },
+      { target: "catch_pins", label: "Fittings below 60° fin pairs", place: "top" },
       { target: "chopstick_arms", label: "Arms close outside hull", place: "right" },
     ],
     tryOut: null,
   },
   {
     step: 5,
-    tab: "Pin touchdown",
-    title: "Shock-absorbing cushion rails soak the impact",
+    tab: "Rail touchdown",
+    title: "Shock-absorbing cushion rails soak the arrest",
     narration:
-      "Now the two catch pins settle onto the inner cushion rails. Heavy hydraulic shock-absorbing dampers compress to soak up residual downward momentum while load pins confirm balanced weight transfer—allowing the three center Raptors to throttle smoothly down to zero.",
+      "Now the two catch fittings settle onto the inner cushion rails. Heavy shock-absorbing dampers compress to soak up the residual downward momentum as the booster's weight transfers onto the arms and the three center Raptors shut down.",
     focus: ["catch_pins", "cushion_rails"],
     accents: { catch_pins: "orange", cushion_rails: "teal" },
     reveal: ALL_PARTS,
     camera: { preset: "pin_contact", zoom: 1.56 },
     sim: { catchProgress: 86 },
     callouts: [
-      { target: "catch_pins", label: "Structural catch pin", place: "top" },
-      { target: "cushion_rails", label: "Hydraulic shock dampers", place: "right" },
+      { target: "catch_pins", label: "Structural catch fitting", place: "top" },
+      { target: "cushion_rails", label: "Shock-absorbing dampers", place: "right" },
     ],
     tryOut: null,
   },
   {
     step: 6,
     tab: "Caught & test",
-    title: "Zero thrust, 2,697 kN held on two pins",
+    title: "Zero thrust, full weight held on two fittings",
     narration:
-      "With engines cut off, the entire two-hundred-seventy-five-ton booster hangs silently from just two pins—two thousand six hundred ninety-seven kilonewtons held by the carriage and drawworks. Switch to Crosswind below and scrub Approach between thirty-five and sixty percent to watch the center Raptors gimbal and center the catch.",
+      "With engines shut down, the booster's entire modeled landing weight hangs silently from just two catch fittings—supported by the carriage and drawworks. Switch to Crosswind below and scrub Approach between thirty-five and sixty percent to see how wider lateral offsets demand steeper center-Raptor gimbal authority.",
     focus: null,
     reveal: ALL_PARTS,
     camera: { preset: "caught_overview", zoom: 0.86 },
@@ -162,37 +162,37 @@ const STEPS = [
     ],
     tryOut: {
       prompt:
-        "Switch to Crosswind (6 m) below and open Tune to drag Approach between 35% and 60% — watch the 3 center Raptors gimbal to cancel drift.",
+        "Switch to Crosswind (7 m) below and open Tune to drag Approach between 35% and 60% — watch gimbal authority climb to steer back onto the rails.",
       checkSrc:
-        "(sim) => Math.abs(sim.lateralOffsetM) >= 4 && sim.catchProgress >= 35 && sim.catchProgress <= 60 && Math.abs(sim.gimbalDeg) >= 1.0",
+        "(sim) => Math.abs(sim.lateralOffsetM) >= 5 && sim.catchProgress >= 35 && sim.catchProgress <= 60 && Math.abs(sim.gimbalDeg) >= 1.5",
       successText:
-        "Verified! Under crosswind offset during hover approach, the 3 center Raptors actively gimbal to steer Super Heavy cleanly onto the catch pins.",
+        "Verified! Under a strong crosswind offset during hover approach, the 3 center Raptors deflect steeply to steer Super Heavy cleanly onto the catch rails.",
     },
   },
 ];
 
 const html = studioPage({
   title: "How Mechazilla Catches Super Heavy",
-  about: "Stage 0 chopsticks & TVC hover · 3D CAD studio",
+  about: "Stage 0 chopsticks & TVC divert · 3D CAD studio",
   hint: "Drag to orbit · Scroll to zoom",
   sceneId: "mechazilla-catch",
   themeDefault: "light",
   variants: [
     {
       name: "nominal",
-      label: "Nominal Catch",
-      defaults: { lateralOffsetM: 0, boosterMassT: 275, catchProgress: 75 },
+      label: "Nominal Divert (3 m)",
+      defaults: { lateralOffsetM: 3, boosterMassT: 275, catchProgress: 75 },
     },
     {
       name: "crosswind",
-      label: "Crosswind (6 m)",
-      defaults: { lateralOffsetM: 6, boosterMassT: 295, catchProgress: 75 },
+      label: "Crosswind (7 m)",
+      defaults: { lateralOffsetM: 7, boosterMassT: 295, catchProgress: 75 },
     },
   ],
   controls: [
     { id: "catchProgress", label: "Approach", min: 0, max: 100, step: 1, unit: "%" },
-    { id: "lateralOffsetM", label: "Crosswind offset", min: -8, max: 8, step: 0.5, unit: " m" },
-    { id: "boosterMassT", label: "Landing mass", min: 240, max: 310, step: 5, unit: " t" },
+    { id: "lateralOffsetM", label: "Divert offset", min: -8, max: 8, step: 0.5, unit: " m" },
+    { id: "boosterMassT", label: "Modeled mass", min: 240, max: 310, step: 5, unit: " t" },
   ],
   telemetry: [
     {
@@ -206,7 +206,7 @@ const html = studioPage({
       label: "Gimbal",
       formatSrc: "(s) => `${s.gimbalDeg > 0 ? '+' : ''}${s.gimbalDeg.toFixed(1)}°`",
     },
-    { id: "pinLoadKn", label: "Pin load", formatSrc: "(s) => `${s.pinLoadKn.toLocaleString()} kN`" },
+    { id: "pinLoadKn", label: "Rail load", formatSrc: "(s) => `${s.pinLoadKn.toLocaleString()} kN`" },
   ],
   steps: STEPS,
   voice: VOICE,

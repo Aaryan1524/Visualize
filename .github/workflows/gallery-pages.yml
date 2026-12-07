@@ -1,0 +1,44 @@
+name: Publish the Stacks
+# Builds the site from the catalogue and publishes it to the gh-pages branch, which GitHub Pages serves.
+# Runs when a change to the site or the catalogue lands on main (including a merged Commons plate).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gallery/**"
+      - "scripts/build-site.mjs"
+      - "scripts/lib/plates.mjs"
+      - "examples/*/review.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the Stacks
+        run: node scripts/build-site.mjs
+      - name: Publish to gh-pages
+        run: |
+          touch gallery/.nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages --depth 1
+          git worktree add /tmp/pages origin/gh-pages
+          # community lessons are published only as their offline-locked copy (lesson.safe.html)
+          rsync -a --delete --delete-excluded --filter='P .git' --exclude='.git' --exclude='commons/*/*/lesson.html' gallery/ /tmp/pages/
+          cd /tmp/pages
+          git add -A
+          if git diff --cached --quiet; then echo "Site unchanged."; exit 0; fi
+          git commit -m "Publish the Stacks from ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages

@@ -1,0 +1,24 @@
+{
+  "slug": "turbofan-studio",
+  "title": "How a jet engine works",
+  "summary": "A giant fan splits the air in two: a cool bypass stream gives most of the thrust while a squeezed, burning core spins the turbine that drives the fan.",
+  "prompt": "explain how a jet engine works",
+  "wing": "aerospace",
+  "shelf": "propulsion",
+  "stage": "3d",
+  "variants": [
+    "Airliner",
+    "Fighter"
+  ],
+  "voiced": true,
+  "lesson": "lessons/turbofan-studio.html",
+  "preview": "previews/turbofan-studio.webp",
+  "author": {
+    "name": "Visualize",
+    "github": "Aaryan1524"
+  },
+  "source": "curated",
+  "added": "2026-12-04",
+  "order": 1,
+  "featured": true
+}

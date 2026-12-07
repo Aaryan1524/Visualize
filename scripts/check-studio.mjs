@@ -516,6 +516,12 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.goto(url, { waitUntil: "load", timeout: 20000 });
     await page.waitForFunction(() => Boolean(window.__studio), { timeout: 6000 }).catch(() => {});
     await page.evaluate(() => document.fonts?.ready).catch(() => {});
+    // Captions start off for viewers, but QA checks the busiest screen: open them, so the callout
+    // overlap check and the reviewers' screenshots see the full caption bar a viewer gets on C.
+    await page.evaluate(() => {
+      const cc = document.getElementById("sd-subtitle");
+      if (cc?.dataset.collapsed === "true") cc.click();
+    }).catch(() => {});
     await settleFrames(page, 6);
 
     // 1. Contract & Diagnostics check

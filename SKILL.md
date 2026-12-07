@@ -73,6 +73,14 @@ node <skill>/scripts/studio-voice.mjs --from-html dist/<slug>.html --out <folder
 node <folder>/build.mjs && node <skill>/scripts/check-studio.mjs dist/<slug>.html --fast
 ```
 
+### Publish to the Commons (only when the user asks: `/visualize publish <slug>`)
+Shelve a finished lesson in the public library at https://aaryan1524.github.io/Visualize/. List the shelves, choose the one that fits the subject, write a one-sentence `--summary` a stranger understands at first glance, then dry-run, show the user the card, preview and card loop (`preview.mp4`, filmed when ffmpeg is installed), and publish only after they confirm. It opens a pull request from their GitHub account (needs `gh auth login`), and the Commons check runs on it.
+```sh
+node <skill>/scripts/publish.mjs --shelves
+node <skill>/scripts/publish.mjs <slug> --wing <wing> --shelf <shelf> --title "How … works" --summary "…" --prompt "explain how … works" --dry-run
+node <skill>/scripts/publish.mjs <slug> --wing <wing> --shelf <shelf> --title "…" --summary "…" --prompt "…"
+```
+
 ## Studio Manuals (Read Before Your First Build)
 
 - **`references/studio-engines.md`** — Strict 2-Engine routing table (`A` vs `C`), Color Lock, 3D CAD + Volumetric WebGL craft rules, and type-exact cheat-sheets for `engine-a.ts` (all 17 primitives including `airVolume` and `jetPlume`) and `engine-c.ts` (all 5 kinetic primitives + `removeMissing`).

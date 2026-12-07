@@ -126,9 +126,9 @@ tryOut: {
    - **Full-bleed stage** (`100vw × 100vh`) with embedded `Manrope` + `IBM Plex Mono` fonts (zero CDN requests).
    - **Top translucent bar**: title/about (left), numbered step pills (center), quiet monospace telemetry strip + Dark/Light & Sound toggles (right).
    - **Collision-aware callouts**: hard-capped at **max 2** per step (`normalizeSteps` slices to 2). Deterministic 2D AABB repulsion keeps chips separated and draws hairline elbow leaders + halo dots to each part's `getCalloutPos(target)`.
-   - **Floating subtitle bar**: displays spoken narration with a live playback progress bar; click to collapse (`CC`).
+   - **Floating subtitle bar**: displays spoken narration with a live playback progress bar. Captions start off (a small `CC` pill); click it or press `C` to show them.
    - **Bottom pill dock**: `Prev / Play / Next`, variant preset switcher, collapsible `Tune` drawer (closed by default), `Challenge` jump toggle, and `Reset` camera.
-   - **Keyboard & Deep-Link support**: `←/→` steps, `Space` play/pause, `T` Tune, `D` Dark/Light, `M` mute, `R` reset view; URL hash `#step=3&theme=dark&variant=fighter`.
+   - **Keyboard & Deep-Link support**: `←/→` steps, `Space` play/pause, `T` Tune, `D` Dark/Light, `M` mute, `C` captions, `R` reset view; URL hash `#step=3&theme=dark&variant=fighter`.
 
 4. **Verified "Now You Try" Micro-Challenges**
    - When playing narrated steps, the Director **automatically pauses** at the end of any step with an unverified `tryOut` card.

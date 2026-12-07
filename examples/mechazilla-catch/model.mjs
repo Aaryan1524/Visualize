@@ -1,38 +1,56 @@
 /**
  * SpaceX Mechazilla "Chopsticks" & Super Heavy Booster Catch — Physics Model
  *
- * VERIFIED_ARCHITECTURE (Starship Flight 5 / Booster 12 Real-World Specs):
- *   - Super Heavy Booster: ~71 m tall, 9 m diameter, ~275 t landing mass; full-diameter
- *     upper CH4 tank + lower LOX tank separated by a common dome, central CH4 downcomer,
- *     and lower LOX landing baffle (no Starship nosecone spherical header tanks).
- *   - 33-Engine Raptor Cluster (20 fixed outer + 10 gimbaling middle + 3 gimbaling center):
- *     landing burn lights 13 inner engines (10 middle + 3 center), then shuts down the 10
- *     middle-ring engines near hover so the 3 center gimbaling Raptors complete final catch.
- *   - 4 Electric Grid Fins in asymmetric 120-60-120-60 paired layout (120 deg clearance gaps
- *     facing tower & away from tower); 2 opposing catch pins sit below/between the 60 deg pairs.
- *   - Stage 0 Mechazilla (~146 m lattice tower): twin guide rails, crown sheaves routed down
- *     to ground-level drawworks winch at tower base, sliding carriage + twin hydraulic swing
- *     rams, ~36 m chopstick arms, and hydraulic/crush shock-absorbing catch rails (~2,697 kN).
+ * VERIFIED_ARCHITECTURE (SpaceX Starship Flight 5 / Booster 12):
+ *   Primary-source facts:
+ *     - Stage 0 Mechazilla tower (~146 m / ~480 ft steel lattice), wrap-around sliding carriage
+ *       riding guide rails along 3 tower legs, crown sheaves routed down to ground drawworks,
+ *       twin hydraulic swing rams, ~36 m chopstick arms with shock-absorbing catch rails.
+ *     - Super Heavy (~71 m tall, 9 m dia): 33-Raptor cluster (20 fixed outer + 10 gimbaling
+ *       middle + 3 gimbaling center); 13 inner engines brake descent, then 10 middle engines
+ *       shut down leaving 3 center gimbaling Raptors to actively steer sideways into the arms
+ *       and ease two opposing forward catch fittings onto the tower rails before shutdown.
+ *     - 4 electric grid fins in asymmetric 120-60-120-60 paired layout leaving 120 deg clearance
+ *       gaps toward/away from the tower, with catch fittings below/between the 60 deg pairs.
+ *   Illustrative model parameters (for interactive kinematic simulation, not published flight logs):
+ *     - Modeled landing mass: 240–310 t (default 275 t), nominal safety divert offset: 3 m,
+ *       initial open arm angle: 26 deg, rail contact speed: 0.8 m/s, zero-drag upright kinematics.
  *
- * Single Source of Truth driving 3D CAD kinematics, TVC engine gimbal angle, chopstick arm swing,
- * shock-absorber damper compression, quiet monospace telemetry, and verified micro-challenges.
+ * Exact Kinematic Self-Consistency (zero decoupled curves):
+ *   - Braking burn (p in [0..35]): v_0 = 42.0 m/s -> v_1 = 6.0 m/s at constant net upward
+ *     deceleration a_net1 = 2.05 g (T/W = 1 + a_net1/g = 3.05), giving exact kinematic
+ *     distance dy1 = (v_0^2 - v_1^2) / (2 * a_net1) = 42.98 m.
+ *   - 3-engine final approach (p in [35..78]): v_1 = 6.0 m/s -> v_2 = 0.8 m/s at constant net
+ *     upward deceleration a_net2 = 0.16 g (T/W = 1.16), giving exact kinematic distance
+ *     dy2 = (v_1^2 - v_2^2) / (2 * a_net2) = 11.27 m (total initial altitude = 54.25 m).
+ *   - At every point in [0..78]: v^2 - v_end^2 === 2 * a_net * dy_rem AND thrustKn = m*(g0 + a_net).
  */
 
 const G0 = 9.80665; // m/s^2
 const RAPTOR_MAX_KN = 2256; // single sea-level Raptor 2 max thrust (~230 tf)
 
+// Exact coupled kinematic constants for upright zero-drag vertical braking
+const V0_BRAKE = 42.0; // m/s at p = 0
+const V1_HOVER = 6.0; // m/s at p = 35 (13 -> 3 engine transition)
+const V2_CONTACT = 0.8; // m/s at p = 78 (pin-to-rail contact)
+const A_NET1_G = 2.05; // net upward braking deceleration in g (TWR = 3.05, well within 13 Raptors)
+const A_NET2_G = 0.16; // net upward approach deceleration in g (TWR = 1.16, well within 3 Raptors)
+const A_NET1 = A_NET1_G * G0;
+const A_NET2 = A_NET2_G * G0;
+const DY_HOVER = (V1_HOVER * V1_HOVER - V2_CONTACT * V2_CONTACT) / (2 * A_NET2); // 11.27 m
+
 export const VARIANTS = {
   nominal: {
     name: "nominal",
-    label: "Nominal Catch",
-    lateralOffsetM: 0,
+    label: "Nominal Divert (3 m)",
+    lateralOffsetM: 3,
     boosterMassT: 275,
     catchProgress: 75,
   },
   crosswind: {
     name: "crosswind",
-    label: "Crosswind (6 m)",
-    lateralOffsetM: 6,
+    label: "Crosswind (7 m)",
+    lateralOffsetM: 7,
     boosterMassT: 295,
     catchProgress: 75,
   },
@@ -62,112 +80,96 @@ export function simModel(params = {}, variant = "nominal", t = 0) {
     clamp(params?.boosterMassT ?? spec.boosterMassT, 240, 310, spec.boosterMassT),
   );
 
-  const weightKn = boosterMassT * G0; // ~2,697 kN at 275 t
+  const weightKn = boosterMassT * G0; // static hanging weight in kN (m * g0)
 
   // Phase classification along catchProgress [0..100]
-  //   0..35%: 13-engine high-G braking burn (arms wide open)
-  //  35..78%: 3-engine center TVC hover & lateral alignment + chopstick arms swinging closed
-  //  78..92%: Pin-to-rail touchdown, damper compression, load transfer, engine ramp-down
-  //  92..100%: Caught! Engines cut off (0 kN), full booster weight held by carriage & drawworks
   let phase = "braking";
   if (catchProgress >= 92) phase = "caught";
   else if (catchProgress >= 78) phase = "contact";
   else if (catchProgress >= 35) phase = "hover";
 
-  // Altitude of catch pins above cushion rails (60 m at 0% -> 0 m at 78%+)
+  // Exact kinematically coupled altitude, descent speed, net deceleration, and thrust!
   let altitudeM = 0;
-  if (catchProgress < 35) {
-    const f = catchProgress / 35;
-    altitudeM = 60 * Math.pow(1 - f, 1.55) + 12 * f;
-  } else if (catchProgress < 78) {
-    const f = (catchProgress - 35) / (78 - 35);
-    altitudeM = 12 * Math.pow(1 - f, 1.7);
-  } else {
-    altitudeM = 0;
-  }
-
-  // Vertical descent speed (42 m/s at 0% -> 6.5 m/s at 35% -> 0.8 m/s at 78% -> 0 m/s at 92%+)
   let descentMs = 0;
+  let netDecelG = 0;
+  let twr = 0;
+  let thrustKn = 0;
+
   if (catchProgress < 35) {
+    // Phase 1: 13 inner Raptors braking at exact net upward deceleration A_NET1_G = 2.05 g (TWR = 3.05)
     const f = catchProgress / 35;
-    descentMs = 42 - 35.5 * Math.pow(f, 0.78);
+    descentMs = V0_BRAKE - (V0_BRAKE - V1_HOVER) * f;
+    const dyBrakeRem = (descentMs * descentMs - V1_HOVER * V1_HOVER) / (2 * A_NET1);
+    altitudeM = DY_HOVER + dyBrakeRem;
+    netDecelG = A_NET1_G;
+    twr = 1 + netDecelG;
+    thrustKn = Math.min(13 * RAPTOR_MAX_KN, weightKn * twr);
   } else if (catchProgress < 78) {
+    // Phase 2: 3 center Raptors easing descent at exact net upward deceleration A_NET2_G = 0.16 g (TWR = 1.16)
     const f = (catchProgress - 35) / (78 - 35);
-    descentMs = 6.5 * Math.pow(1 - f, 1.45) + 0.8 * f;
+    descentMs = V1_HOVER - (V1_HOVER - V2_CONTACT) * f;
+    altitudeM = (descentMs * descentMs - V2_CONTACT * V2_CONTACT) / (2 * A_NET2);
+    netDecelG = A_NET2_G;
+    twr = 1 + netDecelG;
+    thrustKn = Math.min(3 * RAPTOR_MAX_KN, weightKn * twr);
   } else if (catchProgress < 92) {
+    // Phase 3: Contact & arrest (0.8 m/s -> 0 m/s as catch fittings engage shock-absorbing rails)
     const f = (catchProgress - 78) / (92 - 78);
-    descentMs = 0.8 * (1 - smoothstep(0, 1, f));
+    const transfer = smoothstep(0, 1, f);
+    altitudeM = 0;
+    descentMs = V2_CONTACT * (1 - transfer);
+    netDecelG = Number((0.14 * Math.sin(transfer * Math.PI)).toFixed(2));
+    twr = 1 - transfer;
+    thrustKn = weightKn * twr;
   } else {
+    // Phase 4: Caught — engines shut down (0 kN thrust), full weight resting on catch rails
+    altitudeM = 0;
     descentMs = 0;
+    netDecelG = 0;
+    twr = 0;
+    thrustKn = 0;
   }
 
-  // Residual lateral error decays smoothly as 3 center Raptors translate booster onto tower centerline
+  // Residual lateral safety offset decays smoothly as the 3 center Raptors steer sideways into the arms!
   const lateralDecay = 1 - smoothstep(10, 78, catchProgress);
   const residualOffsetM = Number((lateralOffsetM * lateralDecay).toFixed(2));
 
-  // Active engine count: 13 inner (10 middle + 3 center) braking -> 3 center gimbaling -> 0 caught
+  // Active engine count: 13 inner (10 middle + 3 center) -> 3 center gimbaling -> 0 caught
   const activeEngines = catchProgress < 35 ? 13 : catchProgress < 92 ? 3 : 0;
 
   // TVC gimbal angle (deg) & booster attitude tilt (deg) driven by residual lateral offset.
-  // Sign convention (right-handed +Z out of screen, +X away from tower):
-  //   For residualOffsetM > 0 (+X drift away from tower), the booster nose tilts toward -X
-  //   (positive CCW +Z rotation, boosterTiltDeg > 0) AND the 3 center Raptors vector exhaust
-  //   toward +X (gimbalDeg > 0) so net thrust accelerates the booster -X back into the chopsticks!
+  // Sign convention (+Z out of screen, +X away from tower):
+  //   For residualOffsetM > 0 (+X offset), nose tilts -X (+Z CCW, boosterTiltDeg > 0) while
+  //   3 center Raptors vector exhaust +X (gimbalDeg > 0) to accelerate the booster -X into the arms.
   const tvcActive = activeEngines > 0 ? 1 - smoothstep(76, 91, catchProgress) : 0;
   const rawGimbal = clamp((residualOffsetM / 6) * 11.5, -12, 12, 0) * tvcActive;
   const gimbalDeg = Number(rawGimbal.toFixed(1));
   const boosterTiltDeg = Number(clamp((residualOffsetM / 6) * 5.2 * tvcActive, -6.5, 6.5, 0).toFixed(1));
 
-  // Grid fin deflection (aerodynamic authority high during 42 m/s descent, fades as speed drops near hover)
+  // Grid fin deflection (high aerodynamic authority during braking burn, fades near hover)
   const aeroAuth = clamp(descentMs / 35, 0, 1, 0);
   const gridFinDeg = Number(clamp((lateralOffsetM / 6) * 18 * aeroAuth, -20, 20, 0).toFixed(1));
-
-  // Total Raptor thrust (kN) & deceleration load (g)
-  let thrustKn = 0;
-  let decelG = 1.0;
-  if (catchProgress < 35) {
-    // 13-engine high-g braking burn (throttled ~25-45% per engine -> ~2.4g braking)
-    const brakeFactor = 2.45 - 0.85 * (catchProgress / 35);
-    thrustKn = Math.min(13 * RAPTOR_MAX_KN * 0.5, weightKn * brakeFactor);
-    decelG = thrustKn / weightKn;
-  } else if (catchProgress < 78) {
-    // 3 center Raptors hovering & easing vertical velocity (TWR ~ 1.08 -> 1.01)
-    const f = (catchProgress - 35) / (78 - 35);
-    const hoverTwr = 1.12 - 0.11 * f + Math.abs(gimbalDeg) * 0.004;
-    thrustKn = Math.min(3 * RAPTOR_MAX_KN, weightKn * hoverTwr);
-    decelG = thrustKn / weightKn;
-  } else if (catchProgress < 92) {
-    // Pin contact: load transfers smoothly from Raptors onto chopstick cushion rails
-    const transfer = smoothstep(78, 92, catchProgress);
-    thrustKn = weightKn * (1 - transfer);
-    decelG = 1.0 + 0.14 * Math.sin(transfer * Math.PI);
-  } else {
-    thrustKn = 0;
-    decelG = 1.0;
-  }
 
   // Chopstick arm swing angle: 26 deg open during descent -> 0 deg closed/parallel by 72%
   const armCloseFrac = smoothstep(32, 72, catchProgress);
   const armOpenDeg = Number((26 * (1 - armCloseFrac)).toFixed(1));
 
-  // Total load carried by the two catch pins & cushion-rail shock absorber compression
+  // Total catch-rail vertical support load (quasi-static weight balance + dynamic arrest impulse)
   let pinLoadKn = 0;
   let damperCompressionPct = 0;
   if (catchProgress >= 78) {
     const transfer = smoothstep(78, 92, catchProgress);
-    // Transient impact pulse peaks around 86% as dampers absorb residual 0.8 m/s vertical momentum
-    const impactFactor = catchProgress < 92 ? 1 + 0.18 * Math.sin(transfer * Math.PI) : 1.0;
-    pinLoadKn = Math.round(weightKn * transfer * impactFactor);
-    // Damper compression scales with load (higher landing mass compresses dampers deeper!)
+    const arrestExtraKn = catchProgress < 92 ? weightKn * netDecelG : 0;
+    pinLoadKn = Math.round(weightKn * transfer + arrestExtraKn);
     const massRatio = boosterMassT / 275;
     damperCompressionPct = Math.round(
-      clamp(74 * transfer * impactFactor * massRatio, 0, 100, 0),
+      clamp(74 * (pinLoadKn / Math.max(1, weightKn)) * massRatio, 0, 100, 0),
     );
   }
 
   const perPinLoadKn = Math.round(pinLoadKn / 2);
   const plumeIntensity = Number(
-    clamp(thrustKn / Math.max(1, weightKn * 2.2), 0, 1.25, 0).toFixed(3),
+    clamp(thrustKn / Math.max(1, weightKn * 2.8), 0, 1.25, 0).toFixed(3),
   );
   const safeT = Number.isFinite(Number(t)) ? Number(t) : 0;
   const flicker = Number(Math.sin(safeT * 14.0).toFixed(3));
@@ -180,11 +182,14 @@ export function simModel(params = {}, variant = "nominal", t = 0) {
     residualOffsetM,
     boosterMassT,
     weightKn: Math.round(weightKn),
-    altitudeM: Number(altitudeM.toFixed(1)),
+    altitudeM: Number(altitudeM.toFixed(2)),
     descentMs: Number(descentMs.toFixed(1)),
     activeEngines,
     thrustKn: Math.round(thrustKn),
-    decelG: Number(decelG.toFixed(2)),
+    twr: Number(twr.toFixed(2)),
+    netDecelG: Number(netDecelG.toFixed(2)),
+    // Back-compat alias kept equal to true net braking deceleration (a_net / g0)
+    decelG: Number(netDecelG.toFixed(2)),
     gimbalDeg,
     boosterTiltDeg,
     gridFinDeg,
