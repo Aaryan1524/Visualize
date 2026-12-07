@@ -20,3 +20,14 @@ scripts/review-standard.mjs
 test/escalator/
 .brooks-lint-history.json
 *.audit.json
+
+# The Stacks: pages and data written by scripts/build-site.mjs (the deploy workflow rebuilds them)
+gallery/index.html
+gallery/404.html
+gallery/data/
+gallery/library/
+gallery/community/
+gallery/how-i-built-it/
+# /visualize publish staging
+.publish/
+gallery/commons/*/*/lesson.safe.html

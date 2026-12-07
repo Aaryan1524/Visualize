@@ -1,0 +1,38 @@
+name: Commons check
+# Every pull request that touches gallery/commons/ is a community plate. This opens each changed
+# lesson in headless Chrome and checks its catalogue card, size, offline-ness and preview.
+# A submission may only add files inside gallery/commons/<its author's GitHub login>/.
+on:
+  pull_request:
+    paths:
+      - "gallery/commons/**"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # The checker and its dependencies come from main, so a pull request can't edit the check it must pass.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+      - uses: actions/checkout@v4
+        with:
+          path: pr
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+        working-directory: base
+      - name: List the files this pull request changes
+        working-directory: pr
+        run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" > "$RUNNER_TEMP/changed.txt"
+      - name: Check the plates
+        run: node base/scripts/check-commons.mjs --site pr/gallery --author "${{ github.event.pull_request.user.login }}" --files "$RUNNER_TEMP/changed.txt"
