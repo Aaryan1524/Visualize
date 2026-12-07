@@ -1,0 +1,23 @@
+{
+  "slug": "nvidia-rubin-nvl72",
+  "title": "Inside NVIDIA Vera Rubin NVL72",
+  "summary": "72 GPUs in one liquid-cooled rack, stacked with HBM memory and wired all-to-all with NVLink so they act like one giant accelerator.",
+  "prompt": "explain how the NVIDIA Vera Rubin NVL72 rack works",
+  "wing": "computing",
+  "shelf": "datacenters",
+  "stage": "3d",
+  "variants": [
+    "NVLink 6",
+    "PCIe Gen6"
+  ],
+  "voiced": true,
+  "lesson": "lessons/nvidia-rubin-nvl72.html",
+  "preview": "previews/nvidia-rubin-nvl72.webp",
+  "author": {
+    "name": "Visualize",
+    "github": "Aaryan1524"
+  },
+  "source": "curated",
+  "added": "2026-12-04",
+  "order": 8
+}

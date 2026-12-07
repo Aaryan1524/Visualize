@@ -3,226 +3,163 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Visualize · Learn how anything works</title>
-  <meta name="description" content="Visualize is an agent skill. Ask how something works and your agent builds a narrated, interactive lesson you can turn, scrub and test yourself on.">
-  <link rel="stylesheet" href="gallery.css?v=f74cdbfc92">
+  <base href="/Visualize/">
+  <title>Visualize · lessons, not walls of text</title>
+  <meta name="description" content="Ask how something works and your agent builds a narrated, interactive lesson you can turn and question.">
+  <link rel="canonical" href="https://aaryan1524.github.io/Visualize/">
+  <meta property="og:title" content="Visualize · lessons, not walls of text">
+  <meta property="og:description" content="Ask how something works and your agent builds a narrated, interactive lesson you can turn and question.">
+  <meta property="og:image" content="https://aaryan1524.github.io/Visualize/media/hero-turbofan.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='5' fill='%23181816'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/ballet-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css?v=273b18e46c">
 </head>
 <body>
-  <a class="skip" href="#lessons">Skip to lessons</a>
-
-  <header class="bar">
-    <div class="wrap bar-in">
-      <a class="brand" href="./">Visualize</a>
-      <nav aria-label="Sections">
-        <a href="#lessons">Lessons</a>
-        <a href="#how">How it works</a>
-        <a href="#inside">Inside a lesson</a>
-        <a href="#checks">Checks</a>
-        <a href="#install">Install</a>
-        <a class="gh" data-repo href="https://github.com/Aaryan1524/Visualize">GitHub</a>
-      </nav>
+  <div class="page">
+  <header class="topbar"><a class="wordmark" href="" data-nav>Visualize</a><button type="button" class="tb-btn" data-palette aria-label="Find a lesson">Find <kbd>/</kbd></button><button type="button" class="tb-btn" data-menu aria-expanded="false" aria-controls="rail">Menu</button></header>
+  <nav class="rail" id="rail" aria-label="Site">
+    <a class="wordmark" href="" data-nav aria-label="Visualize, home">Visualize</a>
+    <ul class="pages"><li><a href="" data-nav data-page="home" aria-current="page">Overview</a></li><li><a href="library/" data-nav data-page="library">Library</a></li><li><a href="community/" data-nav data-page="community">Community</a></li><li><a href="how-i-built-it/" data-nav data-page="how">How I built it</a></li></ul>
+    <div class="onpage"><p class="onpage-label">On this page</p><ol class="spy" data-spy><li><a href="#ask" data-nav data-spy-id="ask">Ask in one line</a></li><li><a href="#inside" data-nav data-spy-id="inside">Inside a lesson</a></li><li><a href="#engines" data-nav data-spy-id="engines">3D cutaways &amp; 2D rails</a></li><li><a href="#numbers" data-nav data-spy-id="numbers">Numbers that answer back</a></li><li><a href="#reviewers" data-nav data-spy-id="reviewers">Two fresh reviewers</a></li><li><a href="#time" data-nav data-spy-id="time">How long it takes</a></li><li><a href="#install" data-nav data-spy-id="install">Install</a></li><li><a href="#limits" data-nav data-spy-id="limits">Limits</a></li><li><a href="#questions" data-nav data-spy-id="questions">Questions</a></li></ol></div>
+    <div class="rail-foot">
+      <button type="button" data-palette>Find a lesson <kbd>/</kbd></button>
+      <a href="#install" data-nav data-install>Install</a>
+      <a href="https://github.com/Aaryan1524/Visualize" rel="noopener">GitHub ↗</a>
     </div>
-  </header>
+  </nav>
+    <main id="main" class="main" data-page="home" data-path="">
 
-  <main>
-    <section class="hero wrap">
-      <div class="hero-intro">
-        <div class="hero-copy">
-          <p class="kicker">An agent skill for Claude Code, Codex and Antigravity</p>
-          <h1>Learn how anything works, <em>visually.</em></h1>
-          <p class="lede">Ask your coding agent how something works. It builds a narrated, interactive lesson: a model you can turn, steps you can scrub, numbers that react, and a challenge at the end.</p>
-          <div class="hero-actions">
-            <button class="prompt" type="button" data-copy="/visualize explain how a jet engine works">
-              <code>/visualize explain how a jet engine works</code>
-              <span class="copy-label">Copy</span>
-            </button>
-            <a class="btn" href="#install">Install</a>
-          </div>
-        </div>
-        <nav class="hero-diagrams" aria-label="Explore the illustrated lessons"></nav>
-      </div>
-
-      <figure class="stage" id="hero-stage">
-        <img src="media/hero-turbofan.jpg" width="1920" height="1200" alt="The jet engine lesson: a cutaway turbofan with labelled fan and burning core, step tabs, live readouts, narration and player controls.">
-        <button class="play" type="button" data-load="lessons/turbofan-studio.html">
-          <span class="play-dot" aria-hidden="true"></span>
-          Open the live lesson here
-        </button>
+      <h1 class="vh">Visualize</h1>
+      <section class="hero">
+        <h2 id="overview" data-nospy class="display">Lessons, not <em>walls of text</em>.</h2>
+        <p class="lede">Visualize is a skill for Claude Code, Codex and Antigravity. Ask how something works in one line, and your agent builds a model you can turn, a narrator who walks you through it, and numbers that move when you do — one HTML file you keep.</p>
+        <ol class="flow">
+          <li><span class="n">1</span><b>Ask in one line</b><span class="soft"><span class="mono">/visualize explain how a jet engine works</span></span></li>
+          <li><span class="n">2</span><b>Your agent builds it</b><span class="soft">a tested model, a 3D or 2D scene, five to seven narrated steps</span></li>
+          <li><span class="n">3</span><b>Two fresh reviewers check it</b><span class="soft">one for the facts, one for the design, before you see it</span></li>
+        </ol>
+        <p class="links"><a href="library/" data-nav>Browse the library</a><a href="community/#publish" data-nav>Publish yours</a><a href="#install" data-nav>Install ↓</a></p>
+      </section>
+      <figure class="live" data-live data-slug="raptor-engine" data-src="lessons/raptor-engine.html">
+        <div class="live-stage"><img class="live-poster" src="previews/raptor-engine.webp" alt="How a Raptor rocket engine works" width="760" height="460"></div>
+        <figcaption class="live-bar">
+          <label class="slider"><span>Throttle</span><input type="range" min="40" max="100" step="1" value="100" data-throttle disabled><output data-throttle-out>100 %</output></label>
+          <dl class="readouts" data-readouts><div><dt>Chamber</dt><dd>—</dd></div><div><dt>Thrust</dt><dd>—</dd></div><div><dt>Isp</dt><dd>—</dd></div></dl>
+          <a href="library/aerospace/propulsion/raptor-engine/" data-lesson="raptor-engine" class="go">Open the full 7-step lesson →</a>
+        </figcaption>
       </figure>
-      <p class="stage-note">This is the real lesson, built from that one line. <a href="lessons/turbofan-studio.html">Open it full screen</a>.</p>
-    </section>
-
-    <section class="wrap section" id="lessons">
-      <div class="head">
-        <h2>Lessons</h2>
-        <p class="count" data-count></p>
-      </div>
-      <div class="filters" data-filters hidden></div>
-      <div class="grid" data-grid></div>
-    </section>
-
-    <section class="wrap section" id="how">
-      <div class="head">
-        <h2>One line in, <em>one lesson</em> out.</h2>
-      </div>
-      <ol class="steps">
-        <li>
-          <span class="n">01</span>
-          <h3>Ask</h3>
-          <p>Type one question in your agent. Name a machine, a system or an idea.</p>
-        </li>
-        <li>
-          <span class="n">02</span>
-          <h3>It picks a stage</h3>
-          <p>Things you could hold get a 3D studio. Things you can't, like algorithms and networks, get a 2D studio.</p>
-        </li>
-        <li>
-          <span class="n">03</span>
-          <h3>It builds the lesson</h3>
-          <p>One model drives every number. Then come the scene, the steps, the narration and the voice.</p>
-        </li>
-        <li>
-          <span class="n">04</span>
-          <h3>It checks its work</h3>
-          <p>A browser opens the page, and two fresh reviewers audit the facts and the design before you see it.</p>
-        </li>
-      </ol>
-
-      <div class="studios">
-        <a class="studio" href="lessons/raptor-engine.html">
-          <img src="previews/raptor-engine.webp" width="760" height="460" alt="" loading="lazy">
-          <div>
-            <h3>3D studio</h3>
-            <p>Engines, rockets, watches, batteries, organs. A cutaway model you can orbit, with air, fire and fluid drawn inside it.</p>
+      <section class="sec">
+        <h2 id="ask">Ask in one line</h2>
+        <p class="prose">Name the thing and ask how it works. The agent picks the medium: a 3D cutaway for anything you could hold, a 2D instrument for ideas you can't.</p>
+        <div class="asks">
+          <div><button type="button" class="cmd" data-copy="/visualize explain how a Raptor rocket engine works"><code>/visualize explain how a Raptor rocket engine works</code><span data-copy-label>copy</span></button><span class="soft">Aerospace · 3D cutaway</span></div>
+          <div><button type="button" class="cmd" data-copy="/visualize explain how an EUV lithography machine prints a chip"><code>/visualize explain how an EUV lithography machine prints a chip</code><span data-copy-label>copy</span></button><span class="soft">Hardware · 3D cutaway</span></div>
+          <div><button type="button" class="cmd" data-copy="/visualize explain how an LRU cache achieves O(1) lookup and eviction"><code>/visualize explain how an LRU cache achieves O(1) lookup and eviction</code><span data-copy-label>copy</span></button><span class="soft">Software · 2D rails</span></div>
+          <div><button type="button" class="cmd" data-copy="/visualize explain how multi-agent orchestration works"><code>/visualize explain how multi-agent orchestration works</code><span data-copy-label>copy</span></button><span class="soft">Systems · 2D rails</span></div>
+        </div>
+      </section>
+      <section class="sec">
+        <h2 id="inside">Inside a lesson</h2>
+        <div class="inside">
+          <div class="inside-shot"><span class="fig"><img src="media/inside-lesson.webp" alt="The jet engine lesson at step 2, Giant fan, with captions switched on" width="1440" height="900" loading="lazy"><video data-loop="media/inside-lesson.mp4" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video></span><span class="mark" style="left:33.5%;top:47%">1</span><span class="mark" style="left:37.6%;top:3.8%">2</span><span class="mark" style="left:24.2%;top:86.5%">3</span><span class="mark" style="left:69.8%;top:3.6%">4</span><span class="mark" style="left:63.4%;top:95.3%">5</span></div>
+          <ol class="inside-key"><li><span class="n">1</span><b>A model you can turn</b><span>Drag to orbit, scroll to zoom. Parts are named with at most two labels a step, so the drawing never turns into a parts list.</span></li><li><span class="n">2</span><b>A step rail</b><span>Five to seven steps, one idea each. Jump to any of them; the camera and the highlighted part move with you.</span></li><li><span class="n">3</span><b>Spoken and written narration</b><span>Every step is read aloud by a voice that runs offline. Captions start off; press CC or C to read along under the model.</span></li><li><span class="n">4</span><b>Live readouts</b><span>Quiet mono numbers in the corner, computed by the same model that moves the parts.</span></li><li><span class="n">5</span><b>Controls and a challenge</b><span>Switch variants (here Airliner and Fighter), open Tune to drag the inputs, then take a challenge the model checks.</span></li></ol>
+        </div>
+      </section>
+      <section class="sec">
+        <h2 id="engines">3D cutaways &amp; 2D rails</h2>
+        <div class="pair">
+          <div><a class="card" href="library/aerospace/propulsion/turbofan-studio/" data-lesson="turbofan-studio" data-domain="aerospace" data-mode="3d">
+  <span class="card-fig"><span class="fig"><img src="loops/turbofan-studio.webp" alt="" width="760" height="460" loading="lazy" decoding="async"><video data-loop="loops/turbofan-studio.mp4" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video></span></span>
+  <span class="card-title">How a jet engine works</span>
+  <span class="card-sum">A giant fan splits the air in two: a cool bypass stream gives most of the thrust while a squeezed, burning core spins the turbine that drives the fan.</span>
+  <span class="card-foot"><span class="tok">Propulsion</span><span class="sep"> · </span><span class="tok">7 steps</span><span class="sep"> · </span><span class="tok">3D</span></span>
+</a><p class="note">Physical things go to Engine A: Three.js, orthographic, matte clay with the casing cut away where it teaches. Air and flame are volumetric shaders, not tubes.</p></div>
+          <div><a class="card" href="library/computing/ai-agents/multiagent-orchestration/" data-lesson="multiagent-orchestration" data-domain="computing" data-mode="2d">
+  <span class="card-fig"><span class="fig"><img src="loops/multiagent-orchestration.webp" alt="" width="760" height="460" loading="lazy" decoding="async"><video data-loop="loops/multiagent-orchestration.mp4" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video></span></span>
+  <span class="card-title">How multi-agent orchestration works</span>
+  <span class="card-sum">One request split across several agents: give each a clear job, run independent work together, check and combine the results, and know when not to split.</span>
+  <span class="card-foot"><span class="tok">AI &amp; agents</span><span class="sep"> · </span><span class="tok">7 steps</span><span class="sep"> · </span><span class="tok">2D</span></span>
+</a><p class="note">Ideas go to Engine C: tactile instruments on drafting paper — switchboard strips, milled rails, packet pipes and one active thread at a time.</p></div>
+        </div>
+        <p class="more"><a href="library/" data-nav>See all 9 lessons in the library →</a></p>
+      </section>
+      <section class="sec">
+        <h2 id="numbers">Numbers that answer back</h2>
+        <div class="split">
+          <div class="prose">
+            <p>The pipeline starts a lesson with one pure function, <span class="mono">simModel(params, variant, t)</span>, and its unit tests, before any scene exists. The animation, the readouts in the corner and the end-of-lesson challenge all call it. There is no second copy of the physics to fall out of step.</p>
+            <p>So when you drag the Raptor's throttle above, the chamber pressure, thrust and Isp you read are the values the plume is drawn from. The headless check fails a lesson outright if any readout shows <span class="mono">NaN</span> or a <span class="mono">?</span> placeholder.</p>
           </div>
-        </a>
-        <a class="studio" href="lessons/multiagent-orchestration.html">
-          <img src="previews/multiagent-orchestration.webp" width="760" height="460" alt="" loading="lazy">
-          <div>
-            <h3>2D studio</h3>
-            <p>Algorithms, protocols, distributed systems, machine learning, money. Parts on rails, with one live thread showing what moves.</p>
+          <pre class="code"><code>// examples/raptor-engine/build.mjs
+controls: [
+  { id: &quot;throttlePct&quot;, label: &quot;Throttle&quot;,
+    min: 40, max: 100, unit: &quot;%&quot; },
+],
+telemetry: [
+  { id: &quot;chamberBar&quot;, label: &quot;Chamber&quot;,
+    formatSrc: &quot;(s) =&gt; `${s.chamberBar} bar`&quot; },
+  { id: &quot;thrustKn&quot;, label: &quot;Thrust&quot;,
+    formatSrc: &quot;(s) =&gt; `${s.thrustKn} kN`&quot; },
+],</code></pre>
+        </div>
+      </section>
+      <section class="sec">
+        <h2 id="reviewers">Two fresh reviewers</h2>
+        <div class="split">
+          <div class="prose">
+            <p>First a headless Chrome run (<span class="mono">check-studio.mjs</span>) opens the page and fails it on any runtime error, unknown part or camera name, broken readout, callout off the canvas, step that doesn't land, or a challenge that's already solved on arrival. It saves four screenshots.</p>
+            <p>Then two reviewers with no memory of the build read it in parallel. The <b>Concept &amp; Physics Auditor</b> reads the model and the script, lists the real-world facts first, then tries to break the math and the layout. The <b>Visual Design Director</b> sees only the four screenshots, never the code. Any blocker means fix, rebuild, re-shoot and review again, up to two rounds.</p>
           </div>
-        </a>
-      </div>
-    </section>
-
-    <section class="wrap section" id="inside">
-      <div class="head">
-        <h2>Inside <em>every</em> lesson</h2>
-      </div>
-      <div class="inside">
-        <!-- Pin positions (% of the image) match this exact inside-raptor.jpg crop. Move them if the image is regenerated. -->
-        <figure class="shot">
-          <img src="media/inside-raptor.jpg" width="1920" height="1200" alt="The Raptor rocket engine lesson with numbered markers on its controls." loading="lazy">
-          <span class="pin" style="left:50.7%;top:8.6%">1</span>
-          <span class="pin" style="left:66.4%;top:3.8%">2</span>
-          <span class="pin" style="left:42.4%;top:28.1%">3</span>
-          <span class="pin" style="left:23.9%;top:82%">4</span>
-          <span class="pin" style="left:27.4%;top:95%">5</span>
-          <span class="pin" style="left:72.6%;top:95%">6</span>
-          <span class="pin" style="left:85.9%;top:7.8%">7</span>
-        </figure>
-        <ol class="legend">
-          <li><b>Steps</b> Short steps, one idea each. Jump to any of them.</li>
-          <li><b>Live readouts</b> Numbers come from the lesson's model and change as you do.</li>
-          <li><b>Named parts</b> Labels point at the real part, two at a time at most.</li>
-          <li><b>Narration</b> Every step is spoken and captioned.</li>
-          <li><b>Play and variants</b> Play it through, or flip to a second case, like sea level against vacuum.</li>
-          <li><b>Tune and Challenge</b> Drag the inputs yourself, then try a task the model checks.</li>
-          <li><b>Light, dark, sound</b> Both themes, with the voice on or off.</li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="wrap section" id="checks">
-      <div class="head">
-        <h2>Checked <em>before</em> you see it</h2>
-        <p class="count" data-reviewed></p>
-      </div>
-      <div class="checks">
-        <div>
-          <h3>One model, every number</h3>
-          <p>Readouts and the challenge read from the same model, so they can't drift apart. Reviewers check the narration against it.</p>
+          <div class="prose">
+            <p><span class="mono">studio-review.mjs verify</span> seals both verdicts with SHA-256 hashes of the page, the model and the screenshots, and refuses without the Chrome pass stamp. 8 of the 9 lessons in the library carry a passing record; the one that doesn't is marked.</p>
+          </div>
         </div>
-        <div>
-          <h3>A real browser run</h3>
-          <p>Headless Chrome opens the page and fails it on blank or broken readouts, or labels that collide with the controls.</p>
+      </section>
+      <section class="sec">
+        <h2 id="time">How long it takes</h2>
+        <!-- TODO: personal tweak — replace with timed runs once build times are logged per lesson -->
+        <p class="prose">A lesson is a real multi-step run, not a one-shot. We don't log build time per lesson yet, so here is what decides it rather than a number we can't back up:</p>
+        <dl class="facts">
+          <div><dt>2D concept</dt><dd>Faster. No reference lookup or 3D geometry; the scene is built from five instrument parts.</dd></div>
+          <div><dt>3D cutaway</dt><dd>Longer. The agent first checks the real machine's layout and three to five operating numbers, then sculpts it.</dd></div>
+          <div><dt>Review rounds</dt><dd>Each blocker adds a rebuild, a re-shoot and a second review. Two rounds at most.</dd></div>
+          <div><dt>First run</dt><dd>The offline voice downloads about 90 MB once. Every run after that is local.</dd></div>
+        </dl>
+      </section>
+      <section class="sec" id="install-wrap">
+        <h2 id="install">Install</h2>
+        <div class="split">
+          <div class="prose"><p>The repository is the skill folder. Clone it into your agent's skills folder, install once, and start a new session. It needs Node 24 or later, and Chrome for the checks. Update any time with <span class="mono">git pull</span>.</p></div>
+          <div><p class="tabs" data-agents><button type="button" aria-pressed="true" data-agent="claude">Claude Code</button><button type="button" aria-pressed="false" data-agent="codex">Codex</button><button type="button" aria-pressed="false" data-agent="agy-cli">Antigravity CLI</button><button type="button" aria-pressed="false" data-agent="agy-app">Antigravity app</button></p>
+          <div class="cmds"><div data-cmd="clone"></div><div data-cmd="deps"></div><div data-cmd="ask"></div></div></div>
         </div>
-        <div>
-          <h3>Two fresh reviewers</h3>
-          <p>One audits the concept and physics against real-world facts. The other audits the design. Neither saw it being built.</p>
-        </div>
-        <div>
-          <h3>Mistakes become rules</h3>
-          <p>When an outside audit finds an error, the fix goes into the lesson and into the reviewers, so it isn't repeated.</p>
-        </div>
-      </div>
-      <div class="log" data-log hidden>
-        <p class="log-label">Latest from the log</p>
-      </div>
-    </section>
-
-    <section class="wrap section" id="install">
-      <div class="head">
-        <h2>Install</h2>
-        <p class="count">Needs Node 24 or later.</p>
-      </div>
-      <div class="install">
-        <div class="tabs" role="tablist" aria-label="Agent">
-          <button role="tab" aria-selected="true" data-agent="claude">Claude Code</button>
-          <button role="tab" aria-selected="false" data-agent="codex">Codex</button>
-          <button role="tab" aria-selected="false" data-agent="agy-cli">Antigravity CLI</button>
-          <button role="tab" aria-selected="false" data-agent="agy-app">Antigravity app</button>
-        </div>
-        <ol class="cmds">
-          <li>
-            <span class="n">1</span>
-            <div><p>Clone the skill</p><button class="cmd" type="button" data-cmd="clone"></button></div>
-          </li>
-          <li>
-            <span class="n">2</span>
-            <div><p>Install its dependencies once</p><button class="cmd" type="button" data-cmd="deps"></button></div>
-          </li>
-          <li>
-            <span class="n">3</span>
-            <div><p>Start a new session and ask</p><button class="cmd" type="button" data-cmd="ask"></button></div>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="wrap section" id="limits">
-      <div class="head">
-        <h2>Good to know</h2>
-      </div>
-      <div class="checks">
-        <div>
-          <h3>It takes a while</h3>
-          <p>The agent writes a model, a scene, narration and voice, then reviews them. Expect a build, not an instant reply.</p>
-        </div>
-        <div>
-          <h3>3D needs WebGL</h3>
-          <p>The 3D lessons need a browser with WebGL turned on. The 2D lessons do not.</p>
-        </div>
-        <div>
-          <h3>Lessons are single files</h3>
-          <p>Each lesson is one HTML file that works offline, with its voice inside. That makes them several megabytes each.</p>
-        </div>
-        <div>
-          <h3>Modelled, not measured</h3>
-          <p>Readouts come from a teaching model. Inputs that are illustrative are labelled as such. Check a source before you quote a number.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="wrap foot">
-    <span>Visualize <span class="mono" data-version></span></span>
-    <span>MIT licence</span>
-    <a data-repo href="https://github.com/Aaryan1524/Visualize">Source on GitHub</a>
-  </footer>
-
-  <script src="lessons.js?v=776584ceff"></script>
-  <script src="site.js?v=db63344288"></script>
+      </section>
+      <section class="sec">
+        <h2 id="limits">Limits</h2>
+        <ul class="plain">
+          <li><b>Desktop first.</b> Lessons open on phones, but the orbit and the dock are tuned for 1280 × 800 and up. 3D lessons need WebGL.</li>
+          <li><b>Big files.</b> Each lesson carries its engine, textures and voice inside one HTML file: 3 to 19 MB in this library.</li>
+          <li><b>A teaching model.</b> The numbers come from a simplified model that reviewers check for consistency and order of magnitude, not a certified simulation. Check a source before you quote one.</li>
+          <li><b>Only as grounded as its references.</b> A 3D layout is verified against what the agent can find. Obscure or classified hardware gets a less certain shape.</li>
+          <li><b>A fixed vocabulary for ideas.</b> 2D lessons are built from strips, rails, pipes, arcs and nodes. A topic that doesn't map onto them gets forced into them.</li>
+          <li><b>Sandboxes.</b> Codex's sandbox can block the Chrome checks; the page still builds, and you approve the check outside it.</li>
+        </ul>
+      </section>
+      <section class="sec">
+        <h2 id="questions">Questions</h2>
+        <dl class="faq">
+          <div><dt>What do I actually get?</dt><dd>One standalone HTML file in <span class="mono">dist/</span>, plus the folder that made it (<span class="mono">model.mjs</span>, <span class="mono">scene.mjs</span>, <span class="mono">build.mjs</span>) so you can change it and rebuild.</dd></div>
+          <div><dt>Does it work offline?</dt><dd>Yes. Scripts, voice and textures are inside the file. Community lessons are even checked with the network switched off.</dd></div>
+          <div><dt>Can I share a lesson?</dt><dd>Send the file or host it anywhere static. To put it in this library, run <span class="mono">/visualize publish &lt;slug&gt;</span>.</dd></div>
+          <div><dt>Which agents does it run in?</dt><dd>Claude Code and Antigravity with <span class="mono">/visualize</span>, Codex with <span class="mono">$visualize</span>. It follows the open Agent Skills format.</dd></div>
+          <div><dt>Does it need an API key for the voice?</dt><dd>No. Narration is Kokoro running locally through <span class="mono">kokoro-js</span>.</dd></div>
+          <div><dt>What's the license?</dt><dd>MIT, for the skill and the lessons it makes.</dd></div>
+        </dl>
+      </section>
+      <footer class="colophon"><p><em>Built by Aaryan Gajula because walls of AI text are a terrible way to learn how machines work. Open source — install it, break it, or publish a lesson.</em></p><p class="soft">Visualize v3.2.0 · MIT · <a href="https://github.com/Aaryan1524/Visualize">source</a></p></footer>
+    </main>
+  </div>
+  <script src="assets/app.js?v=540f5e2dbf" defer></script>
 </body>
 </html>

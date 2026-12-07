@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/Visualize/">
+  <title>How I built it · Visualize</title>
+  <meta name="description" content="Why Visualize exists and how it turns one line into a checked, narrated lesson.">
+  <link rel="canonical" href="https://aaryan1524.github.io/Visualize/how-i-built-it/">
+  <meta property="og:title" content="How I built it · Visualize">
+  <meta property="og:description" content="Why Visualize exists and how it turns one line into a checked, narrated lesson.">
+  <meta property="og:image" content="https://aaryan1524.github.io/Visualize/media/hero-turbofan.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='5' fill='%23181816'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/ballet-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css?v=273b18e46c">
+</head>
+<body>
+  <div class="page">
+  <header class="topbar"><a class="wordmark" href="" data-nav>Visualize</a><button type="button" class="tb-btn" data-palette aria-label="Find a lesson">Find <kbd>/</kbd></button><button type="button" class="tb-btn" data-menu aria-expanded="false" aria-controls="rail">Menu</button></header>
+  <nav class="rail" id="rail" aria-label="Site">
+    <a class="wordmark" href="" data-nav aria-label="Visualize, home">Visualize</a>
+    <ul class="pages"><li><a href="" data-nav data-page="home">Overview</a></li><li><a href="library/" data-nav data-page="library">Library</a></li><li><a href="community/" data-nav data-page="community">Community</a></li><li><a href="how-i-built-it/" data-nav data-page="how" aria-current="page">How I built it</a></li></ul>
+    <div class="onpage"><p class="onpage-label">On this page</p><ol class="spy" data-spy><li><a href="how-i-built-it/#why" data-nav data-spy-id="why">Why I made this</a></li><li><a href="how-i-built-it/#skill" data-nav data-spy-id="skill">A skill, not a SaaS</a></li><li><a href="how-i-built-it/#engines" data-nav data-spy-id="engines">3D cutaways vs. 2D rails</a></li><li><a href="how-i-built-it/#model" data-nav data-spy-id="model">One honest model</a></li><li><a href="how-i-built-it/#look" data-nav data-spy-id="look">Cutaways, light &amp; framing</a></li><li><a href="how-i-built-it/#voice" data-nav data-spy-id="voice">A voice that runs offline</a></li><li><a href="how-i-built-it/#checking" data-nav data-spy-id="checking">Checking without eyes</a></li><li><a href="how-i-built-it/#trace" data-nav data-spy-id="trace">One lesson, start to finish</a></li><li><a href="how-i-built-it/#broke" data-nav data-spy-id="broke">What broke along the way</a></li><li><a href="how-i-built-it/#colophon" data-nav data-spy-id="colophon">Colophon</a></li></ol></div>
+    <div class="rail-foot">
+      <button type="button" data-palette>Find a lesson <kbd>/</kbd></button>
+      <a href="#install" data-nav data-install>Install</a>
+      <a href="https://github.com/Aaryan1524/Visualize" rel="noopener">GitHub ↗</a>
+    </div>
+  </nav>
+    <main id="main" class="main" data-page="how" data-path="how-i-built-it/">
+
+      <header class="head">
+        <p class="kicker">How I built it</p>
+        <p class="lede">A founder's note, then the engineering: what Visualize does between your one line and the lesson you watch.</p>
+      </header>
+      <article class="essay">
+        <section class="row"><div class="text"><h2 id="why">Why I made this</h2>
+        <!-- TODO: personal tweak — add the specific moment this started -->
+        <p>I kept asking AI models how things work — a jet engine, an EUV lithography machine — and getting back eight hundred careful words. Every one of them was right, and none of them stuck. A turbine isn't a paragraph. It's something that spins, and you understand it the moment you can see what spins, what pushes and what gets hot.</p>
+        <p>So I wanted the answer to be the machine: a self-contained model you can turn, listen to and poke until it clicks, made from the same one-line question you'd have typed anyway.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">Since</p><p>First commit 10 November 2026.</p></aside></section><section class="row"><div class="text"><h2 id="skill">A skill, not a SaaS</h2>
+        <p>Visualize is a folder: <span class="mono">SKILL.md</span>, a handful of scripts and two rendering engines. It follows the open Agent Skills format, so Claude Code, Codex and Antigravity can all read the same instructions and run the same commands on your machine.</p>
+        <p>What comes out is one HTML file with the engine, the textures and the voice inside it. No account, no server, no key. You can email it, host it anywhere static, or open it in ten years. The trade-off is honest: it runs locally, it takes real minutes, and the checks need Node 24 and Chrome.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">The folder</p><pre>visualize/
+├─ SKILL.md
+├─ src/studio/
+│  ├─ router.mjs
+│  ├─ engine-a.ts
+│  ├─ engine-c.ts
+│  └─ director.mjs
+├─ scripts/
+│  ├─ new-studio.mjs
+│  ├─ check-studio.mjs
+│  ├─ studio-review.mjs
+│  ├─ studio-voice.mjs
+│  └─ publish.mjs
+└─ examples/</pre></aside></section><section class="row"><div class="text"><h2 id="engines">3D cutaways vs. 2D rails</h2>
+        <p><span class="mono">src/studio/router.mjs</span> scores the prompt against physical and conceptual signals. Anything you could hold — a machine, a device, an organ — goes to <b>Engine A</b> (<span class="mono">engine-a.ts</span>): Three.js, orthographic, matte clay, cut away where it teaches. Anything you can't — an algorithm, a protocol, a market — goes to <b>Engine C</b> (<span class="mono">engine-c.ts</span>): tactile instruments on drafting paper built from five parts: <span class="mono">strip</span>, <span class="mono">track</span>, <span class="mono">flowPipe</span>, <span class="mono">arcLink</span> and <span class="mono">stageNode</span>.</p>
+        <p>When the router isn't sure, the agent passes <span class="mono">--engine A</span> or <span class="mono">C</span> itself. There used to be an Engine B that drew physical things as flat schematics. I retired it: a flat jet engine loses exactly the depth that explains it.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">Routing</p><pre>physical  → Engine A  3D
+  machine · device · vehicle · organ
+conceptual → Engine C  2D
+  algorithm · protocol · ML · finance
+unsure    → --engine A|C</pre></aside></section><section class="row"><div class="text"><h2 id="model">One honest model</h2>
+        <p>Every lesson starts with <span class="mono">model.mjs</span>: one pure function, <span class="mono">simModel(params, variant, t?)</span>, and its tests in <span class="mono">model.test.mjs</span>. Only then does the agent write <span class="mono">scene.mjs</span> (the geometry, 60 to 140 lines) and <span class="mono">build.mjs</span> (five to seven steps).</p>
+        <p>The player, <span class="mono">src/studio/director.mjs</span>, embeds the model's source and calls it for everything: what moves, what the readouts say, and whether you solved the challenge. The geometry never computes physics of its own, so the picture and the numbers can't disagree. The rule that keeps variants honest is blunt — a step may never override a parameter that a variant owns.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">One function, three readers</p><pre>simModel(params, variant, t?)
+  ├─ the motion
+  ├─ the readouts
+  └─ the challenge check</pre></aside></section><section class="row"><div class="text"><h2 id="look">Cutaways, light &amp; framing</h2>
+        <p>Structure is painted in four clay tones — <span class="mono">clayLight</span>, <span class="mono">clayMid</span>, <span class="mono">clayDark</span>, <span class="mono">graphite</span>. Saturated colour is reserved for the part being explained and for forces you can't normally see: air, flame, pressure, liquid. Ambient occlusion shades the crevices, plates get small bevels, and air and exhaust are volumetric shaders rather than solid tubes.</p>
+        <p>The canvas stays at least 85% clear. A step gets at most two labels, pushed apart so they never collide. The highlighted part lights up while the rest dims. Light mode sits on the same warm paper as this site, <span class="mono">#f6f5f0</span>, so a lesson can float on the page with no frame.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">Colour lock</p><pre>structure  clayLight · clayMid
+           clayDark · graphite
+focus      orange · cobalt · ember
+           teal · gold
+paper      #f6f5f0   dark #111317
+labels     ≤ 2 per step</pre></aside></section><section class="row"><div class="text"><h2 id="voice">A voice that runs offline</h2>
+        <p><span class="mono">scripts/studio-voice.mjs</span> reads each step's narration and speaks it with Kokoro-82M through <span class="mono">kokoro-js</span>, on your machine. The model downloads once, about 90 MB. The default voice is <span class="mono">af_heart</span> at 0.95 speed.</p>
+        <p>Engineers write <span class="mono">O(1)</span>, <span class="mono">8:1</span>, <span class="mono">µm</span> and <span class="mono">kPa</span>; a voice shouldn't say them letter by letter. The script rewrites those for speech while the subtitle keeps the original, then encodes compact audio into the page. Voice is recorded last, after the review is sealed, so the reviewers judge the words and not the delivery.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">Voice</p><pre>Kokoro-82M (ONNX)
+kokoro-js 1.2.1
+voice  af_heart
+speed  0.95
+~90 MB, downloaded once</pre></aside></section><section class="row"><div class="text"><h2 id="checking">Checking without eyes</h2>
+        <p>An agent can't look at what it made, and grading your own work is how mistakes survive. So there are two gates. First <span class="mono">check-studio.mjs</span> opens the page in headless Chrome and fails it on uncaught errors, unknown part or camera names, invalid readouts, broken callout boxes, steps that don't land, variants that don't switch, and challenges already solved on arrival. It saves four screenshots: light, dark, a mid-step focus and the final step.</p>
+        <p>Then <span class="mono">studio-review.mjs brief</span> writes two prompts for two reviewers that start with no memory of the build and run in parallel — on a different or stronger model when the agent offers one. The Concept &amp; Physics Auditor reads the model and the script, lists three to five real-world facts first, then tries to falsify the math, the narration and the layout. The Visual Design Director sees only the screenshots. <span class="mono">studio-review.mjs verify</span> seals both verdicts against SHA-256 hashes of the page, the model and the shots.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">check-studio fails on</p><ul class="m-list"><li>uncaught runtime errors</li><li>unknown part, reveal or camera names</li><li>invalid readout labels or values</li><li>callout boxes off the canvas</li><li>a step that doesn't land</li><li>a variant that doesn't switch</li><li>a challenge solved on arrival</li></ul><p class="m-label">then shoots</p><pre>step0-light · step0-dark
+mid-focus · final-step</pre></aside></section><section class="row"><div class="text"><h2 id="trace">One lesson, start to finish</h2>
+        <p>The Raptor lesson began as <span class="mono">/visualize explain how a Raptor rocket engine works</span>. The router sent it to Engine A. Before any geometry, the agent checked the real engine: a coaxial oxygen-rich preburner, a methane-rich one on the side, regenerative cooling with cryogenic methane, gas meeting gas at about 300 bar.</p>
+        <p>Then the builder wrote <span class="mono">examples/raptor-engine/model.mjs</span> with its tests — throttle 40 to 100%, altitude 0 to 100 km, bell ratio 34 to 95:1 — and a scene and a 7-step script:</p>
+        <ol class="trace"><li><b>Overview</b> <span class="soft">Full-flow Raptor engine in cutaway</span></li><li><b>Dual preburners</b> <span class="soft">Two preburners burn 100% of propellant</span></li><li><b>Regen cooling</b> <span class="soft">Cryogenic methane cools the nozzle wall</span></li><li><b>300 bar core</b> <span class="soft">Gas-on-gas mixing at 300 bar</span></li><li><b>Sonic throat</b> <span class="soft">Pinching hot gas past Mach 1</span></li><li><b>Mach diamonds</b> <span class="soft">Air pressure squeezes the exhaust plume</span></li><li><b>Sea level vs space</b> <span class="soft">Stretch the bell for vacuum efficiency</span></li></ol>
+        <p>Two variants, Sea level and Vacuum, swap the bell. The Chrome check passed; both reviewers passed it in the first round. The auditor swept every slider bound plus <span class="mono">NaN</span> and infinite inputs and found no non-finite value. Then the voice, the final build, and a 3.8 MB file: <a href="library/aerospace/propulsion/raptor-engine/" data-lesson="raptor-engine">open it</a>.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">examples/raptor-engine/</p><pre>model.mjs        the physics
+model.test.mjs   its tests
+scene.mjs        the geometry
+build.mjs        7 steps
+shots/           4 screenshots
+review.json      round 1 · pass
+voice.json       narration</pre></aside></section><section class="row"><div class="text"><h2 id="broke">What broke along the way</h2>
+        <p><b>Reviews that passed themselves.</b> Early review records could arrive pre-filled with "pass". Now <span class="mono">verify</span> refuses any record without the Chrome check's pass stamp and matching hashes, and the brief ships with no verdict filled in.</p>
+        <p><b>Readouts that disagreed with the picture.</b> Numbers computed in one place and motion in another drifted, and sometimes printed <span class="mono">? %</span>. Now one <span class="mono">simModel</span> drives both, and the check fails on any <span class="mono">NaN</span> or placeholder.</p>
+        <p><b>Labels piling up.</b> Long scenes collected labels until they covered the part they named. Now the player caps a step at two callouts, repels them from each other and clamps them to the viewport.</p>
+        <p><b>Boxes pretending to be machines.</b> Left alone, a model will draw a symmetric textbook diagram out of stacked slabs. Now real machines must be checked against references first, curved bodies use sculpted primitives, and the auditor treats invented layout as a blocker.</p>
+
+        </div><aside class="marg" aria-label="Note"><p class="m-label">The commit</p><p><span class="mono">148cf5c</span> fix(review-gate): require check-studio pass stamp and remove pre-filled pass placeholders</p></aside></section><section class="row"><div class="text"><h2 id="colophon">Colophon</h2>
+        <p>Built on <a href="https://threejs.org">three.js</a> for the 3D engine, <a href="https://github.com/hexgrad/kokoro">Kokoro</a> through kokoro-js for the voice, esbuild for bundling, Puppeteer with Chrome for the checks, and KaTeX for the math. Set in Manrope, IBM Plex Mono, Instrument Serif and Ballet, all under the SIL Open Font License. Visualize is MIT licensed.</p>
+        <!-- TODO: personal tweak — sign-off line -->
+        <p>Thanks for reading. If a lesson taught you something, build the next one. <em>— Aaryan</em></p>
+      </div><aside class="marg" aria-label="Note"><p class="m-label">Versions</p><pre>three        0.187.0
+kokoro-js    1.2.1
+esbuild      0.28
+puppeteer    25
+Node         24+</pre></aside></section></article>
+      <footer class="colophon"><p><em>Built by Aaryan Gajula because walls of AI text are a terrible way to learn how machines work. Open source — install it, break it, or publish a lesson.</em></p><p class="soft">Visualize v3.2.0 · MIT · <a href="https://github.com/Aaryan1524/Visualize">source</a></p></footer>
+    </main>
+  </div>
+  <script src="assets/app.js?v=540f5e2dbf" defer></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/Visualize/">
+  <title>Community · Visualize</title>
+  <meta name="description" content="Lessons built and shared by people using Visualize.">
+  <link rel="canonical" href="https://aaryan1524.github.io/Visualize/community/">
+  <meta property="og:title" content="Community · Visualize">
+  <meta property="og:description" content="Lessons built and shared by people using Visualize.">
+  <meta property="og:image" content="https://aaryan1524.github.io/Visualize/media/hero-turbofan.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='5' fill='%23181816'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/ballet-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css?v=273b18e46c">
+</head>
+<body>
+  <div class="page">
+  <header class="topbar"><a class="wordmark" href="" data-nav>Visualize</a><button type="button" class="tb-btn" data-palette aria-label="Find a lesson">Find <kbd>/</kbd></button><button type="button" class="tb-btn" data-menu aria-expanded="false" aria-controls="rail">Menu</button></header>
+  <nav class="rail" id="rail" aria-label="Site">
+    <a class="wordmark" href="" data-nav aria-label="Visualize, home">Visualize</a>
+    <ul class="pages"><li><a href="" data-nav data-page="home">Overview</a></li><li><a href="library/" data-nav data-page="library">Library</a></li><li><a href="community/" data-nav data-page="community" aria-current="page">Community</a></li><li><a href="how-i-built-it/" data-nav data-page="how">How I built it</a></li></ul>
+    <div class="onpage"><p class="onpage-label">On this page</p><ol class="spy" data-spy><li><a href="community/#gallery" data-nav data-spy-id="gallery">Gallery</a></li><li><a href="community/#publish" data-nav data-spy-id="publish">Publish yours</a></li><li><a href="community/#merged" data-nav data-spy-id="merged">What gets merged</a></li></ol></div>
+    <div class="rail-foot">
+      <button type="button" data-palette>Find a lesson <kbd>/</kbd></button>
+      <a href="#install" data-nav data-install>Install</a>
+      <a href="https://github.com/Aaryan1524/Visualize" rel="noopener">GitHub ↗</a>
+    </div>
+  </nav>
+    <main id="main" class="main" data-page="community" data-path="community/">
+
+      <header class="head">
+        <p class="kicker">Community · Open for submissions</p>
+        <p class="lede">Lessons built by people using Visualize, credited to them, checked by machine and merged by a maintainer.</p>
+      </header>
+      
+      <section class="sec">
+        <h2 id="gallery">Gallery</h2>
+        
+        <div class="starter">
+          <div class="sample" aria-label="Example card"><div class="card sample-card" data-domain="machines" data-mode="3d">
+  <span class="card-fig"><span class="fig"><img src="loops/v6-engine.webp" alt="" width="760" height="460" loading="lazy" decoding="async"><video data-loop="loops/v6-engine.mp4" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video></span></span>
+  <span class="card-title">How a V6 engine works</span>
+  <span class="card-sum">Six cylinders take turns through intake, compression, power and exhaust to spin one crankshaft, then gears carry that power to the wheels.</span>
+  <span class="card-foot"><span class="line"><span class="tok">Automotive</span><span class="sep"> · </span><span class="tok">7 steps</span><span class="sep"> · </span><span class="tok">3D</span></span><span class="line"><span class="tok">@your-handle</span><span class="sep"> · </span><span class="tok">Claude Code</span></span></span>
+</div><span class="sample-tag">Example — how your card will read</span></div>
+          <div class="prose"><p>No community lessons yet. The first one merged lands here, with your handle, the agent you used and how long it took on its card.</p><p><a href="community/#publish" data-nav>Publish the first one →</a></p></div>
+        </div>
+      </section>
+      
+      <section class="sec">
+        <h2 id="publish">Publish yours</h2>
+        <ol class="steps-list">
+          <li><span class="n">1</span><div><b>Build a lesson as usual.</b><p>Let the whole pipeline run: the Chrome check, both reviewers and the voice. It leaves <span class="mono">dist/&lt;slug&gt;.html</span> and a <span class="mono">review.json</span>.</p><button type="button" class="cmd" data-copy="/visualize explain how a mechanical watch works"><code>/visualize explain how a mechanical watch works</code><span data-copy-label>copy</span></button></div></li>
+          <li><span class="n">2</span><div><b>Ask your agent to publish it.</b><p>It lists the shelves, picks one, writes a one-line summary, renders a 760 × 460 preview and films a six-second loop of the model running for the card (if ffmpeg is installed) — then shows you a dry run and waits for your yes.</p><button type="button" class="cmd" data-copy="/visualize publish mechanical-watch"><code>/visualize publish mechanical-watch</code><span data-copy-label>copy</span></button></div></li>
+          <li><span class="n">3</span><div><b>It opens a pull request from your account.</b><p>Under the hood: <span class="mono">scripts/publish.mjs</span> forks the repo and adds <span class="mono">gallery/commons/&lt;you&gt;/&lt;slug&gt;/</span>. You need the GitHub CLI signed in (<span class="mono">gh auth login</span>).</p></div></li>
+          <li><span class="n">4</span><div><b>The Commons check runs, a maintainer merges.</b><p>Once merged, the site rebuilds and your lesson appears here and in search.</p></div></li>
+        </ol>
+      </section>
+      <section class="sec">
+        <h2 id="merged">What gets merged</h2>
+        <div class="split">
+          <div><h3>Before you publish</h3><ul class="checks">
+            <li>Numbers come from the lesson's own model — no <span class="mono">NaN</span>, no <span class="mono">?</span> readouts</li>
+            <li>Narration on every step, spoken and written</li>
+            <li>No clipped or colliding labels, every step lands, every variant switches</li>
+            <li>Both fresh reviewers passed (it then carries a reviewed mark)</li>
+          </ul></div>
+          <div><h3>At the pull request</h3><ul class="checks">
+            <li>It's a lesson built by Visualize, and it starts without errors</li>
+            <li>It makes no network requests; it plays sandboxed and offline</li>
+            <li>Under 25 MB, with a 760 × 460 preview; an optional card loop is a silent 760 × 460 MP4 under 4 MB</li>
+            <li>It only touches your own folder, <span class="mono">gallery/commons/&lt;you&gt;/</span></li>
+          </ul></div>
+        </div>
+      </section>
+      <footer class="colophon"><p><em>Built by Aaryan Gajula because walls of AI text are a terrible way to learn how machines work. Open source — install it, break it, or publish a lesson.</em></p><p class="soft">Visualize v3.2.0 · MIT · <a href="https://github.com/Aaryan1524/Visualize">source</a></p></footer>
+    </main>
+  </div>
+  <script src="assets/app.js?v=540f5e2dbf" defer></script>
+</body>
+</html>
