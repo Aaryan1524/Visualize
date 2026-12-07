@@ -243,7 +243,7 @@ function directorRuntime(CONFIG, externalSimModel) {
     playing: false,
     soundOn: true,
     controlsOpen: false,
-    captionsCollapsed: false,
+    captionsCollapsed: true,
     challengePinned: false,
     verifiedSteps: new Set(),
     userTouched: new Set(),
@@ -1048,6 +1048,8 @@ function directorRuntime(CONFIG, externalSimModel) {
       setTheme(state.theme === "dark" ? "light" : "dark");
     } else if (e.key === "m" || e.key === "M") {
       soundBtn?.click();
+    } else if (e.key === "c" || e.key === "C") {
+      subtitleBtn?.click();
     }
   });
 
@@ -1330,7 +1332,7 @@ ${directorCss()}
   </aside>
 
   <div class="sd-subtitle-wrap">
-    <button type="button" class="sd-subtitle" id="sd-subtitle" data-collapsed="false" aria-pressed="true" title="Click to toggle captions">
+    <button type="button" class="sd-subtitle" id="sd-subtitle" data-collapsed="true" aria-pressed="false" title="Captions (C)">
       <span class="sd-subtitle-text" id="sd-subtitle-text"></span>
       <span class="sd-subtitle-cc">CC</span>
       <span class="sd-sub-progress" aria-hidden="true"><i id="sd-sub-progress-fill"></i></span>
