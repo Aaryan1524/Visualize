@@ -1,0 +1,9 @@
+# CodeQL scans the source: src/, scripts/, the site's own gallery/assets/ and the workflows.
+# It skips built lesson pages. Each one is a single HTML file with three.js bundled inside, whose
+# Math.random() object ids read as "insecure randomness" in every lesson, curated or community.
+# The code those pages are built from is in src/ and is scanned.
+name: Visualize
+paths-ignore:
+  - gallery/lessons
+  - gallery/commons
+  - dist
