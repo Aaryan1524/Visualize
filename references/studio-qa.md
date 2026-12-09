@@ -115,7 +115,8 @@ Verifiers classify issues into **`blockers[]`** (must fix before shipping) and *
      ```bash
      node --test <dir>/model.test.mjs && node <dir>/build.mjs && node scripts/check-studio.mjs dist/<slug>.html --shots <dir>/shots
      ```
-  3. Increment `round` (capped at `max_rounds = 2`), re-run `studio-review.mjs brief` (computing the updated `htmlSha256`, `modelSha256`, and `shotSha256s`), and re-dispatch the fresh verifier(s) until **BOTH** `conceptual` and `visual` return `status: "pass"` with `blockers: []`.
+  3. Increment `round`, re-run `studio-review.mjs brief` (computing the updated `htmlSha256`, `modelSha256`, and `shotSha256s`), and re-dispatch the fresh verifier(s) until **BOTH** `conceptual` and `visual` return `status: "pass"` with `blockers: []`.
+- **At the end of round 2:** if both reviews pass and no blockers remain, proceed to the gate. If blockers remain, stop the automatic loop and report them alongside the current review and screenshots. Do not seal, record voiceover, or publish a blocked figure. A further round is possible for a specific blocker: make the fix, rebuild, re-capture, and obtain fresh independent reviews. Do not start another round for nits alone.
 - Non-blocking `nits[]` may be recorded in `review.json` without triggering another round.
 
 ### 4.4 Write `review.json` & Pass the Automated Review Gate
@@ -156,7 +157,7 @@ Verify the gate **BEFORE** recording voiceover:
 node scripts/studio-review.mjs verify dist/<slug>.html --review <dir>/review.json --shots <dir>/shots
 ```
 
-`studio-review.mjs verify` fails if `"reviewer"` is not `"independent"`, if `round` exceeds `max_rounds = 2`, if `htmlSha256`, `modelSha256`, or any entry in `shotSha256s` is stale/mismatched after edits, if either `conceptual.status` or `visual.status` is not `"pass"`, or if any item remains in `conceptual.blockers` or `visual.blockers`.
+A `round` above 2 produces a circuit-breaker **warning**, not a passing review or an automatic failure. `studio-review.mjs verify` fails if `"reviewer"` is not `"independent"`, if `htmlSha256`, `modelSha256`, or any entry in `shotSha256s` is stale/mismatched after edits, if either `conceptual.status` or `visual.status` is not `"pass"`, or if any item remains in `conceptual.blockers` or `visual.blockers`.
 
 ---
 

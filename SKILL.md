@@ -58,7 +58,7 @@ Dispatch **both** disjoint read-only verifiers **in parallel** with zero prior b
 - **Antigravity:** `invoke_subagent` with `research` and `Model: "pro"` (2 parallel calls; or a cross-family verifier when configured)
 - **Verifier 1 — End-to-End Concept & Physics Auditor (Facts-First Adversarial + Visual Fidelity):** inspects `model.mjs` + `STUDIO_CONFIG` **AND** `step0-light.png` / `mid-focus.png` to close the Geometry–Physics Crack. Must list 3–5 non-negotiable real-world facts *first*, then actively try to falsify the math, narration, `tryOut`, and **real-world 3D component layout** (flagging stylized/invented geometry as a `blocker`).
 - **Verifier 2 — Visual Design Director:** inspects **ONLY** the 4 fresh PNGs (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) — zero code bias — grading silhouette, grounded connections, proportions, callout clearance, and Light/Dark contrast.
-- **Fix Loop:** Any `blockers[]` triggers fix → rebuild → re-shoot → re-verify (up to `max_rounds = 2`). Non-blocking `nits[]` are logged without blocking.
+- **Fix Loop:** Any `blockers[]` triggers fix → rebuild → re-shoot → re-verify (two automatic review rounds). If blockers remain at the end of round 2, stop and report them; do not seal or ship. A later round for a specific blocker still requires fresh evidence and passing reviews. Non-blocking `nits[]` do not require another round.
 
 ### Step 5 — Seal & Verify Review Gate (Before Voiceover)
 Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and pass the automated gate:
