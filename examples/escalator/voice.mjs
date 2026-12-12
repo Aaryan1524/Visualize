@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMain } from "../../scripts/lib/entry.mjs";
 import { MODELS } from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -63,7 +64,7 @@ const parse = (say) => {
   return out;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.filename)) {
   let KokoroTTS;
   try {
     ({ KokoroTTS } = await import("kokoro-js"));

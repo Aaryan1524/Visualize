@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { routeTopic } from "../src/studio/router.mjs";
+import { isMain } from "./lib/entry.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = realpathSync(resolve(HERE, ".."));
@@ -743,8 +744,7 @@ function main() {
   );
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (isMain) {
+if (isMain(import.meta.filename)) {
   try {
     main();
   } catch (err) {

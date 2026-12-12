@@ -13,8 +13,8 @@
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { drawingPageProblem, launch, openPage, settle } from "./lib/browser.mjs";
+import { isMain } from "./lib/entry.mjs";
 
 export const USAGE =
   "usage: node scripts/export-drawing-svg.mjs <built-page.html> [--out <file.svg>] [--step 0] [--variant <name>] [--theme light|dark] [--include-hud | --no-hud]";
@@ -868,6 +868,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.filename)) {
   await main();
 }
