@@ -63,6 +63,22 @@ const wingOrder = [...tax.wings.keys()];
 const shelfOrder = (w) => [...tax.wings.get(w).shelves.keys()];
 plates.sort((a, b) => wingOrder.indexOf(a.wing) - wingOrder.indexOf(b.wing) || shelfOrder(a.wing).indexOf(a.shelf) - shelfOrder(b.wing).indexOf(b.shelf) || a.seq - b.seq);
 
+// One measured run. Keep the public summary and detailed breakdown in sync.
+const receipt = "media/black-hole-run.json";
+const run = JSON.parse(readFileSync(join(SITE, receipt), "utf8"));
+const [model] = run.models;
+const cost = ((model.input - model.cached) * model.ratesPerMillion.input +
+  model.cached * model.ratesPerMillion.cached + model.output * model.ratesPerMillion.output) / 1e6;
+if (run.models.length !== 1 || model.cached > model.input || model.input + model.output !== run.totalTokens ||
+    model.total !== run.totalTokens || cost !== run.estimatedUsd || !Number.isSafeInteger(run.durationMs) || run.durationMs <= 0) {
+  throw Error("Inconsistent black hole benchmark receipt");
+}
+const minutes = Math.floor(run.durationMs / 60000);
+const seconds = run.durationMs % 60000 / 1000;
+const elapsed = `${minutes}m ${Math.floor(seconds)}s`;
+const price = `$${cost.toFixed(2)}`;
+const formatCount = n => n.toLocaleString("en-US");
+
 if (CHECK) {
   console.log(`The Stacks: ${plates.length} plates OK (${plates.filter((p) => p.source === "community").length} from the Commons).`);
   process.exit(0);
@@ -239,24 +255,32 @@ const pageSections = [];
         <h2 id="overview" data-nospy class="display">Lessons, not <em>walls of text</em>.</h2>
         <p class="lede">Visualize is a skill for Claude Code, Codex and Antigravity. Ask how something works in one line, and your agent builds a model you can turn, a narrator who walks you through it, and numbers that move when you do — one HTML file you keep.</p>
         <ol class="flow">
-          <li><span class="n">1</span><b>Ask in one line</b><span class="soft"><span class="mono">/visualize explain how a jet engine works</span></span></li>
+          <li><span class="n">1</span><b>Ask in one line</b><span class="soft"><span class="mono">/visualize how black holes bend light</span></span></li>
           <li><span class="n">2</span><b>Your agent builds it</b><span class="soft">a tested model, a 3D or 2D scene, five to seven narrated steps</span></li>
           <li><span class="n">3</span><b>Two fresh reviewers check it</b><span class="soft">one for the facts, one for the design, before you see it</span></li>
         </ol>
         <p class="links"><a href="library/" data-nav>Browse the library</a><a href="community/#publish" data-nav>Publish yours</a><a href="#install" data-nav>Install ↓</a></p>
       </section>
-      <figure class="live" data-live data-slug="${raptor.slug}" data-src="${esc(raptor.lesson)}">
-        <div class="live-stage"><img class="live-poster" src="${esc(raptor.preview)}" alt="${esc(raptor.title)}" width="760" height="460"></div>
-        <figcaption class="live-bar">
-          <label class="slider"><span>Throttle</span><input type="range" min="40" max="100" step="1" value="100" data-throttle disabled><output data-throttle-out>100 %</output></label>
-          <dl class="readouts" data-readouts><div><dt>Chamber</dt><dd>—</dd></div><div><dt>Thrust</dt><dd>—</dd></div><div><dt>Isp</dt><dd>—</dd></div></dl>
-          <a href="${raptor.url}" data-lesson="${raptor.slug}" class="go">Open the full ${raptor.stepList.length}-step lesson →</a>
+      <figure class="disk" data-disk="./black-hole.js?v=${fileHash("assets/black-hole.js")}">
+        <h2 id="black-hole" data-label="Black hole preview">The edge of a black hole</h2>
+        <div class="disk-stage">
+          <img src="media/black-hole.webp" width="1944" height="1080" alt="A bright disk of gas curves over and under a black hole’s shadow" fetchpriority="high">
+          <canvas hidden width="1296" height="720" role="img" aria-label="Light from the far side of a black hole’s disk bends around its shadow"></canvas>
+        </div>
+        <figcaption>
+          <div class="disk-controls" hidden>
+            <label class="slider"><span>Viewing angle</span><input type="range" min="5" max="24" step="1" value="14"><output>14°</output></label>
+            <button type="button" aria-label="Pause disk animation">Pause</button>
+          </div>
+          <a class="go" href="#time" data-nav>${elapsed} to build · ${price} estimated ↘</a>
         </figcaption>
+        <p class="note">Light from the far side of the disk bends around the black hole, forming the bright arch. This preview assumes zero spin and charge. Color and motion are illustrative.</p>
       </figure>
       <section class="sec">
         <h2 id="ask">Ask in one line</h2>
         <p class="prose">Name the thing and ask how it works. The agent picks the medium: a 3D cutaway for anything you could hold, a 2D instrument for ideas you can't.</p>
         <div class="asks">
+          <div>${copyLine("/visualize explain how a black hole bends light")}<span class="soft">Astrophysics · <a href="#black-hole" data-nav>See the preview ↑</a></span></div>
           <div>${copyLine("/visualize explain how a Raptor rocket engine works")}<span class="soft">Aerospace · 3D cutaway</span></div>
           <div>${copyLine("/visualize explain how an EUV lithography machine prints a chip")}<span class="soft">Hardware · 3D cutaway</span></div>
           <div>${copyLine("/visualize explain how an LRU cache achieves O(1) lookup and eviction")}<span class="soft">Software · 2D rails</span></div>
@@ -280,6 +304,15 @@ const pageSections = [];
       </section>
       <section class="sec">
         <h2 id="numbers">Numbers that answer back</h2>
+      <figure class="live" data-live data-slug="${raptor.slug}" data-src="${esc(raptor.lesson)}">
+        <div class="live-stage"><img class="live-poster" src="${esc(raptor.preview)}" alt="${esc(raptor.title)}" width="760" height="460"></div>
+        <figcaption class="live-bar">
+          <label class="slider"><span>Throttle</span><input type="range" min="40" max="100" step="1" value="100" data-throttle disabled><output data-throttle-out>100 %</output></label>
+          <dl class="readouts" data-readouts><div><dt>Chamber</dt><dd>—</dd></div><div><dt>Thrust</dt><dd>—</dd></div><div><dt>Isp</dt><dd>—</dd></div></dl>
+          <a href="${raptor.url}" data-lesson="${raptor.slug}" class="go">Open the full ${raptor.stepList.length}-step lesson →</a>
+        </figcaption>
+      </figure>
+
         <div class="split">
           <div class="prose">
             <p>The pipeline starts a lesson with one pure function, <span class="mono">simModel(params, variant, t)</span>, and its unit tests, before any scene exists. The animation, the readouts in the corner and the end-of-lesson challenge all call it. There is no second copy of the physics to fall out of step.</p>
@@ -313,15 +346,31 @@ const pageSections = [];
         </div>
       </section>
       <section class="sec">
-        <h2 id="time">How long it takes</h2>
-        <!-- TODO: personal tweak — replace with timed runs once build times are logged per lesson -->
-        <p class="prose">A lesson is a real multi-step run, not a one-shot. We don't log build time per lesson yet, so here is what decides it rather than a number we can't back up:</p>
-        <dl class="facts">
-          <div><dt>2D concept</dt><dd>Faster. No reference lookup or 3D geometry; the scene is built from five instrument parts.</dd></div>
-          <div><dt>3D cutaway</dt><dd>Longer. The agent first checks the real machine's layout and three to five operating numbers, then sculpts it.</dd></div>
-          <div><dt>Review rounds</dt><dd>Each blocker adds a rebuild, a re-shoot and a second review. Two rounds at most.</dd></div>
-          <div><dt>First run</dt><dd>The offline voice downloads about 90 MB once. Every run after that is local.</dd></div>
-        </dl>
+        <h2 id="time">Build time &amp; cost</h2>
+        <div class="run">
+          <a href="#black-hole" data-nav><img src="media/black-hole.webp" width="1944" height="1080" loading="lazy" alt="Return to the interactive black hole preview"></a>
+          <div>
+            <p class="kicker">One measured run · Five narrated steps</p>
+            <p class="run-title">The edge of a <em>black hole</em></p>
+            <dl class="run-stats">
+              <div><dt>Build &amp; review</dt><dd>${elapsed}</dd></div>
+              <div><dt>Est. model cost</dt><dd>${price}</dd></div>
+              <div><dt>Total tokens</dt><dd>${formatCount(run.totalTokens)}</dd></div>
+            </dl>
+            <p class="note">${esc(model.model)} · Local Kokoro-82M narration</p>
+          </div>
+        </div>
+        <p class="prose">This run included development, browser tests and two rounds of AI review. Independent expert review is pending. Other lessons can take more or less time.</p>
+        <details class="run-details">
+          <summary>How we measured it</summary>
+          <dl class="facts">
+            <div><dt>Active time</dt><dd>${minutes}m ${seconds.toFixed(3)}s from the first build work through testing and review. Parallel work counts once. Unrelated work and pauses are excluded.</dd></div>
+            <div><dt>Model calls</dt><dd>${formatCount(model.requests)} requests across the builder and reviewers. ${formatCount(model.input - model.cached)} uncached input tokens, ${formatCount(model.cached)} cached input tokens and ${formatCount(model.output)} output tokens.</dd></div>
+            <div><dt>Estimated cost in USD</dt><dd>$${cost.toFixed(6)} at standard short-context API rates. Per million tokens, the rates were $${model.ratesPerMillion.input} for input, $${model.ratesPerMillion.cached.toFixed(2)} for cached input and $${model.ratesPerMillion.output} for output.</dd></div>
+            <div><dt>What the estimate excludes</dt><dd>Local speech synthesis, tools and the website build. Actual billing depends on the plan and was unavailable.</dd></div>
+          </dl>
+          <p class="links"><a href="${receipt}">View the run data ↗</a><a href="https://developers.openai.com/api/docs/pricing">API pricing ↗</a></p>
+        </details>
       </section>
       <section class="sec" id="install-wrap">
         <h2 id="install">Install</h2>
@@ -389,6 +438,7 @@ const libraryMain = () => `
       </section>`).join("")}
       <section class="sec">
         <h2 id="request">Request a lesson</h2>
+        <p class="prose">In progress · <a href="#black-hole" data-nav>Preview the black hole model</a> and see <a href="#time" data-nav>what it cost to build</a>.</p>
         <p class="prose">Nothing yet on ${catalog.wings.filter((w) => !w.count).map((w) => esc(w.name.toLowerCase())).join(", ")}. <a href="${ISSUES}">Ask for one on GitHub</a>, or build it yourself and <a href="community/#publish" data-nav>publish it</a>.</p>
       </section>
       ${COLOPHON}`;
@@ -540,8 +590,9 @@ const withMargins = (html) => html.split(/(?=<h2 id=")/).map((chunk) => {
         <p>When the router isn't sure, the agent passes <span class="mono">--engine A</span> or <span class="mono">C</span> itself. There used to be an Engine B that drew physical things as flat schematics. I retired it: a flat jet engine loses exactly the depth that explains it.</p>
 
         <h2 id="model">One honest model</h2>
+        <p>For <a href="#black-hole" data-nav>the black hole preview</a>, the renderer traces light paths back to a thin disk. A separate scale view in the lesson shows how the horizon radius changes with mass. That five-step lesson took ${elapsed} to build and review, with an estimated ${price} in model usage. <a href="#time" data-nav>See the measurement</a>.</p>
         <p>Every lesson starts with <span class="mono">model.mjs</span>: one pure function, <span class="mono">simModel(params, variant, t?)</span>, and its tests in <span class="mono">model.test.mjs</span>. Only then does the agent write <span class="mono">scene.mjs</span> (the geometry, 60 to 140 lines) and <span class="mono">build.mjs</span> (five to seven steps).</p>
-        <p>The player, <span class="mono">src/studio/director.mjs</span>, embeds the model's source and calls it for everything: what moves, what the readouts say, and whether you solved the challenge. The geometry never computes physics of its own, so the picture and the numbers can't disagree. The rule that keeps variants honest is blunt — a step may never override a parameter that a variant owns.</p>
+        <p>The player, <span class="mono">src/studio/director.mjs</span>, embeds the model's source and calls it for everything: what moves, what the readouts say, and whether you solved the challenge. The rule that keeps variants honest is blunt — a step may never override a parameter that a variant owns.</p>
 
         <h2 id="look">Cutaways, light &amp; framing</h2>
         <p>Structure is painted in four clay tones — <span class="mono">clayLight</span>, <span class="mono">clayMid</span>, <span class="mono">clayDark</span>, <span class="mono">graphite</span>. Saturated colour is reserved for the part being explained and for forces you can't normally see: air, flame, pressure, liquid. Ambient occlusion shades the crevices, plates get small bevels, and air and exhaust are volumetric shaders rather than solid tubes.</p>
