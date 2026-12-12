@@ -5,6 +5,7 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 ## Unreleased
 
 - **Scripts run when the skill is reached through a symlink.** Linked into a skills folder as `CONTRIBUTING.md` suggests (`~/.claude/skills/visualize`), `check-studio`, `export-drawing-svg`, `new-studio`, `studio-review` and `studio-voice` exited 0 and did nothing: each compared `process.argv[1]`, which keeps the link, with its own path, which node resolves. They now compare real paths through `scripts/lib/entry.mjs`, and `scripts/lib/entry.test.mjs` starts each one through a link.
+- **The older example voice recorders run through a link too.** In `automatic-watch`, `derailleur`, `escalator`, `lock` and `multi-agent`, `voice.mjs` recorded only when `import.meta.url` equalled `` `file://${process.argv[1]}` ``, which a link or a space in the path makes false, so `node examples/<name>/voice.mjs` exited 0 having recorded nothing. They use the same `isMain` now.
 
 ## [3.2.0] (2026-12-02) — Real-World Reference Grounding & Adversarial Fresh-Context Verifiers
 
