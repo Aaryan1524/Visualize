@@ -4052,6 +4052,19 @@ export function createStudioStage(
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+  // Detect software CPU rasterizers (SwiftShader / llvmpipe in headless CI) so 2048 shadow maps
+  // and multi-pass GTAO + 4x MSAA HalfFloat don't choke 2-core CI runners while real GPUs keep full KeyShot Peak.
+  const glCtx = renderer.getContext();
+  const dbgExt = glCtx?.getExtension("WEBGL_debug_renderer_info");
+  const glRendererName = String(
+    dbgExt
+      ? glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL)
+      : glCtx?.getParameter(glCtx.RENDERER) ?? "",
+  );
+  const isSoftwareRenderer = /swiftshader|llvmpipe|softpipe|mesa offscreen|software/i.test(
+    glRendererName,
+  );
+
   // PMREM Custom Automotive/CAD Studio Softbox Environment
   const pmrem = new THREE.PMREMGenerator(renderer);
   const softboxEnv = createStudioSoftboxScene();
@@ -4069,7 +4082,8 @@ export function createStudioStage(
   const keyLight = new THREE.DirectionalLight(0xfff6ea, 1.85);
   keyLight.position.set(7.5, 11.5, 8.5);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  const shadowSize = isSoftwareRenderer ? 512 : 2048;
+  keyLight.shadow.mapSize.set(shadowSize, shadowSize);
   keyLight.shadow.bias = -0.0004;
   keyLight.shadow.normalBias = 0.02;
   keyLight.shadow.camera.near = 1;
@@ -4121,7 +4135,7 @@ export function createStudioStage(
   let gtaoPass: GTAOPass | null = null;
   let outputPass: OutputPass | null = null;
 
-  if (opts.gtao !== false && renderer.capabilities.isWebGL2) {
+  if (opts.gtao !== false && renderer.capabilities.isWebGL2 && !isSoftwareRenderer) {
     composerTarget = new THREE.WebGLRenderTarget(initW, initH, {
       type: THREE.HalfFloatType,
       samples: 4,
@@ -4333,7 +4347,7 @@ export function createStudioStage(
 
     const dpr =
       typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    const clampedDpr = Math.min(dpr, pixelRatioCap);
+    const clampedDpr = isSoftwareRenderer ? 1 : Math.min(dpr, pixelRatioCap);
     renderer.setPixelRatio(clampedDpr);
     renderer.setSize(width, height, false);
     if (composer) {
@@ -4848,6 +4862,10 @@ export function createStudioStage(
         }
         e.material.opacity = targetEdgeOpacity * part.revealAlpha;
       }
+    }
+
+    if ((canvas as unknown as Record<string, unknown>).__studioSkipDraw === true) {
+      return;
     }
 
     if (composer) {

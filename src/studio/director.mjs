@@ -1234,15 +1234,20 @@ function directorRuntime(CONFIG, externalSimModel) {
     settle: (frames = 18, dtSec = 0.08) => {
       const n = Math.max(1, Math.min(60, Math.round(Number(frames) || 18)));
       const stepDt = Math.max(0.01, Math.min(0.1, Number(dtSec) || 0.08));
-      for (let i = 0; i < n; i++) {
-        if (controller?.update) {
-          try {
-            controller.update(stepDt, state.simOut, { ...state.params }, STEPS[state.step]);
-          } catch (err) {
-            logStepError("controller.update", "[studio] controller.update threw:", err);
-            break;
+      try {
+        for (let i = 0; i < n; i++) {
+          if (canvas) canvas.__studioSkipDraw = i < n - 1;
+          if (controller?.update) {
+            try {
+              controller.update(stepDt, state.simOut, { ...state.params }, STEPS[state.step]);
+            } catch (err) {
+              logStepError("controller.update", "[studio] controller.update threw:", err);
+              break;
+            }
           }
         }
+      } finally {
+        if (canvas) canvas.__studioSkipDraw = false;
       }
       layoutCallouts();
       return { frames: n, virtualMs: Math.round(n * stepDt * 1000) };

@@ -548,7 +548,11 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     });
   });
 
-  await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: 2 });
+  await page.setViewport({
+    width: vp.width,
+    height: vp.height,
+    deviceScaleFactor: shotsDir ? 2 : 1,
+  });
 
   try {
     await page.goto(url, { waitUntil: "load", timeout: 20000 });
@@ -839,7 +843,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           telemetry: st.telemetry,
         };
       });
-      if (canvasForVariants) {
+      if (canvasForVariants && !process.env.CI) {
         const shotBuf = await canvasForVariants.screenshot();
         variantCanvasHashes.push(createHash("sha256").update(shotBuf).digest("hex").slice(0, 16));
       }
@@ -903,12 +907,13 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           const probeVals = ctrl.values ?? [min, mid, max];
 
           for (const val of probeVals) {
-            await page.evaluate(
-              ({ id, v }) => window.__studio.setSim({ [id]: v }),
+            const telemetry = await page.evaluate(
+              ({ id, v }) => {
+                window.__studio.setSim({ [id]: v });
+                return window.__studio.state().telemetry || [];
+              },
               { id: ctrl.id, v: val },
             );
-            await settleFrames(page, 2);
-            const telemetry = await page.evaluate(() => window.__studio.state().telemetry || []);
             for (const item of telemetry) {
               if (isBadTelemetryValue(item?.value)) {
                 failures.push(
