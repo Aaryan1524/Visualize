@@ -4,6 +4,8 @@
 //   import { studioPage } from "./director.mjs";
 //   writeFileSync(out, studioPage({ ... }));
 //
+import { validateEvidence } from "./evidence.mjs";
+import { installEvidence } from "./evidence-view.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +34,10 @@ function safeJson(data) {
 
 function safeScript(src) {
   return String(src ?? "").replace(/<\/(script)/gi, "<\\/$1");
+}
+
+export function embeddedModel(src) {
+  return safeScript(stripExports(src));
 }
 
 function stripExports(src) {
@@ -92,6 +98,8 @@ function normalizeSteps(steps) {
       tab: String(s?.tab ?? `Step ${idx + 1}`),
       title: String(s?.title ?? s?.tab ?? `Step ${idx + 1}`),
       narration: String(s?.narration ?? ""),
+      ...(s?.variant ? { variant: s.variant } : {}),
+      ...(s?.narrationByVariant ? { narrationByVariant: s.narrationByVariant } : {}),
       focus: Array.isArray(s?.focus) ? s.focus.map(String) : null,
       accents: s?.accents && typeof s.accents === "object" ? { ...s.accents } : null,
       reveal: Array.isArray(s?.reveal) ? s.reveal.map(String) : null,
@@ -129,6 +137,13 @@ function normalizeVariants(variants) {
   }));
 }
 
+function discreteStops(c) {
+  if (!Array.isArray(c.values) || !c.values.every(Number.isFinite)) throw new Error(c.id + " requires numeric stops");
+  const values = [...new Set(c.values)].sort((a, b) => a - b);
+  if (values.length < 2) throw new Error(c.id + " requires at least two stops");
+  return { values, min: values[0], max: values.at(-1), step: 1 };
+}
+
 function normalizeControls(controls) {
   return (Array.isArray(controls) ? controls : []).map((c) => ({
     id: String(c?.id ?? ""),
@@ -137,6 +152,7 @@ function normalizeControls(controls) {
     max: Number(c?.max ?? 1),
     step: Number(c?.step ?? 0.01),
     unit: String(c?.unit ?? ""),
+    ...(c?.values === undefined ? {} : discreteStops(c)),
   }));
 }
 
@@ -245,7 +261,7 @@ function directorRuntime(CONFIG, externalSimModel) {
     controlsOpen: false,
     captionsCollapsed: true,
     challengePinned: false,
-    verifiedSteps: new Set(),
+    challengeMet: false,
     userTouched: new Set(),
     params: { ...(VARIANTS[0]?.defaults || {}), ...(STEPS[0]?.sim || {}) },
     simOut: {},
@@ -297,6 +313,7 @@ function directorRuntime(CONFIG, externalSimModel) {
   function formatControlValue(ctrl, val) {
     const num = Number(val);
     if (!Number.isFinite(num)) return "";
+    if (ctrl.values) return String(num) + ctrl.unit;
     const stepStr = String(ctrl.step || 1);
     const decimals = stepStr.includes(".") ? stepStr.split(".")[1].length : 0;
     const isPercent01 = ctrl.unit === "%" && ctrl.max <= 1.0001 && ctrl.min >= 0;
@@ -365,12 +382,19 @@ function directorRuntime(CONFIG, externalSimModel) {
   }
 
   function syncSlidersFromParams() {
-    if (!tunePanel) return;
     for (const ctrl of CONTROLS) {
+      if (ctrl.values) {
+        const target = Number(state.params[ctrl.id]);
+        state.params[ctrl.id] = ctrl.values.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a);
+      }
+      if (!tunePanel) continue;
       const input = tunePanel.querySelector(`input[data-control="${ctrl.id}"]`);
       const out = tunePanel.querySelector(`[data-control-val="${ctrl.id}"]`);
       const val = state.params[ctrl.id];
-      if (input && val != null) input.value = String(val);
+      if (input && val != null) {
+        input.value = String(ctrl.values ? ctrl.values.indexOf(val) : val);
+        if (ctrl.values) input.setAttribute("aria-valuetext", formatControlValue(ctrl, val));
+      }
       if (out && val != null) out.textContent = formatControlValue(ctrl, val);
     }
   }
@@ -439,7 +463,7 @@ function directorRuntime(CONFIG, externalSimModel) {
   function updateSubtitle() {
     const step = STEPS[state.step];
     const clip = getVoiceClip(state.step, state.variant);
-    const text = (clip && clip.text) || step?.narration || step?.title || "";
+    const text = (clip && clip.text) || step?.narrationByVariant?.[state.variant] || step?.narration || step?.title || "";
     if (subtitleTextEl) subtitleTextEl.textContent = text;
     if (subtitleBtn) {
       subtitleBtn.dataset.collapsed = String(state.captionsCollapsed);
@@ -452,6 +476,7 @@ function directorRuntime(CONFIG, externalSimModel) {
     const step = STEPS[state.step];
     const tryOut = step?.tryOut;
     const hasTryOut = Boolean(tryOut);
+    state.challengeMet = false;
 
     if (challengeBtn) {
       challengeBtn.setAttribute("aria-pressed", String(hasTryOut && !challengeEl?.hidden));
@@ -464,8 +489,8 @@ function directorRuntime(CONFIG, externalSimModel) {
       return;
     }
 
-    let ok = state.verifiedSteps.has(state.step);
-    if (!ok && tryOutFns[state.step]) {
+    let ok = false;
+    if (tryOutFns[state.step]) {
       try {
         ok = Boolean(tryOutFns[state.step](state.simOut, state.params, state.variant));
       } catch (err) {
@@ -477,9 +502,9 @@ function directorRuntime(CONFIG, externalSimModel) {
         }
         ok = false;
       }
-      if (ok) state.verifiedSteps.add(state.step);
     }
 
+    state.challengeMet = ok;
     challengeEl.hidden = false;
     challengeEl.dataset.verified = String(ok);
     if (challengePromptEl) challengePromptEl.textContent = tryOut.prompt;
@@ -731,7 +756,7 @@ function directorRuntime(CONFIG, externalSimModel) {
     if (!state.playing) return;
     const step = STEPS[state.step];
     // Pause cleanly on interactive micro-challenges until verified!
-    if (step?.tryOut && !state.verifiedSteps.has(state.step)) {
+    if (step?.tryOut && !state.challengeMet) {
       pausePlayback();
       setProgress(1);
       return;
@@ -810,6 +835,19 @@ function directorRuntime(CONFIG, externalSimModel) {
     state.userTouched.clear();
 
     const step = STEPS[clamped];
+    const evidenceButton = $("sd-evidence-btn");
+    if (evidenceButton) {
+      const today = new Date().toISOString().slice(0, 10);
+      const uncertain = CONFIG.evidence.claims.some(c => c.steps.includes(clamped) &&
+        (["unknown", "disputed"].includes(c.kind) || CONFIG.evidence.sources.some(s =>
+          c.sources?.includes(s.id) && s.recheckBy && today >= s.recheckBy)));
+      evidenceButton.toggleAttribute("data-caution", uncertain);
+      evidenceButton.textContent = uncertain ? "Evidence · uncertainty" : "Evidence";
+    }
+    if (step.variant) {
+      state.variant = step.variant;
+      syncVariantButtons();
+    }
     const vObj = getVariantObj(state.variant);
     const nextParams = { ...(vObj.defaults || {}), ...(step.sim || {}) };
     // Preserve active non-default variant's distinguishing parameters across steps
@@ -863,7 +901,7 @@ function directorRuntime(CONFIG, externalSimModel) {
     state.variant = vObj.name;
     const next = { ...state.params };
     for (const [k, val] of Object.entries(vObj.defaults || {})) {
-      if (variantKeys.has(k) || !state.userTouched.has(k)) next[k] = val;
+      if (variantKeys.has(k) || (!state.userTouched.has(k) && !Object.hasOwn(STEPS[state.step]?.sim ?? {}, k))) next[k] = val;
     }
     state.params = next;
     syncVariantButtons();
@@ -997,7 +1035,7 @@ function directorRuntime(CONFIG, externalSimModel) {
       const input = e.target.closest("input[data-control]");
       if (!input) return;
       const id = input.dataset.control;
-      const val = Number(input.value);
+      const val = CONTROLS.find(c => c.id === id)?.values?.[Number(input.value)] ?? Number(input.value);
       if (Number.isFinite(val)) setSim({ [id]: val });
     });
   }
@@ -1114,6 +1152,32 @@ function directorRuntime(CONFIG, externalSimModel) {
   }
   seekStep(state.step);
 
+  // Sync visual-honesty inferred-parts legend pill (hidden unless parts are marked inferred: true or inferredNote is set)
+  const getStageRef = () => canvas?.__studioStage ?? null;
+  const getInferredIds = () => {
+    if (typeof controller?.getInferredIds === "function") return controller.getInferredIds() || [];
+    const st = getStageRef();
+    return typeof st?.getInferredIds === "function" ? st.getInferredIds() || [] : [];
+  };
+  const getSubjectBounds = () => {
+    if (typeof controller?.getSubjectBounds === "function") return controller.getSubjectBounds();
+    const st = getStageRef();
+    return typeof st?.getSubjectBounds === "function" ? st.getSubjectBounds() : null;
+  };
+  const inferredPillEl = $("sd-inferred-pill");
+  const inferredIdsInit = getInferredIds();
+  if (inferredPillEl && (inferredIdsInit.length > 0 || CONFIG.inferredNote)) {
+    const labelEl = inferredPillEl.querySelector(".sd-inferred-text");
+    if (labelEl) {
+      labelEl.textContent = CONFIG.inferredNote || "Translucent parts inferred";
+    }
+    inferredPillEl.hidden = false;
+    inferredPillEl.addEventListener("click", () => {
+      const evBtn = $("sd-evidence-btn");
+      if (evBtn) evBtn.click();
+    });
+  }
+
   // ---- Main Render & Media Sync Loop ----
   function tick(now) {
     const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
@@ -1161,14 +1225,33 @@ function directorRuntime(CONFIG, externalSimModel) {
     get variant() {
       return state.variant;
     },
+    pause: pausePlayback,
     seekStep: (k) => seekStep(k),
     setVariant: (name) => setVariant(name),
     setSim: (patch) => setSim(patch),
     setTheme: (t) => setTheme(t),
     toggleControls: (open) => toggleControls(open),
+    settle: (frames = 18, dtSec = 0.08) => {
+      const n = Math.max(1, Math.min(60, Math.round(Number(frames) || 18)));
+      const stepDt = Math.max(0.01, Math.min(0.1, Number(dtSec) || 0.08));
+      for (let i = 0; i < n; i++) {
+        if (controller?.update) {
+          try {
+            controller.update(stepDt, state.simOut, { ...state.params }, STEPS[state.step]);
+          } catch (err) {
+            logStepError("controller.update", "[studio] controller.update threw:", err);
+            break;
+          }
+        }
+      }
+      layoutCallouts();
+      return { frames: n, virtualMs: Math.round(n * stepDt * 1000) };
+    },
     diagnostics: () => ({
       engineKind: controller?.engineKind ?? (document.querySelector?.(".ec-svg") ? "C" : "A"),
       registeredIds: typeof controller?.getRegisteredIds === "function" ? controller.getRegisteredIds() : null,
+      inferredIds: getInferredIds(),
+      subjectBounds: getSubjectBounds(),
       cameraPresets: typeof controller?.getCameraPresets === "function" ? controller.getCameraPresets() : null,
       variantKeys: Array.from(variantKeys),
       controls: CONTROLS.slice(),
@@ -1202,7 +1285,7 @@ function directorRuntime(CONFIG, externalSimModel) {
       callouts: state.calloutBoxes.slice(),
       challenge: {
         active: Boolean(STEPS[state.step]?.tryOut && challengeEl && !challengeEl.hidden),
-        verified: state.verifiedSteps.has(state.step),
+        verified: state.challengeMet,
         prompt: STEPS[state.step]?.tryOut?.prompt ?? null,
       },
     }),
@@ -1226,6 +1309,30 @@ function directorRuntime(CONFIG, externalSimModel) {
  * @param {string} [o.engineBundle]
  */
 export function studioPage(o = {}) {
+  if ("subtitle" in o && !("about" in o)) {
+    throw new Error("studioPage: use 'about' (not 'subtitle').");
+  }
+  if (Array.isArray(o.variants)) {
+    for (const v of o.variants) {
+      if (v && "id" in v && !("name" in v)) {
+        throw new Error(`studioPage: variant "${v.id}" must use 'name' (not 'id').`);
+      }
+    }
+  }
+  if (Array.isArray(o.controls)) {
+    for (const c of o.controls) {
+      if (c && "key" in c && !("id" in c)) {
+        throw new Error(`studioPage: control "${c.key}" must use 'id' (not 'key').`);
+      }
+    }
+  }
+  if (Array.isArray(o.steps)) {
+    for (const s of o.steps) {
+      if (s && "focusAccents" in s) {
+        throw new Error(`studioPage: step "${s.tab ?? s.title ?? ""}" must use 'accents' (not 'focusAccents').`);
+      }
+    }
+  }
   const title = String(o.title ?? "Studio");
   const about = String(o.about ?? "");
   const hint = o.hint === undefined ? "Drag to orbit · Scroll to zoom" : String(o.hint ?? "");
@@ -1247,8 +1354,14 @@ export function studioPage(o = {}) {
     steps,
     telemetry,
     voice: o.voice ?? null,
+    ...(o.inferredNote ? { inferredNote: String(o.inferredNote) } : {}),
+    ...(o.evidence ? { evidence: o.evidence } : {}),
   };
 
+  for (const step of steps) {
+    if (step.variant && !variants.some(v => v.name === step.variant)) throw new Error("Unknown step variant " + step.variant);
+  }
+  if (config.evidence) validateEvidence(config);
   const stepPillsHtml = steps
     .map(
       (s, i) =>
@@ -1268,7 +1381,7 @@ export function studioPage(o = {}) {
   const controlsHtml = controls
     .map(
       (c) =>
-        `<label class="sd-control"><span class="sd-control-label">${esc(c.label)}</span><input type="range" data-control="${esc(c.id)}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.min}" aria-label="${esc(c.label)}"><span class="sd-control-val" data-control-val="${esc(c.id)}"></span></label>`,
+        `<label class="sd-control"><span class="sd-control-label">${esc(c.label)}</span><input type="range" data-control="${esc(c.id)}" min="${c.values ? 0 : c.min}" max="${c.values ? c.values.length - 1 : c.max}" step="${c.step}" value="${c.values ? 0 : c.min}" aria-label="${esc(c.label)}"><span class="sd-control-val" data-control-val="${esc(c.id)}"></span></label>`,
     )
     .join("");
 
@@ -1281,7 +1394,7 @@ export function studioPage(o = {}) {
     : "";
 
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
-  const cleanedModel = safeScript(stripExports(o.modelSrc));
+  const cleanedModel = embeddedModel(o.modelSrc);
   const cleanedBundle = safeScript(o.engineBundle);
 
   return `<!doctype html>
@@ -1308,17 +1421,23 @@ ${directorCss()}
       <h1 class="sd-title">${esc(title)}</h1>
       ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
+      <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>
     </div>
     <nav class="sd-steps" id="sd-steps" aria-label="Story steps">${stepPillsHtml}</nav>
     <div class="sd-right">
       <div class="sd-telemetry" id="sd-telemetry" aria-live="polite"></div>
       <div class="sd-utils">
+        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}
         <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
         <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
       </div>
     </div>
   </header>
 
+  ${config.evidence ? `<dialog id="sd-evidence" aria-labelledby="sd-evidence-title">
+    <form method="dialog"><h2 id="sd-evidence-title">Evidence</h2><button class="sd-util-btn" autofocus>Close</button></form>
+    <div id="sd-evidence-body"></div>
+  </dialog>` : ""}
   <aside class="sd-challenge" id="sd-challenge" data-verified="false" aria-live="polite" hidden>
     <div class="sd-challenge-head">
       <span class="sd-challenge-kicker">Now you try</span>
@@ -1361,6 +1480,7 @@ ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
 (${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
+${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}
 </script>
 </body>
 </html>

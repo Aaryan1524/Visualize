@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 // Automated Headless Chrome Visual QA & Strict Content Correctness Gate for Studio pages.
 //
-//   node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps]
+//   node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu]
 //
 // Exits 0 with "studio: passed" when every invariant holds, or exits 1 listing every failure.
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
+import { benchmarkCases, runBenchmarks } from "./lib/benchmarks.mjs";
+import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { requireCurrent } from "./lib/source-proof.mjs";
+import { auditStates, checkLesson, replayCases } from "./lib/evidence-check.mjs";
 import { chromePath } from "./lib/browser.mjs";
 
 export const CHECK_STAMP_FILE = ".studio-check.json";
@@ -67,6 +71,34 @@ export function checkCalloutChromeOverlap(callouts, chromeRects, tolerance = 2) 
     }
   }
   return conflicts;
+}
+
+/**
+ * Pre-review HUD clearance linter for 3D subjects: checks whether a projected
+ * 3D subject bounding box intrudes into visible Director chrome (`subtitle`,
+ * `dock`, `challenge`, `top`) beyond `tolerance` pixels on both axes.
+ */
+export function checkSubjectHudClearance(bounds, chromeRects, { tolerance = 14 } = {}) {
+  const warnings = [];
+  if (!bounds || !(bounds.w > 0) || !(bounds.h > 0) || !Array.isArray(chromeRects)) {
+    return warnings;
+  }
+  const bx1 = bounds.x + bounds.w;
+  const by1 = bounds.y + bounds.h;
+  for (const chrome of chromeRects) {
+    if (!chrome || !(chrome.w > 0) || !(chrome.h > 0)) continue;
+    const overlapX = Math.min(bx1, chrome.x + chrome.w) - Math.max(bounds.x, chrome.x);
+    const overlapY = Math.min(by1, chrome.y + chrome.h) - Math.max(bounds.y, chrome.y);
+    if (overlapX > tolerance && overlapY > tolerance) {
+      warnings.push({
+        chromeName: chrome.name ?? "chrome",
+        overlapX: Math.round(overlapX),
+        overlapY: Math.round(overlapY),
+        message: `3D subject intrudes into ${chrome.name ?? "chrome"} by ${Math.round(overlapX)}x${Math.round(overlapY)}px`,
+      });
+    }
+  }
+  return warnings;
 }
 
 /**
@@ -295,43 +327,8 @@ export function auditStepMeta(stepMeta, context = {}) {
  */
 export function parseStudioConfigFromHtml(html) {
   if (typeof html !== "string") return null;
-  const marker = "const STUDIO_CONFIG = ";
-  const startIdx = html.indexOf(marker);
-  if (startIdx < 0) return null;
-  const jsonStart = html.indexOf("{", startIdx + marker.length);
-  if (jsonStart < 0) return null;
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = jsonStart; i < html.length; i++) {
-    const ch = html[i];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === "\\") {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-    } else {
-      if (ch === '"') {
-        inString = true;
-      } else if (ch === "{") {
-        depth += 1;
-      } else if (ch === "}") {
-        depth -= 1;
-        if (depth === 0) {
-          try {
-            return JSON.parse(html.slice(jsonStart, i + 1));
-          } catch {
-            return null;
-          }
-        }
-      }
-    }
-  }
-  return null;
+  try { return extractStudioConfigFromHtml(html); }
+  catch { return null; }
 }
 
 export function parseArgs(argv) {
@@ -349,7 +346,7 @@ export function parseArgs(argv) {
       allSteps = true;
     } else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps]",
+        "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu|--software]",
       );
       process.exit(0);
     } else if (!arg.startsWith("--") && !file) {
@@ -359,22 +356,43 @@ export function parseArgs(argv) {
   return { file, shotsDir, fast, allSteps };
 }
 
+export function shouldUseHardwareGpu(argv = process.argv, env = process.env, platform = process.platform) {
+  if (argv.includes("--software")) return false;
+  if (argv.includes("--gpu")) return true;
+  return platform === "darwin" && !env.CI;
+}
+
 async function launchStudioChrome() {
+  const baseArgs = [
+    "--allow-file-access-from-files",
+    "--font-render-hinting=none",
+    "--enable-webgl",
+    "--ignore-gpu-blocklist",
+  ];
+  const swArgs = [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ];
+  const tryGpu = shouldUseHardwareGpu();
   try {
     return await puppeteer.launch({
       executablePath: chromePath(),
       headless: true,
-      args: [
-        "--allow-file-access-from-files",
-        "--font-render-hinting=none",
-        "--enable-webgl",
-        "--ignore-gpu-blocklist",
-        "--use-gl=angle",
-        "--use-angle=swiftshader",
-        "--enable-unsafe-swiftshader",
-      ],
+      args: tryGpu ? baseArgs : [...baseArgs, ...swArgs],
     });
   } catch (e) {
+    if (tryGpu && !process.argv.includes("--gpu")) {
+      try {
+        return await puppeteer.launch({
+          executablePath: chromePath(),
+          headless: true,
+          args: [...baseArgs, ...swArgs],
+        });
+      } catch {
+        // fall through to primary error message below
+      }
+    }
     const hint =
       "Chrome could not start. If running inside a sandbox, run this command outside the sandbox or in a normal terminal.";
     throw new Error(`${e?.message ?? e}\n${hint}`, { cause: e });
@@ -398,6 +416,17 @@ async function settleFrames(page, frames = 4) {
 }
 
 async function waitForTransition(page, ms = 360) {
+  const settledVirtually = await page.evaluate(() => {
+    if (typeof window.__studio?.settle === "function") {
+      window.__studio.settle(18, 0.08);
+      return true;
+    }
+    return false;
+  });
+  if (settledVirtually) {
+    await settleFrames(page, 2);
+    return;
+  }
   await new Promise((r) => setTimeout(r, ms));
   await settleFrames(page, 4);
 }
@@ -482,12 +511,21 @@ async function restoreInitialState(page, defaultVariant) {
 
 async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfig }) {
   const failures = [];
+  const warnings = [];
   const savedShots = [];
   let stepCount = 0;
   let variantNames = [];
+  let evidenceAudit = null;
 
   const page = await browser.newPage();
   const runtimeErrors = [];
+  await page.setRequestInterception(true);
+  page.on("request", request => {
+    const target = request.url();
+    if (target === url || /^(data|blob|about):/.test(target)) return request.continue();
+    runtimeErrors.push("Unexpected external dependency: " + target);
+    return request.abort();
+  });
 
   page.on("pageerror", (err) => {
     runtimeErrors.push(`pageerror: ${err?.message ?? String(err)}`);
@@ -573,7 +611,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
 
     if (!contract.present || contract.missing.length) {
       failures.push(`[${vp.label}] Missing Studio contract: ${contract.missing.join(", ")}`);
-      return { failures, savedShots, stepCount, variantNames };
+      return { failures, savedShots, stepCount, variantNames, evidenceAudit };
     }
     if (contract.stepsLen < 2) {
       failures.push(`[${vp.label}] Expected steps.length >= 2, got ${contract.stepsLen}`);
@@ -614,6 +652,21 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           : contract.domControls
     ).filter((c) => c && c.id && Number.isFinite(Number(c.min)) && Number.isFinite(Number(c.max)));
 
+    let audit;
+    if (parsedConfig?.evidence) {
+      // Pass the checker into the browser with access to its actual simModel.
+      audit = await page.evaluate(`(${auditStates.toString()})(STUDIO_CONFIG, simModel)`);
+      console.log(`Evidence: ${audit.tested} model evaluations including ${audit.references} reference cases (${audit.sampled ? "sampled" : "full applicable grids"}, t=0)`);
+      const inspector = await page.evaluate(() => {
+        document.getElementById("sd-evidence-btn")?.click();
+        const dialog = document.getElementById("sd-evidence");
+        const ok = dialog?.open && dialog.querySelector("article") && dialog.scrollWidth <= dialog.clientWidth;
+        dialog?.close();
+        return Boolean(ok);
+      });
+      if (!inspector) failures.push("Evidence dialog missing, empty or clipped");
+    }
+
     // 2. Canvas dimensions & non-blank visual content
     const canvasRes = await checkCanvasNonBlank(page);
     if (!canvasRes.ok) {
@@ -626,7 +679,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
 
     for (let k = 0; k < stepCount; k++) {
       await page.evaluate((idx) => window.__studio.seekStep(idx), k);
-      await settleFrames(page, 6);
+      await waitForTransition(page);
 
       const snap = await page.evaluate(() => {
         const st = window.__studio.state();
@@ -744,6 +797,14 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
         failures.push(`[${vp.label}] ${f}`);
       }
 
+      // Pre-review 3D subject vs HUD clearance lint advisory (catches subtitle/dock/challenge clipping before blind verifiers)
+      if (liveDiag?.subjectBounds) {
+        const hudHits = checkSubjectHudClearance(liveDiag.subjectBounds, chromeRects, { tolerance: 18 });
+        for (const h of hudHits) {
+          warnings.push(`[${vp.label}] step ${k}: ${h.message}`);
+        }
+      }
+
       if (BAD_VALUE_RE.test(snap.telemetryText)) {
         failures.push(
           `[${vp.label}] step ${k}: telemetry strip contains invalid token ("${snap.telemetryText.trim()}")`,
@@ -765,9 +826,11 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.evaluate(() => window.__studio.seekStep(0));
     await settleFrames(page, 4);
     const variantSnapshots = [];
+    const variantCanvasHashes = [];
+    const canvasForVariants = await page.$("#studio-canvas");
     for (const vName of variantNames) {
       await page.evaluate((v) => window.__studio.setVariant(v), vName);
-      await settleFrames(page, 5);
+      await waitForTransition(page, 260);
       const vSnap = await page.evaluate(() => {
         const st = window.__studio.state();
         return {
@@ -776,6 +839,10 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           telemetry: st.telemetry,
         };
       });
+      if (canvasForVariants) {
+        const shotBuf = await canvasForVariants.screenshot();
+        variantCanvasHashes.push(createHash("sha256").update(shotBuf).digest("hex").slice(0, 16));
+      }
       if (vSnap.variant !== vName) {
         failures.push(`[${vp.label}] variant "${vName}": state.variant was "${vSnap.variant}"`);
       }
@@ -791,6 +858,11 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     if (variantNames.length >= 2 && new Set(variantSnapshots).size < 2) {
       failures.push(
         `[${vp.label}] variants (${variantNames.join(", ")}) produced identical params and telemetry`,
+      );
+    }
+    if (variantCanvasHashes.length >= 2 && new Set(variantCanvasHashes).size < 2) {
+      warnings.push(
+        `[${vp.label}] variants (${variantNames.join(", ")}) rendered identical step-0 canvas pixels (verify visual change on target step)`,
       );
     }
     if (defaultVariant) {
@@ -828,7 +900,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           const max = Number(ctrl.max);
           const step = Number(ctrl.step) || 0;
           const mid = snapMid(min, max, step);
-          const probeVals = [min, mid, max];
+          const probeVals = ctrl.values ?? [min, mid, max];
 
           for (const val of probeVals) {
             await page.evaluate(
@@ -893,11 +965,30 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
       }
     }
 
+    if (parsedConfig?.evidence?.version === 2) {
+      const replayed = await page.evaluate(replayCases, parsedConfig.evidence.cases, parsedConfig.controls);
+      const benchmarks = await page.evaluate(runBenchmarks, benchmarkCases(parsedConfig.evidence.domain), parsedConfig.variants);
+      console.log("Domain benchmark comparisons " + benchmarks);
+      evidenceAudit = { benchmarks, tested:audit.tested, sampled:audit.sampled, references:audit.references, replayed };
+      console.log("Replayed " + replayed + " reference cases through slider events");
+      await restoreInitialState(page, defaultVariant);
+    }
+
     // 8. Challenge reachability sweep (variants × control extremes)
-    // Runs after PNG capture so latching verifiedSteps never alters unverified final-step screenshots.
+    // Run after capture so the UI starts at its original settings.
     if (tryOutStepIndices.length > 0) {
       const reachVariants = variantNames.length > 0 ? variantNames : [null];
       for (const k of tryOutStepIndices) {
+        if (audit) {
+          const reached = await page.evaluate(({ index, witness }) => {
+            window.__studio.seekStep(index);
+            window.__studio.setVariant(witness.name);
+            window.__studio.setSim(witness.params);
+            return window.__studio.state().challenge.verified;
+          }, { index: k, witness: audit.witnesses[k] });
+          if (!reached) failures.push("Step " + k + " passes in the model but fails in the player");
+          continue;
+        }
         const reached = await page.evaluate(
           ({ stepIdx, variantsList, ctrls }) => {
             const snapVal = (min, max, step, frac) => {
@@ -1002,14 +1093,14 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.close();
   }
 
-  return { failures, savedShots, stepCount, variantNames };
+  return { failures, warnings, savedShots, stepCount, variantNames, evidenceAudit };
 }
 
 async function main() {
   const { file, shotsDir, fast, allSteps } = parseArgs(process.argv.slice(2));
   if (!file) {
     console.error(
-      "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps]",
+      "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu]",
     );
     process.exit(1);
   }
@@ -1020,8 +1111,15 @@ async function main() {
     process.exit(1);
   }
 
+  // A failed retry must never leave a previous run's stamp usable.
+  if (shotsDir) rmSync(join(resolve(shotsDir), CHECK_STAMP_FILE), { force: true });
   const html = readFileSync(absFile, "utf8");
   const parsedConfig = parseStudioConfigFromHtml(html);
+  if (parsedConfig?.evidence || process.argv.includes("--evidence")) {
+    if (!parsedConfig) throw new Error("Missing Studio configuration");
+    checkLesson(parsedConfig);
+    if (process.argv.includes("--evidence")) requireCurrent(parsedConfig.evidence);
+  }
 
   const url = pathToFileURL(absFile).href;
   const viewports = fast
@@ -1033,6 +1131,8 @@ async function main() {
 
   const browser = await launchStudioChrome();
   const allFailures = [];
+  const allWarnings = [];
+  const evidenceAudits = [];
   let savedShots = [];
   let stepsSummary = 0;
   let variantsSummary = 0;
@@ -1046,6 +1146,8 @@ async function main() {
         parsedConfig,
       });
       allFailures.push(...res.failures);
+      allWarnings.push(...(res.warnings || []));
+      if (res.evidenceAudit) evidenceAudits.push({viewport:vp.label,...res.evidenceAudit});
       if (i === 0) {
         savedShots = res.savedShots;
         stepsSummary = res.stepCount;
@@ -1054,6 +1156,11 @@ async function main() {
     }
   } finally {
     await browser.close();
+  }
+
+  if (allWarnings.length) {
+    console.log("Pre-review lint advisories:");
+    for (const w of allWarnings) console.log(`  [lint] ${w}`);
   }
 
   if (savedShots.length) {
@@ -1079,13 +1186,19 @@ async function main() {
   }
 
   if (stampPath) {
-    const htmlSha256 = createHash("sha256").update(readFileSync(absFile)).digest("hex");
+    if (readFileSync(absFile, "utf8") !== html) throw new Error("Lesson changed during browser checks");
+    const htmlSha256 = createHash("sha256").update(html).digest("hex");
     mkdirSync(absShotsDir, { recursive: true });
     writeFileSync(
       stampPath,
       JSON.stringify(
         {
           status: "passed",
+          evidenceVersion: parsedConfig?.evidence?.version ?? null,
+          full: !fast,
+          evidenceAudits,
+          shotSha256s: Object.fromEntries(savedShots.map(file =>
+            [basename(file), createHash("sha256").update(readFileSync(file)).digest("hex")])),
           htmlSha256,
           file: absFile,
           steps: stepsSummary,

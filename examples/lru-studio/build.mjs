@@ -15,132 +15,14 @@ const ROOT = join(HERE, "..", "..");
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", "lru-studio.html");
 const voicePath = join(HERE, "voice.json");
-const VOICE = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
 /**
  * Single Source of Truth deterministic LRU Cache simulation model.
- * Executes a real O(1) Hash Map + Doubly-Linked List trace over 8 operations
+ * Replays recency order in an array over 8 operations
  * for any capacity in [2..5] and accessStep in [0..7].
  */
-const modelSrc = `
-const LRU_SEQUENCE = [
-  { kind: "PUT", key: "A", value: 42 },
-  { kind: "PUT", key: "B", value: 17 },
-  { kind: "PUT", key: "C", value: 89 },
-  { kind: "GET", key: "A" },
-  { kind: "PUT", key: "D", value: 53 },
-  { kind: "GET", key: "C" },
-  { kind: "PUT", key: "E", value: 71 },
-  { kind: "PUT", key: "F", value: 64 },
-];
-
-function simModel(params, variant) {
-  const defaultCap = variant === "tight" ? 3 : 4;
-  const rawCap = params && params.capacity != null ? Number(params.capacity) : defaultCap;
-  const capacity = Math.max(2, Math.min(5, Math.round(Number.isFinite(rawCap) ? rawCap : defaultCap)));
-
-  const rawStep = params && params.accessStep != null ? Number(params.accessStep) : 2;
-  const accessStep = Math.max(0, Math.min(LRU_SEQUENCE.length - 1, Math.round(Number.isFinite(rawStep) ? rawStep : 2)));
-
-  // Real LRU Cache state: order[0] = MRU head (slot 1), order[order.length - 1] = LRU tail
-  const order = [];
-  const values = {};
-  let hits = 0;
-  let misses = 0;
-  let evictions = 0;
-  let lastEvicted = null;
-  let lastEvictedValue = null;
-  let lastOp = null;
-
-  for (let i = 0; i <= accessStep; i++) {
-    const op = LRU_SEQUENCE[i];
-    if (op.kind === "GET") {
-      const idx = order.indexOf(op.key);
-      if (idx >= 0) {
-        hits += 1;
-        order.splice(idx, 1);
-        order.unshift(op.key);
-        lastOp = {
-          kind: "GET",
-          key: op.key,
-          value: values[op.key],
-          status: "HIT",
-          label: 'GET("' + op.key + '") → ' + values[op.key],
-          shortLabel: "GET " + op.key + " · HIT",
-        };
-      } else {
-        misses += 1;
-        lastOp = {
-          kind: "GET",
-          key: op.key,
-          value: null,
-          status: "MISS",
-          label: 'GET("' + op.key + '") → ∅',
-          shortLabel: "GET " + op.key + " · MISS",
-        };
-      }
-    } else {
-      const idx = order.indexOf(op.key);
-      if (idx >= 0) {
-        hits += 1;
-        values[op.key] = op.value;
-        order.splice(idx, 1);
-        order.unshift(op.key);
-        lastOp = {
-          kind: "PUT",
-          key: op.key,
-          value: op.value,
-          status: "HIT",
-          label: 'PUT("' + op.key + '", ' + op.value + ")",
-          shortLabel: "PUT " + op.key + " · UPD",
-        };
-      } else {
-        misses += 1;
-        let evictedThisStep = null;
-        if (order.length >= capacity) {
-          evictedThisStep = order.pop();
-          lastEvicted = evictedThisStep;
-          lastEvictedValue = values[evictedThisStep];
-          delete values[evictedThisStep];
-          evictions += 1;
-        }
-        values[op.key] = op.value;
-        order.unshift(op.key);
-        lastOp = {
-          kind: "PUT",
-          key: op.key,
-          value: op.value,
-          status: evictedThisStep ? "EVICT" : "MISS",
-          evicted: evictedThisStep,
-          label: 'PUT("' + op.key + '", ' + op.value + ")",
-          shortLabel: evictedThisStep
-            ? "PUT " + op.key + " · EVICT " + evictedThisStep
-            : "PUT " + op.key + " · ADD",
-        };
-      }
-    }
-  }
-
-  const totalLookups = hits + misses;
-  const hitRatePct = totalLookups > 0 ? Math.round((hits / totalLookups) * 100) : 0;
-
-  return {
-    capacity,
-    size: order.length,
-    accessStep,
-    totalOps: LRU_SEQUENCE.length,
-    order,
-    values,
-    hits,
-    misses,
-    hitRatePct,
-    evictions,
-    lastEvicted,
-    lastEvictedValue,
-    lastOp,
-  };
-}
-`;
+const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
 // Bundle Engine C + scene.mjs into one self-contained IIFE script
 const bundleRes = buildSync({
@@ -163,14 +45,14 @@ const STEPS = [
   {
     step: 0,
     tab: "Switchboard",
-    title: "Constant-time O(1) key switchboard",
+    title: "Expected O(1) key lookup",
     narration:
-      "An LRU cache answers every lookup in O(1) time. Start with a Hash Map switchboard: each key maps straight to its slot without scanning through cached entries.",
+      "A hash index can locate a cache entry in constant time on average. Start with a Hash Map switchboard: each key maps straight to its slot without scanning through cached entries.",
     focus: ["hashmap"],
     reveal: REVEAL_STRIP,
     camera: { preset: "strip_focus", zoom: 1.08 },
     sim: { accessStep: 2 },
-    callouts: [{ target: "slot_C_top", label: "O(1) direct index", place: "top" }],
+    callouts: [{ target: "slot_C_top", label: "Hash index", place: "top" }],
     tryOut: null,
   },
   {
@@ -204,7 +86,7 @@ const STEPS = [
     tab: "Cache Hit",
     title: 'GET("A") lifts and arcs straight to slot 1',
     narration:
-      'Watch a live cache hit: GET("A") depresses key A on the switchboard, follows its direct thread straight to tile A, unlinks it in two pointer swaps, and lifts it cleanly over its neighbors into slot 1.',
+      'Watch a live cache hit: GET("A") depresses key A on the switchboard, follows its direct thread straight to tile A, unlinks it, and lifts it cleanly over its neighbors into slot 1.',
     focus: null,
     reveal: REVEAL_ALL,
     camera: { preset: "overview", zoom: 1.0 },
@@ -214,10 +96,11 @@ const STEPS = [
   },
   {
     step: 4,
+    variant: "balanced",
     tab: "Tail Eviction",
-    title: 'PUT("E", 71) slides the oldest tile off the edge',
+    title: 'Inserting E into a full cache',
     narration:
-      'When PUT("E", 71) arrives and every cavity on the rail is full, there is no search for the coldest key. Tile B sitting at the LRU edge slides straight off the drop-off, freeing room for E at slot 1.',
+      'When PUT("E", 71) arrives and every cavity on the rail is full, there is no search for the coldest key. In the balanced preset, B leaves the rail and E takes slot 1.',
     focus: null,
     reveal: REVEAL_ALL,
     camera: { preset: "evict_focus", zoom: 1.0 },
@@ -239,9 +122,9 @@ const STEPS = [
     tryOut: {
       prompt:
         "Switch to Tight Memory (Cap 3) — or drag Capacity to 2 in Tune — and scrub Access step to 6 to trigger 2+ evictions.",
-      checkSrc: "(sim) => sim.capacity <= 3 && sim.evictions >= 2",
+      checkSrc: "(sim) => sim.capacity <= 3 && sim.accessStep === 6 && sim.evictions >= 2",
       successText:
-        "Verified! With tighter capacity at step 6, multiple cold tiles slide cleanly off the LRU drop-off in O(1) time.",
+        "At access step 6 this cache has evicted at least two entries.",
     },
   },
 ];
@@ -275,6 +158,7 @@ const html = studioPage({
         "(s) => (s.evictions > 0 && s.lastEvicted ? `${s.evictions} (${s.lastEvicted})` : String(s.evictions ?? 0))",
     },
   ],
+  evidence: JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8")),
   steps: STEPS,
   voice: VOICE,
   modelSrc,
