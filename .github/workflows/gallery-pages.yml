@@ -22,7 +22,7 @@ on:
       - "scripts/lib/evidence-check.mjs"
       - "scripts/studio-voice.mjs"
       - "src/studio/evidence.mjs"
-      - "examples/*/review.json"
+      - "examples/**/review.json"
   workflow_dispatch:
 
 permissions:

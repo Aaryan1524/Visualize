@@ -6,16 +6,17 @@
 //   node scripts/publish.mjs <slug> --preflight       verify the local record and stop before GitHub
 //   node scripts/publish.mjs --shelves                 list every wing and shelf you can publish to
 //
-// It takes dist/<slug>.html (the built lesson) and examples/<slug>/review.json,
+// It takes dist/<slug>.html (the built lesson) and the project review.json,
 // writes the catalogue card (plate.json), renders a 760 × 460 preview in headless Chrome, films the
 // card's moving loop (preview.mp4, only when ffmpeg is installed; the card stays still without it), and opens
 // a pull request that adds gallery/commons/<your github>/<slug>/ to Aaryan1524/Visualize. The
 // Commons check then runs on that pull request; once it's merged, the plate is live.
 // Needs the GitHub CLI signed in (gh auth login) unless --dry-run.
+import { projectPath } from "./lib/projects.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, SLUG, MAX_LESSON_BYTES, loadTaxonomy, isVisualizeLesson, lessonSteps } from "./lib/plates.mjs";
 import { checkLesson } from "../src/validation/evidence-check.mjs";
@@ -47,7 +48,7 @@ const html = readFileSync(lesson, "utf8");
 if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize lesson (no studio director or steps).`);
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
-const project = join(ROOT, "examples", slug);
+const project = projectPath(ROOT, slug);
 const review = join(project, "review.json");
 try {
   const config = extractStudioConfigFromHtml(html);
@@ -74,7 +75,7 @@ if (!wing || !shelf) die("pick where it goes with --wing and --shelf (see: node 
 
 const steps = lessonSteps(html);
 const pageTitle = html.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&amp;/g, "&") ?? slug;
-const exampleBuild = join(ROOT, "examples", slug, "build.mjs");
+const exampleBuild = join(project, "build.mjs");
 const variants = [...html.matchAll(/"name":"[^"]*","label":"((?:[^"\\]|\\.)*)","defaults"/g)].map((m) => JSON.parse(`"${m[1]}"`));
 
 // who is publishing
@@ -97,7 +98,7 @@ const plate = {
   voiced: /"audio":"/.test(html),
   author: { name, github: login },
   added: new Date().toISOString().slice(0, 10),
-  builtFrom: existsSync(exampleBuild) ? `examples/${slug}/build.mjs` : null,
+  builtFrom: existsSync(exampleBuild) ? relative(ROOT, exampleBuild).split(sep).join("/") : null,
 };
 if (arg("--agent")) plate.agent = arg("--agent");
 if (arg("--minutes")) plate.buildMinutes = Number(arg("--minutes"));

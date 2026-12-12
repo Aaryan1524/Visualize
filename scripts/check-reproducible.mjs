@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Build every example twice into fresh folders and require byte-identical pages.
 // The same input must always produce the same output.
+import { projectDirs } from "./lib/projects.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -9,7 +10,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const all = readdirSync(join(ROOT, "examples")).map((n) => join(ROOT, "examples", n));
+const all = projectDirs(ROOT);
 // Scenes build through scripts/build.mjs; Drawing examples (references/drawing.md) carry their own build.mjs.
 const examples = all.filter((d) => existsSync(join(d, "scene.ts")));
 const drawings = all.filter((d) => !existsSync(join(d, "scene.ts")) && existsSync(join(d, "build.mjs")));

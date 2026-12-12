@@ -11,6 +11,7 @@
 //   - scene.mjs      (routed engine starter scene implementing globalThis.STUDIO_SCENE)
 //   - build.mjs      (esbuild bundler + studioPage() standalone HTML emitter)
 
+import { projectPath } from "./lib/projects.mjs";
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -565,7 +566,6 @@ function generateBuildMjs({
   route,
   directorImport,
   pkgJsonRel,
-  repoRootAbs,
   insideRepoExamples,
 }) {
   const subtitle = `${route.name} · Interactive Studio explainer`;
@@ -586,8 +586,9 @@ import { fileURLToPath } from "node:url";
 import { studioPage } from "${directorImport}";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = ${JSON.stringify(repoRootAbs)};
-const { buildSync } = createRequire(new URL("${pkgJsonRel}", import.meta.url))("esbuild");
+const manifest = new URL("${pkgJsonRel}", import.meta.url);
+const REPO_ROOT = dirname(fileURLToPath(manifest));
+const { buildSync } = createRequire(manifest)("esbuild");
 
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : ${defaultOutExpr};
@@ -658,7 +659,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, dir, force = fals
     );
   }
 
-  const targetDir = resolve(dir || join(ROOT, "examples", slug));
+  const targetDir = resolve(dir || projectPath(ROOT, slug, "studio"));
 
   if (existsSync(targetDir) && !force) {
     const entries = readdirSync(targetDir);
@@ -700,7 +701,6 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, dir, force = fals
       route,
       directorImport,
       pkgJsonRel,
-      repoRootAbs: ROOT,
       insideRepoExamples,
     }),
   };
