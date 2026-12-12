@@ -177,11 +177,14 @@ import {
   baseMount,
   createStudioStage,
   cutawayCylinder,
+  fastenerRing,
   flowRibbon,
   shaft,
 } from "${kitImport}";
 
 // Starter Engine A (3D Physical CAD Studio) scene for: ${JSON.stringify(title)}
+// Tip: For sculpted vehicles, aircraft, instruments, or organs, import loftedShell, airfoilWing,
+// curvedRim, tunedStrings, createSurfaceMaterial, forgedWheel, finArray, strut, and strutBatch.
 const CAMERA_PRESETS = {
   hero: { position: [-3.8, 2.9, 8.8], target: [0, -0.15, 0], zoom: 1.02 },
   focus: { position: [-1.4, 2.2, 7.6], target: [0.1, -0.1, 0], zoom: 1.32 },
@@ -205,7 +208,7 @@ export function mount(canvas, ctx = {}) {
 
   stage.root.add(baseMount({ y: -1.85, radius: 3.4 }));
 
-  // Outer cutaway housing
+  // Outer cutaway housing with single-draw-call flange fasteners
   const housing = cutawayCylinder({
     x0: -2.1,
     length: 4.2,
@@ -215,6 +218,16 @@ export function mount(canvas, ctx = {}) {
     startDeg: -22,
     tone: "clayLight",
   });
+  const frontBolts = fastenerRing({
+    radius: 1.26,
+    count: 12,
+    boltRadius: 0.032,
+    boltHeight: 0.04,
+    axis: "x",
+    tone: "graphite",
+  });
+  frontBolts.position.x = -2.11;
+  housing.add(frontBolts);
   register("housing", housing, {
     anchor: [-0.8, 1.32, 0.35],
     accent: "cobalt",

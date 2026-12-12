@@ -585,3 +585,22 @@ test("explicit entry variants restore the lesson after exploration, discrete sto
   spec.steps[0].variant = "typo";
   assert.throws(() => studioPage(spec), /Unknown step variant/);
 });
+
+test("studioPage rejects common misnamed schema keys immediately", () => {
+  const s1 = sampleSpec();
+  s1.subtitle = "wrong";
+  delete s1.about;
+  assert.throws(() => studioPage(s1), /use 'about'/);
+
+  const s2 = sampleSpec();
+  s2.variants = [{ id: "v1", label: "V1" }];
+  assert.throws(() => studioPage(s2), /must use 'name'/);
+
+  const s3 = sampleSpec();
+  s3.controls = [{ key: "k1", label: "K1", min: 0, max: 10 }];
+  assert.throws(() => studioPage(s3), /must use 'id'/);
+
+  const s4 = sampleSpec();
+  s4.steps[0].focusAccents = { fan: "orange" };
+  assert.throws(() => studioPage(s4), /must use 'accents'/);
+});

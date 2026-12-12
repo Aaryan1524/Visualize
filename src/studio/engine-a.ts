@@ -1,6 +1,73 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import {
+  createStudioSoftboxScene,
+  type AirfoilWingOptions,
+  type CurvedRimOptions,
+  type FastenerRingOptions,
+  type FinArrayOptions,
+  type ForgedWheelHandle,
+  type ForgedWheelOptions,
+  type LoftStation,
+  type LoftedShellOptions,
+  type StringSpec,
+  type StrutBatchOptions,
+  type StrutOptions,
+  type StrutSegment,
+  type SurfaceFinish,
+  type SurfaceMaterialOptions,
+  type TunedStringsHandle,
+  type TunedStringsOptions,
+  airfoilWing,
+  buildLoftedShellGeometry,
+  createSurfaceMaterial,
+  curvedRim,
+  fastenerRing,
+  finArray,
+  forgedWheel,
+  getSurfaceTextures,
+  loftedShell,
+  strut,
+  strutBatch,
+  tunedStrings,
+} from "./engine-a-detail.ts";
+
+export {
+  airfoilWing,
+  buildLoftedShellGeometry,
+  createStudioSoftboxScene,
+  createSurfaceMaterial,
+  curvedRim,
+  fastenerRing,
+  finArray,
+  forgedWheel,
+  getSurfaceTextures,
+  loftedShell,
+  strut,
+  strutBatch,
+  tunedStrings,
+  type AirfoilWingOptions,
+  type CurvedRimOptions,
+  type FastenerRingOptions,
+  type FinArrayOptions,
+  type ForgedWheelHandle,
+  type ForgedWheelOptions,
+  type LoftStation,
+  type LoftedShellOptions,
+  type StringSpec,
+  type StrutBatchOptions,
+  type StrutOptions,
+  type StrutSegment,
+  type SurfaceFinish,
+  type SurfaceMaterialOptions,
+  type TunedStringsHandle,
+  type TunedStringsOptions,
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Color Lock & Material Tokens                                              */
@@ -26,9 +93,9 @@ export type AccentKey = keyof typeof ACCENT_TOKENS;
 export type StudioTheme = "light" | "dark";
 
 export const ARCHITECTURAL_EDGE_COLOR = 0x2d3036;
-export const ARCHITECTURAL_EDGE_OPACITY = 0.42;
-export const ARCHITECTURAL_EDGE_DIM_OPACITY = 0.18;
-export const ARCHITECTURAL_EDGE_FOCUS_OPACITY = 0.62;
+export const ARCHITECTURAL_EDGE_OPACITY = 0.22;
+export const ARCHITECTURAL_EDGE_DIM_OPACITY = 0.08;
+export const ARCHITECTURAL_EDGE_FOCUS_OPACITY = 0.38;
 
 const DEG2RAD = Math.PI / 180;
 
@@ -785,11 +852,13 @@ export function spring(opts: SpringOptions): THREE.Group {
   const group = new THREE.Group();
   group.name = "spring";
 
-  const r = Math.max(1e-3, opts.r);
-  const length = Math.max(1e-3, opts.length);
-  const turns = Math.max(1, opts.turns);
+  const r = Math.max(1e-3, Number.isFinite(opts.r) ? opts.r : 0.08);
+  const length = Math.max(1e-3, Number.isFinite(opts.length) ? opts.length : 0.4);
+  const turns = Math.max(1, Number.isFinite(opts.turns) ? opts.turns : 5);
   const wireR =
-    opts.wireR ?? Math.max(1e-3, Math.min(r * 0.16, length / (turns * 3.5)));
+    Number.isFinite(opts.wireR)
+      ? Math.max(1e-3, opts.wireR!)
+      : Math.max(1e-3, Math.min(r * 0.16, length / (turns * 3.5)));
 
   const curve = new HelixCurve(r, length, turns);
   const tubularSegs = Math.max(32, opts.tubularSegments ?? Math.round(turns * 28));
@@ -3584,14 +3653,24 @@ export interface BoxPlateOptions {
   h: number;
   d: number;
   tone?: MonochromeKey;
+  finish?: SurfaceFinish;
+  repeat?: [number, number];
   roughness?: number;
   metalness?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  tintHex?: number;
+  lockColor?: boolean;
+  /** Physical chamfer/bevel radius. Omit for automatic KeyShot micro-bevel; pass 0 for sharp BoxGeometry. */
+  bevel?: number;
+  bevelSegments?: number;
   edgeThresholdDeg?: number;
 }
 
 /**
- * Crisp architectural solid plate, block, wall, or cap with matte-clay PBR
- * material and architectural contour lines.
+ * Crisp architectural solid plate, block, wall, or cap with automatic physical
+ * chamfered edges (`RoundedBoxGeometry`), optional procedural PBR finish, and
+ * hairline architectural contour lines.
  */
 export function boxPlate(opts: BoxPlateOptions): THREE.Group {
   const group = new THREE.Group();
@@ -3600,19 +3679,53 @@ export function boxPlate(opts: BoxPlateOptions): THREE.Group {
   const w = Math.max(1e-3, opts.w);
   const h = Math.max(1e-3, opts.h);
   const d = Math.max(1e-3, opts.d);
+  const minDim = Math.min(w, h, d);
+  const rawBevel =
+    opts.bevel !== undefined
+      ? opts.bevel
+      : Math.max(0.0025, Math.min(minDim * 0.095, 0.024));
+  const bevelRadius = Math.max(0, Math.min(rawBevel, minDim * 0.42));
+  const useBevel = bevelRadius > 0.0005;
 
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const mat = createClayMaterial(opts.tone ?? "clayMid", {
-    roughness: opts.roughness,
-    metalness: opts.metalness,
-  });
+  const geo: THREE.BufferGeometry = useBevel
+    ? new RoundedBoxGeometry(
+        w,
+        h,
+        d,
+        Math.max(1, Math.round(opts.bevelSegments ?? 3)),
+        bevelRadius,
+      )
+    : new THREE.BoxGeometry(w, h, d);
+
+  const needsSurfaceMat =
+    opts.finish !== undefined ||
+    opts.clearcoat !== undefined ||
+    opts.tintHex !== undefined ||
+    opts.lockColor !== undefined;
+
+  const mat = needsSurfaceMat
+    ? createSurfaceMaterial(opts.tone ?? "clayMid", {
+        finish: opts.finish,
+        repeat: opts.repeat,
+        roughness: opts.roughness,
+        metalness: opts.metalness,
+        clearcoat: opts.clearcoat,
+        clearcoatRoughness: opts.clearcoatRoughness,
+        tintHex: opts.tintHex,
+        lockColor: opts.lockColor,
+      })
+    : createClayMaterial(opts.tone ?? "clayMid", {
+        roughness: opts.roughness,
+        metalness: opts.metalness,
+      });
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "boxPlate_body";
-  configureSolidMesh(mesh, opts.edgeThresholdDeg ?? 18);
+  configureSolidMesh(mesh, opts.edgeThresholdDeg ?? (useBevel ? 28 : 18));
   group.add(mesh);
 
   group.userData.plateMesh = mesh;
+  group.userData.bevelRadius = useBevel ? bevelRadius : 0;
   return group;
 }
 
@@ -3730,9 +3843,21 @@ export interface CameraPresetConfig {
   zoom?: number;
 }
 
+export type StudioCameraMode = "ortho" | "telephoto";
+
 export interface StudioStageOptions {
   theme?: StudioTheme;
   frustumSize?: number;
+  /** "ortho" (default technical axonometric) or "telephoto" (26° studio product lens with natural depth). */
+  cameraMode?: StudioCameraMode;
+  /** Vertical field of view in degrees when cameraMode === "telephoto" (default 26°). */
+  fov?: number;
+  /** Enable real-time Ground-Truth Ambient Occlusion (GTAO) crevice shading (default true on WebGL2). */
+  gtao?: boolean;
+  /** GTAO blend intensity in light mode (default 0.54; dark mode automatically scales to 0.78×). */
+  gtaoIntensity?: number;
+  /** GTAO world-space sampling radius (default 0.30). */
+  gtaoRadius?: number;
   cameraPresets?: Record<string, CameraPresetConfig>;
   initialCamera?: string;
   pixelRatioCap?: number;
@@ -3797,7 +3922,7 @@ export function projectObjectAnchor(
 
 export interface StudioStage {
   scene: THREE.Scene;
-  camera: THREE.OrthographicCamera;
+  camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
   controls: OrbitControls;
   root: THREE.Group;
@@ -3846,6 +3971,7 @@ interface MaterialEntry {
   isLiquid: boolean;
   isGas: boolean;
   isMistCone: boolean;
+  lockColor: boolean;
 }
 
 interface EdgeEntry {
@@ -3910,12 +4036,18 @@ export function createStudioStage(
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // PMREM Studio Room Environment
+  // PMREM Custom Automotive/CAD Studio Softbox Environment
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const roomEnv = new RoomEnvironment();
-  const envTarget = pmrem.fromScene(roomEnv, 0.04);
+  const softboxEnv = createStudioSoftboxScene();
+  const envTarget = pmrem.fromScene(softboxEnv, 0.03);
   scene.environment = envTarget.texture;
-  roomEnv.dispose();
+  softboxEnv.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) m.dispose();
+    }
+  });
 
   // Four-Point Architectural Museum Lighting Rig
   const keyLight = new THREE.DirectionalLight(0xfff6ea, 1.85);
@@ -3943,7 +4075,7 @@ export function createStudioStage(
   const hemiLight = new THREE.HemisphereLight(0xf8f7f2, 0xc8c5bc, 0.68);
   scene.add(hemiLight);
 
-  // Orthographic Studio Camera
+  // Studio Camera (Orthographic technical axonometric OR 26° telephoto studio lens)
   const getViewportSize = (): { width: number; height: number } => {
     const w = canvas.clientWidth || canvas.width || 800;
     const h = canvas.clientHeight || canvas.height || 600;
@@ -3952,14 +4084,116 @@ export function createStudioStage(
 
   const { width: initW, height: initH } = getViewportSize();
   const initAspect = initW / initH;
-  const camera = new THREE.OrthographicCamera(
-    (-frustumSize * initAspect) / 2,
-    (frustumSize * initAspect) / 2,
-    frustumSize / 2,
-    -frustumSize / 2,
-    -50,
-    120,
-  );
+  const cameraMode: StudioCameraMode = opts.cameraMode ?? "ortho";
+  const camera: THREE.OrthographicCamera | THREE.PerspectiveCamera =
+    cameraMode === "telephoto"
+      ? new THREE.PerspectiveCamera(opts.fov ?? 26, initAspect, 0.2, 120)
+      : new THREE.OrthographicCamera(
+          (-frustumSize * initAspect) / 2,
+          (frustumSize * initAspect) / 2,
+          frustumSize / 2,
+          -frustumSize / 2,
+          0.2,
+          120,
+        );
+
+  // Real-time GTAO Crevice Occlusion + 4x MSAA EffectComposer + OutputPass (WebGL2)
+  const lightGtaoIntensity = opts.gtaoIntensity ?? 0.54;
+  const darkGtaoIntensity = Math.min(0.68, lightGtaoIntensity * 0.78);
+  let composer: EffectComposer | null = null;
+  let composerTarget: THREE.WebGLRenderTarget | null = null;
+  let gtaoPass: GTAOPass | null = null;
+  let outputPass: OutputPass | null = null;
+
+  if (opts.gtao !== false && renderer.capabilities.isWebGL2) {
+    composerTarget = new THREE.WebGLRenderTarget(initW, initH, {
+      type: THREE.HalfFloatType,
+      samples: 4,
+    });
+    composer = new EffectComposer(renderer, composerTarget);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    gtaoPass = new GTAOPass(scene, camera, initW, initH);
+    gtaoPass.output = GTAOPass.OUTPUT.Default;
+    gtaoPass.blendIntensity =
+      currentTheme === "dark" ? darkGtaoIntensity : lightGtaoIntensity;
+    gtaoPass.updateGtaoMaterial({
+      radius: opts.gtaoRadius ?? 0.3,
+      distanceExponent: 1.4,
+      thickness: 0.9,
+      scale: 1.0,
+      samples: 16,
+      distanceFallOff: 0.85,
+      screenSpaceRadius: false,
+    });
+    gtaoPass.updatePdMaterial({
+      lumaPhi: 10,
+      depthPhi: 2,
+      normalPhi: 3,
+      radius: 4,
+      radiusExponent: 1.5,
+      rings: 2,
+      samples: 12,
+    });
+
+    // Exclude shadow planes, glass, volumetric ribbons/plumes, lines, and
+    // depthWrite:false transparent helpers from GTAO's depth/normal prepass.
+    const gtaoInternal = gtaoPass as unknown as {
+      _visibilityCache: THREE.Object3D[];
+      _overrideVisibility: () => void;
+    };
+    gtaoInternal._overrideVisibility = () => {
+      const cache = gtaoInternal._visibilityCache;
+      scene.traverse((obj) => {
+        if (!obj.visible) return;
+        const ud = obj.userData;
+        if (
+          ud.isBaseMount ||
+          ud.isFlowRibbon ||
+          ud.isAirVolume ||
+          ud.isJetPlume ||
+          ud.isMistCone ||
+          ud.isGlass ||
+          ud.isLiquid ||
+          ud.isGas ||
+          ud.isFlame
+        ) {
+          obj.visible = false;
+          cache.push(obj);
+          return;
+        }
+        const anyObj = obj as THREE.Object3D & {
+          isPoints?: boolean;
+          isLine?: boolean;
+          isLine2?: boolean;
+        };
+        if (anyObj.isPoints || anyObj.isLine || anyObj.isLine2) {
+          obj.visible = false;
+          cache.push(obj);
+          return;
+        }
+        if (obj instanceof THREE.Mesh) {
+          const mats = Array.isArray(obj.material)
+            ? obj.material
+            : [obj.material];
+          const isTransparentOnly =
+            mats.length > 0 &&
+            mats.every(
+              (m) => m && (m.transparent === true || m.depthWrite === false),
+            );
+          if (isTransparentOnly) {
+            obj.visible = false;
+            cache.push(obj);
+          }
+        }
+      });
+    };
+
+    composer.addPass(gtaoPass);
+    outputPass = new OutputPass();
+    composer.addPass(outputPass);
+  }
 
   // Smooth damped OrbitControls
   const controls = new OrbitControls(camera, canvas);
@@ -3969,6 +4203,10 @@ export function createStudioStage(
   controls.screenSpacePanning = true;
   controls.minZoom = 0.45;
   controls.maxZoom = 4.2;
+  if (camera instanceof THREE.PerspectiveCamera) {
+    controls.minDistance = 2.0;
+    controls.maxDistance = 42.0;
+  }
   controls.maxPolarAngle = Math.PI * 0.88;
   controls.minPolarAngle = Math.PI * 0.06;
 
@@ -4022,6 +4260,11 @@ export function createStudioStage(
       hemiLight.intensity = 0.68;
     }
 
+    if (gtaoPass) {
+      gtaoPass.blendIntensity =
+        theme === "dark" ? darkGtaoIntensity : lightGtaoIntensity;
+    }
+
     // Update baseMount & theme-adaptive volumetric airflow / jet plume materials
     scene.traverse((obj) => {
       if (obj.userData.isAirVolume || obj.userData.isJetPlume) {
@@ -4062,16 +4305,25 @@ export function createStudioStage(
   const resize = (): void => {
     const { width, height } = getViewportSize();
     const aspect = width / height;
-    camera.left = (-frustumSize * aspect) / 2;
-    camera.right = (frustumSize * aspect) / 2;
-    camera.top = frustumSize / 2;
-    camera.bottom = -frustumSize / 2;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.aspect = aspect;
+    } else {
+      camera.left = (-frustumSize * aspect) / 2;
+      camera.right = (frustumSize * aspect) / 2;
+      camera.top = frustumSize / 2;
+      camera.bottom = -frustumSize / 2;
+    }
     camera.updateProjectionMatrix();
 
     const dpr =
       typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    renderer.setPixelRatio(Math.min(dpr, pixelRatioCap));
+    const clampedDpr = Math.min(dpr, pixelRatioCap);
+    renderer.setPixelRatio(clampedDpr);
     renderer.setSize(width, height, false);
+    if (composer) {
+      composer.setPixelRatio(clampedDpr);
+      composer.setSize(width, height);
+    }
   };
 
   resize();
@@ -4168,6 +4420,9 @@ export function createStudioStage(
                 obj.userData.isMistCone ||
                   child.userData.isMistCone ||
                   targetMat.userData.isMistCone,
+              ),
+              lockColor: Boolean(
+                child.userData.lockColor || targetMat.userData.lockColor,
               ),
             });
           }
@@ -4341,7 +4596,8 @@ export function createStudioStage(
         part.revealAlpha = part.revealTarget;
       }
 
-      const isVisible = part.revealAlpha > 0.01;
+      const isVisible =
+        part.revealAlpha > 0.01 && !part.object.userData.hiddenBySim;
       part.object.visible = isVisible;
       part.object.userData.revealAlpha = part.revealAlpha;
 
@@ -4398,7 +4654,14 @@ export function createStudioStage(
           continue;
         }
         if (m.isGlass) {
+          if (
+          currentTheme === "dark" &&
+          typeof m.material.userData.darkTintHex === "number"
+        ) {
+          tmpColor.setHex(m.material.userData.darkTintHex as number);
+        } else {
           tmpColor.copy(m.baseColor);
+        }
           if (part.focusWeight > 0.001) {
             tmpColor.lerp(accentColor, part.focusWeight * 0.24);
           }
@@ -4430,16 +4693,23 @@ export function createStudioStage(
           continue;
         }
 
-        tmpColor.copy(m.baseColor);
-        if (part.dimWeight > 0.001) {
-          tmpColor.lerp(dimTint, part.dimWeight * 0.56);
+        if (
+          currentTheme === "dark" &&
+          typeof m.material.userData.darkTintHex === "number"
+        ) {
+          tmpColor.setHex(m.material.userData.darkTintHex as number);
+        } else {
+          tmpColor.copy(m.baseColor);
         }
-        if (part.focusWeight > 0.001) {
+        if (part.dimWeight > 0.001) {
+          tmpColor.lerp(dimTint, part.dimWeight * (m.lockColor ? 0.34 : 0.56));
+        }
+        if (part.focusWeight > 0.001 && !m.lockColor) {
           tmpColor.lerp(accentColor, part.focusWeight * 0.66);
         }
         m.material.color.copy(tmpColor);
 
-        if (part.focusWeight > 0.001) {
+        if (part.focusWeight > 0.001 && !m.lockColor) {
           m.material.emissive.copy(accentColor);
           m.material.emissiveIntensity = part.focusWeight * 0.16;
         } else {
@@ -4477,12 +4747,20 @@ export function createStudioStage(
       }
     }
 
-    renderer.render(scene, camera);
+    if (composer) {
+      composer.render();
+    } else {
+      renderer.render(scene, camera);
+    }
   };
 
   const dispose = (): void => {
     controls.removeEventListener("start", onControlStart);
     controls.dispose();
+    if (gtaoPass) gtaoPass.dispose();
+    if (outputPass) outputPass.dispose();
+    if (composerTarget) composerTarget.dispose();
+    if (composer) composer.dispose();
     envTarget.dispose();
     pmrem.dispose();
     renderer.dispose();

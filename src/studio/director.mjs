@@ -1265,6 +1265,30 @@ function directorRuntime(CONFIG, externalSimModel) {
  * @param {string} [o.engineBundle]
  */
 export function studioPage(o = {}) {
+  if ("subtitle" in o && !("about" in o)) {
+    throw new Error("studioPage: use 'about' (not 'subtitle').");
+  }
+  if (Array.isArray(o.variants)) {
+    for (const v of o.variants) {
+      if (v && "id" in v && !("name" in v)) {
+        throw new Error(`studioPage: variant "${v.id}" must use 'name' (not 'id').`);
+      }
+    }
+  }
+  if (Array.isArray(o.controls)) {
+    for (const c of o.controls) {
+      if (c && "key" in c && !("id" in c)) {
+        throw new Error(`studioPage: control "${c.key}" must use 'id' (not 'key').`);
+      }
+    }
+  }
+  if (Array.isArray(o.steps)) {
+    for (const s of o.steps) {
+      if (s && "focusAccents" in s) {
+        throw new Error(`studioPage: step "${s.tab ?? s.title ?? ""}" must use 'accents' (not 'focusAccents').`);
+      }
+    }
+  }
   const title = String(o.title ?? "Studio");
   const about = String(o.about ?? "");
   const hint = o.hint === undefined ? "Drag to orbit · Scroll to zoom" : String(o.hint ?? "");
