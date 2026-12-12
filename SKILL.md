@@ -23,6 +23,8 @@ node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" --dir <folder
 
 ### Ground every topic in evidence
 
+Use evidence version 2. Preserve permitted reference text privately in `<folder>/.sources/<id>.txt`. Use `evidence-sources.mjs --hash` to pin each snapshot and `--outline` on the draft page to map titles, narration, callouts and challenges to claims. Include precise passages and set a refresh date. Write independent expected outputs and nearby wrong answers before implementing the model. Keep unsubstantiated details out of the lesson. If a source cannot be checked, narrow the claim or mark the gap explicitly.
+
 Read [the evidence contract](references/evidence.md). Before rendering, collect primary sources or supplied artifacts for the claims that matter. Record exact locations, revisions, assumptions and uncertainty in the scaffold’s `evidence.json`. Remove `draft` when complete. If a fact cannot be established, label it unknown or use an explicitly illustrative alternative. Do not invent a reference, hidden layout or measurement. Explain disagreements in the lesson and cite both sources. Never claim expert review based on agent output.
 
 ### Step 1.25 (MANDATORY for Real-World Objects & Machines) — Real-World Reference Grounding
@@ -50,6 +52,7 @@ node --test <folder>/model.test.mjs && node <folder>/build.mjs --no-voice
 Use the actual HTML path printed by the scaffold. External folders default to `<folder>/dist/<slug>.html`. Test against an independent reference and include success checks for every challenge. Run a fast preview first. For silent output omit the two voice lines. Use `--gpu` to opt into Chrome’s native renderer locally.
 
 ```sh
+node <skill>/scripts/evidence-sources.mjs dist/<slug>.html --sources <folder>/.sources
 node <skill>/scripts/check-studio.mjs dist/<slug>.html --fast --evidence
 node <skill>/scripts/studio-voice.mjs --from-html dist/<slug>.html --out <folder>/voice.json
 node <folder>/build.mjs
@@ -72,7 +75,7 @@ Dispatch **both** disjoint read-only verifiers **in parallel** with zero prior b
 If blockers remain after round two, stop automatic retries, report the evidence and keep the file unreviewed. If the harness lacks independent reviewers, return a clearly labeled local draft and the briefs. Never fabricate a verdict or publish a blocked lesson. After a targeted repair, repeat the final build, screenshots and both reviews.
 
 ### Step 5 — Verify the final file
-Record an independent check per claim ID in `conceptual.claimChecks`. Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and pass the automated gate:
+Require an independent verdict and citation notes per claim in `conceptual.claimChecks`, a `stepChecks` note for every step and independent calculations in `caseChecks`. Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and pass the automated gate:
 ```sh
 node <skill>/scripts/studio-review.mjs verify dist/<slug>.html --review <folder>/review.json --shots <folder>/shots --model <folder>/model.mjs --evidence
 ```

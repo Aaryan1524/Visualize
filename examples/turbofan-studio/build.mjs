@@ -91,7 +91,7 @@ const STEPS = [
     camera: { preset: "intake", zoom: 1.24 },
     sim: { throttlePct: 85 },
     callouts: [
-      { target: "fan", label: "18 wide-chord blades" },
+      { target: "fan", label: "Fan blades (schematic)" },
       { target: "bypass_flow", label: "Cool outer bypass duct" },
     ],
     tryOut: null,
@@ -164,7 +164,7 @@ const STEPS = [
   {
     step: 6,
     tab: "Airliner vs fighter",
-    title: "Quiet bypass efficiency vs raw jet blast",
+    title: "Compare modeled thrust shares",
     narration: "Compare the two presets. In this model the bypass ratio determines the split. Changing the throttle adjusts the total push. Try making the core contribute sixty-five percent.",
     focus: null,
     reveal: ALL_PARTS,

@@ -676,7 +676,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, dir, force = fals
     : join(realTargetDir, "dist", `${slug}.html`);
 
   const files = {
-    "evidence.json": JSON.stringify({ version: 1, draft: true, sources: [], limits: [], claims: [] }, null, 2) + "\n",
+    "evidence.json": JSON.stringify({ version: 2, draft: true, sources: [], limits: [], claims: [], coverage: [], cases: [] }, null, 2) + "\n",
     "model.mjs": generateModelMjs(slug, route),
     "model.test.mjs": generateModelTestMjs(slug),
     "scene.mjs": sceneSrc,
@@ -733,6 +733,7 @@ function main() {
   }
   console.log("  Next steps (replace the demonstration, complete evidence.json and remove draft):");
   console.log(`    1. node --test ${modelTestPath} && node ${buildPath} --no-voice`);
+  console.log(`       node ${join(ROOT, "scripts", "evidence-sources.mjs")} ${htmlPath} --sources ${join(res.targetDir, ".sources")}`);
   console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
   console.log(`    3. node ${checkScript} ${htmlPath} --evidence --shots ${shotsDir}`);
   console.log(`    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);

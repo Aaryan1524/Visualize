@@ -10,11 +10,18 @@ A daily lesson should run offline, tell readers what they can trust, and let the
 - [x] Audit the final narrated file. Require evidence coverage, a matching model, four checked screenshots and two verdicts for a new review. Retire stale badges without rewriting old verdicts.
 - [x] Fix the turbofan and cooling counterexamples, exercise both engines, add planted faults and CI, document the everyday workflow.
 
+## Evidence version 2
+
+- [x] Pin local source text, match quotations to claims, flag expiration and reject changes during local review.
+- [x] Map learner-facing copy to claims, flag unsupported numeric literals and check both directions of challenge predicates.
+- [x] Exercise reference cases, including nearby wrong answers, through browser sliders. Record both viewport results.
+- [x] Require citation, step and case notes for review and reject unreviewed Commons submissions. Keep draft previews available.
+
 ## Follow-up work by priority
 
 1. Migrate remaining gallery lessons from their authoring sources. Establish a fresh independent review for each artifact. Track the source revision, report disputed specifications and add a regression case per correction. Never backfill reviewer decisions.
 2. Add per-domain reference tests with maintainers. Start with cache traces, mechanical constraints and astronomy. Use independent implementations, held-out prompts and learner interviews. Compare unsupported claims, numerical errors, success-message contradictions, generation time and learning outcomes.
-3. Provide source refresh reports, explicit source snapshots where licensing allows, and signed reviewer attestations. Separate author-submitted records from project and named expert endorsements.
+3. Add scheduled source refresh reports and signed reviewer attestations. Separate author-submitted records from project and named expert endorsements.
 4. Isolate community executable content on a separate origin. Split media distribution from the installable skill. Partition CI by affected layers, test releases on supported harnesses, and track timing before changing renderer backends.
 5. Grow the representation library and add source-grounded code exploration after these contracts stabilize. Keep generated artifacts usable without a server.
 

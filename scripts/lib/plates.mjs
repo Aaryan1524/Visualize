@@ -5,7 +5,7 @@
 //   gallery/catalog/taxonomy.json           wings → shelves, with call-number codes
 //   gallery/catalog/plates/<slug>.json      curated plates (lesson in gallery/lessons/)
 //   gallery/commons/<github>/<slug>/        community plates: plate.json, lesson.html,
-//                                           preview.webp and optionally review.json
+//                                           preview.webp and review.json
 import { checkReviewRecord } from "./review-record.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";

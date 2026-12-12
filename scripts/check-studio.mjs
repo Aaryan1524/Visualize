@@ -11,7 +11,8 @@ import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
-import { auditStates, checkLesson } from "./lib/evidence-check.mjs";
+import { requireCurrent } from "./lib/source-proof.mjs";
+import { auditStates, checkLesson, replayCases } from "./lib/evidence-check.mjs";
 import { chromePath } from "./lib/browser.mjs";
 
 export const CHECK_STAMP_FILE = ".studio-check.json";
@@ -452,6 +453,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
   const savedShots = [];
   let stepCount = 0;
   let variantNames = [];
+  let evidenceAudit = null;
 
   const page = await browser.newPage();
   const runtimeErrors = [];
@@ -547,7 +549,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
 
     if (!contract.present || contract.missing.length) {
       failures.push(`[${vp.label}] Missing Studio contract: ${contract.missing.join(", ")}`);
-      return { failures, savedShots, stepCount, variantNames };
+      return { failures, savedShots, stepCount, variantNames, evidenceAudit };
     }
     if (contract.stepsLen < 2) {
       failures.push(`[${vp.label}] Expected steps.length >= 2, got ${contract.stepsLen}`);
@@ -592,7 +594,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     if (parsedConfig?.evidence) {
       // Pass the checker into the browser with access to its actual simModel.
       audit = await page.evaluate(`(${auditStates.toString()})(STUDIO_CONFIG, simModel)`);
-      console.log(`Evidence: ${audit.tested} model evaluations (${audit.sampled ? "sampled" : "full applicable grids"}, t=0)`);
+      console.log(`Evidence: ${audit.tested} model evaluations including ${audit.references} reference cases (${audit.sampled ? "sampled" : "full applicable grids"}, t=0)`);
       const inspector = await page.evaluate(() => {
         document.getElementById("sd-evidence-btn")?.click();
         const dialog = document.getElementById("sd-evidence");
@@ -882,6 +884,13 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
       }
     }
 
+    if (parsedConfig?.evidence?.version === 2) {
+      const replayed = await page.evaluate(replayCases, parsedConfig.evidence.cases, parsedConfig.controls);
+      evidenceAudit = { tested:audit.tested, sampled:audit.sampled, references:audit.references, replayed };
+      console.log("Replayed " + replayed + " reference cases through slider events");
+      await restoreInitialState(page, defaultVariant);
+    }
+
     // 8. Challenge reachability sweep (variants × control extremes)
     // Run after capture so the UI starts at its original settings.
     if (tryOutStepIndices.length > 0) {
@@ -1001,7 +1010,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.close();
   }
 
-  return { failures, savedShots, stepCount, variantNames };
+  return { failures, savedShots, stepCount, variantNames, evidenceAudit };
 }
 
 async function main() {
@@ -1026,6 +1035,7 @@ async function main() {
   if (parsedConfig?.evidence || process.argv.includes("--evidence")) {
     if (!parsedConfig) throw new Error("Missing Studio configuration");
     checkLesson(parsedConfig);
+    if (process.argv.includes("--evidence")) requireCurrent(parsedConfig.evidence);
   }
 
   const url = pathToFileURL(absFile).href;
@@ -1038,6 +1048,7 @@ async function main() {
 
   const browser = await launchStudioChrome();
   const allFailures = [];
+  const evidenceAudits = [];
   let savedShots = [];
   let stepsSummary = 0;
   let variantsSummary = 0;
@@ -1051,6 +1062,7 @@ async function main() {
         parsedConfig,
       });
       allFailures.push(...res.failures);
+      if (res.evidenceAudit) evidenceAudits.push({viewport:vp.label,...res.evidenceAudit});
       if (i === 0) {
         savedShots = res.savedShots;
         stepsSummary = res.stepCount;
@@ -1094,6 +1106,7 @@ async function main() {
           status: "passed",
           evidenceVersion: parsedConfig?.evidence?.version ?? null,
           full: !fast,
+          evidenceAudits,
           shotSha256s: Object.fromEntries(savedShots.map(file =>
             [basename(file), createHash("sha256").update(readFileSync(file)).digest("hex")])),
           htmlSha256,

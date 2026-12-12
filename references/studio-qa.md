@@ -65,6 +65,7 @@ Use the [evidence contract](evidence.md). Start with a silent preview. Omit the 
 
 ```bash
 node <dir>/build.mjs --no-voice
+node scripts/evidence-sources.mjs dist/<slug>.html --sources <dir>/.sources
 node scripts/check-studio.mjs dist/<slug>.html --fast --evidence
 node scripts/studio-voice.mjs --from-html dist/<slug>.html --out <dir>/voice.json
 node <dir>/build.mjs
@@ -126,7 +127,7 @@ Verifiers classify issues into **`blockers[]`** (must fix before shipping) and *
 
 ### 4.4 Record the review
 
-Use the exact schema printed by `brief`. The conceptual reviewer must record a meaningful `claimChecks` entry for every claim ID, including the evidence checked, assumptions and result. Never pre-fill passing verdicts. Without independent reviewers, supply a clearly labeled local draft with the briefs and screenshots.
+Use the exact schema printed by `brief`. The conceptual reviewer must record a meaningful `claimChecks` entry for every claim ID, including the evidence checked, assumptions and result. Also require per-citation notes, stepChecks and independently recomputed caseChecks. Never pre-fill passing verdicts. Without independent reviewers, supply a clearly labeled local draft with the briefs and screenshots.
 
 ## Stage 5 — Verify the final artifact
 

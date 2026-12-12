@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { studioPage } from "../src/studio/director.mjs";
+import { verifySources, sourceHash, requireCurrent } from "./lib/source-proof.mjs";
 import { validateEvidence } from "../src/studio/evidence.mjs";
 import { auditStates, checkLesson } from "./lib/evidence-check.mjs";
 import { checkReviewRecord, EXPECTED_SHOTS } from "./lib/review-record.mjs";
@@ -24,6 +25,29 @@ const fixture = () => ({
     {id:"four", kind:"derived", steps:[0], text:"The result is four", basis:"Two times two", when:"success", checks:[{field:"value",eq:4}]}
   ]}
 });
+
+function currentFixture() {
+  const c = fixture();
+  const expected = input => [{field:"value",eq:input * 2}];
+  const four = ["four"];
+  Object.assign(c.evidence, {
+    version:2,
+    coverage:[{title:four,narration:four,prompt:four,success:four}],
+    cases:[2,3].map(input => ({
+      id:input === 2 ? "match" : "miss", step:0, variant:"default", claim:"four",
+      params:{input}, basis:"Double by addition", accepted:input === 2, checks:expected(input),
+    })),
+  });
+  return c;
+}
+
+const original = "The test trace contains one line for each pair.";
+function sourcedFixture() {
+  const c = currentFixture();
+  c.evidence.sources.push({id:"trace", revision:"abc123", title:"Fixture", location:"Line one", sha256:sourceHash(original)});
+  Object.assign(c.evidence.claims[0], {kind:"observed",sources:["trace"],passages:{trace:"one line for each pair"}});
+  return c;
+}
 
 test("evidence rejects broken references, ambiguous comparisons, false coverage and missing success conditions", () => {
   const c = fixture(), claim = c.evidence.claims[0];
@@ -102,7 +126,7 @@ test("turbofan gallery rejects the original 2:1 false positive", () => {
   const c = extractStudioConfigFromHtml(readFileSync(new URL("../gallery/lessons/turbofan-studio.html",import.meta.url),"utf8"));
   checkLesson(c);
   const model = (p,v) => simulateEngine(VARIANTS[v],p.throttlePct,p.bypassRatio);
-  assert.equal(auditStates(c,model).tested,1634);
+  assert.equal(auditStates(c,model).tested,1638);
   c.steps.at(-1).tryOut.checkSrc = "sim => sim.bypassRatio <= 2 && sim.throttlePct >= 90";
   assert.throws(() => auditStates(c,model), /bypassRatio=2/);
 });
@@ -134,21 +158,35 @@ test("local verification and the catalogue reject incomplete, stale or blocked f
   const htmlPath = join(dir,"lesson.html"), modelPath = join(dir,"model.mjs"), reviewPath = join(dir,"review.json");
   const paths = {htmlPath,modelPath,reviewPath,shotsDir:dir};
   const p = {source:"community",_login:"learner",_folderSlug:"toy",lesson:"commons/learner/toy/lesson.html"};
-  const c = fixture(), html = studioPage(c);
+  const c = sourcedFixture(), html = studioPage(c);
   writeFileSync(htmlPath,html);
   writeFileSync(modelPath,c.modelSrc);
   for (const name of EXPECTED_SHOTS) writeFileSync(join(dir,name),name);
-  const stamp = {status:"passed",htmlSha256:sha256(html),evidenceVersion:1,full:true,shotSha256s:Object.fromEntries(EXPECTED_SHOTS.map(n=>[n,sha256(n)]))};
+  const stamp = {status:"passed",htmlSha256:sha256(html),evidenceVersion:2,full:true,shotSha256s:Object.fromEntries(EXPECTED_SHOTS.map(n=>[n,sha256(n)]))};
+  stamp.evidenceAudits = ["1440x900","1280x800"].map(viewport => ({
+    viewport, tested:7, sampled:false, references:2, replayed:2,
+  }));
   writeFileSync(join(dir,".studio-check.json"), JSON.stringify(stamp));
   const {schema:r} = buildReviewBrief(paths);
   Object.assign(r.visual,{status:"pass",summary:"No overlaps"});
   Object.assign(r.conceptual,{status:"pass",summary:"Calculated independently"});
   assert.throws(() => checkReviewRecord(html,r), /claim review/);
-  r.conceptual.claimChecks.four = "Two plus two is four";
+  r.conceptual.claimChecks.four = {verdict:"supported",reason:"Two plus two is four"};
+  assert.throws(() => checkReviewRecord(html,r), /citation review/);
+  r.conceptual.claimChecks.four.citations = {trace:"Read the first line of the fixture."};
+  assert.throws(() => checkReviewRecord(html,r), /every step/);
+  r.conceptual.stepChecks = ["The explanation agrees with both integers."];
+  assert.throws(() => checkReviewRecord(html,r), /independent reference/);
+  r.conceptual.caseChecks = {match:"Two plus two equals four",miss:"Three plus three equals six"};
   const save = () => writeFileSync(reviewPath,JSON.stringify(r));
   save();
+  assert.match(verifyReviewFile(paths).errors.join(" "),/snapshot unavailable/);
+  paths.sourcesDir = dir;
+  writeFileSync(join(dir,"trace.txt"),original);
   assert.deepEqual(verifyReviewFile(paths).errors,[]);
   const saveStamp = data => writeFileSync(join(dir,".studio-check.json"), JSON.stringify(data));
+  saveStamp({...stamp,evidenceAudits:[stamp.evidenceAudits[0]]});
+  assert.match(verifyReviewFile(paths).errors.join(" "), /slider replay/);
   saveStamp({...stamp,full:false});
   assert.match(verifyReviewFile(paths).errors.join(" "), /full check-studio/);
   saveStamp({...stamp,shotSha256s:{...stamp.shotSha256s, [EXPECTED_SHOTS[0]]:sha256("unrelated")}});
@@ -168,4 +206,79 @@ test("local verification and the catalogue reject incomplete, stale or blocked f
   r.modelSha256=sha256("function unrelated() {}");
   save();
   assert.match(verifyReviewFile(paths).errors.join(" "),/absent from the lesson/);
+});
+
+test("source matching rejects missing passages and drift even when an excerpt survives", t => {
+  const dir = mkdtempSync(join(tmpdir(),"sources-"));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const {evidence:e} = sourcedFixture();
+  writeFileSync(join(dir,"trace.txt"),original.replace("one line","one\nline"));
+  assert.equal(verifySources(e,dir).length,1);
+  writeFileSync(join(dir,"trace.txt"),"Correction. " + original);
+  assert.throws(() => verifySources(e,dir), /source changed/);
+  writeFileSync(join(dir,"trace.txt"),original);
+  e.claims[0].passages.trace = "invented passage";
+  assert.throws(() => verifySources(e,dir), /passage absent/);
+});
+
+test("citation identity, expiry and evidence versions fail closed", () => {
+  const c = sourcedFixture();
+  const s = c.evidence.sources[0];
+  Object.assign(s,{url:"https://example.org/a",accessed:"2025-01-02",recheckBy:"2026-01-01"});
+  validateEvidence(c);
+  requireCurrent(c.evidence,"2025-12-31");
+  assert.throws(() => requireCurrent(c.evidence,"2026-01-01"),/due for source/);
+  assert.throws(() => requireCurrent(fixture().evidence), /version 2/);
+  c.evidence.sources.push({...s,id:"copy",url:s.url+"?utm_source=other",sha256:"f".repeat(64)});
+  const claim = c.evidence.claims[0];
+  claim.kind = "disputed";
+  claim.sources.push("copy");
+  claim.passages.copy = "Different words";
+  assert.throws(() => validateEvidence(c), /distinct documents/);
+});
+
+test("coverage includes labels, variant scripts and numbers on the specific line", () => {
+  const c = currentFixture();
+  c.steps[0].callouts = [{label:"Four"}];
+  assert.throws(() => validateEvidence(c), /callout.0/);
+  c.evidence.coverage[0]["callout.0"] = ["four"];
+  c.steps[0].narrationByVariant = {default:"Double the input to get 55."};
+  assert.throws(() => validateEvidence(c), /variant.default/);
+  c.evidence.coverage[0]["variant.default"] = ["four"];
+  assert.throws(() => validateEvidence(c), /unaccounted number 55/);
+  c.steps[0].narrationByVariant.default = "Double two to get 4.";
+  checkLesson(c);
+});
+
+test("reference cases must be reachable and cover both sides of a challenge", () => {
+  const c = currentFixture();
+  c.evidence.cases[0].params.input = 1.1;
+  assert.throws(() => checkLesson(c), /reachable inputs/);
+  c.evidence.cases[0].params.input = 2;
+  c.evidence.cases.pop();
+  assert.throws(() => checkLesson(c), /both passing and failing/);
+});
+
+test("reject false negatives, numerical drift outside successful states and non-finite telemetry", () => {
+  const c = currentFixture();
+  const model = p => ({value:p.input * 2});
+  assert.equal(auditStates(c,model).references,2);
+  c.steps[0].tryOut.checkSrc = "s => false";
+  assert.throws(() => auditStates(c,model), /rejects a correct answer/);
+  c.steps[0].tryOut.checkSrc = "s => s.value === 4";
+  c.evidence.cases[1].time = 10;
+  assert.throws(() => auditStates(c,(p,v,t) => ({value:p.input*2+t})), /miss expected/);
+  assert.throws(() => auditStates(c,p => ({...model(p),other:Infinity})), /Invalid model output/);
+});
+
+test("a real source cannot supply an arbitrary number or a substituted unit", () => {
+  const c = sourcedFixture();
+  const claim = c.evidence.claims[0];
+  claim.passages.trace = "The device has 288 GB of memory";
+  claim.text = "The device has 288 TB.";
+  assert.throws(() => validateEvidence(c), /missing from the cited text/);
+  claim.text = "The device has 256 GB.";
+  assert.throws(() => validateEvidence(c), /missing from the cited text/);
+  claim.text = "The device has 288 GB.";
+  validateEvidence(c);
 });

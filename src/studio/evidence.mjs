@@ -23,8 +23,9 @@ function checkRule(rule, id) {
   check(Object.keys(rule).every(k => ["field","eq","min","max"].includes(k)), id + " has an unknown comparison");
 }
 
-export function validateEvidence({ evidence: e, steps, variants = [] }) {
-  check(e?.version === 1, "expected version 1. Complete evidence.json before review.");
+export function validateEvidence(config) {
+  const { evidence: e, steps, variants = [] } = config;
+  check([1, 2].includes(e?.version), "expected evidence version 1 or 2. Complete evidence.json before review.");
   check(e.draft === undefined || e.draft === false, "remove draft only after completing evidence.json");
   check(list(steps) && list(e.claims) && list(e.limits) && e.limits.every(text),
     "provide claims and plain-language model limits");
@@ -75,5 +76,112 @@ export function validateEvidence({ evidence: e, steps, variants = [] }) {
     check(!s.tryOut || success.has(i), "step " + i + " needs an independent success claim with checks");
     check(!s.variant || names.has(s.variant), "unknown entry variant at step " + i);
   });
+  if (e.version === 2) validateRecord(config, sources, names);
   return e;
+}
+
+// The same inventory drives validation and the independent review brief.
+export function stepCopy(step) {
+  const fields = { title: step.title, narration: step.narration };
+  for (const [name, line] of Object.entries(step.narrationByVariant ?? {})) fields["variant." + name] = line;
+  for (const [i, label] of (step.callouts ?? []).entries()) fields["callout." + i] = label.label;
+  if (step.tryOut) Object.assign(fields, { prompt: step.tryOut.prompt, success: step.tryOut.successText });
+  return fields;
+}
+
+const date = s => text(s) && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
+  && new Date(s).toISOString().startsWith(s);
+const exactKeys = (obj, keys) => obj && typeof obj === "object" && !Array.isArray(obj) &&
+  Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj, key));
+const canonical = s => {
+  if (!s.url) return "local:" + s.sha256;
+  const u = new URL(s.url);
+  return u.hostname + u.pathname.replace(/\/+$/, "");
+};
+
+export function onGrid(c, value) {
+  if (!Number.isFinite(value)) return false;
+  if (c.values) return c.values.includes(value);
+  const tick = (value - c.min) / c.step;
+  return value >= c.min && value <= c.max && Math.abs(tick - Math.round(tick)) < 1e-7;
+}
+
+function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
+  const claims = new Map(e.claims.map(c => [c.id, c]));
+  const today = new Date().toISOString().slice(0, 10);
+  for (const s of sources.values()) {
+    check(text(s.sha256) && /^[0-9a-f]{64}$/.test(s.sha256), s.id + " needs a source snapshot SHA-256");
+    if (s.url) {
+      check(s.url.startsWith("https://"), s.id + " requires HTTPS");
+      check(s.accessed <= today && date(s.recheckBy) && s.recheckBy > s.accessed,
+        s.id + " needs a valid access date and later recheckBy date");
+    }
+    check(e.claims.some(c => c.sources?.includes(s.id)), s.id + " is unused");
+  }
+  for (const c of claims.values()) {
+    const refs = c.sources ?? [];
+    check(new Set(refs).size === refs.length && exactKeys(c.passages ?? {}, refs),
+      c.id + " needs exactly one passage per citation");
+    for (const ref of refs) {
+      const passage = c.passages[ref];
+      check(text(passage) && passage.trim().length >= 8 && passage.length <= 350, c.id + " needs a short exact excerpt for " + ref);
+      if (c.kind === "observed") check(text(sources.get(ref).revision), c.id + " needs an observed revision");
+    }
+    if (c.kind === "sourced" || c.kind === "observed") {
+      for (const n of numbers(c.text)) check(Object.values(c.passages).some(p => numbers(p).includes(n)),
+        c.id + " claims a number missing from the cited text: " + n);
+    }
+    if (c.kind === "disputed") {
+      check(new Set(refs.map(id => canonical(sources.get(id)))).size >= 2 &&
+        new Set(refs.map(id => sources.get(id).sha256)).size >= 2, c.id + " requires distinct documents");
+    }
+    if (c.kind === "unknown") check(!c.checks, c.id + " cannot certify an unknown");
+    if (c.when === "success") check(["derived","observed","simulated"].includes(c.kind),
+      c.id + " needs a testable outcome");
+  }
+
+  check(Array.isArray(e.coverage) && e.coverage.length === steps.length, "supply one coverage map per step");
+  for (const [i, step] of steps.entries()) {
+    const map = e.coverage[i], copy = stepCopy(step);
+    check(exactKeys(map, Object.keys(copy)), "step " + i + " requires coverage for " + Object.keys(copy).join(", "));
+    for (const [field, line] of Object.entries(copy)) {
+      const ids = map[field], where = "step " + i + " " + field;
+      check(text(line) && list(ids) && ids.every(id => claims.get(id)?.steps.includes(i)), where + " has missing or unrelated claims");
+      const matched = ids.map(id => claims.get(id));
+      if (field === "success") check(matched.some(c => c.when === "success"), where + " needs a success claim");
+      // A number must be traceable to evidence on that particular line.
+      const support = matched.flatMap(c => [c.text, c.basis, JSON.stringify(c.checks ?? []), ...Object.values(c.passages ?? {})]);
+      for (const number of numbers(line)) check(support.some(t => numbers(t).includes(number)), where + " has an unaccounted number " + number);
+    }
+  }
+
+  const keys = controls.map(c => c.id);
+  check(new Set(keys).size === keys.length, "duplicate control");
+  check(Array.isArray(e.cases), "provide reference cases");
+  const ids = new Set();
+  for (const t of e.cases) {
+    check(validId(t?.id) && !ids.has(t.id), "missing or duplicate reference case");
+    ids.add(t.id);
+    check(claims.get(t.claim)?.steps.includes(t.step) && names.has(t.variant) && text(t.basis), t.id + " needs a claim, step, variant and derivation");
+    check(exactKeys(t.params, keys) && controls.every(c => onGrid(c, t.params[c.id])), t.id + " needs reachable inputs for all controls");
+    check(t.time === undefined || (Number.isFinite(t.time) && t.time >= 0), t.id + " needs a valid time");
+    check(steps[t.step].tryOut ? typeof t.accepted === "boolean" : t.accepted === undefined, t.id + " needs an appropriate challenge expectation");
+    check(list(t.checks), t.id + " needs expected results");
+    for (const rule of t.checks) checkRule(rule, t.id);
+  }
+  for (const c of claims.values()) {
+    if (c.checks || c.kind === "simulated") check(e.cases.some(t => t.claim === c.id &&
+      (!c.variant || t.variant === c.variant) && (!c.checks || t.checks.some(r => c.checks.some(rule => rule.field === r.field)))),
+      c.id + " needs a reference case for the relevant variant and result");
+    if (c.when === "success") for (const step of c.steps) {
+      for (const accepted of [true, false]) check(e.cases.some(t => t.claim === c.id && t.step === step && t.accepted === accepted),
+        c.id + " requires both passing and failing cases for step " + step);
+    }
+  }
+}
+
+function numbers(text) {
+  // Preserve units for common measurements. Word numbers and semantic context need review.
+  return String(text).match(/(?<![\p{L}\d])[-−]?\d+(?:\.\d+)?(?:\s*(?:%|°[CF]|(?:[kmMGTP]?W|[kmMGTP]?B(?:\/s)?|k?Hz|mm|cm|km|ms|kg)\b))?/gu)
+    ?.map(s => s.replace("−", "-").replace(/\s/g, "")) ?? [];
 }

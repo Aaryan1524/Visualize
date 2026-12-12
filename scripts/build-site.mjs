@@ -440,7 +440,7 @@ function communityMain() {
             <li>Numbers come from the lesson's own model — no <span class="mono">NaN</span>, no <span class="mono">?</span> readouts</li>
             <li>Narration on every step, spoken and written</li>
             <li>No clipped or colliding labels, every step lands, every variant switches</li>
-            <li>A review record is optional. If supplied, both reviewers must pass the final file and account for its claims.</li>
+            <li>New submissions need a matching review record for the final lesson. Both reviewers must pass it and account for its claims.</li>
           </ul></div>
           <div><h3>At the pull request</h3><ul class="checks">
             <li>It's a lesson built by Visualize, and it starts without errors</li>

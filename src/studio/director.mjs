@@ -837,7 +837,10 @@ function directorRuntime(CONFIG, externalSimModel) {
     const step = STEPS[clamped];
     const evidenceButton = $("sd-evidence-btn");
     if (evidenceButton) {
-      const uncertain = CONFIG.evidence.claims.some(c => c.steps.includes(clamped) && ["unknown", "disputed"].includes(c.kind));
+      const today = new Date().toISOString().slice(0, 10);
+      const uncertain = CONFIG.evidence.claims.some(c => c.steps.includes(clamped) &&
+        (["unknown", "disputed"].includes(c.kind) || CONFIG.evidence.sources.some(s =>
+          c.sources?.includes(s.id) && s.recheckBy && today >= s.recheckBy)));
       evidenceButton.toggleAttribute("data-caution", uncertain);
       evidenceButton.textContent = uncertain ? "Evidence · uncertainty" : "Evidence";
     }

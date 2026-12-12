@@ -837,3 +837,12 @@ input:focus-visible {
   .sd-subtitle-wrap, .sd-tune { width: calc(100vw - 32px); text-align: center; }
   body[data-controls-open="true"] .sd-subtitle-wrap { bottom: 215px; }
 }
+#sd-evidence blockquote {
+  border-inline-start: 2px solid var(--hair);
+  margin: 10px 0 0;
+  padding-inline-start: 12px;
+  color: var(--ink-2);
+}
+#sd-evidence details { margin-top: 12px; }
+#sd-evidence summary { cursor: pointer; font-weight: 650; }
+#sd-evidence details strong { margin-top: 12px; }

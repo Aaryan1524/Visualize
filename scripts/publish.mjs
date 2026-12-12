@@ -3,9 +3,10 @@
 //   node scripts/publish.mjs <slug> --wing <wing> --shelf <shelf> [--title "..."] [--summary "..."] [--prompt "..."]
 //                            [--agent "Claude Code"] [--minutes 14]   optional provenance shown on the card
 //   node scripts/publish.mjs <slug> ... --dry-run      build the submission in .publish/<slug>/ and stop
+//   node scripts/publish.mjs <slug> --preflight       verify the local record and stop before GitHub
 //   node scripts/publish.mjs --shelves                 list every wing and shelf you can publish to
 //
-// It takes dist/<slug>.html (the built lesson) and, if present, examples/<slug>/review.json,
+// It takes dist/<slug>.html (the built lesson) and examples/<slug>/review.json,
 // writes the catalogue card (plate.json), renders a 760 × 460 preview in headless Chrome, films the
 // card's moving loop (preview.mp4, only when ffmpeg is installed; the card stays still without it), and opens
 // a pull request that adds gallery/commons/<your github>/<slug>/ to Aaryan1524/Visualize. The
@@ -19,6 +20,8 @@ import { pathToFileURL } from "node:url";
 import { ROOT, SLUG, MAX_LESSON_BYTES, loadTaxonomy, isVisualizeLesson, lessonSteps } from "./lib/plates.mjs";
 import { checkLesson } from "./lib/evidence-check.mjs";
 import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { verifyReviewFile } from "./studio-review.mjs";
+import { requireCurrent } from "./lib/source-proof.mjs";
 import { checkReviewRecord } from "./lib/review-record.mjs";
 import { launch } from "./lib/browser.mjs";
 import { hasFfmpeg, renderLoop } from "./lib/loop.mjs";
@@ -26,7 +29,8 @@ import { hasFfmpeg, renderLoop } from "./lib/loop.mjs";
 const UPSTREAM = "Aaryan1524/Visualize";
 const argv = process.argv.slice(2);
 const arg = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
-const dry = argv.includes("--dry-run");
+const preflight = argv.includes("--preflight");
+const dry = argv.includes("--dry-run") && !preflight;
 const tax = loadTaxonomy();
 const die = (msg) => { console.error(`publish: ${msg}`); process.exit(1); };
 
@@ -43,8 +47,25 @@ const html = readFileSync(lesson, "utf8");
 if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize lesson (no studio director or steps).`);
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
-try { checkLesson(extractStudioConfigFromHtml(html)); }
+const project = join(ROOT, "examples", slug);
+const review = join(project, "review.json");
+try {
+  const config = extractStudioConfigFromHtml(html);
+  checkLesson(config);
+  requireCurrent(config.evidence);
+  if (!dry) {
+    const result = verifyReviewFile({
+      htmlPath: lesson, reviewPath: review, requireEvidence: true,
+      shotsDir: arg("--shots") ?? join(project, "shots"),
+      modelPath: arg("--model") ?? join(project, "model.mjs"),
+      sourcesDir: arg("--sources") ?? join(project, ".sources"),
+    });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+  }
+}
 catch (err) { die(err.message + " See references/evidence.md before publishing."); }
+
+if (preflight) { console.log("Local review and source checks passed."); process.exit(0); }
 
 const wing = tax.wings.get(arg("--wing") ?? "");
 const shelf = wing?.shelves.get(arg("--shelf") ?? "");
@@ -86,7 +107,6 @@ const out = join(ROOT, ".publish", slug);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(lesson, join(out, "lesson.html"));
-const review = join(ROOT, "examples", slug, "review.json");
 if (existsSync(review)) {
   const r = JSON.parse(readFileSync(review, "utf8"));
   try { checkReviewRecord(readFileSync(lesson), r); }
@@ -182,7 +202,7 @@ const body = [
   "", `> ${plate.summary}`, "",
   `- Prompt: \`/visualize ${plate.prompt}\``,
   `- ${steps.length} steps${plate.voiced ? ", narrated" : ""}; ${plate.stage.toUpperCase()} stage`,
-  `- Review: ${existsSync(join(out, "review.json")) ? "review.json included" : "none (listed without the Reviewed badge)"}`,
+  "- Review record included for the final lesson",
   "", "Published with `/visualize publish`. The Commons check will open the lesson in a browser and confirm it before merge.",
 ].join("\n");
 sh("gh", ["pr", "create", "--repo", UPSTREAM, "--head", `${own ? "" : `${login}:`}${branch}`, "--title", `Commons: ${plate.title}`, "--body", body]);

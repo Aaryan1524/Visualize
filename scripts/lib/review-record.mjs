@@ -1,3 +1,4 @@
+import { requireCurrent } from "./source-proof.mjs";
 import { createHash } from "node:crypto";
 import { extractStudioConfigFromHtml } from "../studio-voice.mjs";
 import { checkLesson } from "./evidence-check.mjs";
@@ -18,6 +19,7 @@ export function checkReviewRecord(bytes, review) {
   }
   const config = extractStudioConfigFromHtml(bytes.toString("utf8"));
   checkLesson(config);
+  requireCurrent(config.evidence);
   if (!config.sceneId || review.sceneId !== config.sceneId || review.reviewer !== "independent" ||
       !Number.isInteger(review.round) || review.round < 1) throw new Error("missing review identity, scene or round");
   if (!hash(review.modelSha256) || EXPECTED_SHOTS.some(name => !hash(review.shotSha256s?.[name]))) {
@@ -30,7 +32,24 @@ export function checkReviewRecord(bytes, review) {
         (r.nits !== undefined && !Array.isArray(r.nits))) throw new Error(name + " review incomplete or blocked");
   }
   const notes = review.conceptual.claimChecks;
-  for (const { id } of config.evidence.claims) {
-    if (!notes || !Object.hasOwn(notes, id) || !complete(notes[id])) throw new Error("missing claim review for " + id);
+  const reviewNote = note => complete(note) && note.trim().length >= 12 && !/^(todo|tbd|placeholder|pending)\b/i.test(note.trim());
+  const seenNotes = new Set();
+  for (const { id, kind, sources = [] } of config.evidence.claims) {
+    const note = notes?.[id];
+    const expected = ["unknown","disputed","estimated","analogy","illustrative"].includes(kind) ? "qualified" : "supported";
+    if (!Object.hasOwn(notes ?? {}, id) || note?.verdict !== expected || !reviewNote(note.reason) ||
+        seenNotes.has(note.reason.trim())) throw new Error("missing or incomplete claim review for " + id);
+    seenNotes.add(note.reason.trim());
+    for (const source of sources) {
+      if (!reviewNote(note.citations?.[source])) throw new Error("missing citation review for " + id + " / " + source);
+    }
+  }
+  const steps = review.conceptual.stepChecks;
+  if (!Array.isArray(steps) || steps.length !== config.steps.length || !steps.every(reviewNote) ||
+      new Set(steps.map(s => s.trim())).size !== steps.length) {
+    throw new Error("Review the narration, labels, units and omissions on every step");
+  }
+  for (const t of config.evidence.cases) {
+    if (!reviewNote(review.conceptual.caseChecks?.[t.id])) throw new Error("missing independent reference calculation for " + t.id);
   }
 }
