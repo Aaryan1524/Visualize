@@ -61,6 +61,7 @@ try {
       sourcesDir: arg("--sources") ?? join(project, ".sources"),
     });
     if (!result.ok) throw new Error(result.errors.join("\n"));
+    if (!checkReviewRecord(readFileSync(lesson),result.review).authenticated) throw Error("Two trusted reviewer signatures required.");
   }
 }
 catch (err) { die(err.message + " See references/evidence.md before publishing."); }

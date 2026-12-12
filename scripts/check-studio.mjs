@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
+import { benchmarkCases, runBenchmarks } from "./lib/benchmarks.mjs";
 import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
 import { requireCurrent } from "./lib/source-proof.mjs";
 import { auditStates, checkLesson, replayCases } from "./lib/evidence-check.mjs";
@@ -886,7 +887,9 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
 
     if (parsedConfig?.evidence?.version === 2) {
       const replayed = await page.evaluate(replayCases, parsedConfig.evidence.cases, parsedConfig.controls);
-      evidenceAudit = { tested:audit.tested, sampled:audit.sampled, references:audit.references, replayed };
+      const benchmarks = await page.evaluate(runBenchmarks, benchmarkCases(parsedConfig.evidence.domain), parsedConfig.variants);
+      console.log("Domain benchmark comparisons " + benchmarks);
+      evidenceAudit = { benchmarks, tested:audit.tested, sampled:audit.sampled, references:audit.references, replayed };
       console.log("Replayed " + replayed + " reference cases through slider events");
       await restoreInitialState(page, defaultVariant);
     }

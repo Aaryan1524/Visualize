@@ -10,6 +10,8 @@
 // `verify` enforces independent metadata, live HTML/model/screenshot SHA-256 freshness,
 // and zero open blockers (nits are logged cleanly without blocking shipping).
 
+import { semanticChecks } from "./lib/meaning.mjs";
+import { benchmarkCases, benchmarkStatus } from "./lib/benchmarks.mjs";
 import { verifySources } from "./lib/source-proof.mjs";
 import { stepCopy } from "../src/studio/evidence.mjs";
 import { checkReviewRecord, EXPECTED_SHOTS } from "./lib/review-record.mjs";
@@ -171,6 +173,7 @@ export function buildReviewBrief({
   }
 
   const schema = {
+    ...(config.evidence?.domain ? {benchmarkDigest:benchmarkStatus(config.evidence.domain)?.digest} : {}),
     reviewer: "independent",
     round: reviewRound,
     htmlSha256,
@@ -179,6 +182,7 @@ export function buildReviewBrief({
     sceneId,
     conceptual: {
       ...(config.evidence ? {
+        meaning: semanticChecks(config.evidence),
         claimChecks: Object.fromEntries(config.evidence.claims.map(c => [c.id, {
           verdict: "<supported|qualified|blocked>",
           reason: "<independent finding and limits>",
@@ -244,6 +248,7 @@ export function buildReviewBrief({
       "Use the conceptual schema below. Mark uncertain, illustrative, estimated, disputed or analogical claims qualified. Use supported only for substantiated claims. Block missing sources, missing qualifiers or mismatched scope. Check each citation in context and recompute each case without calling the model.",
       "Review the complete script step by step, including variant lines and labels. Listen to embedded narration if present. Record omissions or discrepancies as blockers.",
       "Learner-facing copy: " + JSON.stringify(config.steps.map(stepCopy)),
+      "For each claim/source pair fill meaning. Read surrounding passages, resolve subject, scope, negation, conditions and units. Give a counterexample. Use supports for direct evidence, limited for qualifications, and both supports and disagrees for a dispute. Insufficient evidence blocks approval.",
       "Evidence: " + JSON.stringify(config.evidence),
     ] : []),
     "Inputs to inspect:",
@@ -591,6 +596,8 @@ export function verifyReviewFile(htmlPathOrOpts, reviewPathArg, extraOpts = {}) 
         errors.push("Evidence requires a full check-studio pass with --shots on the final page.");
       }
       if (evidenceRequired && Array.isArray(evidence?.cases)) {
+        const count = benchmarkCases(evidence.domain).length * (stamp?.variants ?? 0);
+        if (evidence.domain && evidence.domain !== "general" && (!count || !stamp?.evidenceAudits?.every(a=>a?.benchmarks===count))) errors.push("Missing benchmark results.");
         const replayed = evidence.cases.filter(t => t && !t.time).length;
         const audits = stamp?.evidenceAudits;
         if (!Array.isArray(audits) || !["1440x900", "1280x800"].every(viewport => audits.some(a =>

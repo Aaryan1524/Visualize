@@ -14,6 +14,7 @@
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startUsage } from "./studio-usage.mjs";
 import { routeTopic } from "../src/studio/router.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -710,7 +711,9 @@ function main() {
     process.exit(1);
   }
 
+  const start = Date.now();
   const res = scaffoldStudio(opts);
+  if (!existsSync(join(res.targetDir, ".studio-timer.json"))) startUsage(res.targetDir,start);
   const checkScript = join(ROOT, "scripts", "check-studio.mjs");
   const reviewScript = join(ROOT, "scripts", "studio-review.mjs");
   const voiceScript = join(ROOT, "scripts", "studio-voice.mjs");
@@ -739,6 +742,7 @@ function main() {
   console.log(`    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);
   console.log("    5. Dispatch both independent reviewers and save their verdicts using the printed schema.");
   console.log(`    6. node ${reviewScript} verify ${htmlPath} --review ${reviewPath} --shots ${shotsDir} --model ${modelPath} --evidence`);
+  console.log(`    7. node ${join(ROOT,"scripts","studio-usage.mjs")} finish ${res.targetDir} --artifact ${htmlPath}`);
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));

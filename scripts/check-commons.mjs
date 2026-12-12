@@ -16,6 +16,7 @@ import { SITE, GITHUB_LOGIN, loadTaxonomy, loadPlates, validatePlate, isVisualiz
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
+import { benchmarkCases, runBenchmarks } from "./lib/benchmarks.mjs";
 import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
 import { checkLesson, auditStates, replayCases } from "./lib/evidence-check.mjs";
 import { LOOP } from "./lib/loop.mjs";
@@ -90,6 +91,7 @@ for (const p of community) {
       await page.goto(pathToFileURL(locked).href, { waitUntil: "load", timeout: 60000 });
       await page.waitForFunction(() => window.__studio && window.__studio.steps?.length > 0, { timeout: 30000 });
       await page.evaluate(`(${auditStates.toString()})(STUDIO_CONFIG, simModel)`);
+      await page.evaluate(runBenchmarks, benchmarkCases(config.evidence.domain), config.variants);
       if (config.evidence.version === 2) await page.evaluate(replayCases, config.evidence.cases, config.controls);
       // watch it run for a while; the content policy blocks anything later at runtime anyway
       await new Promise((r) => setTimeout(r, 8000));
@@ -129,7 +131,7 @@ for (const p of community) {
     await page.close();
   }
   const review = reviewFor(p, site);
-  if (!review.reviewed) {
+  if (!review.authenticated) {
     bad.push(where + ": a current final review is required (" + review.why + ")");
   }
   failures.push(...bad);

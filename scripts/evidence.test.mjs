@@ -178,6 +178,7 @@ test("local verification and the catalogue reject incomplete, stale or blocked f
   r.conceptual.stepChecks = ["The explanation agrees with both integers."];
   assert.throws(() => checkReviewRecord(html,r), /independent reference/);
   r.conceptual.caseChecks = {match:"Two plus two equals four",miss:"Three plus three equals six"};
+  r.conceptual.meaning = {"four/trace":{relation:"supports",scope:"One test pair in the fixture",context:"The row supplies a test example",challenge:"The example has no broader application"}};
   const save = () => writeFileSync(reviewPath,JSON.stringify(r));
   save();
   assert.match(verifyReviewFile(paths).errors.join(" "),/snapshot unavailable/);
@@ -194,6 +195,7 @@ test("local verification and the catalogue reject incomplete, stale or blocked f
   saveStamp(stamp);
   assert.equal(verifyReviewFile({htmlPath,reviewPath}).ok,false);
   assert.equal(reviewFor(p,site).byAuthor,true);
+  assert.equal(reviewFor(p,site).reviewed,false);
   r.visual.blockers.push("bad label");
   save();
   assert.equal(reviewFor(p,site).reviewed,false);

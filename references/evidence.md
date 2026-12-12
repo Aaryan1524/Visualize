@@ -105,7 +105,11 @@ The grid checker evaluates at time zero. Cases can set a nonnegative `time` in s
 
 The review packet prints a blank schema. For each `conceptual.claimChecks` entry require a verdict, independent reason and a contextual explanation per citation in `citations`. Use `qualified` for estimated, illustrative, analogical, disputed or unknown claims. Other claims need `supported`. A blocked claim prevents a pass. Require a separate `stepChecks` note per step and independent results in `caseChecks` keyed by case ID. Listen to narration when present. Assess the diagram against the original sources. Do not accept empty summaries, unsupported claims, hidden assumptions or an incorrect success message. Correct the source, model, language and tests together. After two blocked automatic rounds stop and report the open issues. A later targeted repair requires a fresh review.
 
-Local verification checks the exact final HTML (including evidence, geometry, transcript and audio), model file, browser stamp and four screenshots. Any rebuild that changes the file invalidates its record. The gallery can match only the submitted lesson and review metadata. Community records are author-supplied. They cannot authenticate reviewer identity. No expert endorsement is implied.
+Local verification checks the exact final HTML (including evidence, geometry, transcript and audio), model file, browser stamp and four screenshots. Any rebuild that changes the file invalidates its record. The gallery can match only the submitted lesson and review metadata. Community records arrive with submissions. Public badges require signed approval from the trusted registry. A signature proves key control. Maintainers must verify identity and qualifications separately.
 
 
 Local verification reads `.sources` beside the review record by default. Pass `--sources <directory>` to select another directory. Use `node scripts/publish.mjs <slug> --preflight` to check readiness without accessing GitHub. Previewing a card with `--dry-run` is possible before review. Real publishing and Commons intake require the matching final review.
+
+## Signed reviews
+
+Follow [reviewer enrollment](../trust/README.md) for trusted signatures. Record the scope, context and strongest counterinterpretation in `conceptual.meaning` for every citation. Use a supported domain benchmark when one applies. Local QA can pass without signers. Commons and gallery badges require both signatures. [Record usage](usage.md) separately for each generation.

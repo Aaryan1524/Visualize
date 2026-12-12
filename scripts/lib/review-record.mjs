@@ -1,3 +1,6 @@
+import { verifyMeaning } from "./meaning.mjs";
+import { authenticate } from "./attestation.mjs";
+import { benchmarkStatus } from "./benchmarks.mjs";
 import { requireCurrent } from "./source-proof.mjs";
 import { createHash } from "node:crypto";
 import { extractStudioConfigFromHtml } from "../studio-voice.mjs";
@@ -52,4 +55,9 @@ export function checkReviewRecord(bytes, review) {
   for (const t of config.evidence.cases) {
     if (!reviewNote(review.conceptual.caseChecks?.[t.id])) throw new Error("missing independent reference calculation for " + t.id);
   }
+  verifyMeaning(config.evidence, review.conceptual.meaning);
+  const domain = config.evidence.domain ?? "general";
+  const benchmark = benchmarkStatus(domain);
+  if (benchmark && review.benchmarkDigest !== benchmark.digest) throw Error("Benchmark revision mismatch");
+  return {...authenticate(review, domain), benchmark};
 }

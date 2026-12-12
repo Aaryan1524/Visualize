@@ -154,7 +154,7 @@ Visualize routes every prompt automatically (`src/studio/router.mjs`) to one of 
 
 Open **Evidence** to see the current step’s sources, assumptions and model limits. The lesson works offline. External references open only when you choose them. Older lessons may lack this panel.
 
-New Studio builds carry [structured evidence](references/evidence.md). The checker tests declared model relationships, tries challenge answers across the controls and compares narration with the embedded transcript. Publication requires an independent review record for the final page. The local verifier matches cited excerpts against saved source text and checks for overdue references. Reviewers must reopen the originals to judge meaning and context. A matching review records which file was checked. It cannot guarantee accuracy or certify an expert opinion.
+New Studio builds carry [structured evidence](references/evidence.md). The checker tests declared model relationships, tries challenge answers across the controls and compares narration with the embedded transcript. New Commons submissions require [two registered reviewer signatures](trust/README.md) on the final review. Each generation should include its own [model, token, time and cost receipt](references/usage.md). The local verifier matches cited excerpts against saved source text and checks for overdue references. Reviewers must reopen the originals to judge meaning and context. A matching review records which file was checked. It cannot guarantee accuracy or certify an expert opinion.
 
 Try the two examples locally after setup.
 

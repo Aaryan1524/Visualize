@@ -113,11 +113,14 @@ export function reviewFor(p, site = SITE) {
   let r;
   try { r = JSON.parse(readFileSync(file, "utf8")); } catch { return { reviewed: false, why: "review.json does not parse" }; }
   try {
-    checkReviewRecord(readFileSync(join(site, p.lesson)), r);
+    const proof = checkReviewRecord(readFileSync(join(site,p.lesson)),r);
+    const reviewed = proof.authenticated;
+    return {...proof,reviewed,byAuthor:p.source==="community",
+      why:reviewed ? "authenticated reviews" : "two trusted reviewer signatures required"};
   } catch (err) {
     return { reviewed: false, why: err.message };
   }
-  return { reviewed: true, why: "both reviewers passed", byAuthor: p.source === "community" };
+
 }
 
 /**

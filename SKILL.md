@@ -15,6 +15,10 @@ Every `/visualize` topic is built by **1 focused Builder** grounded in real-worl
 
 `<skill>` is this repository folder. From ANY one-line user request, execute these steps in exact order:
 
+### Usage for every generation
+
+Always follow [usage tracking](references/usage.md). Scaffolding starts the development clock. For edits start a new timer before working. Pause unrelated work and external waits. After QA run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact dist/<slug>.html`. Provide the usage receipt alongside the HTML and state the model, total tokens, development duration and model cost with the pricing basis or explicit missing data. Include each Codex reviewer once with `--worker <thread-id>` when its usage is available. Disclose any gaps.
+
 ### Step 1 — Route & Scaffold
 Auto-select **Engine A** (3D Physical CAD) or **Engine C** (2D Tactile Conceptual). Pass `--engine A|C` explicitly if the topic is ambiguous or low-confidence:
 ```sh
@@ -79,6 +83,8 @@ Require an independent verdict and citation notes per claim in `conceptual.claim
 ```sh
 node <skill>/scripts/studio-review.mjs verify dist/<slug>.html --review <folder>/review.json --shots <folder>/shots --model <folder>/model.mjs --evidence
 ```
+
+Set `evidence.domain` to the matching project benchmark when applicable. Check semantic scope, counterexamples and context for every source. Only registered people can sign reviews. Follow [reviewer enrollment](trust/README.md) before public submission. Keep unsigned lessons local and identify them as drafts.
 
 ### Step 6 — Deliver
 

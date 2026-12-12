@@ -22,6 +22,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check:reproducible
       - run: pnpm check:studio
+      - run: node examples/schwarzschild/build.mjs && node scripts/check-studio.mjs dist/schwarzschild.html --evidence
       - run: node scripts/check-studio.mjs gallery/lessons/nvidia-rubin-nvl72.html --evidence
       - run: pnpm verify
       - run: pnpm verify:controls
