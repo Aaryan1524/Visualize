@@ -21,6 +21,8 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm check:reproducible
+      - run: pnpm check:studio
+      - run: node scripts/check-studio.mjs gallery/lessons/nvidia-rubin-nvl72.html --evidence
       - run: pnpm verify
       - run: pnpm verify:controls
       - run: pnpm check:embed

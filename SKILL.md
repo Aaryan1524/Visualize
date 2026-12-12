@@ -9,7 +9,7 @@ metadata:
 
 # Visualize Studio (`v3.2`) — Grounded 2-Engine Kit + Adversarial Fresh-Context Verifiers
 
-Every `/visualize` topic is built by **1 focused Builder** grounded in real-world engineering references, routing to **2 Deterministic Studio Engines** wrapped inside **1 Unified Frameless Director Shell**, verified by headless Chrome, and signed off by **2 Parallel Read-Only Fresh-Context Adversarial Verifiers** (on a separate model family or stronger `pro` tier whenever available) before recording offline Kokoro voiceover.
+Every `/visualize` topic is built by **1 focused Builder** grounded in real-world engineering references, routing to **2 Deterministic Studio Engines** wrapped inside **1 Unified Frameless Director Shell**, verified by headless Chrome, and signed off by **2 Parallel Read-Only Fresh-Context Adversarial Verifiers** (on a separate model family or stronger `pro` tier whenever available) on the final file, including optional offline Kokoro narration.
 
 ## The 6-Step Studio Pipeline (Claude Code, Codex, Antigravity)
 
@@ -21,11 +21,15 @@ Auto-select **Engine A** (3D Physical CAD) or **Engine C** (2D Tactile Conceptua
 node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" --dir <folder> [--engine A|C]
 ```
 
+### Ground every topic in evidence
+
+Read [the evidence contract](references/evidence.md). Before rendering, collect primary sources or supplied artifacts for the claims that matter. Record exact locations, revisions, assumptions and uncertainty in the scaffold’s `evidence.json`. Remove `draft` when complete. If a fact cannot be established, label it unknown or use an explicitly illustrative alternative. Do not invent a reference, hidden layout or measurement. Explain disagreements in the lesson and cite both sources. Never claim expert review based on agent output.
+
 ### Step 1.25 (MANDATORY for Real-World Objects & Machines) — Real-World Reference Grounding
 Before writing a single line of `model.mjs` or `scene.mjs` for any named real-world machine, vehicle, hardware system, or biological organ, **verify its real physical layout and specs** (via web search or official engineering docs — never invent a symmetric textbook diagram from memory!):
 1. Verify **exact component placement & asymmetry** (e.g., where pumps, turbines, actuators, rails, pins, valves, and mounts physically sit on the real hardware).
 2. Verify **real flow / load / control paths** (including cross-bleeds, shock absorbers, return loops, and clearances).
-3. Verify **3–5 canonical operating numbers** (pressures, masses, thrusts, speeds, dimensions) and record them in a concise `VERIFIED_ARCHITECTURE` header comment at the top of `scene.mjs` and `model.mjs`.
+3. Where available, verify **3–5 canonical operating numbers** (pressures, masses, thrusts, speeds, dimensions) and record them in a concise `VERIFIED_ARCHITECTURE` header comment at the top of `scene.mjs` and `model.mjs`.
 
 ### Step 1.5 (MANDATORY) — Read Closest Flagship Scene Before Writing `scene.mjs`
 Open and inspect the closest golden reference **before** authoring `scene.mjs` so geometry, camera framing, part registration, and `removeMissing` patterns match the verified baseline:
@@ -38,13 +42,18 @@ Keep math, geometry, and storyboard tightly coupled in one builder:
 - Write compact `scene.mjs` (60–140 lines) using only the locked primitives in `references/studio-engines.md`.
 - Write `build.mjs` with **5–7 steps** via `studioPage(...)` (`references/studio-director.md`). **Never override variant-controlled keys inside `step.sim`** — let the active variant own its distinguishing parameters across steps!
 ```sh
-node --test <folder>/model.test.mjs && node <folder>/build.mjs
+node --test <folder>/model.test.mjs && node <folder>/build.mjs --no-voice
 ```
 
-### Step 3 — Automated Headless Chrome Content & Visual Gate
-Verify offline loading, zero runtime/WebGL errors, valid telemetry, callout budget/bounds, variants, Light/Dark themes, and capture 4 fresh inspection PNGs:
+### Step 3 — Prepare and check the final artifact
+
+Use the actual HTML path printed by the scaffold. External folders default to `<folder>/dist/<slug>.html`. Test against an independent reference and include success checks for every challenge. Run a fast preview first. For silent output omit the two voice lines. Use `--gpu` to opt into Chrome’s native renderer locally.
+
 ```sh
-node <skill>/scripts/check-studio.mjs dist/<slug>.html --shots <folder>/shots
+node <skill>/scripts/check-studio.mjs dist/<slug>.html --fast --evidence
+node <skill>/scripts/studio-voice.mjs --from-html dist/<slug>.html --out <folder>/voice.json
+node <folder>/build.mjs
+node <skill>/scripts/check-studio.mjs dist/<slug>.html --evidence --shots <folder>/shots
 ```
 
 ### Step 4 — Mandatory 2 Parallel Read-Only Fresh-Context Adversarial Verifiers (NEVER Self-Review!)
@@ -60,18 +69,17 @@ Dispatch **both** disjoint read-only verifiers **in parallel** with zero prior b
 - **Verifier 2 — Visual Design Director:** inspects **ONLY** the 4 fresh PNGs (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) — zero code bias — grading silhouette, grounded connections, proportions, callout clearance, and Light/Dark contrast.
 - **Fix Loop:** Any `blockers[]` triggers fix → rebuild → re-shoot → re-verify (up to `max_rounds = 2`). Non-blocking `nits[]` are logged without blocking.
 
-### Step 5 — Seal & Verify Review Gate (Before Voiceover)
-Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and pass the automated gate:
+If blockers remain after round two, stop automatic retries, report the evidence and keep the file unreviewed. If the harness lacks independent reviewers, return a clearly labeled local draft and the briefs. Never fabricate a verdict or publish a blocked lesson. After a targeted repair, repeat the final build, screenshots and both reviews.
+
+### Step 5 — Verify the final file
+Record an independent check per claim ID in `conceptual.claimChecks`. Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and pass the automated gate:
 ```sh
-node <skill>/scripts/studio-review.mjs verify dist/<slug>.html --review <folder>/review.json --shots <folder>/shots
+node <skill>/scripts/studio-review.mjs verify dist/<slug>.html --review <folder>/review.json --shots <folder>/shots --model <folder>/model.mjs --evidence
 ```
 
-### Step 6 — Offline Kokoro Voiceover, Final Build & Fast Gate
-Synthesize offline voiceover (`studio-voice.mjs` automatically normalizes `O(1)`, `8:1`, `µm`, `kPa`, `×` for natural speech; skip voice when `--fast` / `--no-voice`), run the final build, and pass the fast gate:
-```sh
-node <skill>/scripts/studio-voice.mjs --from-html dist/<slug>.html --out <folder>/voice.json
-node <folder>/build.mjs && node <skill>/scripts/check-studio.mjs dist/<slug>.html --fast
-```
+### Step 6 — Deliver
+
+Give the learner the exact checked HTML and identify important assumptions, unverified details and any sampling limits. Mention the Evidence button. Any change, including a voice edit, requires fresh checks and review.
 
 ### Publish to the Commons (only when the user asks: `/visualize publish <slug>`)
 Shelve a finished lesson in the public library at https://aaryan1524.github.io/Visualize/. List the shelves, choose the one that fits the subject, write a one-sentence `--summary` a stranger understands at first glance, then dry-run, show the user the card, preview and card loop (`preview.mp4`, filmed when ffmpeg is installed), and publish only after they confirm. It opens a pull request from their GitHub account (needs `gh auth login`), and the Commons check runs on it.
@@ -100,7 +108,7 @@ node <skill>/scripts/publish.mjs <slug> --wing <wing> --shelf <shelf> --title "�
 2. **Volumetric WebGL Over Rigid Tubes (Engine A):** Whenever visualizing physical invisible forces in Engine A, **use full WebGL procedural GLSL shaders** — `airVolume()` for wide diffused air/wind/cooling mist (optical rim-depth weighted so cutaway internals stay razor-sharp), `jetPlume()` for strong fiery exhaust/rockets/afterburners (Mach shock diamonds + turbulent shear sheath), volumetric `combustorRing()` flames, `mistCone()` for sprays, and feathered `flowRibbon({ colorStops })` only for narrow channeled conduits/throats. Never draw rigid opaque rods for air or flames, and always adapt shader luminance across Light & Dark themes (`uDarkMode`).
 3. **Tactile Instruments Over Bare Flowcharts (Engine C):** Never collapse an Engine C topic into a plain `stageNode`-only box-and-arrow tree when it has sequential stages, queues, token lists, active pools, or message channels. Map pipelines/queues/tokens/registers to `strip`, active worker pools/windows/recency rails to `track`, and directional message/packet channels to `flowPipe` (using `±laneOffset` for opposite directions). Reserve `stageNode` for discrete endpoints, state-machine states, or true tree/graph vertices.
 4. **Light-Faithful Dark Mode:** Warm gallery paper (`#f6f5f0`) in Light mode; obsidian studio mat (`#111317`) in Dark mode with luminous 3D matte-clay solids and crisp matte-ivory 2D ceramic tiles.
-5. **Single Source of Truth (`simModel(params, variant, t?)`):** One pure function drives animation, quiet monospace telemetry, and verified `tryOut` challenges — zero arithmetic drift or `? %` placeholders.
+5. **Single Source of Truth (`simModel(params, variant, t?)`):** One pure function drives animation, quiet monospace telemetry, and verified `tryOut` challenges — test each declared numerical relationship independently.
 6. **Hard Label Budget:** `director.mjs` caps callouts at ≤ 2 per step (use ≤ 1 outer-margin callout in Engine C) with 2D AABB repulsion and viewport clamping.
 7. **Cinema-Minimal Chrome:** ≥85% unobstructed frameless canvas, Dim & Illuminate on `focus[]`, Progressive Reveal on `reveal[]`, floating subtitle bar, quiet telemetry strip, bottom pill dock (`Play`, presets, `Tune`, `Reset`), and verified "Now You Try" challenges.
 

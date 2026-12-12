@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // Automated Headless Chrome Visual QA & Strict Content Correctness Gate for Studio pages.
 //
-//   node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps]
+//   node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu]
 //
 // Exits 0 with "studio: passed" when every invariant holds, or exits 1 listing every failure.
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
+import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { auditStates, checkLesson } from "./lib/evidence-check.mjs";
 import { chromePath } from "./lib/browser.mjs";
 
 export const CHECK_STAMP_FILE = ".studio-check.json";
@@ -295,43 +297,8 @@ export function auditStepMeta(stepMeta, context = {}) {
  */
 export function parseStudioConfigFromHtml(html) {
   if (typeof html !== "string") return null;
-  const marker = "const STUDIO_CONFIG = ";
-  const startIdx = html.indexOf(marker);
-  if (startIdx < 0) return null;
-  const jsonStart = html.indexOf("{", startIdx + marker.length);
-  if (jsonStart < 0) return null;
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = jsonStart; i < html.length; i++) {
-    const ch = html[i];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === "\\") {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-    } else {
-      if (ch === '"') {
-        inString = true;
-      } else if (ch === "{") {
-        depth += 1;
-      } else if (ch === "}") {
-        depth -= 1;
-        if (depth === 0) {
-          try {
-            return JSON.parse(html.slice(jsonStart, i + 1));
-          } catch {
-            return null;
-          }
-        }
-      }
-    }
-  }
-  return null;
+  try { return extractStudioConfigFromHtml(html); }
+  catch { return null; }
 }
 
 export function parseArgs(argv) {
@@ -349,7 +316,7 @@ export function parseArgs(argv) {
       allSteps = true;
     } else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps]",
+        "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu]",
       );
       process.exit(0);
     } else if (!arg.startsWith("--") && !file) {
@@ -369,9 +336,9 @@ async function launchStudioChrome() {
         "--font-render-hinting=none",
         "--enable-webgl",
         "--ignore-gpu-blocklist",
-        "--use-gl=angle",
-        "--use-angle=swiftshader",
-        "--enable-unsafe-swiftshader",
+        ...(process.argv.includes("--gpu") ? [] : [
+          "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+        ]),
       ],
     });
   } catch (e) {
@@ -488,6 +455,13 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
 
   const page = await browser.newPage();
   const runtimeErrors = [];
+  await page.setRequestInterception(true);
+  page.on("request", request => {
+    const target = request.url();
+    if (target === url || /^(data|blob|about):/.test(target)) return request.continue();
+    runtimeErrors.push("Unexpected external dependency: " + target);
+    return request.abort();
+  });
 
   page.on("pageerror", (err) => {
     runtimeErrors.push(`pageerror: ${err?.message ?? String(err)}`);
@@ -614,6 +588,21 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           : contract.domControls
     ).filter((c) => c && c.id && Number.isFinite(Number(c.min)) && Number.isFinite(Number(c.max)));
 
+    let audit;
+    if (parsedConfig?.evidence) {
+      // Pass the checker into the browser with access to its actual simModel.
+      audit = await page.evaluate(`(${auditStates.toString()})(STUDIO_CONFIG, simModel)`);
+      console.log(`Evidence: ${audit.tested} model evaluations (${audit.sampled ? "sampled" : "full applicable grids"}, t=0)`);
+      const inspector = await page.evaluate(() => {
+        document.getElementById("sd-evidence-btn")?.click();
+        const dialog = document.getElementById("sd-evidence");
+        const ok = dialog?.open && dialog.querySelector("article") && dialog.scrollWidth <= dialog.clientWidth;
+        dialog?.close();
+        return Boolean(ok);
+      });
+      if (!inspector) failures.push("Evidence dialog missing, empty or clipped");
+    }
+
     // 2. Canvas dimensions & non-blank visual content
     const canvasRes = await checkCanvasNonBlank(page);
     if (!canvasRes.ok) {
@@ -626,7 +615,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
 
     for (let k = 0; k < stepCount; k++) {
       await page.evaluate((idx) => window.__studio.seekStep(idx), k);
-      await settleFrames(page, 6);
+      await waitForTransition(page);
 
       const snap = await page.evaluate(() => {
         const st = window.__studio.state();
@@ -828,7 +817,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           const max = Number(ctrl.max);
           const step = Number(ctrl.step) || 0;
           const mid = snapMid(min, max, step);
-          const probeVals = [min, mid, max];
+          const probeVals = ctrl.values ?? [min, mid, max];
 
           for (const val of probeVals) {
             await page.evaluate(
@@ -894,10 +883,20 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     }
 
     // 8. Challenge reachability sweep (variants × control extremes)
-    // Runs after PNG capture so latching verifiedSteps never alters unverified final-step screenshots.
+    // Run after capture so the UI starts at its original settings.
     if (tryOutStepIndices.length > 0) {
       const reachVariants = variantNames.length > 0 ? variantNames : [null];
       for (const k of tryOutStepIndices) {
+        if (audit) {
+          const reached = await page.evaluate(({ index, witness }) => {
+            window.__studio.seekStep(index);
+            window.__studio.setVariant(witness.name);
+            window.__studio.setSim(witness.params);
+            return window.__studio.state().challenge.verified;
+          }, { index: k, witness: audit.witnesses[k] });
+          if (!reached) failures.push("Step " + k + " passes in the model but fails in the player");
+          continue;
+        }
         const reached = await page.evaluate(
           ({ stepIdx, variantsList, ctrls }) => {
             const snapVal = (min, max, step, frac) => {
@@ -1009,7 +1008,7 @@ async function main() {
   const { file, shotsDir, fast, allSteps } = parseArgs(process.argv.slice(2));
   if (!file) {
     console.error(
-      "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps]",
+      "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu]",
     );
     process.exit(1);
   }
@@ -1020,8 +1019,14 @@ async function main() {
     process.exit(1);
   }
 
+  // A failed retry must never leave a previous run's stamp usable.
+  if (shotsDir) rmSync(join(resolve(shotsDir), CHECK_STAMP_FILE), { force: true });
   const html = readFileSync(absFile, "utf8");
   const parsedConfig = parseStudioConfigFromHtml(html);
+  if (parsedConfig?.evidence || process.argv.includes("--evidence")) {
+    if (!parsedConfig) throw new Error("Missing Studio configuration");
+    checkLesson(parsedConfig);
+  }
 
   const url = pathToFileURL(absFile).href;
   const viewports = fast
@@ -1079,13 +1084,18 @@ async function main() {
   }
 
   if (stampPath) {
-    const htmlSha256 = createHash("sha256").update(readFileSync(absFile)).digest("hex");
+    if (readFileSync(absFile, "utf8") !== html) throw new Error("Lesson changed during browser checks");
+    const htmlSha256 = createHash("sha256").update(html).digest("hex");
     mkdirSync(absShotsDir, { recursive: true });
     writeFileSync(
       stampPath,
       JSON.stringify(
         {
           status: "passed",
+          evidenceVersion: parsedConfig?.evidence?.version ?? null,
+          full: !fast,
+          shotSha256s: Object.fromEntries(savedShots.map(file =>
+            [basename(file), createHash("sha256").update(readFileSync(file)).digest("hex")])),
           htmlSha256,
           file: absFile,
           steps: stepsSummary,

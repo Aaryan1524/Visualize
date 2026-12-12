@@ -15,18 +15,8 @@ const ROOT = join(HERE, "..", "..");
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", "turbofan-studio.html");
 
-// Reuse the recorded Kokoro voiceover clips from examples/turbofan/voice.json
-const voicePath = join(ROOT, "examples", "turbofan", "voice.json");
-const VOICE = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
-if (VOICE?.variants) {
-  for (const tracks of Object.values(VOICE.variants)) {
-    for (const tr of tracks) {
-      if (typeof tr.text === "string") {
-        tr.text = tr.text.replace(/Open Test the engine/g, "Open Tune below");
-      }
-    }
-  }
-}
+const voicePath = join(HERE, "voice.json");
+const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
 // Single Source of Truth math model — reuses examples/turbofan/model.mjs formulas verbatim
 const turbofanModelSrc = readFileSync(join(ROOT, "examples", "turbofan", "model.mjs"), "utf8");
@@ -79,8 +69,7 @@ const STEPS = [
     step: 0,
     tab: "Overview",
     title: "Two air streams inside one cutaway",
-    narration:
-      "How does a modern jet engine push a huge airliner across the sky? Look inside the cutaway: a giant spinning front fan splits incoming air into two completely different paths around a compact burning core.",
+    narration: "How does a turbofan push an aircraft forward? The fan divides the incoming air between a bypass duct and a central core.",
     focus: null,
     reveal: ALL_PARTS,
     camera: { preset: "hero", zoom: 1.02 },
@@ -95,8 +84,7 @@ const STEPS = [
     step: 1,
     tab: "Giant fan",
     title: "Splitting incoming air into two paths",
-    narration:
-      "Start at the intake. The spinning giant front fan grabs an enormous river of air and splits it into two paths: eight parts sweep around the outside through the wide cool bypass duct, while just one part enters the inner metal core.",
+    narration: "The bypass ratio compares the mass of air going around the core to the mass flowing through it in the same time. Try changing the ratio in Tune.",
     focus: ["fan", "bypass_flow"],
     accents: { fan: "orange", bypass_flow: "cobalt" },
     reveal: ALL_PARTS,
@@ -112,15 +100,14 @@ const STEPS = [
     step: 2,
     tab: "Bypass vs core",
     title: "Cool outer river vs blazing core jet",
-    narration:
-      "Now compare the two streams leaving the back: the wide cool bypass river around the outside, and the compact blazing exhaust inside the inner core. Which one produces most of an airliner's forward push?",
+    narration: "Both streams accelerate air backwards. Which one supplies more forward thrust in the airliner preset?",
     focus: ["bypass_flow", "core_flow"],
     accents: { bypass_flow: "cobalt", core_flow: "ember" },
     reveal: ALL_PARTS,
     camera: { preset: "bypass_side", zoom: 1.06 },
     sim: { throttlePct: 85 },
     callouts: [
-      { target: "bypass_flow", label: "Wide cool bypass river" },
+      { target: "bypass_flow", label: "Cool bypass stream" },
       { target: "core_flow", label: "Compact hot core jet" },
     ],
     tryOut: null,
@@ -128,26 +115,24 @@ const STEPS = [
   {
     step: 3,
     tab: "Cool push",
-    title: "80% of thrust comes from cool bypass air",
-    narration:
-      "It is the cool air! Eighty percent of a modern airliner's forward push comes from the cool bypass stream pushed by the giant front fan, and only twenty percent from the hot core jet. Gently pushing a huge mass of air saves fuel and cuts noise.",
+    title: "How the bypass ratio changes thrust",
+    narration: "In the airliner preset, the model assigns eighty percent of the thrust to the fan. Change the bypass ratio to see how the split changes.",
     focus: ["bypass_flow", "fan", "nacelle"],
     accents: { bypass_flow: "cobalt", fan: "cobalt", nacelle: "cobalt" },
     reveal: ALL_PARTS,
     camera: { preset: "bypass_cutaway", zoom: 1.18 },
     sim: { throttlePct: 85 },
     callouts: [
-      { target: "bypass_flow", label: "80% cool fan thrust" },
-      { target: "nacelle", label: "Wide bypass cowling" },
+      { target: "bypass_flow", label: "Fan contribution" },
+      { target: "nacelle", label: "Bypass cowling" },
     ],
     tryOut: null,
   },
   {
     step: 4,
     tab: "Squeeze & burn",
-    title: "30× compression and steady burning",
-    narration:
-      "Inside the core, tight spinning compressor blades squeeze the incoming air thirty times tighter. Then fuel sprays into the glowing annular burner ring, where it burns steadily and expands outward with huge force.",
+    title: "Compression and combustion",
+    narration: "Inside the core, the compressor raises the pressure of the air. Fuel burns in the compressed air and the resulting hot gas expands through the turbines.",
     focus: ["compressor", "combustor", "core_flow"],
     accents: { compressor: "gold", combustor: "ember", core_flow: "ember" },
     // Progressive Reveal: peel back the outer bypass cowling for an unobstructed macro look at the core!
@@ -155,7 +140,7 @@ const STEPS = [
     camera: { preset: "core_burner", zoom: 1.52 },
     sim: { throttlePct: 100 },
     callouts: [
-      { target: "compressor", label: "30× axial compressor" },
+      { target: "compressor", label: "Axial compressor" },
       { target: "combustor", label: "Steady annular burner" },
     ],
     tryOut: null,
@@ -164,8 +149,7 @@ const STEPS = [
     step: 5,
     tab: "Turbine shaft",
     title: "Hot exhaust powers the front fan",
-    narration:
-      "That rushing hot gas spins the rear turbine at the back. The turbine extracts eighty percent of the core's energy and sends it straight forward along the solid center drive shaft to keep the compressor and giant front fan spinning.",
+    narration: "The turbines extract power from the hot gas. Shafts carry that power to the compressor and the front fan.",
     focus: ["turbine", "shaft", "fan"],
     accents: { turbine: "gold", shaft: "orange", fan: "orange" },
     reveal: CORE_ONLY_PARTS,
@@ -181,8 +165,7 @@ const STEPS = [
     step: 6,
     tab: "Airliner vs fighter",
     title: "Quiet bypass efficiency vs raw jet blast",
-    narration:
-      "Changing the bypass ratio trades quiet fuel savings for raw jet speed. An 8:1 airliner puts 80% of its push into cool bypass air, while a 1:1 fighter puts 65% into its blazing hot core jet. Try it live below.",
+    narration: "Compare the two presets. In this model the bypass ratio determines the split. Changing the throttle adjusts the total push. Try making the core contribute sixty-five percent.",
     focus: null,
     reveal: ALL_PARTS,
     camera: { preset: "compare", zoom: 0.96 },
@@ -193,10 +176,10 @@ const STEPS = [
     ],
     tryOut: {
       prompt:
-        "Switch to Fighter (1:1) below and open Tune to push Throttle past 90% — watch the core jet take over thrust.",
-      checkSrc: "(sim) => sim.bypassRatio <= 2 && sim.throttlePct >= 90",
+        "Set bypass to 1:1 and raise throttle to at least 90% in Tune.",
+      checkSrc: "(sim) => sim.bypassRatio === 1 && sim.throttlePct >= 90",
       successText:
-        "Verified! At 1:1 bypass and ≥90% throttle, the nacelle slims down and the blazing core jet delivers 65% of thrust.",
+        "At 1:1 bypass and ≥90% throttle, the model assigns 65% of thrust to the core.",
     },
   },
 ];
@@ -220,6 +203,7 @@ const html = studioPage({
     { id: "corePushPct", label: "Core jet", formatSrc: "(s) => `${s.corePushPct}%`" },
     { id: "squeezeFactor", label: "Squeeze", formatSrc: "(s) => `${s.squeezeFactor}×`" },
   ],
+  evidence: JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8")),
   steps: STEPS,
   voice: VOICE,
   modelSrc,

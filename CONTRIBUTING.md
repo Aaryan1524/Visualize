@@ -28,6 +28,12 @@ node scripts/build.mjs examples/lru-3d --out dist && open dist/lru-3d.html
 
 To try your copy as a skill, link it into your agent's skills folder as `visualize` (for Claude Code, `~/.claude/skills/visualize`) and ask for an explanation in a new session.
 
+## Studio contributions
+
+For a Studio lesson, use [evidence.json](references/evidence.md) and the [final review procedure](references/studio-qa.md). Use the model for internal consistency and independent references for external correctness. Report a discrepancy with the step, preset, exact control values, what you expected and the supporting source. Include only public or redacted information. See the [reliability plan](docs/RELIABILITY.md) for priorities.
+
+The older scene and Drawing rules below apply to those pipelines.
+
 ## The rules that keep figures good
 
 These come from real failures. Each one has a check behind it, or a reason it cannot have one yet.

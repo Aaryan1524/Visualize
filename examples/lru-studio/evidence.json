@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "linked-map",
+      "title": "Oracle · Java 22 LinkedHashMap",
+      "url": "https://docs.oracle.com/en/java/javase/22/docs/api/java.base/java/util/LinkedHashMap.html",
+      "location": "Class description, access order and performance assumptions",
+      "accessed": "2026-12-12"
+    }
+  ],
+  "limits": [
+    "The player replays eight operations with an array to illustrate the resulting order. It does not benchmark a linked hash map.",
+    "Expected constant time assumes well-distributed hashes. Keys move to the left in this diagram."
+  ],
+  "claims": [
+    {
+      "id": "lookup", "kind": "sourced", "steps": [0,1,2], "sources": ["linked-map"],
+      "text": "A hash index and a linked access order can implement an LRU cache.",
+      "basis": "The index identifies an entry. The list records recency, with expected constant-time operations under the stated assumptions."
+    },
+    {
+      "id": "read", "kind": "simulated", "steps": [3], "when": "preset", "variant": "balanced",
+      "text": "The first read finds A in the balanced cache.",
+      "basis": "The trace inserts A, B and C before reading A.", "checks": [{"field":"hits","eq":1}]
+    },
+    {
+      "id": "eviction", "kind": "simulated", "steps": [4], "when": "preset", "variant": "balanced",
+      "text": "At capacity four, inserting E evicts B.",
+      "basis": "The reads of A and C leave B least recently used.", "checks": [{"field":"lastEvicted","eq":"B"}]
+    },
+    {
+      "id": "pressure", "kind": "simulated", "steps": [5], "when": "success",
+      "text": "By access step 6 the small cache has evicted at least two entries.",
+      "basis": "Five distinct keys have been inserted into at most three slots.",
+      "checks": [{"field":"capacity","max":3},{"field":"accessStep","eq":6},{"field":"evictions","min":2}]
+    }
+  ]
+}

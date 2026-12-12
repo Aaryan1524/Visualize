@@ -132,6 +132,10 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
 
       const cfg = extractStudioConfigFromHtml(html);
       assert.equal(cfg.sceneId, tc.slug);
+      assert.match(cfg.title, /^Draft · /);
+      assert.equal(cfg.evidence, undefined);
+      assert.equal(JSON.parse(readFileSync(join(projDir, "evidence.json"), "utf8")).draft, true);
+      assert.match(stdout, /--evidence --shots/);
       assert.equal(cfg.steps.length, 3);
       assert.equal(cfg.variants.length, 2);
       assert.ok(cfg.telemetry.length >= 2);

@@ -16,6 +16,8 @@ import { SITE, GITHUB_LOGIN, loadTaxonomy, loadPlates, validatePlate, isVisualiz
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
+import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { checkLesson, auditStates } from "./lib/evidence-check.mjs";
 import { LOOP } from "./lib/loop.mjs";
 
 const argv = process.argv.slice(2);
@@ -60,6 +62,8 @@ for (const p of community) {
     const html = readFileSync(lessonFile, "utf8");
     if (!isVisualizeLesson(html)) bad.push(`${where}: lesson.html was not built by Visualize (no studio director or step list)`);
     steps = lessonSteps(html).length;
+    try { checkLesson(extractStudioConfigFromHtml(html)); }
+    catch (err) { bad.push(where + ": " + err.message); }
   }
   if (!bad.length && browser) {
     const page = await browser.newPage();
@@ -85,6 +89,7 @@ for (const p of community) {
       writeFileSync(locked, offlineLesson(readFileSync(lessonFile, "utf8")));
       await page.goto(pathToFileURL(locked).href, { waitUntil: "load", timeout: 60000 });
       await page.waitForFunction(() => window.__studio && window.__studio.steps?.length > 0, { timeout: 30000 });
+      await page.evaluate(`(${auditStates.toString()})(STUDIO_CONFIG, simModel)`);
       // watch it run for a while; the content policy blocks anything later at runtime anyway
       await new Promise((r) => setTimeout(r, 8000));
       const blank = await browser.newPage();
@@ -123,6 +128,9 @@ for (const p of community) {
     await page.close();
   }
   const review = reviewFor(p, site);
+  if (existsSync(join(site, "commons", p._login, p._folderSlug, "review.json")) && !review.reviewed) {
+    bad.push(where + ": invalid submitted review (" + review.why + ")");
+  }
   failures.push(...bad);
   report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why})`} |`);
 }
