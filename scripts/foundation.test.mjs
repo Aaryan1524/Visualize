@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { buildSync } from "esbuild";
 import { packRecord } from "./lib/benchmarks.mjs";
 
 const v4 = JSON.parse(readFileSync(new URL("../test/fixtures/foundation/v4.json", import.meta.url)));
@@ -36,4 +38,23 @@ test("the Node entry point uses the same contracts as the v4 tools", async () =>
   sdk.checkLesson(config);
   assert.throws(() => sdk.checkReviewRecord(Buffer.from(html), {}), /digest/);
   assert.throws(() => sdk.extractStudioConfigFromHtml("<html></html>"), /STUDIO_CONFIG/);
+});
+
+test("v4 commands resolve their legacy implementation and lazy local imports", () => {
+  const commands = readdirSync(new URL("./legacy/", import.meta.url)).filter(name => name.endsWith(".mjs"));
+  const { inputs } = buildSync({
+    absWorkingDir: resolve(import.meta.dirname, ".."),
+    entryPoints: commands.map(name => "scripts/" + name),
+    platform: "node",
+    format: "esm",
+    packages: "external",
+    outdir: "out",
+    bundle: true,
+    write: false,
+    metafile: true,
+  }).metafile;
+  for (const name of commands) {
+    const path = "scripts/legacy/" + name;
+    assert.ok(inputs["scripts/" + name].imports.some(dep => dep.path === path), path);
+  }
 });

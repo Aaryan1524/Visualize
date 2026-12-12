@@ -26,7 +26,7 @@ if (!existsSync(auditFile)) {
 const texts = JSON.parse(readFileSync(auditFile, "utf8")).texts ?? [];
 
 if (arg.endsWith(".html")) {
-  const { drawingPageProblem, launch, openPage } = await import("./lib/browser.mjs");
+  const { drawingPageProblem, launch, openPage } = await import("../lib/browser.mjs");
   const browser = await launch();
   const problem = await drawingPageProblem(browser, arg);
   if (problem) {
