@@ -13,7 +13,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='5' fill='%23181816'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/ballet-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/site.css?v=273b18e46c">
+  <link rel="stylesheet" href="assets/site.css?v=d82ab99657">
 </head>
 <body>
   <div class="page">
@@ -21,7 +21,7 @@
   <nav class="rail" id="rail" aria-label="Site">
     <a class="wordmark" href="" data-nav aria-label="Visualize, home">Visualize</a>
     <ul class="pages"><li><a href="" data-nav data-page="home" aria-current="page">Overview</a></li><li><a href="library/" data-nav data-page="library">Library</a></li><li><a href="community/" data-nav data-page="community">Community</a></li><li><a href="how-i-built-it/" data-nav data-page="how">How I built it</a></li></ul>
-    <div class="onpage"><p class="onpage-label">On this page</p><ol class="spy" data-spy><li><a href="#ask" data-nav data-spy-id="ask">Ask in one line</a></li><li><a href="#inside" data-nav data-spy-id="inside">Inside a lesson</a></li><li><a href="#engines" data-nav data-spy-id="engines">3D cutaways &amp; 2D rails</a></li><li><a href="#numbers" data-nav data-spy-id="numbers">Numbers that answer back</a></li><li><a href="#reviewers" data-nav data-spy-id="reviewers">Two fresh reviewers</a></li><li><a href="#time" data-nav data-spy-id="time">How long it takes</a></li><li><a href="#install" data-nav data-spy-id="install">Install</a></li><li><a href="#limits" data-nav data-spy-id="limits">Limits</a></li><li><a href="#questions" data-nav data-spy-id="questions">Questions</a></li></ol></div>
+    <div class="onpage"><p class="onpage-label">On this page</p><ol class="spy" data-spy><li><a href="#black-hole" data-nav data-spy-id="black-hole">Black hole preview</a></li><li><a href="#ask" data-nav data-spy-id="ask">Ask in one line</a></li><li><a href="#inside" data-nav data-spy-id="inside">Inside a lesson</a></li><li><a href="#engines" data-nav data-spy-id="engines">3D cutaways &amp; 2D rails</a></li><li><a href="#numbers" data-nav data-spy-id="numbers">Numbers that answer back</a></li><li><a href="#reviewers" data-nav data-spy-id="reviewers">Two fresh reviewers</a></li><li><a href="#time" data-nav data-spy-id="time">Build time &amp; cost</a></li><li><a href="#install" data-nav data-spy-id="install">Install</a></li><li><a href="#limits" data-nav data-spy-id="limits">Limits</a></li><li><a href="#questions" data-nav data-spy-id="questions">Questions</a></li></ol></div>
     <div class="rail-foot">
       <button type="button" data-palette>Find a lesson <kbd>/</kbd></button>
       <a href="#install" data-nav data-install>Install</a>
@@ -35,24 +35,32 @@
         <h2 id="overview" data-nospy class="display">Lessons, not <em>walls of text</em>.</h2>
         <p class="lede">Visualize is a skill for Claude Code, Codex and Antigravity. Ask how something works in one line, and your agent builds a model you can turn, a narrator who walks you through it, and numbers that move when you do — one HTML file you keep.</p>
         <ol class="flow">
-          <li><span class="n">1</span><b>Ask in one line</b><span class="soft"><span class="mono">/visualize explain how a jet engine works</span></span></li>
+          <li><span class="n">1</span><b>Ask in one line</b><span class="soft"><span class="mono">/visualize how black holes bend light</span></span></li>
           <li><span class="n">2</span><b>Your agent builds it</b><span class="soft">a tested model, a 3D or 2D scene, five to seven narrated steps</span></li>
           <li><span class="n">3</span><b>Two fresh reviewers check it</b><span class="soft">one for the facts, one for the design, before you see it</span></li>
         </ol>
         <p class="links"><a href="library/" data-nav>Browse the library</a><a href="community/#publish" data-nav>Publish yours</a><a href="#install" data-nav>Install ↓</a></p>
       </section>
-      <figure class="live" data-live data-slug="raptor-engine" data-src="lessons/raptor-engine.html">
-        <div class="live-stage"><img class="live-poster" src="previews/raptor-engine.webp" alt="How a Raptor rocket engine works" width="760" height="460"></div>
-        <figcaption class="live-bar">
-          <label class="slider"><span>Throttle</span><input type="range" min="40" max="100" step="1" value="100" data-throttle disabled><output data-throttle-out>100 %</output></label>
-          <dl class="readouts" data-readouts><div><dt>Chamber</dt><dd>—</dd></div><div><dt>Thrust</dt><dd>—</dd></div><div><dt>Isp</dt><dd>—</dd></div></dl>
-          <a href="library/aerospace/propulsion/raptor-engine/" data-lesson="raptor-engine" class="go">Open the full 7-step lesson →</a>
+      <figure class="disk" data-disk="./black-hole.js?v=98b688e6cf">
+        <h2 id="black-hole" data-label="Black hole preview">The edge of a black hole</h2>
+        <div class="disk-stage">
+          <img src="media/black-hole.webp" width="1944" height="1080" alt="A bright disk of gas curves over and under a black hole’s shadow" fetchpriority="high">
+          <canvas hidden width="1296" height="720" role="img" aria-label="Light from the far side of a black hole’s disk bends around its shadow"></canvas>
+        </div>
+        <figcaption>
+          <div class="disk-controls" hidden>
+            <label class="slider"><span>Viewing angle</span><input type="range" min="5" max="24" step="1" value="14"><output>14°</output></label>
+            <button type="button" aria-label="Pause disk animation">Pause</button>
+          </div>
+          <a class="go" href="#time" data-nav>13m 30s to build · $8.30 estimated ↘</a>
         </figcaption>
+        <p class="note">Light from the far side of the disk bends around the black hole, forming the bright arch. This preview assumes zero spin and charge. Color and motion are illustrative.</p>
       </figure>
       <section class="sec">
         <h2 id="ask">Ask in one line</h2>
         <p class="prose">Name the thing and ask how it works. The agent picks the medium: a 3D cutaway for anything you could hold, a 2D instrument for ideas you can't.</p>
         <div class="asks">
+          <div><button type="button" class="cmd" data-copy="/visualize explain how a black hole bends light"><code>/visualize explain how a black hole bends light</code><span data-copy-label>copy</span></button><span class="soft">Astrophysics · <a href="#black-hole" data-nav>See the preview ↑</a></span></div>
           <div><button type="button" class="cmd" data-copy="/visualize explain how a Raptor rocket engine works"><code>/visualize explain how a Raptor rocket engine works</code><span data-copy-label>copy</span></button><span class="soft">Aerospace · 3D cutaway</span></div>
           <div><button type="button" class="cmd" data-copy="/visualize explain how an EUV lithography machine prints a chip"><code>/visualize explain how an EUV lithography machine prints a chip</code><span data-copy-label>copy</span></button><span class="soft">Hardware · 3D cutaway</span></div>
           <div><button type="button" class="cmd" data-copy="/visualize explain how an LRU cache achieves O(1) lookup and eviction"><code>/visualize explain how an LRU cache achieves O(1) lookup and eviction</code><span data-copy-label>copy</span></button><span class="soft">Software · 2D rails</span></div>
@@ -86,6 +94,15 @@
       </section>
       <section class="sec">
         <h2 id="numbers">Numbers that answer back</h2>
+      <figure class="live" data-live data-slug="raptor-engine" data-src="lessons/raptor-engine.html">
+        <div class="live-stage"><img class="live-poster" src="previews/raptor-engine.webp" alt="How a Raptor rocket engine works" width="760" height="460"></div>
+        <figcaption class="live-bar">
+          <label class="slider"><span>Throttle</span><input type="range" min="40" max="100" step="1" value="100" data-throttle disabled><output data-throttle-out>100 %</output></label>
+          <dl class="readouts" data-readouts><div><dt>Chamber</dt><dd>—</dd></div><div><dt>Thrust</dt><dd>—</dd></div><div><dt>Isp</dt><dd>—</dd></div></dl>
+          <a href="library/aerospace/propulsion/raptor-engine/" data-lesson="raptor-engine" class="go">Open the full 7-step lesson →</a>
+        </figcaption>
+      </figure>
+
         <div class="split">
           <div class="prose">
             <p>The pipeline starts a lesson with one pure function, <span class="mono">simModel(params, variant, t)</span>, and its unit tests, before any scene exists. The animation, the readouts in the corner and the end-of-lesson challenge all call it. There is no second copy of the physics to fall out of step.</p>
@@ -117,15 +134,31 @@ telemetry: [
         </div>
       </section>
       <section class="sec">
-        <h2 id="time">How long it takes</h2>
-        <!-- TODO: personal tweak — replace with timed runs once build times are logged per lesson -->
-        <p class="prose">A lesson is a real multi-step run, not a one-shot. We don't log build time per lesson yet, so here is what decides it rather than a number we can't back up:</p>
-        <dl class="facts">
-          <div><dt>2D concept</dt><dd>Faster. No reference lookup or 3D geometry; the scene is built from five instrument parts.</dd></div>
-          <div><dt>3D cutaway</dt><dd>Longer. The agent first checks the real machine's layout and three to five operating numbers, then sculpts it.</dd></div>
-          <div><dt>Review rounds</dt><dd>Each blocker adds a rebuild, a re-shoot and a second review. Two rounds at most.</dd></div>
-          <div><dt>First run</dt><dd>The offline voice downloads about 90 MB once. Every run after that is local.</dd></div>
-        </dl>
+        <h2 id="time">Build time &amp; cost</h2>
+        <div class="run">
+          <a href="#black-hole" data-nav><img src="media/black-hole.webp" width="1944" height="1080" loading="lazy" alt="Return to the interactive black hole preview"></a>
+          <div>
+            <p class="kicker">One measured run · Five narrated steps</p>
+            <p class="run-title">The edge of a <em>black hole</em></p>
+            <dl class="run-stats">
+              <div><dt>Build &amp; review</dt><dd>13m 30s</dd></div>
+              <div><dt>Est. model cost</dt><dd>$8.30</dd></div>
+              <div><dt>Total tokens</dt><dd>14,291,725</dd></div>
+            </dl>
+            <p class="note">gpt-6.3-astra · Local Kokoro-82M narration</p>
+          </div>
+        </div>
+        <p class="prose">This run included development, browser tests and two rounds of AI review. Independent expert review is pending. Other lessons can take more or less time.</p>
+        <details class="run-details">
+          <summary>How we measured it</summary>
+          <dl class="facts">
+            <div><dt>Active time</dt><dd>13m 30.358s from the first build work through testing and review. Parallel work counts once. Unrelated work and pauses are excluded.</dd></div>
+            <div><dt>Model calls</dt><dd>107 requests across the builder and reviewers. 201,866 uncached input tokens, 14,063,360 cached input tokens and 26,499 output tokens.</dd></div>
+            <div><dt>Estimated cost in USD</dt><dd>$8.300232 at standard short-context API rates. Per million tokens, the rates were $8 for input, $0.40 for cached input and $40 for output.</dd></div>
+            <div><dt>What the estimate excludes</dt><dd>Local speech synthesis, tools and the website build. Actual billing depends on the plan and was unavailable.</dd></div>
+          </dl>
+          <p class="links"><a href="media/black-hole-run.json">View the run data ↗</a><a href="https://developers.openai.com/api/docs/pricing">API pricing ↗</a></p>
+        </details>
       </section>
       <section class="sec" id="install-wrap">
         <h2 id="install">Install</h2>
@@ -160,6 +193,6 @@ telemetry: [
       <footer class="colophon"><p><em>Built by Aaryan Gajula because walls of AI text are a terrible way to learn how machines work. Open source — install it, break it, or publish a lesson.</em></p><p class="soft">Visualize v3.2.0 · MIT · <a href="https://github.com/Aaryan1524/Visualize">source</a></p></footer>
     </main>
   </div>
-  <script src="assets/app.js?v=540f5e2dbf" defer></script>
+  <script src="assets/app.js?v=1db4eba08c" defer></script>
 </body>
 </html>

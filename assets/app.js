@@ -74,6 +74,8 @@
     const next = doc.getElementById("main");
     if (!next) { location.href = url; return; }
     stopLive();
+    stopDisk?.();
+    stopDisk = null;
     main.innerHTML = next.innerHTML;
     for (const k of ["page", "path", "domain"]) next.dataset[k] != null ? (main.dataset[k] = next.dataset[k]) : delete main.dataset[k];
     delete main.dataset.open;
@@ -412,7 +414,12 @@
   document.addEventListener("visibilitychange", restLoops);
 
   // ---------------------------------------------------------------- per page
+  let stopDisk;
   function mount() {
+    const disk = main.querySelector("[data-disk]");
+    if (disk) import(disk.dataset.disk).then(({ mount }) => {
+      if (disk.isConnected) stopDisk = mount(disk);
+    }).catch(() => { /* Keep the transparent poster if WebGL is unavailable. */ });
     buildRail();
     installTabs();
     filters();
