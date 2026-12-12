@@ -113,6 +113,11 @@ describe("Studio 2-Engine Topic Router", () => {
       { prompt: "How a heat sink dissipates CPU heat", expected: "A" },
       { prompt: "How a power grid transformer steps down voltage", expected: "A" },
       { prompt: "How DNA replication copies a double helix", expected: "A" },
+      { prompt: "How does a black hole work?", expected: "A" },
+      { prompt: "How does a grand piano work?", expected: "A" },
+      { prompt: "Why does Earth have seasons?", expected: "A" },
+      { prompt: "Explain a spinning fishing reel", expected: "A" },
+      { prompt: "How the Neuralink brain implant works", expected: "A" },
       { prompt: "How a bridge rectifier converts AC to DC", expected: "C" },
     ];
 

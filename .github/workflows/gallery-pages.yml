@@ -8,6 +8,15 @@ on:
       - "gallery/**"
       - "scripts/build-site.mjs"
       - "scripts/lib/plates.mjs"
+      - "scripts/lib/review-record.mjs"
+      - "scripts/lib/source-proof.mjs"
+      - "scripts/lib/meaning.mjs"
+      - "scripts/lib/attestation.mjs"
+      - "scripts/lib/benchmarks.mjs"
+      - "trust/**"
+      - "scripts/lib/evidence-check.mjs"
+      - "scripts/studio-voice.mjs"
+      - "src/studio/evidence.mjs"
       - "examples/*/review.json"
   workflow_dispatch:
 

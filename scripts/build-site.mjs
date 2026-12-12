@@ -40,6 +40,9 @@ if (problems.length) {
 assignCallNumbers(plates, tax);
 for (const p of plates) {
   const r = reviewFor(p);
+  if (p.source === "community" && !r.authenticated) {
+    throw Error("Unsigned or invalid Commons review for " + p.slug + " (" + r.why + ")");
+  }
   // community lessons are only ever served locked offline (see OFFLINE_CSP); the deploy leaves out the raw file
   if (p.source === "community" && !CHECK) {
     const safe = p.lesson.replace(/lesson\.html$/, "lesson.safe.html");
@@ -341,7 +344,7 @@ const pageSections = [];
             <p>Then two reviewers with no memory of the build read it in parallel. The <b>Concept &amp; Physics Auditor</b> reads the model and the script, lists the real-world facts first, then tries to break the math and the layout. The <b>Visual Design Director</b> sees only the four screenshots, never the code. Any blocker means fix, rebuild, re-shoot and review again, up to two rounds.</p>
           </div>
           <div class="prose">
-            <p><span class="mono">studio-review.mjs verify</span> seals both verdicts with SHA-256 hashes of the page, the model and the screenshots, and refuses without the Chrome pass stamp. ${reviewedCount} of the ${official.length} lessons in the library carry a passing record; the one that doesn't is marked.</p>
+            <p><span class="mono">studio-review.mjs verify</span> seals both verdicts with SHA-256 hashes of the page, the model and the screenshots, and refuses without the Chrome pass stamp. ${reviewedCount} of the ${official.length} lessons carry a matching review record for the final file. Older pre-audio records remain archived. The badge requires two distinct registered signers for the lesson domain. Benchmark approval is separate.</p>
           </div>
         </div>
       </section>
@@ -490,12 +493,12 @@ function communityMain() {
             <li>Numbers come from the lesson's own model — no <span class="mono">NaN</span>, no <span class="mono">?</span> readouts</li>
             <li>Narration on every step, spoken and written</li>
             <li>No clipped or colliding labels, every step lands, every variant switches</li>
-            <li>Both fresh reviewers passed (it then carries a reviewed mark)</li>
+            <li>New submissions need two signatures on the final review from different registered reviewers in the lesson domain.</li>
           </ul></div>
           <div><h3>At the pull request</h3><ul class="checks">
             <li>It's a lesson built by Visualize, and it starts without errors</li>
             <li>It makes no network requests; it plays sandboxed and offline</li>
-            <li>Under 25 MB, with a 760 × 460 preview; an optional card loop is a silent 760 × 460 MP4 under 4 MB</li>
+            <li>Evidence for every step. Under 25 MB, with a 760 × 460 preview; an optional card loop is a silent 760 × 460 MP4 under 4 MB</li>
             <li>It only touches your own folder, <span class="mono">gallery/commons/&lt;you&gt;/</span></li>
           </ul></div>
         </div>

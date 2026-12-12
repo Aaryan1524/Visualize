@@ -304,7 +304,7 @@
     clearInterval(B.timer); B.plate = p; B.studio = null;
     const i = d.lessons.indexOf(p), prev = d.lessons[i - 1], after = d.lessons[i + 1], next = after ?? d.lessons[0];
     const community = p.source === "community";
-    const facts = [`${p.steps} steps${p.voiced ? ", narrated" : ""}`, p.mode === "2d" ? "2D rails" : "3D cutaway", p.variants.length > 1 ? p.variants.join(" / ") : null, p.reviewed ? (p.reviewByAuthor ? "reviewed in its author's build" : "reviewed ✓") : "not reviewed", community ? esc(p.author) : null, p.agent, p.buildMinutes ? `${p.buildMinutes} min build` : null, `${p.sizeMB} MB`].filter(Boolean);
+    const facts = [`${p.steps} steps${p.voiced ? ", narrated" : ""}`, p.mode === "2d" ? "2D rails" : "3D cutaway", p.variants.length > 1 ? p.variants.join(" / ") : null, p.reviewed ? ("signed reviews ✓") : "not reviewed", community ? esc(p.author) : null, p.agent, p.buildMinutes ? `${p.buildMinutes} min build` : null, `${p.sizeMB} MB`].filter(Boolean);
     B.el.setAttribute("aria-label", p.title);
     B.el.innerHTML = `
       <div class="cell b-stage"><img class="poster" src="${esc(p.thumbnail)}" alt=""></div>

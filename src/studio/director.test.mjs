@@ -552,3 +552,91 @@ test("3-arg simModel(params, variant, t) receives live elapsed seconds on tick w
   r2.stepFrame(16);
   assert.equal(r2.sandbox.__sim2Count, countAfterInit);
 });
+
+test("an earned challenge clears when the learner leaves its valid state", () => {
+  const { api } = runRuntime(sampleSpec());
+  api.seekStep(1);
+  api.setVariant("fighter");
+  api.setSim({ throttle: 0.95 });
+  assert.equal(api.state().challenge.verified, true);
+  api.setSim({ throttle: 0.5 });
+  assert.equal(api.state().challenge.verified, false);
+});
+
+test("explicit entry variants restore the lesson after exploration, discrete stops drive the model", () => {
+  const spec = sampleSpec();
+  spec.voice = null;
+  spec.steps[0].variant = "airliner";
+  spec.steps[1].narrationByVariant = { fighter: "Fighter preset" };
+  spec.controls[1].values = [8, 1, 4, 8];
+  const { api, sandbox } = runRuntime(spec);
+  api.seekStep(1);
+  api.setVariant("fighter");
+  assert.equal(sandbox.document.getElementById("sd-subtitle-text").textContent, "Fighter preset");
+  api.setSim({ bypassRatio: 5 });
+  assert.equal(api.state().params.bypassRatio, 4);
+  assert.equal(api.state().sim.bypassRatio, 4);
+  api.seekStep(0);
+  assert.equal(api.variant, "airliner");
+  assert.equal(api.state().params.bypassRatio, 8);
+  spec.controls[1].values = [1, true];
+  assert.throws(() => studioPage(spec), /numeric stops/);
+  delete spec.controls[1].values;
+  spec.steps[0].variant = "typo";
+  assert.throws(() => studioPage(spec), /Unknown step variant/);
+});
+
+test("studioPage rejects common misnamed schema keys immediately", () => {
+  const s1 = sampleSpec();
+  s1.subtitle = "wrong";
+  delete s1.about;
+  assert.throws(() => studioPage(s1), /use 'about'/);
+
+  const s2 = sampleSpec();
+  s2.variants = [{ id: "v1", label: "V1" }];
+  assert.throws(() => studioPage(s2), /must use 'name'/);
+
+  const s3 = sampleSpec();
+  s3.controls = [{ key: "k1", label: "K1", min: 0, max: 10 }];
+  assert.throws(() => studioPage(s3), /must use 'id'/);
+
+  const s4 = sampleSpec();
+  s4.steps[0].focusAccents = { fan: "orange" };
+  assert.throws(() => studioPage(s4), /must use 'accents'/);
+});
+
+test("window.__studio.settle() advances virtual frames deterministically and diagnostics exposes inferredIds", () => {
+  const spec = sampleSpec();
+  spec.voice = null;
+  spec.engineBundle = `
+    globalThis.STUDIO_SCENE = {
+      mount() {
+        return {
+          engineKind: "A",
+          getRegisteredIds() { return ["fan", "hidden_plumbing"]; },
+          getInferredIds() { return ["hidden_plumbing"]; },
+          getSubjectBounds() { return { x: 200, y: 120, w: 800, h: 420, left: 200, right: 1000, top: 120, bottom: 540 }; },
+          getCameraPresets() { return ["hero"]; },
+          update(dt) { globalThis.__testUpdates = (globalThis.__testUpdates || 0) + 1; globalThis.__testDt = (globalThis.__testDt || 0) + dt; },
+          setCamera() {},
+          setFocus() {},
+          setReveal() {},
+          getCalloutPos() { return { x: 400, y: 300, visible: true }; },
+          setTheme() {},
+        };
+      },
+    };
+  `;
+  const { api, sandbox } = runRuntime(spec);
+  sandbox.__testUpdates = 0;
+  sandbox.__testDt = 0;
+  const res = api.settle(12, 0.08);
+  assert.equal(res.frames, 12);
+  assert.equal(res.virtualMs, 960);
+  assert.equal(sandbox.__testUpdates, 12);
+  assert.ok(Math.abs(sandbox.__testDt - 0.96) < 1e-6);
+
+  const diag = api.diagnostics();
+  assert.deepEqual(Array.from(diag.inferredIds), ["hidden_plumbing"]);
+  assert.equal(diag.subjectBounds.w, 800);
+});

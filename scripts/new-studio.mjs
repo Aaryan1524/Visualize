@@ -14,6 +14,7 @@
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startUsage } from "./studio-usage.mjs";
 import { routeTopic } from "../src/studio/router.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -176,11 +177,14 @@ import {
   baseMount,
   createStudioStage,
   cutawayCylinder,
+  fastenerRing,
   flowRibbon,
   shaft,
 } from "${kitImport}";
 
-// Starter Engine A (3D Physical CAD Studio) scene for: ${title}
+// Starter Engine A (3D Physical CAD Studio) scene for: ${JSON.stringify(title)}
+// Tip: For sculpted vehicles, aircraft, instruments, or organs, import loftedShell, airfoilWing,
+// curvedRim, tunedStrings, createSurfaceMaterial, forgedWheel, finArray, strut, and strutBatch.
 const CAMERA_PRESETS = {
   hero: { position: [-3.8, 2.9, 8.8], target: [0, -0.15, 0], zoom: 1.02 },
   focus: { position: [-1.4, 2.2, 7.6], target: [0.1, -0.1, 0], zoom: 1.32 },
@@ -204,7 +208,7 @@ export function mount(canvas, ctx = {}) {
 
   stage.root.add(baseMount({ y: -1.85, radius: 3.4 }));
 
-  // Outer cutaway housing
+  // Outer cutaway housing with single-draw-call flange fasteners
   const housing = cutawayCylinder({
     x0: -2.1,
     length: 4.2,
@@ -214,6 +218,16 @@ export function mount(canvas, ctx = {}) {
     startDeg: -22,
     tone: "clayLight",
   });
+  const frontBolts = fastenerRing({
+    radius: 1.26,
+    count: 12,
+    boltRadius: 0.032,
+    boltHeight: 0.04,
+    axis: "x",
+    tone: "graphite",
+  });
+  frontBolts.position.x = -2.11;
+  housing.add(frontBolts);
   register("housing", housing, {
     anchor: [-0.8, 1.32, 0.35],
     accent: "cobalt",
@@ -316,7 +330,7 @@ globalThis.STUDIO_SCENE = { mount };
 function generateSceneEngineC(kitImport, title) {
   return `import { createEditorialStage } from "${kitImport}";
 
-// Starter Engine C (2D Tactile Conceptual Studio) scene for: ${title}
+// Starter Engine C (2D Tactile Conceptual Studio) scene for: ${JSON.stringify(title)}
 const CAMERA_PRESETS = {
   hero: { x: 500, y: 300, zoom: 1.0 },
   focus: { x: 500, y: 310, zoom: 1.14 },
@@ -438,7 +452,7 @@ function generateStepsBlock(route, title) {
   {
     step: 0,
     tab: "Overview",
-    title: "How ${title} works as one system",
+    title: ${JSON.stringify("How " + title + " works as one system")},
     narration:
       "Start with the switchboard index above the active rail. Each key connects straight to its live slot without scanning.",
     focus: null,
@@ -492,7 +506,7 @@ function generateStepsBlock(route, title) {
   {
     step: 0,
     tab: "Overview",
-    title: "How ${title} works as one system",
+    title: ${JSON.stringify("How " + title + " works as one system")},
     narration:
       "Start with the full picture. The outer housing frames the core mechanism while live flow responds directly to the simulation model.",
     focus: null,
@@ -580,7 +594,8 @@ const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : ${defaultOutExpr};
 
 // Automatically embed offline Kokoro narration when voice.json exists beside build.mjs
 const voicePath = join(HERE, "voice.json");
-const VOICE = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const evidence = JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8"));
+const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
@@ -601,7 +616,7 @@ const ALL_PARTS = ["housing", "core", "flow"];
 ${generateStepsBlock(route, title)}
 
 const html = studioPage({
-  title: ${JSON.stringify(title)},
+  title: (evidence.draft === true ? "Draft · " : "") + ${JSON.stringify(title)},
   about: ${JSON.stringify(subtitle)},
   hint: ${JSON.stringify(hint)},
   sceneId: ${JSON.stringify(slug)},
@@ -618,6 +633,7 @@ const html = studioPage({
     { id: "efficiencyPct", label: "Efficiency", formatSrc: "(s) => \`\${s.efficiencyPct}%\`" },
     { id: "activeStage", label: "Regime", formatSrc: "(s) => String(s.activeStage)" },
   ],
+  evidence: evidence.draft === true ? null : evidence,
   steps: STEPS,
   voice: VOICE,
   modelSrc,
@@ -674,6 +690,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, dir, force = fals
     : join(realTargetDir, "dist", `${slug}.html`);
 
   const files = {
+    "evidence.json": JSON.stringify({ version: 2, draft: true, sources: [], limits: [], claims: [], coverage: [], cases: [] }, null, 2) + "\n",
     "model.mjs": generateModelMjs(slug, route),
     "model.test.mjs": generateModelTestMjs(slug),
     "scene.mjs": sceneSrc,
@@ -707,13 +724,15 @@ function main() {
     process.exit(1);
   }
 
+  const start = Date.now();
   const res = scaffoldStudio(opts);
+  if (!existsSync(join(res.targetDir, ".studio-timer.json"))) startUsage(res.targetDir,start);
   const checkScript = join(ROOT, "scripts", "check-studio.mjs");
   const reviewScript = join(ROOT, "scripts", "studio-review.mjs");
   const voiceScript = join(ROOT, "scripts", "studio-voice.mjs");
   const htmlPath = res.defaultOutPath;
-  const shotsDir = `/tmp/${res.slug}-shots`;
-  const reviewPath = `/tmp/${res.slug}-review.json`;
+  const shotsDir = join(res.targetDir, "shots");
+  const reviewPath = join(res.targetDir, "review.json");
   const modelPath = join(res.targetDir, "model.mjs");
   const modelTestPath = join(res.targetDir, "model.test.mjs");
   const buildPath = join(res.targetDir, "build.mjs");
@@ -728,19 +747,15 @@ function main() {
   for (const f of res.files) {
     console.log(`    - ${f}`);
   }
-  console.log("  Next steps:");
-  console.log(`    1. node --test ${modelTestPath}`);
-  console.log(`    2. node ${buildPath}`);
-  console.log(`    3. node ${checkScript} ${htmlPath} --shots ${shotsDir}`);
-  console.log(
-    `    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`,
-  );
-  console.log(
-    `    5. node ${reviewScript} verify ${htmlPath} --review ${reviewPath} --shots ${shotsDir} --model ${modelPath}`,
-  );
-  console.log(
-    `    6. node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath}`,
-  );
+  console.log("  Next steps (replace the demonstration, complete evidence.json and remove draft):");
+  console.log(`    1. node --test ${modelTestPath} && node ${buildPath} --no-voice`);
+  console.log(`       node ${join(ROOT, "scripts", "evidence-sources.mjs")} ${htmlPath} --sources ${join(res.targetDir, ".sources")}`);
+  console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
+  console.log(`    3. node ${checkScript} ${htmlPath} --evidence --shots ${shotsDir}`);
+  console.log(`    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);
+  console.log("    5. Dispatch both independent reviewers and save their verdicts using the printed schema.");
+  console.log(`    6. node ${reviewScript} verify ${htmlPath} --review ${reviewPath} --shots ${shotsDir} --model ${modelPath} --evidence`);
+  console.log(`    7. node ${join(ROOT,"scripts","studio-usage.mjs")} finish ${res.targetDir} --artifact ${htmlPath}`);
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));

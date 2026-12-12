@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import {
   auditStepMeta,
   checkCalloutChromeOverlap,
+  checkSubjectHudClearance,
   checkVariantOverrideConflict,
   computeVariantKeys,
   isBadTelemetryValue,
   parseArgs,
   parseStudioConfigFromHtml,
+  shouldUseHardwareGpu,
 } from "./check-studio.mjs";
 
 describe("check-studio — Telemetry Hygiene (isBadTelemetryValue)", () => {
@@ -263,5 +265,28 @@ const STUDIO_CONFIG = {"title":"Demo; Test","steps":[{"step":0,"narration":"A; B
       fast: true,
       allSteps: true,
     });
+  });
+
+  it("auto-selects hardware GPU on local macOS and honors --gpu / --software / CI", () => {
+    assert.equal(shouldUseHardwareGpu([], {}, "darwin"), true);
+    assert.equal(shouldUseHardwareGpu(["--software"], {}, "darwin"), false);
+    assert.equal(shouldUseHardwareGpu([], { CI: "true" }, "darwin"), false);
+    assert.equal(shouldUseHardwareGpu(["--gpu"], { CI: "true" }, "linux"), true);
+    assert.equal(shouldUseHardwareGpu([], {}, "linux"), false);
+  });
+
+  it("detects 3D subject intrusion into Director HUD chrome beyond tolerance", () => {
+    const chrome = [
+      { name: "subtitle", x: 320, y: 740, w: 800, h: 90 },
+      { name: "dock", x: 420, y: 840, w: 600, h: 46 },
+    ];
+    const clearBounds = { x: 400, y: 140, w: 640, h: 560, left: 400, right: 1040, top: 140, bottom: 700 };
+    assert.equal(checkSubjectHudClearance(clearBounds, chrome).length, 0);
+
+    const clippedBounds = { x: 400, y: 140, w: 640, h: 660, left: 400, right: 1040, top: 140, bottom: 800 };
+    const hits = checkSubjectHudClearance(clippedBounds, chrome, { tolerance: 18 });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].chromeName, "subtitle");
+    assert.equal(hits[0].overlapY, 60);
   });
 });

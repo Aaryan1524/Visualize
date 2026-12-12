@@ -8,7 +8,7 @@
 // A plate passes when: its catalogue card is valid; its lesson was built by Visualize; it is at
 // most 25 MB; it opens in a real browser with no errors and no network requests (lessons work
 // offline, so any request is either a bug or a tracker); and its preview is 760 × 460.
-// The Reviewed badge is reported, never required: it needs a passing review.json for this exact file.
+// Submissions require a current author-supplied review for the exact final HTML.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -16,6 +16,9 @@ import { SITE, GITHUB_LOGIN, loadTaxonomy, loadPlates, validatePlate, isVisualiz
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
+import { benchmarkCases, runBenchmarks } from "./lib/benchmarks.mjs";
+import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { checkLesson, auditStates, replayCases } from "./lib/evidence-check.mjs";
 import { LOOP } from "./lib/loop.mjs";
 
 const argv = process.argv.slice(2);
@@ -54,12 +57,14 @@ for (const p of community) {
   const where = `gallery/commons/${p._login}/${p._folderSlug}`;
   const bad = validatePlate(p, tax, site).map((b) => `${where}: ${b}`);
   if ((slugOwners.get(p.slug) ?? []).length > 1) bad.push(`${where}: the slug "${p.slug}" is already on the shelves; pick another`);
-  let steps = 0;
+  let steps = 0, config;
   const lessonFile = join(site, p.lesson);
   if (existsSync(lessonFile)) {
     const html = readFileSync(lessonFile, "utf8");
     if (!isVisualizeLesson(html)) bad.push(`${where}: lesson.html was not built by Visualize (no studio director or step list)`);
     steps = lessonSteps(html).length;
+    try { config = extractStudioConfigFromHtml(html); checkLesson(config); }
+    catch (err) { bad.push(where + ": " + err.message); }
   }
   if (!bad.length && browser) {
     const page = await browser.newPage();
@@ -85,6 +90,9 @@ for (const p of community) {
       writeFileSync(locked, offlineLesson(readFileSync(lessonFile, "utf8")));
       await page.goto(pathToFileURL(locked).href, { waitUntil: "load", timeout: 60000 });
       await page.waitForFunction(() => window.__studio && window.__studio.steps?.length > 0, { timeout: 30000 });
+      await page.evaluate(`(${auditStates.toString()})(STUDIO_CONFIG, simModel)`);
+      await page.evaluate(runBenchmarks, benchmarkCases(config.evidence.domain), config.variants);
+      if (config.evidence.version === 2) await page.evaluate(replayCases, config.evidence.cases, config.controls);
       // watch it run for a while; the content policy blocks anything later at runtime anyway
       await new Promise((r) => setTimeout(r, 8000));
       const blank = await browser.newPage();
@@ -123,6 +131,9 @@ for (const p of community) {
     await page.close();
   }
   const review = reviewFor(p, site);
+  if (!review.authenticated) {
+    bad.push(where + ": a current final review is required (" + review.why + ")");
+  }
   failures.push(...bad);
   report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why})`} |`);
 }

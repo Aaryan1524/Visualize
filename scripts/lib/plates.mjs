@@ -5,7 +5,8 @@
 //   gallery/catalog/taxonomy.json           wings → shelves, with call-number codes
 //   gallery/catalog/plates/<slug>.json      curated plates (lesson in gallery/lessons/)
 //   gallery/commons/<github>/<slug>/        community plates: plate.json, lesson.html,
-//                                           preview.webp and optionally review.json
+//                                           preview.webp and review.json
+import { checkReviewRecord } from "./review-record.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -105,23 +106,21 @@ export const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 /** The scene id a built lesson carries ("sceneId":"…"). */
 export const lessonSceneId = (html) => html.match(/"sceneId":"([^"]+)"/)?.[1] ?? null;
 
-/**
- * Whether the plate earned the Reviewed badge: both fresh reviewers passed, for this lesson.
- * The site must build from gallery/ alone, so curated proofs live in gallery/catalog/reviews/<slug>.json
- * (copied from examples/<slug>/review.json). A community plate ships review.json beside its lesson.
- * Reviews are sealed before voiceover, so the final file's hash never matches; what must match is the
- * scene the review names. A community review comes from the author's own build and is labelled so.
- */
+// Old pre-voice verdicts remain in the archive, without a current badge.
 export function reviewFor(p, site = SITE) {
   const file = p.source === "community" ? join(site, "commons", p._login, p._folderSlug, "review.json") : join(site, "catalog", "reviews", `${p.slug}.json`);
   if (!existsSync(file)) return { reviewed: false, why: "no review on file" };
   let r;
   try { r = JSON.parse(readFileSync(file, "utf8")); } catch { return { reviewed: false, why: "review.json does not parse" }; }
-  if (r.conceptual?.status !== "pass" || r.visual?.status !== "pass") return { reviewed: false, why: "a reviewer did not pass it" };
-  const lessonFile = join(site, p.lesson ?? "");
-  const scene = existsSync(lessonFile) ? lessonSceneId(readFileSync(lessonFile, "utf8")) : null;
-  if (!scene || r.sceneId !== scene) return { reviewed: false, why: `the review is for "${r.sceneId}", not this lesson` };
-  return { reviewed: true, why: "both reviewers passed", byAuthor: p.source === "community" };
+  try {
+    const proof = checkReviewRecord(readFileSync(join(site,p.lesson)),r);
+    const reviewed = proof.authenticated;
+    return {...proof,reviewed,byAuthor:p.source==="community",
+      why:reviewed ? "authenticated reviews" : "two trusted reviewer signatures required"};
+  } catch (err) {
+    return { reviewed: false, why: err.message };
+  }
+
 }
 
 /**

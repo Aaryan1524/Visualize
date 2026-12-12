@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT, SITE, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, reviewFor, isVisualizeLesson } from "./lib/plates.mjs";
+import { ROOT, SITE, sha256, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, reviewFor, isVisualizeLesson } from "./lib/plates.mjs";
 
 test("taxonomy: unique ids and three-letter codes", () => {
   const { raw } = loadTaxonomy();
@@ -62,7 +62,12 @@ test("the Reviewed badge needs a passing review for this lesson, kept inside gal
     if (existsSync(original) && existsSync(kept)) assert.equal(readFileSync(kept, "utf8"), readFileSync(original, "utf8"), `${p.slug}: gallery/catalog/reviews/${p.slug}.json is out of date`);
     if (!existsSync(kept)) { assert.equal(reviewFor(p).reviewed, false); continue; }
     const r = JSON.parse(readFileSync(kept, "utf8"));
-    assert.equal(reviewFor(p).reviewed, r.conceptual?.status === "pass" && r.visual?.status === "pass", p.slug);
+    const html = readFileSync(join(SITE, p.lesson));
+    if (r.htmlSha256 !== sha256(html)) {
+      assert.equal(reviewFor(p).reviewed, false, "a pre-voice review must never badge a changed page");
+    } else {
+      assert.equal(reviewFor(p).reviewed, true, p.slug + " has a current but invalid record");
+    }
   }
 });
 
