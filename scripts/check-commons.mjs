@@ -16,9 +16,9 @@ import { SITE, GITHUB_LOGIN, loadTaxonomy, loadPlates, validatePlate, isVisualiz
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
-import { benchmarkCases, runBenchmarks } from "./lib/benchmarks.mjs";
-import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
-import { checkLesson, auditStates, replayCases } from "./lib/evidence-check.mjs";
+import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
+import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { checkLesson, auditStates, replayCases } from "../src/validation/evidence-check.mjs";
 import { LOOP } from "./lib/loop.mjs";
 
 const argv = process.argv.slice(2);

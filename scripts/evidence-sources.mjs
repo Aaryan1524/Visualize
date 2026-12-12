@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Explicit local snapshots keep QA offline and avoid fetching arbitrary lesson URLs.
 import { readFileSync } from "node:fs";
-import { sourceHash, verifySources, requireCurrent } from "./lib/source-proof.mjs";
-import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { sourceHash, verifySources, requireCurrent } from "../src/evidence/source-proof.mjs";
+import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 import { stepCopy } from "../src/studio/evidence.mjs";
-import { checkLesson } from "./lib/evidence-check.mjs";
+import { checkLesson } from "../src/validation/evidence-check.mjs";
 
 const [input, arg, dir] = process.argv.slice(2);
 try {

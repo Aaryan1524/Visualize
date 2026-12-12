@@ -18,11 +18,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, SLUG, MAX_LESSON_BYTES, loadTaxonomy, isVisualizeLesson, lessonSteps } from "./lib/plates.mjs";
-import { checkLesson } from "./lib/evidence-check.mjs";
-import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { checkLesson } from "../src/validation/evidence-check.mjs";
+import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 import { verifyReviewFile } from "./studio-review.mjs";
-import { requireCurrent } from "./lib/source-proof.mjs";
-import { checkReviewRecord } from "./lib/review-record.mjs";
+import { requireCurrent } from "../src/evidence/source-proof.mjs";
+import { checkReviewRecord } from "../src/review/review-record.mjs";
 import { launch } from "./lib/browser.mjs";
 import { hasFfmpeg, renderLoop } from "./lib/loop.mjs";
 
