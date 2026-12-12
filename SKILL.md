@@ -20,8 +20,10 @@ Follow [references/usage.md](references/usage.md). Scaffolding starts the active
 
 ### 1. Route, Scaffold & Ground in Evidence V2
 ```sh
-node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" --dir <folder> [--engine A|C]
+node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" [--dir <folder>] [--engine A|C]
 ```
+Use the project and output paths printed by the command. Without `--dir`, new projects go to `examples/studio/<slug>/`. Existing examples keep their paths.
+
 Before writing `model.mjs` or `scene.mjs`:
 - **Evidence V2 ([references/evidence.md](references/evidence.md)):** Collect primary sources or supplied artifacts for every material claim. Save permitted excerpts privately in `<folder>/.sources/<id>.txt`, pin snapshots via `evidence-sources.mjs --hash`, map titles/narration/callouts/challenges to claims via `--outline`, set a refresh date, and remove `draft` when complete. Write independent reference cases + nearby wrong answers before coding the model. Mark unknowns explicitly; cite both sides when credible sources disagree; never claim human expert review from AI output.
 - **Physical Grounding (Engine A):** For named machines, vehicles, instruments, hardware, or organs, verify real asymmetric layout, dimensions, flow/load paths, and 3–5 canonical numbers in a `VERIFIED_ARCHITECTURE` header comment. Use sculpted `loftedShell()` / `airfoilWing()` / `curvedRim()` / `tunedStrings()` (never stacked-box proxies). Set `cameraMode: "telephoto"` (`fov: 26`) when product-lens depth fits.
