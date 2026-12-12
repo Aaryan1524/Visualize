@@ -8,7 +8,7 @@ Every Studio page follows one deterministic, end-to-end verified pipeline from a
 
 1. **1 Focused Builder (Never Split a Compact Scene):** One Builder writes `model.mjs`, `model.test.mjs`, `scene.mjs`, and `build.mjs`. Splitting a ~250-line visual scene across multiple builders causes part-ID mismatches, anchor drift, and `simModel` vs storyboard inconsistencies.
 2. **1 Automated Headless Chrome Gate (`check-studio.mjs --shots`):** Proves offline loading, zero runtime/WebGL errors, valid telemetry, callout budget/bounds, UI clearance via `window.__studio.diagnostics()`, variant separation, theme switching, and captures 4 deterministic PNGs (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`).
-3. **2 Parallel Read-Only Fresh-Context Final Verifiers (`studio-review.mjs`):** The Builder's own eyes are anchored on its own intent. Spawning two **disjoint, fresh-context, read-only** verifiers in parallel catches both subtle domain/physics bugs AND visual framing/aesthetic flaws before Kokoro voice synthesis ever runs.
+3. **2 Parallel Read-Only Fresh-Context Final Verifiers (`studio-review.mjs`):** The Builder's own eyes are anchored on its own intent. Spawning two **disjoint, fresh-context, read-only** verifiers in parallel catches both subtle domain/physics bugs AND visual framing/aesthetic flaws on the final lesson, including its transcript.
 
 ---
 
@@ -55,17 +55,24 @@ Before writing code, lock a crisp 10-line plan:
      - Set `hint: "Drag to orbit · Scroll to zoom"` (default) for **Engine A**; pass `hint: ""` for **Engine C**.
      - **Never override variant-controlled keys inside `step.sim`**!
      - Use ≤ 2 callouts per step in Engine A; use **≤ 1 outer-margin callout** (`place: "top"` or `"bottom"`) in Engine C.
-     - Keep `voice` conditional on `existsSync(join(HERE, "voice.json"))` so Stages 3–5 run cleanly before recording voiceover.
+     - Keep `voice` conditional on `existsSync(join(HERE, "voice.json"))` and support a silent build with `--no-voice`.
 
 ---
 
-## Stage 3 — Automated Headless Chrome Gate & Screenshot Capture (~30s)
+## Stage 3 — Build the final file, run Chrome and capture screenshots
 
-Build the standalone HTML and run the headless Chromium verification + screenshot harness:
+Use the [evidence contract](evidence.md). Start with a silent preview. Omit the voice generation and second build for a silent delivery. Use the actual output path printed by the scaffold. The final command checks the exact file for review.
 
 ```bash
-node <dir>/build.mjs && node scripts/check-studio.mjs dist/<slug>.html --shots <dir>/shots
+node <dir>/build.mjs --no-voice
+node scripts/evidence-sources.mjs dist/<slug>.html --sources <dir>/.sources
+node scripts/check-studio.mjs dist/<slug>.html --fast --evidence
+node scripts/studio-voice.mjs --from-html dist/<slug>.html --out <dir>/voice.json
+node <dir>/build.mjs
+node scripts/check-studio.mjs dist/<slug>.html --evidence --shots <dir>/shots
 ```
+
+Use `--gpu` for Chrome's native rendering path where supported. CI defaults to SwiftShader. The full run checks evidence scopes, declared model relationships, the transcript and challenge answers. A fast run cannot qualify for review.
 
 `check-studio.mjs` verifies automatically across `1440×900` and `1280×800`:
 - Standalone HTML loads offline with **zero** console errors, page errors, unhandled rejections, or WebGL context failures.
@@ -83,7 +90,7 @@ node <dir>/build.mjs && node scripts/check-studio.mjs dist/<slug>.html --shots <
 
 ## Stage 4 — MANDATORY 2 Parallel Fresh-Context Final Verifiers (Zero Self-Review)
 
-> **HARD RULE:** The Builder MUST NEVER self-review. After Stage 3 exits `0`, generate the verifier briefs and dispatch **both** fresh-context, read-only verifiers **in parallel** before recording voiceover.
+> **HARD RULE:** The Builder MUST NEVER self-review. After Stage 3 exits `0`, generate the verifier briefs and dispatch **both** fresh-context, read-only verifiers **in parallel** using the final file.
 
 ### 4.1 Generate the Verifier Briefs (and Exact SHA-256 Hashes)
 
@@ -111,71 +118,24 @@ Spawn **two disjoint read-only agents with zero prior build context** at the sam
 Verifiers classify issues into **`blockers[]`** (must fix before shipping) and **`nits[]`** (non-blocking polish notes logged for reference):
 - If **EITHER** verifier returns `status: "fail"` or reports any item in `blockers[]`:
   1. Builder fixes every reported conceptual, physics, framing, or visual blocker.
-  2. Rebuild and re-capture fresh screenshots:
+  2. Repeat Stage 3, regenerating audio whenever the script changes. For unchanged narration recheck the final build with the following commands.
      ```bash
-     node --test <dir>/model.test.mjs && node <dir>/build.mjs && node scripts/check-studio.mjs dist/<slug>.html --shots <dir>/shots
+     node --test <dir>/model.test.mjs && node <dir>/build.mjs && node scripts/check-studio.mjs dist/<slug>.html --evidence --shots <dir>/shots
      ```
-  3. Increment `round` (capped at `max_rounds = 2`), re-run `studio-review.mjs brief` (computing the updated `htmlSha256`, `modelSha256`, and `shotSha256s`), and re-dispatch the fresh verifier(s) until **BOTH** `conceptual` and `visual` return `status: "pass"` with `blockers: []`.
-- Non-blocking `nits[]` may be recorded in `review.json` without triggering another round.
+  3. Increment `round`, generate new briefs and obtain two fresh reviews. After round two stop automatic repair attempts and report outstanding blockers. Leave the page unreviewed and unpublished. A later targeted repair can exceed round two with a warning. Open blockers always fail.
+- Record cosmetic nits without additional rounds. A misleading diagram, incorrect condition, stale source or unsupported factual claim is a blocker.
 
-### 4.4 Write `review.json` & Pass the Automated Review Gate
+### 4.4 Record the review
 
-Merge both passing verifier results into `<dir>/review.json` matching the exact `studio-review.mjs` schema:
+Use the exact schema printed by `brief`. The conceptual reviewer must record a meaningful `claimChecks` entry for every claim ID, including the evidence checked, assumptions and result. Also require per-citation notes, stepChecks and independently recomputed caseChecks. Never pre-fill passing verdicts. Without independent reviewers, supply a clearly labeled local draft with the briefs and screenshots.
 
-```json
-{
-  "reviewer": "independent",
-  "round": 1,
-  "sceneId": "<slug>",
-  "htmlSha256": "<exact sha256 printed by studio-review.mjs brief>",
-  "modelSha256": "<exact model.mjs sha256 printed by studio-review.mjs brief>",
-  "shotSha256s": {
-    "step0-light.png": "<exact sha256>",
-    "step0-dark.png": "<exact sha256>",
-    "mid-focus.png": "<exact sha256>",
-    "final-step.png": "<exact sha256>"
-  },
-  "conceptual": {
-    "status": "pass",
-    "summary": "Verified simModel directionality, narration-telemetry alignment, and reachable tryOut challenge.",
-    "blockers": [],
-    "nits": []
-  },
-  "visual": {
-    "status": "pass",
-    "summary": "All 4 PNGs verified: crisp silhouette, grounded geometry, zero overlaps, high-contrast light and dark modes.",
-    "blockers": [],
-    "nits": []
-  }
-}
-```
-
-Verify the gate **BEFORE** recording voiceover:
+## Stage 5 — Verify the final artifact
 
 ```bash
-node scripts/studio-review.mjs verify dist/<slug>.html --review <dir>/review.json --shots <dir>/shots
+node scripts/studio-review.mjs verify dist/<slug>.html --review <dir>/review.json --shots <dir>/shots --model <dir>/model.mjs --evidence
 ```
 
-`studio-review.mjs verify` fails if `"reviewer"` is not `"independent"`, if `round` exceeds `max_rounds = 2`, if `htmlSha256`, `modelSha256`, or any entry in `shotSha256s` is stale/mismatched after edits, if either `conceptual.status` or `visual.status` is not `"pass"`, or if any item remains in `conceptual.blockers` or `visual.blockers`.
-
----
-
-## Stage 5 — Final Kokoro Voiceover, Final Build & Final Fast Gate (~30s)
-
-**Only after `studio-review.mjs verify` exits `0`** (so voice clips are never synthesized twice):
-
-```bash
-node scripts/studio-voice.mjs --from-html dist/<slug>.html --out <dir>/voice.json \
-  && node <dir>/build.mjs \
-  && node scripts/check-studio.mjs dist/<slug>.html --fast
-```
-
-*(`studio-voice.mjs` automatically normalizes `O(1)`, `8:1`, `µm`, `kPa`, and `×` for natural pronunciation. Skip `studio-voice.mjs` when the user asks for `--fast` or `--no-voice`.)*
-
-Confirm before delivering:
-1. `node --test <dir>/model.test.mjs` passed.
-2. `node scripts/studio-review.mjs verify dist/<slug>.html --review <dir>/review.json --shots <dir>/shots` passed on the pre-voice visual build (both `conceptual` and `visual` independent verifiers passed with `blockers: []`).
-3. `<dir>/voice.json` was synthesized cleanly (unless `--fast` / `--no-voice`), embedded by the final `node <dir>/build.mjs`, and verified by `node scripts/check-studio.mjs dist/<slug>.html --fast`.
+Ensure model tests passed. The gate checks both verdicts and compares the model, final HTML, Chrome stamp and screenshots. Share this exact file. Any meaningful edit requires a new check and review.
 
 ---
 

@@ -56,7 +56,7 @@ function parseArgs(argv) {
  * Extract the serialized STUDIO_CONFIG JSON literal from a built Studio HTML file.
  */
 export function extractStudioConfigFromHtml(html) {
-  const markerRe = /\bconst\s+STUDIO_CONFIG\s*=\s*/g;
+  const markerRe = /(?:^|<script>|\n)\s*const\s+STUDIO_CONFIG\s*=\s*/g;
   let lastMatch = null;
   let m;
   while ((m = markerRe.exec(html))) {
@@ -330,6 +330,7 @@ async function main() {
       let clip;
       if (clipCache.has(key)) {
         clip = clipCache.get(key);
+        if (clip) clip = { ...clip, text: normalizeDisplayText(raw) };
       } else {
         clip = await synthesizeClip(tts, raw, {
           voice: opts.voice,

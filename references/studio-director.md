@@ -30,6 +30,7 @@ const html = studioPage({
     { id: "squeezeFactor", label: "Squeeze",  formatSrc: "(s) => `${s.squeezeFactor}×`" },
   ],
   steps: STEPS,
+  evidence: JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8")),
   voice: VOICE,        // parsed voice.json or null before recording
   modelSrc,            // raw JS source defining `function simModel(params, variant, t?)`
   engineBundle,        // esbuild IIFE bundle of scene.mjs + engine-a.ts or engine-c.ts
@@ -164,9 +165,16 @@ The Director automatically feeds the exact same `sim` object from `simModel(para
 
 ---
 
+### Keeping narration and controls aligned
+
+- Set `step.variant` to a preset name to select it on entry. Omit it for steps that should retain the learner's choice.
+- Supply `step.narrationByVariant` keyed by preset name where explanations differ. Keep `narration` as the fallback. Regenerate audio on any script change.
+- Supply a numeric `values` array on a control for discrete stops such as `[8, 16, 32]`. The slider uses indices while the model receives the selected number. Set valid defaults.
+- A challenge's current success clears when the state no longer meets the predicate.
+
 ## 5. Offline Kokoro Voiceover Workflow
 
-Record narration **only after** visual QA and `studio-review.mjs verify` pass so you never re-synthesize clips twice:
+For a new lesson, follow [the evidence contract](evidence.md). Generate narration from the silent preview. Run full QA and independent review after the final rebuild.
 
 ```bash
 # 1. Extract steps & variants from built HTML and synthesize offline Kokoro audio clips
@@ -181,7 +189,7 @@ In `build.mjs`, load `voice.json` conditionally so the build works cleanly both 
 
 ```js
 const voicePath = join(HERE, "voice.json");
-const VOICE = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 ```
 
 When `voice` is `null` or Sound is muted, the Director falls back to a smooth timed subtitle progress loop (`~5.5s` per beat) so playback always works offline.

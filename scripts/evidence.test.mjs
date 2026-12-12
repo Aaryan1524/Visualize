@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { studioPage } from "../src/studio/director.mjs";
+import { verifySources, sourceHash, requireCurrent } from "./lib/source-proof.mjs";
+import { validateEvidence } from "../src/studio/evidence.mjs";
+import { auditStates, checkLesson } from "./lib/evidence-check.mjs";
+import { checkReviewRecord, EXPECTED_SHOTS } from "./lib/review-record.mjs";
+import { reviewFor, sha256 } from "./lib/plates.mjs";
+import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { verifyReviewFile, buildReviewBrief } from "./studio-review.mjs";
+import { simulateEngine, VARIANTS } from "../examples/turbofan/model.mjs";
+import { simModel as cache } from "../examples/lru-studio/model.mjs";
+
+const fixture = () => ({
+  sceneId: "toy",
+  steps: [{ title: "Double", narration: "Double the input.", tryOut: {
+    prompt: "Find four", successText: "The result is four", checkSrc: "s => s.value === 4" } }],
+  controls: [{id:"input", min:1, max:4, step:1}],
+  variants: [{name:"default", defaults:{input:1}}],
+  modelSrc: "function simModel(p){return {value:p.input*2}}",
+  evidence: { version:1, limits:["Toy values only"], sources:[], claims:[
+    {id:"four", kind:"derived", steps:[0], text:"The result is four", basis:"Two times two", when:"success", checks:[{field:"value",eq:4}]}
+  ]}
+});
+
+function currentFixture() {
+  const c = fixture();
+  const expected = input => [{field:"value",eq:input * 2}];
+  const four = ["four"];
+  Object.assign(c.evidence, {
+    version:2,
+    coverage:[{title:four,narration:four,prompt:four,success:four}],
+    cases:[2,3].map(input => ({
+      id:input === 2 ? "match" : "miss", step:0, variant:"default", claim:"four",
+      params:{input}, basis:"Double by addition", accepted:input === 2, checks:expected(input),
+    })),
+  });
+  return c;
+}
+
+const original = "The test trace contains one line for each pair.";
+function sourcedFixture() {
+  const c = currentFixture();
+  c.evidence.sources.push({id:"trace", revision:"abc123", title:"Fixture", location:"Line one", sha256:sourceHash(original)});
+  Object.assign(c.evidence.claims[0], {kind:"observed",sources:["trace"],passages:{trace:"one line for each pair"}});
+  return c;
+}
+
+test("evidence rejects broken references, ambiguous comparisons, false coverage and missing success conditions", () => {
+  const c = fixture(), claim = c.evidence.claims[0];
+  validateEvidence(c);
+  assert.throws(() => validateEvidence({...c, evidence:{...c.evidence, draft:true}}), /draft/);
+  for (const patch of [{kind:"sourced"}, {kind:"disputed"}, {kind:"invented"}, {steps:[1]}, {checks:[]},
+    {checks:[{field:"value",min:4,max:2}]}, {checks:[{field:"value",eq:1,maximum:3}]}, {when:"always"}]) {
+    const bad = structuredClone(c);
+    Object.assign(bad.evidence.claims[0],patch);
+    assert.throws(() => validateEvidence(bad), /Evidence/);
+  }
+  c.evidence.claims.push(claim);
+  assert.throws(() => validateEvidence(c), /duplicate/);
+  c.evidence.claims.pop();
+  c.steps.push({narration:"Uncovered"});
+  assert.throws(() => validateEvidence(c), /no claims/);
+});
+
+test("sources use safe links, valid dates and distinct references for disagreement", () => {
+  const c = fixture(), claim = c.evidence.claims[0];
+  const ref = {id:"doc", title:"Reference",location:"Table 1", url:"javascript:alert(1)", accessed:"2026-01-01"};
+  c.evidence.sources.push(ref);
+  Object.assign(claim, {kind:"sourced", sources:["doc"]});
+  assert.throws(() => studioPage(c), /HTTP/);
+  ref.url = "https://example.org";
+  ref.accessed = "2026-02-30";
+  assert.throws(() => studioPage(c), /date/);
+  ref.accessed = "2026-02-28";
+  claim.kind = "disputed";
+  claim.sources.push("doc");
+  assert.throws(() => studioPage(c), /two distinct/);
+  c.evidence.sources.push({id:"other", title:"Trace", location:"entry 2", revision:"abc"});
+  claim.sources.push("other");
+  claim.text = "</script><script>alert(1)</script>";
+  const html = studioPage(c);
+  assert.ok(!html.includes(claim.text));
+  assert.equal(extractStudioConfigFromHtml(html).evidence.claims[0].text,claim.text);
+});
+
+test("every voice track must match its own variant and final script", () => {
+  const c = fixture();
+  c.steps[0].narrationByVariant = {default:"Updated"};
+  c.voice = {variants:{default:[{audio:"abc",text:"Old"}]}};
+  assert.throws(() => checkLesson(c), /stale voice/);
+  c.voice.variants.default[0].text = "Updated";
+  checkLesson(c);
+  delete c.voice.variants.default;
+  assert.throws(() => checkLesson(c), /stale voice/);
+});
+
+test("a predicate accepting an extra value produces a concrete counterexample", () => {
+  const c = fixture();
+  const model = p => ({value:p.input * 2});
+  assert.equal(auditStates(c,model).witnesses[0].params.input,2);
+  c.steps[0].tryOut.checkSrc = "s => s.value >= 4";
+  assert.throws(() => auditStates(c,model), /value=6/);
+  c.controls[0].values = [1,2];
+  assert.equal(auditStates(c,model).tested,3);
+  assert.equal(auditStates(c,model,1).sampled,true);
+});
+
+test("preset checks preserve the selected variant and reject unreachable discrete defaults", () => {
+  const c = fixture();
+  c.steps[0].sim = {input:1};
+  c.variants.push({name:"high",defaults:{input:4}});
+  c.evidence.claims.push({id:"high", kind:"simulated", steps:[0], text:"High doubles four",
+    basis:"Preset input", variant:"high", when:"preset", checks:[{field:"value",eq:8}]});
+  const model = p => ({value:p.input * 2});
+  checkLesson(c);
+  assert.equal(auditStates(c,model).tested,10);
+  c.controls[0].values = [1,2];
+  assert.throws(() => auditStates(c,model), /allowed stop/);
+});
+
+test("turbofan gallery rejects the original 2:1 false positive", () => {
+  const c = extractStudioConfigFromHtml(readFileSync(new URL("../gallery/lessons/turbofan-studio.html",import.meta.url),"utf8"));
+  checkLesson(c);
+  const model = (p,v) => simulateEngine(VARIANTS[v],p.throttlePct,p.bypassRatio);
+  assert.equal(auditStates(c,model).tested,1638);
+  c.steps.at(-1).tryOut.checkSrc = "sim => sim.bypassRatio <= 2 && sim.throttlePct >= 90";
+  assert.throws(() => auditStates(c,model), /bypassRatio=2/);
+});
+
+test("independent last-use timestamps reproduce the array-based LRU trace at every slider stop", () => {
+  const trace = ["A","B","C","a","D","c","E","F"];
+  for (let capacity=2; capacity<=5; capacity++) {
+    const used = new Map();
+    let evictions = 0;
+    for (const [accessStep,op] of trace.entries()) {
+      const key = op.toUpperCase();
+      if (key === op || used.has(key)) used.set(key, accessStep);
+      if (used.size > capacity) {
+        used.delete([...used].sort((a,b) => a[1]-b[1])[0][0]);
+        evictions++;
+      }
+      const result = cache({capacity,accessStep});
+      assert.deepEqual(result.order,[...used].sort((a,b) => b[1]-a[1]).map(([k])=>k));
+      assert.equal(result.evictions,evictions);
+    }
+  }
+});
+
+test("local verification and the catalogue reject incomplete, stale or blocked final reviews", t => {
+  const site = mkdtempSync(join(tmpdir(),"evidence-"));
+  t.after(() => rmSync(site,{recursive:true,force:true}));
+  const dir = join(site,"commons","learner","toy");
+  mkdirSync(dir,{recursive:true});
+  const htmlPath = join(dir,"lesson.html"), modelPath = join(dir,"model.mjs"), reviewPath = join(dir,"review.json");
+  const paths = {htmlPath,modelPath,reviewPath,shotsDir:dir};
+  const p = {source:"community",_login:"learner",_folderSlug:"toy",lesson:"commons/learner/toy/lesson.html"};
+  const c = sourcedFixture(), html = studioPage(c);
+  writeFileSync(htmlPath,html);
+  writeFileSync(modelPath,c.modelSrc);
+  for (const name of EXPECTED_SHOTS) writeFileSync(join(dir,name),name);
+  const stamp = {status:"passed",htmlSha256:sha256(html),evidenceVersion:2,full:true,shotSha256s:Object.fromEntries(EXPECTED_SHOTS.map(n=>[n,sha256(n)]))};
+  stamp.evidenceAudits = ["1440x900","1280x800"].map(viewport => ({
+    viewport, tested:7, sampled:false, references:2, replayed:2,
+  }));
+  writeFileSync(join(dir,".studio-check.json"), JSON.stringify(stamp));
+  const {schema:r} = buildReviewBrief(paths);
+  Object.assign(r.visual,{status:"pass",summary:"No overlaps"});
+  Object.assign(r.conceptual,{status:"pass",summary:"Calculated independently"});
+  assert.throws(() => checkReviewRecord(html,r), /claim review/);
+  r.conceptual.claimChecks.four = {verdict:"supported",reason:"Two plus two is four"};
+  assert.throws(() => checkReviewRecord(html,r), /citation review/);
+  r.conceptual.claimChecks.four.citations = {trace:"Read the first line of the fixture."};
+  assert.throws(() => checkReviewRecord(html,r), /every step/);
+  r.conceptual.stepChecks = ["The explanation agrees with both integers."];
+  assert.throws(() => checkReviewRecord(html,r), /independent reference/);
+  r.conceptual.caseChecks = {match:"Two plus two equals four",miss:"Three plus three equals six"};
+  r.conceptual.meaning = {"four/trace":{relation:"supports",scope:"One test pair in the fixture",context:"The row supplies a test example",challenge:"The example has no broader application"}};
+  const save = () => writeFileSync(reviewPath,JSON.stringify(r));
+  save();
+  assert.match(verifyReviewFile(paths).errors.join(" "),/snapshot unavailable/);
+  paths.sourcesDir = dir;
+  writeFileSync(join(dir,"trace.txt"),original);
+  assert.deepEqual(verifyReviewFile(paths).errors,[]);
+  const saveStamp = data => writeFileSync(join(dir,".studio-check.json"), JSON.stringify(data));
+  saveStamp({...stamp,evidenceAudits:[stamp.evidenceAudits[0]]});
+  assert.match(verifyReviewFile(paths).errors.join(" "), /slider replay/);
+  saveStamp({...stamp,full:false});
+  assert.match(verifyReviewFile(paths).errors.join(" "), /full check-studio/);
+  saveStamp({...stamp,shotSha256s:{...stamp.shotSha256s, [EXPECTED_SHOTS[0]]:sha256("unrelated")}});
+  assert.match(verifyReviewFile(paths).errors.join(" "), /Screenshot hashes differ/);
+  saveStamp(stamp);
+  assert.equal(verifyReviewFile({htmlPath,reviewPath}).ok,false);
+  assert.equal(reviewFor(p,site).byAuthor,true);
+  assert.equal(reviewFor(p,site).reviewed,false);
+  r.visual.blockers.push("bad label");
+  save();
+  assert.equal(reviewFor(p,site).reviewed,false);
+  r.visual.blockers = [];
+  save();
+  writeFileSync(htmlPath,html+" ");
+  assert.equal(reviewFor(p,site).reviewed,false);
+  writeFileSync(htmlPath,html);
+  writeFileSync(modelPath,"function unrelated() {}");
+  r.modelSha256=sha256("function unrelated() {}");
+  save();
+  assert.match(verifyReviewFile(paths).errors.join(" "),/absent from the lesson/);
+});
+
+test("source matching rejects missing passages and drift even when an excerpt survives", t => {
+  const dir = mkdtempSync(join(tmpdir(),"sources-"));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const {evidence:e} = sourcedFixture();
+  writeFileSync(join(dir,"trace.txt"),original.replace("one line","one\nline"));
+  assert.equal(verifySources(e,dir).length,1);
+  writeFileSync(join(dir,"trace.txt"),"Correction. " + original);
+  assert.throws(() => verifySources(e,dir), /source changed/);
+  writeFileSync(join(dir,"trace.txt"),original);
+  e.claims[0].passages.trace = "invented passage";
+  assert.throws(() => verifySources(e,dir), /passage absent/);
+});
+
+test("citation identity, expiry and evidence versions fail closed", () => {
+  const c = sourcedFixture();
+  const s = c.evidence.sources[0];
+  Object.assign(s,{url:"https://example.org/a",accessed:"2025-01-02",recheckBy:"2026-01-01"});
+  validateEvidence(c);
+  requireCurrent(c.evidence,"2025-12-31");
+  assert.throws(() => requireCurrent(c.evidence,"2026-01-01"),/due for source/);
+  assert.throws(() => requireCurrent(fixture().evidence), /version 2/);
+  c.evidence.sources.push({...s,id:"copy",url:s.url+"?utm_source=other",sha256:"f".repeat(64)});
+  const claim = c.evidence.claims[0];
+  claim.kind = "disputed";
+  claim.sources.push("copy");
+  claim.passages.copy = "Different words";
+  assert.throws(() => validateEvidence(c), /distinct documents/);
+});
+
+test("coverage includes labels, variant scripts and numbers on the specific line", () => {
+  const c = currentFixture();
+  c.steps[0].callouts = [{label:"Four"}];
+  assert.throws(() => validateEvidence(c), /callout.0/);
+  c.evidence.coverage[0]["callout.0"] = ["four"];
+  c.steps[0].narrationByVariant = {default:"Double the input to get 55."};
+  assert.throws(() => validateEvidence(c), /variant.default/);
+  c.evidence.coverage[0]["variant.default"] = ["four"];
+  assert.throws(() => validateEvidence(c), /unaccounted number 55/);
+  c.steps[0].narrationByVariant.default = "Double two to get 4.";
+  checkLesson(c);
+});
+
+test("reference cases must be reachable and cover both sides of a challenge", () => {
+  const c = currentFixture();
+  c.evidence.cases[0].params.input = 1.1;
+  assert.throws(() => checkLesson(c), /reachable inputs/);
+  c.evidence.cases[0].params.input = 2;
+  c.evidence.cases.pop();
+  assert.throws(() => checkLesson(c), /both passing and failing/);
+});
+
+test("reject false negatives, numerical drift outside successful states and non-finite telemetry", () => {
+  const c = currentFixture();
+  const model = p => ({value:p.input * 2});
+  assert.equal(auditStates(c,model).references,2);
+  c.steps[0].tryOut.checkSrc = "s => false";
+  assert.throws(() => auditStates(c,model), /rejects a correct answer/);
+  c.steps[0].tryOut.checkSrc = "s => s.value === 4";
+  c.evidence.cases[1].time = 10;
+  assert.throws(() => auditStates(c,(p,v,t) => ({value:p.input*2+t})), /miss expected/);
+  assert.throws(() => auditStates(c,p => ({...model(p),other:Infinity})), /Invalid model output/);
+});
+
+test("a real source cannot supply an arbitrary number or a substituted unit", () => {
+  const c = sourcedFixture();
+  const claim = c.evidence.claims[0];
+  claim.passages.trace = "The device has 288 GB of memory";
+  claim.text = "The device has 288 TB.";
+  assert.throws(() => validateEvidence(c), /missing from the cited text/);
+  claim.text = "The device has 256 GB.";
+  assert.throws(() => validateEvidence(c), /missing from the cited text/);
+  claim.text = "The device has 288 GB.";
+  validateEvidence(c);
+});

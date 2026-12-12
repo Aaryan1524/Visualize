@@ -552,3 +552,36 @@ test("3-arg simModel(params, variant, t) receives live elapsed seconds on tick w
   r2.stepFrame(16);
   assert.equal(r2.sandbox.__sim2Count, countAfterInit);
 });
+
+test("an earned challenge clears when the learner leaves its valid state", () => {
+  const { api } = runRuntime(sampleSpec());
+  api.seekStep(1);
+  api.setVariant("fighter");
+  api.setSim({ throttle: 0.95 });
+  assert.equal(api.state().challenge.verified, true);
+  api.setSim({ throttle: 0.5 });
+  assert.equal(api.state().challenge.verified, false);
+});
+
+test("explicit entry variants restore the lesson after exploration, discrete stops drive the model", () => {
+  const spec = sampleSpec();
+  spec.voice = null;
+  spec.steps[0].variant = "airliner";
+  spec.steps[1].narrationByVariant = { fighter: "Fighter preset" };
+  spec.controls[1].values = [8, 1, 4, 8];
+  const { api, sandbox } = runRuntime(spec);
+  api.seekStep(1);
+  api.setVariant("fighter");
+  assert.equal(sandbox.document.getElementById("sd-subtitle-text").textContent, "Fighter preset");
+  api.setSim({ bypassRatio: 5 });
+  assert.equal(api.state().params.bypassRatio, 4);
+  assert.equal(api.state().sim.bypassRatio, 4);
+  api.seekStep(0);
+  assert.equal(api.variant, "airliner");
+  assert.equal(api.state().params.bypassRatio, 8);
+  spec.controls[1].values = [1, true];
+  assert.throws(() => studioPage(spec), /numeric stops/);
+  delete spec.controls[1].values;
+  spec.steps[0].variant = "typo";
+  assert.throws(() => studioPage(spec), /Unknown step variant/);
+});

@@ -31,3 +31,8 @@ gallery/how-i-built-it/
 # /visualize publish staging
 .publish/
 gallery/commons/*/*/lesson.safe.html
+
+# Private reference text used for offline source checks
+.sources/
+
+.studio-timer.json

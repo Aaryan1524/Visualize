@@ -1,9 +1,9 @@
 <h1 align="center">Visualize</h1>
 
 <p align="center">
-  <b>Turn a one-line prompt into an interactive, voice-guided 3D cutaway or tactile explainer you can actually trust.</b><br>
+  <b>Turn a one-line prompt into an interactive, voice-guided 3D cutaway or tactile explainer with inspectable evidence.</b><br>
   Volumetric WebGL 3D CAD for physical machines &amp; devices · Braun/Rams tactile instruments for algorithms &amp; systems.<br>
-  Driven by a tested simulation model, verified in headless Chrome, and signed off by two independent fresh-context reviewers.
+  Explore a running model, inspect its assumptions and follow its references.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <a href="#30-second-quick-start">Quick start</a> ·
   <a href="#showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#why-it-doesnt-hallucinate">Verification</a> ·
+  <a href="#where-the-claims-come-from">Verification</a> ·
   <a href="#install">Install</a> ·
   <a href="#prompts-to-try">Prompts</a> ·
   <a href="#requirements">Requirements</a>
@@ -145,26 +145,27 @@ Visualize routes every prompt automatically (`src/studio/router.mjs`) to one of 
 ### Built-in Guardrails
 - **Color Lock:** Structural hardware uses strictly 4 monochrome tokens (`clayLight`, `clayMid`, `clayDark`, `graphite`). Saturated accents (`orange`, `cobalt`, `ember`, `teal`, `gold`) are reserved for active `focus[]` highlights and invisible forces (airflow, flames, pressure, liquids, active packets).
 - **Volumetric WebGL Over Rigid Tubes:** Invisible physical forces use real procedural GLSL shaders (`airVolume` fBM mist, `jetPlume` Mach-diamond exhaust, volumetric `combustorRing` flames) with automatic Light/Dark `uDarkMode` adaptation.
-- **Single Source of Truth (`simModel`):** One pure function drives 3D/2D animation, quiet top-right telemetry, and live `Now You Try` challenge verification — zero arithmetic drift.
+- **Single Source of Truth (`simModel`):** One pure function drives 3D/2D animation, quiet top-right telemetry, and live `Now You Try` challenge verification — with independent checks on declared results.
 - **Cinema-Minimal Chrome:** ≥85% unobstructed canvas, Dim & Illuminate, Progressive Reveal, hard callout budget (≤2 per step, collision-resolved), floating subtitle bar, and compact bottom pill dock.
 
 ---
 
-## Why it doesn't hallucinate
+## Where the claims come from
 
-Visualize runs a strict **6-step studio pipeline** across **Claude Code, Codex, and Antigravity**:
+Open **Evidence** to see the current step’s sources, assumptions and model limits. The lesson works offline. External references open only when you choose them. Older lessons may lack this panel.
 
-```text
-  Prompt ──▶ 1. ROUTE & SCAFFOLD  Auto-select Engine A (3D CAD) or Engine C (2D Tactile) via `new-studio.mjs`
-         ──▶ 2. BUILD & TEST      Write tested `simModel()`, 60–140 line `scene.mjs`, and 5–7 step `build.mjs`
-         ──▶ 3. CHROME GATE       `check-studio.mjs` verifies zero errors, valid telemetry, callouts, variants & themes
-         ──▶ 4. DUAL VERIFIERS    2 parallel read-only fresh-context reviewers (Concept Auditor + Visual Director)
-         ──▶ 5. REVIEW SEAL       `studio-review.mjs verify` enforces SHA-256 locks + passing Chrome stamp
-         ──▶ 6. VOICE & SHIP      Offline Kokoro TTS narration (`studio-voice.mjs`) + final standalone HTML build
+New Studio builds carry [structured evidence](references/evidence.md). The checker tests declared model relationships, tries challenge answers across the controls and compares narration with the embedded transcript. New Commons submissions require [two registered reviewer signatures](trust/README.md) on the final review. Each generation should include its own [model, token, time and cost receipt](references/usage.md). The local verifier matches cited excerpts against saved source text and checks for overdue references. Reviewers must reopen the originals to judge meaning and context. A matching review records which file was checked. It cannot guarantee accuracy or certify an expert opinion.
+
+Try the two examples locally after setup.
+
+```sh
+node examples/lru-studio/build.mjs
+node scripts/check-studio.mjs dist/lru-studio.html --evidence --gpu
+node examples/turbofan-studio/build.mjs
+node scripts/check-studio.mjs dist/turbofan-studio.html --evidence --gpu
 ```
 
-- **Zero self-grading:** `studio-review.mjs` generates two disjoint fresh-context verifier briefs (one audits `model.mjs` + config without screenshots; one audits **only** the 4 fresh PNGs without code) and seals them with SHA-256 hashes bound to the HTML and Chrome check stamp.
-- **Zero swallowed runtime errors:** `check-studio.mjs` fails immediately on uncaught errors, unknown focus/camera targets, `NaN` or `?` telemetry, or colliding/clipped callouts.
+Open either generated HTML file and explore Tune and Evidence. Omit `--gpu` for the default software renderer. See the [reliability checklist](docs/RELIABILITY.md) for outstanding work.
 
 ---
 

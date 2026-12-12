@@ -795,3 +795,54 @@ input:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Native modal keeps focus, scrolling and Escape local to the sources. */
+#sd-evidence {
+  width: min(440px, 94vw);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 23px;
+  border: 1px solid var(--hair);
+  border-radius: 20px;
+  background: var(--canvas);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+  font: 500 14px/1.55 var(--sans);
+  overflow-wrap: anywhere;
+}
+#sd-evidence::backdrop { background: rgb(0 0 0 / 38%); }
+#sd-evidence form { display: flex; align-items: center; justify-content: space-between; }
+#sd-evidence h2 { font-size: 19px; }
+#sd-evidence h3 { margin-top: 1em; font-size: 15px; }
+#sd-evidence article { border-block: 1px solid var(--hair); padding: 15px 0; margin-top: 14px; }
+#sd-evidence article + article { margin-top: 0; border-top: none; }
+#sd-evidence strong, #sd-evidence a, #sd-evidence code { display: block; margin-top: 6px; }
+#sd-evidence a { color: var(--ink); text-underline-offset: 3px; }
+#sd-evidence p, #sd-evidence small { color: var(--ink-2); margin-top: 6px; }
+#sd-evidence small { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+#sd-evidence-btn[data-caution] { border-color: var(--accent); }
+
+#sd-evidence h2, #sd-evidence h3, #sd-evidence p { margin-bottom: 0; }
+#sd-evidence h2 { margin-top: 0; }
+#sd-evidence small { display: block; }
+#sd-evidence code { font: 500 12px/1.4 var(--mono); }
+@media (max-width: 680px) {
+  .sd-top { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; }
+  .sd-title { font-size: 14px; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sd-right { flex-direction: column; gap: 6px; max-width: 100%; }
+  .sd-telemetry { justify-content: center; padding: 4px 6px; font-size: 10px; border-radius: 14px; }
+  .sd-utils { gap: 4px; }
+  .sd-util-btn { padding: 0 8px; font-size: 11px; }
+  .sd-challenge { top: 162px; left: 50%; transform: translateX(-50%); }
+  .sd-subtitle-wrap, .sd-tune { width: calc(100vw - 32px); text-align: center; }
+  body[data-controls-open="true"] .sd-subtitle-wrap { bottom: 215px; }
+}
+#sd-evidence blockquote {
+  border-inline-start: 2px solid var(--hair);
+  margin: 10px 0 0;
+  padding-inline-start: 12px;
+  color: var(--ink-2);
+}
+#sd-evidence details { margin-top: 12px; }
+#sd-evidence summary { cursor: pointer; font-weight: 650; }
+#sd-evidence details strong { margin-top: 12px; }
