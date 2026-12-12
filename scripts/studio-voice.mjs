@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./lib/entry.mjs";
 
 const LETTER = {
   A: "ay", B: "bee", C: "see", D: "dee", E: "ee", F: "eff", G: "jee",
@@ -359,8 +359,7 @@ async function main() {
   );
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (isMain) {
+if (isMain(import.meta.filename)) {
   main().catch((err) => {
     console.error(`studio-voice: ${err?.message ?? err}`);
     process.exit(1);

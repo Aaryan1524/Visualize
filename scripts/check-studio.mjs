@@ -8,9 +8,10 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { chromePath } from "./lib/browser.mjs";
+import { isMain } from "./lib/entry.mjs";
 
 export const CHECK_STAMP_FILE = ".studio-check.json";
 export const BAD_VALUE_RE = /(?:^|[^A-Za-z0-9_])(?:-?Infinity|NaN|undefined)(?:$|[^A-Za-z0-9_])/;
@@ -1103,9 +1104,7 @@ async function main() {
   );
 }
 
-const isDirectRun =
-  process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isDirectRun) {
+if (isMain(import.meta.filename)) {
   main().catch((err) => {
     console.error(`FAIL: ${err?.message ?? err}`);
     process.exit(1);

@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMain } from "./lib/entry.mjs";
 import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -722,8 +723,7 @@ function main() {
   process.exit(1);
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (isMain) {
+if (isMain(import.meta.filename)) {
   try {
     main();
   } catch (err) {
