@@ -1,7 +1,7 @@
 {
   "name": "visualize",
   "description": "An Agent Skill that turns a one-line request into a step-through visual explanation, with a voice, a prediction and practice, checked against a running model of the idea.",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "license": "MIT",
   "repository": {
     "type": "git",
