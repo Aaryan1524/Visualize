@@ -285,4 +285,13 @@ describe("Engine A Tier 1 & KeyShot Peak Detail Primitives & Studio Softbox", ()
     assert.ok(Math.abs(projected.x - 640) < 1);
     assert.ok(Math.abs(projected.y - 360) < 1);
   });
+
+  it("styles inferred: true materials as translucent conceptual reconstructions", () => {
+    const mat = createSurfaceMaterial("clayMid", { inferred: true });
+    assert.equal(mat.transparent, true);
+    assert.equal(mat.depthWrite, false);
+    assert.ok(mat.opacity <= 0.55);
+    assert.equal(mat.userData.isInferred, true);
+    assert.ok(mat.roughness >= 0.58);
+  });
 });

@@ -218,6 +218,8 @@ export interface SurfaceMaterialOptions {
   opacity?: number;
   /** Keep natural material color untouched during focus[] tinting (e.g., rubber tires, calipers, LEDs). */
   lockColor?: boolean;
+  /** Visual honesty flag: renders part as translucent frosted conceptual reconstruction. */
+  inferred?: boolean;
 }
 
 /**
@@ -230,14 +232,16 @@ export function createSurfaceMaterial(
   opts: SurfaceMaterialOptions = {},
 ): THREE.MeshStandardMaterial {
   const isGlass = Boolean(opts.glass);
+  const isInferred = Boolean(opts.inferred);
   const usePhysical = isGlass || (opts.clearcoat ?? 0) > 0;
   const hex = opts.tintHex ?? MONOCHROME_TOKENS[tone];
 
   const isGraphite = tone === "graphite";
-  const roughness =
+  const baseRough =
     opts.roughness ?? (isGlass ? 0.08 : isGraphite ? 0.48 : 0.62);
+  const roughness = isInferred ? Math.max(baseRough, 0.58) : baseRough;
   const metalness =
-    opts.metalness ?? (isGlass ? 0.05 : isGraphite ? 0.24 : 0.1);
+    opts.metalness ?? (isGlass || isInferred ? 0.05 : isGraphite ? 0.24 : 0.1);
 
   let bumpMap: THREE.DataTexture | null = null;
   let roughnessMap: THREE.DataTexture | null = null;
@@ -248,8 +252,12 @@ export function createSurfaceMaterial(
     roughnessMap = pair.roughnessMap;
   }
 
-  const baseOpacity = isGlass ? (opts.opacity ?? 0.34) : (opts.opacity ?? 1);
-  const baseTransparent = isGlass || baseOpacity < 0.995;
+  const baseOpacity = isInferred
+    ? (opts.opacity ?? 0.5)
+    : isGlass
+      ? (opts.opacity ?? 0.34)
+      : (opts.opacity ?? 1);
+  const baseTransparent = isGlass || isInferred || baseOpacity < 0.995;
 
   const common: THREE.MeshStandardMaterialParameters = {
     color: hex,
@@ -261,7 +269,7 @@ export function createSurfaceMaterial(
     side: opts.side ?? THREE.FrontSide,
     transparent: baseTransparent,
     opacity: baseOpacity,
-    depthWrite: !isGlass,
+    depthWrite: !isGlass && !isInferred,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
@@ -282,6 +290,9 @@ export function createSurfaceMaterial(
   mat.userData.tone = tone;
   if (isGlass) {
     mat.userData.isGlass = true;
+  }
+  if (isInferred) {
+    mat.userData.isInferred = true;
   }
   if (opts.lockColor) {
     mat.userData.lockColor = true;

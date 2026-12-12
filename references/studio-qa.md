@@ -2,7 +2,7 @@
 
 ## 1. End-to-End Verification Sequence
 
-Build a silent preview first, verify pinned sources and Evidence V2, synthesize offline Kokoro voiceover, rebuild the final file, and run full Chrome QA + 4 screenshots (`use --gpu` locally for fast native WebGL; CI uses SwiftShader):
+Build a silent preview first, verify pinned sources and Evidence V2, synthesize offline Kokoro voiceover, rebuild the final file, and run full Chrome QA + 4 screenshots (`check-studio.mjs` auto-uses native GPU on local macOS with virtual-clock settling and prints pre-review `[lint]` HUD-clearance advisories; pass `--software` to force SwiftShader, as in Linux CI):
 
 ```bash
 node --test <dir>/model.test.mjs

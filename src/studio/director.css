@@ -223,6 +223,37 @@ body {
   color: var(--ink-3);
 }
 
+.sd-inferred-pill {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--hair-strong);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font: 500 10.5px/1.2 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sd-inferred-pill[hidden] {
+  display: none;
+}
+
+.sd-inferred-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid #52647c;
+  background: rgba(82, 100, 124, 0.35);
+  flex: 0 0 auto;
+}
+
 /* Top-center step indicator pills */
 .sd-steps {
   display: inline-flex;

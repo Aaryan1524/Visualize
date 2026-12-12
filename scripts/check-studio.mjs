@@ -74,6 +74,34 @@ export function checkCalloutChromeOverlap(callouts, chromeRects, tolerance = 2) 
 }
 
 /**
+ * Pre-review HUD clearance linter for 3D subjects: checks whether a projected
+ * 3D subject bounding box intrudes into visible Director chrome (`subtitle`,
+ * `dock`, `challenge`, `top`) beyond `tolerance` pixels on both axes.
+ */
+export function checkSubjectHudClearance(bounds, chromeRects, { tolerance = 14 } = {}) {
+  const warnings = [];
+  if (!bounds || !(bounds.w > 0) || !(bounds.h > 0) || !Array.isArray(chromeRects)) {
+    return warnings;
+  }
+  const bx1 = bounds.x + bounds.w;
+  const by1 = bounds.y + bounds.h;
+  for (const chrome of chromeRects) {
+    if (!chrome || !(chrome.w > 0) || !(chrome.h > 0)) continue;
+    const overlapX = Math.min(bx1, chrome.x + chrome.w) - Math.max(bounds.x, chrome.x);
+    const overlapY = Math.min(by1, chrome.y + chrome.h) - Math.max(bounds.y, chrome.y);
+    if (overlapX > tolerance && overlapY > tolerance) {
+      warnings.push({
+        chromeName: chrome.name ?? "chrome",
+        overlapX: Math.round(overlapX),
+        overlapY: Math.round(overlapY),
+        message: `3D subject intrudes into ${chrome.name ?? "chrome"} by ${Math.round(overlapX)}x${Math.round(overlapY)}px`,
+      });
+    }
+  }
+  return warnings;
+}
+
+/**
  * Identifies keys whose default values differ across variants.
  */
 export function computeVariantKeys(variants) {
@@ -318,7 +346,7 @@ export function parseArgs(argv) {
       allSteps = true;
     } else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu]",
+        "Usage: node scripts/check-studio.mjs <page.html> [--shots <dir>] [--fast] [--all-steps] [--evidence] [--gpu|--software]",
       );
       process.exit(0);
     } else if (!arg.startsWith("--") && !file) {
@@ -328,22 +356,43 @@ export function parseArgs(argv) {
   return { file, shotsDir, fast, allSteps };
 }
 
+export function shouldUseHardwareGpu(argv = process.argv, env = process.env, platform = process.platform) {
+  if (argv.includes("--software")) return false;
+  if (argv.includes("--gpu")) return true;
+  return platform === "darwin" && !env.CI;
+}
+
 async function launchStudioChrome() {
+  const baseArgs = [
+    "--allow-file-access-from-files",
+    "--font-render-hinting=none",
+    "--enable-webgl",
+    "--ignore-gpu-blocklist",
+  ];
+  const swArgs = [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ];
+  const tryGpu = shouldUseHardwareGpu();
   try {
     return await puppeteer.launch({
       executablePath: chromePath(),
       headless: true,
-      args: [
-        "--allow-file-access-from-files",
-        "--font-render-hinting=none",
-        "--enable-webgl",
-        "--ignore-gpu-blocklist",
-        ...(process.argv.includes("--gpu") ? [] : [
-          "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-        ]),
-      ],
+      args: tryGpu ? baseArgs : [...baseArgs, ...swArgs],
     });
   } catch (e) {
+    if (tryGpu && !process.argv.includes("--gpu")) {
+      try {
+        return await puppeteer.launch({
+          executablePath: chromePath(),
+          headless: true,
+          args: [...baseArgs, ...swArgs],
+        });
+      } catch {
+        // fall through to primary error message below
+      }
+    }
     const hint =
       "Chrome could not start. If running inside a sandbox, run this command outside the sandbox or in a normal terminal.";
     throw new Error(`${e?.message ?? e}\n${hint}`, { cause: e });
@@ -367,6 +416,17 @@ async function settleFrames(page, frames = 4) {
 }
 
 async function waitForTransition(page, ms = 360) {
+  const settledVirtually = await page.evaluate(() => {
+    if (typeof window.__studio?.settle === "function") {
+      window.__studio.settle(18, 0.08);
+      return true;
+    }
+    return false;
+  });
+  if (settledVirtually) {
+    await settleFrames(page, 2);
+    return;
+  }
   await new Promise((r) => setTimeout(r, ms));
   await settleFrames(page, 4);
 }
@@ -451,6 +511,7 @@ async function restoreInitialState(page, defaultVariant) {
 
 async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfig }) {
   const failures = [];
+  const warnings = [];
   const savedShots = [];
   let stepCount = 0;
   let variantNames = [];
@@ -736,6 +797,14 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
         failures.push(`[${vp.label}] ${f}`);
       }
 
+      // Pre-review 3D subject vs HUD clearance lint advisory (catches subtitle/dock/challenge clipping before blind verifiers)
+      if (liveDiag?.subjectBounds) {
+        const hudHits = checkSubjectHudClearance(liveDiag.subjectBounds, chromeRects, { tolerance: 18 });
+        for (const h of hudHits) {
+          warnings.push(`[${vp.label}] step ${k}: ${h.message}`);
+        }
+      }
+
       if (BAD_VALUE_RE.test(snap.telemetryText)) {
         failures.push(
           `[${vp.label}] step ${k}: telemetry strip contains invalid token ("${snap.telemetryText.trim()}")`,
@@ -757,9 +826,11 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.evaluate(() => window.__studio.seekStep(0));
     await settleFrames(page, 4);
     const variantSnapshots = [];
+    const variantCanvasHashes = [];
+    const canvasForVariants = await page.$("#studio-canvas");
     for (const vName of variantNames) {
       await page.evaluate((v) => window.__studio.setVariant(v), vName);
-      await settleFrames(page, 5);
+      await waitForTransition(page, 260);
       const vSnap = await page.evaluate(() => {
         const st = window.__studio.state();
         return {
@@ -768,6 +839,10 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           telemetry: st.telemetry,
         };
       });
+      if (canvasForVariants) {
+        const shotBuf = await canvasForVariants.screenshot();
+        variantCanvasHashes.push(createHash("sha256").update(shotBuf).digest("hex").slice(0, 16));
+      }
       if (vSnap.variant !== vName) {
         failures.push(`[${vp.label}] variant "${vName}": state.variant was "${vSnap.variant}"`);
       }
@@ -783,6 +858,11 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     if (variantNames.length >= 2 && new Set(variantSnapshots).size < 2) {
       failures.push(
         `[${vp.label}] variants (${variantNames.join(", ")}) produced identical params and telemetry`,
+      );
+    }
+    if (variantCanvasHashes.length >= 2 && new Set(variantCanvasHashes).size < 2) {
+      warnings.push(
+        `[${vp.label}] variants (${variantNames.join(", ")}) rendered identical step-0 canvas pixels (verify visual change on target step)`,
       );
     }
     if (defaultVariant) {
@@ -1013,7 +1093,7 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.close();
   }
 
-  return { failures, savedShots, stepCount, variantNames, evidenceAudit };
+  return { failures, warnings, savedShots, stepCount, variantNames, evidenceAudit };
 }
 
 async function main() {
@@ -1051,6 +1131,7 @@ async function main() {
 
   const browser = await launchStudioChrome();
   const allFailures = [];
+  const allWarnings = [];
   const evidenceAudits = [];
   let savedShots = [];
   let stepsSummary = 0;
@@ -1065,6 +1146,7 @@ async function main() {
         parsedConfig,
       });
       allFailures.push(...res.failures);
+      allWarnings.push(...(res.warnings || []));
       if (res.evidenceAudit) evidenceAudits.push({viewport:vp.label,...res.evidenceAudit});
       if (i === 0) {
         savedShots = res.savedShots;
@@ -1074,6 +1156,11 @@ async function main() {
     }
   } finally {
     await browser.close();
+  }
+
+  if (allWarnings.length) {
+    console.log("Pre-review lint advisories:");
+    for (const w of allWarnings) console.log(`  [lint] ${w}`);
   }
 
   if (savedShots.length) {

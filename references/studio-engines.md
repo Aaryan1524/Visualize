@@ -22,7 +22,7 @@ Route **every** physical object, machine, fluid/thermal/optical device, instrume
 1. **No floating parts:** connect sub-assemblies with `strut()`/`strutBatch()`, collars, or flanges.
 2. **Clear bottom chrome:** aim camera `target[1]` slightly negative (e.g. `-0.20`) so subjects clear the subtitle pill and `Tune` drawer.
 3. **Local anchors:** `registerPart(id, obj, { anchor, accent })` uses coordinates in `obj`'s local space.
-4. **Sim-driven hiding:** set `obj.userData.hiddenBySim = true` (or toggle a child group) — never set `part.object.visible = false` directly because `stage.render()` manages reveal visibility.
+4. **Sim-driven hiding & visual honesty:** set `obj.userData.hiddenBySim = true` (or toggle a child group) so `stage.render()` reveal glides never override it; pass `{ inferred: true }` on `registerPart()` or `createSurfaceMaterial()` for undisclosed internal reconstructions (renders translucent frosted styling + auto-shows the quiet `"Translucent parts inferred"` pill).
 5. **Sculpted CAD + Volumetric GLSL:** use `loftedShell`/`airfoilWing`/`curvedRim`/`tunedStrings` for compound-curved subjects (never stacked rectangular boxes), `createSurfaceMaterial({ lockColor: true })` for natural wood/bronze/felt/rubber/copper/tissue, `InstancedMesh` helpers (`forgedWheel`, `fastenerRing`, `finArray`, `strutBatch`) for 1-draw-call density, and GLSL shaders (`airVolume`, `jetPlume`, `combustorRing`, `mistCone`, `flowRibbon`) for invisible forces.
 
 ### All 26 Primitives (Type-Exact)

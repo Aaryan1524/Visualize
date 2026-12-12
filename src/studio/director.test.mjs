@@ -604,3 +604,39 @@ test("studioPage rejects common misnamed schema keys immediately", () => {
   s4.steps[0].focusAccents = { fan: "orange" };
   assert.throws(() => studioPage(s4), /must use 'accents'/);
 });
+
+test("window.__studio.settle() advances virtual frames deterministically and diagnostics exposes inferredIds", () => {
+  const spec = sampleSpec();
+  spec.voice = null;
+  spec.engineBundle = `
+    globalThis.STUDIO_SCENE = {
+      mount() {
+        return {
+          engineKind: "A",
+          getRegisteredIds() { return ["fan", "hidden_plumbing"]; },
+          getInferredIds() { return ["hidden_plumbing"]; },
+          getSubjectBounds() { return { x: 200, y: 120, w: 800, h: 420, left: 200, right: 1000, top: 120, bottom: 540 }; },
+          getCameraPresets() { return ["hero"]; },
+          update(dt) { globalThis.__testUpdates = (globalThis.__testUpdates || 0) + 1; globalThis.__testDt = (globalThis.__testDt || 0) + dt; },
+          setCamera() {},
+          setFocus() {},
+          setReveal() {},
+          getCalloutPos() { return { x: 400, y: 300, visible: true }; },
+          setTheme() {},
+        };
+      },
+    };
+  `;
+  const { api, sandbox } = runRuntime(spec);
+  sandbox.__testUpdates = 0;
+  sandbox.__testDt = 0;
+  const res = api.settle(12, 0.08);
+  assert.equal(res.frames, 12);
+  assert.equal(res.virtualMs, 960);
+  assert.equal(sandbox.__testUpdates, 12);
+  assert.ok(Math.abs(sandbox.__testDt - 0.96) < 1e-6);
+
+  const diag = api.diagnostics();
+  assert.deepEqual(Array.from(diag.inferredIds), ["hidden_plumbing"]);
+  assert.equal(diag.subjectBounds.w, 800);
+});

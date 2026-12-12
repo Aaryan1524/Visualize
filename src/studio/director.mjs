@@ -1152,6 +1152,32 @@ function directorRuntime(CONFIG, externalSimModel) {
   }
   seekStep(state.step);
 
+  // Sync visual-honesty inferred-parts legend pill (hidden unless parts are marked inferred: true or inferredNote is set)
+  const getStageRef = () => canvas?.__studioStage ?? null;
+  const getInferredIds = () => {
+    if (typeof controller?.getInferredIds === "function") return controller.getInferredIds() || [];
+    const st = getStageRef();
+    return typeof st?.getInferredIds === "function" ? st.getInferredIds() || [] : [];
+  };
+  const getSubjectBounds = () => {
+    if (typeof controller?.getSubjectBounds === "function") return controller.getSubjectBounds();
+    const st = getStageRef();
+    return typeof st?.getSubjectBounds === "function" ? st.getSubjectBounds() : null;
+  };
+  const inferredPillEl = $("sd-inferred-pill");
+  const inferredIdsInit = getInferredIds();
+  if (inferredPillEl && (inferredIdsInit.length > 0 || CONFIG.inferredNote)) {
+    const labelEl = inferredPillEl.querySelector(".sd-inferred-text");
+    if (labelEl) {
+      labelEl.textContent = CONFIG.inferredNote || "Translucent parts inferred";
+    }
+    inferredPillEl.hidden = false;
+    inferredPillEl.addEventListener("click", () => {
+      const evBtn = $("sd-evidence-btn");
+      if (evBtn) evBtn.click();
+    });
+  }
+
   // ---- Main Render & Media Sync Loop ----
   function tick(now) {
     const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
@@ -1205,9 +1231,27 @@ function directorRuntime(CONFIG, externalSimModel) {
     setSim: (patch) => setSim(patch),
     setTheme: (t) => setTheme(t),
     toggleControls: (open) => toggleControls(open),
+    settle: (frames = 18, dtSec = 0.08) => {
+      const n = Math.max(1, Math.min(60, Math.round(Number(frames) || 18)));
+      const stepDt = Math.max(0.01, Math.min(0.1, Number(dtSec) || 0.08));
+      for (let i = 0; i < n; i++) {
+        if (controller?.update) {
+          try {
+            controller.update(stepDt, state.simOut, { ...state.params }, STEPS[state.step]);
+          } catch (err) {
+            logStepError("controller.update", "[studio] controller.update threw:", err);
+            break;
+          }
+        }
+      }
+      layoutCallouts();
+      return { frames: n, virtualMs: Math.round(n * stepDt * 1000) };
+    },
     diagnostics: () => ({
       engineKind: controller?.engineKind ?? (document.querySelector?.(".ec-svg") ? "C" : "A"),
       registeredIds: typeof controller?.getRegisteredIds === "function" ? controller.getRegisteredIds() : null,
+      inferredIds: getInferredIds(),
+      subjectBounds: getSubjectBounds(),
       cameraPresets: typeof controller?.getCameraPresets === "function" ? controller.getCameraPresets() : null,
       variantKeys: Array.from(variantKeys),
       controls: CONTROLS.slice(),
@@ -1310,6 +1354,7 @@ export function studioPage(o = {}) {
     steps,
     telemetry,
     voice: o.voice ?? null,
+    ...(o.inferredNote ? { inferredNote: String(o.inferredNote) } : {}),
     ...(o.evidence ? { evidence: o.evidence } : {}),
   };
 
@@ -1376,6 +1421,7 @@ ${directorCss()}
       <h1 class="sd-title">${esc(title)}</h1>
       ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
+      <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>
     </div>
     <nav class="sd-steps" id="sd-steps" aria-label="Story steps">${stepPillsHtml}</nav>
     <div class="sd-right">

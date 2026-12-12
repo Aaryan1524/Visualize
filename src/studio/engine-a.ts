@@ -3866,6 +3866,19 @@ export interface StudioStageOptions {
 export interface RegisterPartOptions {
   anchor?: [number, number, number];
   accent?: AccentKey;
+  /** Visual honesty flag: renders this part as a translucent frosted conceptual reconstruction. */
+  inferred?: boolean;
+}
+
+export interface ScreenBounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 export interface ProjectedAnchor {
@@ -3940,7 +3953,9 @@ export interface StudioStage {
   resetCamera(): void;
   setCameraPreset(name: string, config: CameraPresetConfig): void;
   getRegisteredIds(): string[];
+  getInferredIds(): string[];
   getCameraPresets(): string[];
+  getSubjectBounds(): ScreenBounds | null;
   projectAnchor(id: string): ProjectedAnchor | null;
   setTheme(theme: StudioTheme): void;
   render(dt: number): void;
@@ -3984,6 +3999,7 @@ interface RegisteredPart {
   object: THREE.Object3D;
   anchor?: THREE.Vector3;
   accent: AccentKey;
+  inferred: boolean;
   baseScale: THREE.Vector3;
   materials: MaterialEntry[];
   shaderFlames: THREE.ShaderMaterial[];
@@ -4380,6 +4396,22 @@ export function createStudioStage(
             targetMat.userData = { ...m.userData };
           }
           claimedMaterials.add(targetMat);
+          const isInferredMat = Boolean(partOpts.inferred || targetMat.userData.isInferred);
+          if (isInferredMat) {
+            const infOp = Math.min(
+              typeof targetMat.userData.baseOpacity === "number"
+                ? (targetMat.userData.baseOpacity as number)
+                : targetMat.opacity,
+              0.52,
+            );
+            targetMat.transparent = true;
+            targetMat.opacity = infOp;
+            targetMat.depthWrite = false;
+            targetMat.roughness = Math.max(targetMat.roughness, 0.56);
+            targetMat.userData.baseOpacity = infOp;
+            targetMat.userData.baseTransparent = true;
+            targetMat.userData.isInferred = true;
+          }
           if (!seenMat.has(targetMat)) {
             seenMat.add(targetMat);
             materialEntries.push({
@@ -4444,6 +4476,15 @@ export function createStudioStage(
           child.material = edgeMat;
         }
         claimedMaterials.add(edgeMat);
+        if (partOpts.inferred) {
+          edgeMat.color.setHex(0x52647c);
+          edgeMat.userData.baseOpacity = Math.max(
+            typeof edgeMat.userData.baseOpacity === "number"
+              ? (edgeMat.userData.baseOpacity as number)
+              : ARCHITECTURAL_EDGE_OPACITY,
+            0.34,
+          );
+        }
         edgeEntries.push({
           material: edgeMat,
           baseOpacity:
@@ -4455,6 +4496,9 @@ export function createStudioStage(
     });
 
     const accent: AccentKey = partOpts.accent ?? "orange";
+    const inferred = Boolean(
+      partOpts.inferred || materialEntries.some((m) => Boolean(m.material.userData.isInferred)),
+    );
     const entry: RegisteredPart = {
       id,
       object: obj,
@@ -4462,6 +4506,7 @@ export function createStudioStage(
         ? new THREE.Vector3(...partOpts.anchor)
         : undefined,
       accent,
+      inferred,
       baseScale: obj.scale.clone(),
       materials: materialEntries,
       shaderFlames,
@@ -4479,7 +4524,65 @@ export function createStudioStage(
   };
 
   const getRegisteredIds = (): string[] => Array.from(parts.keys());
+  const getInferredIds = (): string[] =>
+    Array.from(parts.values())
+      .filter((p) => p.inferred)
+      .map((p) => p.id);
   const getCameraPresets = (): string[] => Object.keys(presets);
+
+  const _cornerVec = new THREE.Vector3();
+  const getSubjectBounds = (): ScreenBounds | null => {
+    root.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const { width, height } = getViewportSize();
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let found = false;
+
+    const walk = (node: THREE.Object3D): void => {
+      if (!node.visible) return;
+      if (node.userData.isAirVolume || node.userData.isFlowRibbon || node.userData.isJetPlume) return;
+      if (node instanceof THREE.Mesh && node.geometry) {
+        const geo = node.geometry as THREE.BufferGeometry;
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        const bb = geo.boundingBox;
+        if (bb && !bb.isEmpty()) {
+          const xs = [bb.min.x, bb.max.x];
+          const ys = [bb.min.y, bb.max.y];
+          const zs = [bb.min.z, bb.max.z];
+          for (const x of xs) {
+            for (const y of ys) {
+              for (const z of zs) {
+                _cornerVec.set(x, y, z).applyMatrix4(node.matrixWorld).project(camera);
+                if (_cornerVec.z < -1 || _cornerVec.z > 1) continue;
+                const sx = (_cornerVec.x * 0.5 + 0.5) * width;
+                const sy = (-_cornerVec.y * 0.5 + 0.5) * height;
+                if (sx < minX) minX = sx;
+                if (sx > maxX) maxX = sx;
+                if (sy < minY) minY = sy;
+                if (sy > maxY) maxY = sy;
+                found = true;
+              }
+            }
+          }
+        }
+      }
+      for (const child of node.children) walk(child);
+    };
+
+    for (const part of parts.values()) {
+      if (!part.object.visible || part.revealAlpha <= 0.05) continue;
+      walk(part.object);
+    }
+    if (!found || !Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+    const left = Math.round(minX);
+    const right = Math.round(maxX);
+    const top = Math.round(minY);
+    const bottom = Math.round(maxY);
+    return { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, bottom - top), left, right, top, bottom };
+  };
 
   const setFocus = (
     ids: string[] | null,
@@ -4755,6 +4858,7 @@ export function createStudioStage(
   };
 
   const dispose = (): void => {
+    delete (canvas as unknown as Record<string, unknown>).__studioStage;
     controls.removeEventListener("start", onControlStart);
     controls.dispose();
     if (gtaoPass) gtaoPass.dispose();
@@ -4766,7 +4870,7 @@ export function createStudioStage(
     renderer.dispose();
   };
 
-  return {
+  const api: StudioStage = {
     scene,
     camera,
     renderer,
@@ -4779,11 +4883,15 @@ export function createStudioStage(
     resetCamera,
     setCameraPreset,
     getRegisteredIds,
+    getInferredIds,
     getCameraPresets,
+    getSubjectBounds,
     projectAnchor,
     setTheme: applyThemeToScene,
     render,
     resize,
     dispose,
   };
+  (canvas as unknown as Record<string, unknown>).__studioStage = api;
+  return api;
 }
