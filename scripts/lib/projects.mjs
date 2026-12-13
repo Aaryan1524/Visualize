@@ -1,9 +1,33 @@
-// One namespace for lesson slugs. Preserve existing flat projects and avoid
-// silently building or publishing the wrong one if two paths share a slug.
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+// Flat v4 projects and grouped projects share one case-insensitive namespace.
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 const groups = ["studio", "legacy"];
+
+function isProject(path) {
+  return ["build.mjs", "scene.ts"].some(file =>
+    statSync(join(path, file), { throwIfNoEntry: false })?.isFile()
+  );
+}
+
+// A single lookup checks only its own slug. Bulk commands check the whole tree.
+function projectIndex(base, onlyKey) {
+  const projects = new Map();
+  for (const group of ["", ...groups]) {
+    const parent = join(base, group);
+    if (!existsSync(parent)) continue;
+    for (const entry of readdirSync(parent, { withFileTypes: true })) {
+      if (!entry.isDirectory() || (!group && groups.includes(entry.name))) continue;
+      const key = entry.name.toLowerCase();
+      if (onlyKey !== undefined && key !== onlyKey) continue;
+      const path = join(parent, entry.name);
+      if (!isProject(path)) continue;
+      if (projects.has(key)) throw Error("Duplicate project slug: " + projects.get(key) + ", " + path);
+      projects.set(key, path);
+    }
+  }
+  return projects;
+}
 
 export function projectPath(root, slug, group) {
   if ((group !== undefined && !groups.includes(group)) || typeof slug !== "string" ||
@@ -11,36 +35,16 @@ export function projectPath(root, slug, group) {
     throw Error("Invalid or reserved project slug: " + slug);
   }
   const base = join(root, "examples");
-  const matches = [];
-  for (const parent of [base, ...groups.map(g => join(base, g))]) {
-    if (!existsSync(parent)) continue;
-    for (const name of readdirSync(parent)) {
-      if (name.toLowerCase() !== slug.toLowerCase()) continue;
-      if (name !== slug) throw Error("Project slug differs only by case: " + name);
-      matches.push(join(parent, name));
-    }
+  const key = slug.toLowerCase();
+  const path = projectIndex(base, key).get(key);
+  if (!path) return join(base, group ?? "studio", slug);
+  if (basename(path) !== slug) throw Error("Project slug differs only by case: " + basename(path));
+  if (group && dirname(path) !== base && dirname(path) !== join(base, group)) {
+    throw Error("Project already belongs to another group: " + path);
   }
-  if (matches.length > 1) throw Error("Duplicate project slug: " + matches.join(", "));
-  if (group && matches[0] && groups.some(g => g !== group && matches[0] === join(base, g, slug))) {
-    throw Error("Project already belongs to another group: " + matches[0]);
-  }
-  return matches[0] ?? join(base, group ?? "studio", slug);
+  return path;
 }
 
 export function projectDirs(root) {
-  const base = join(root, "examples");
-  const projects = new Map();
-  for (const group of ["", ...groups]) {
-    const parent = join(base, group);
-    if (!existsSync(parent)) continue;
-    for (const entry of readdirSync(parent, { withFileTypes: true })) {
-      if (!entry.isDirectory() || (!group && groups.includes(entry.name))) continue;
-      const path = join(parent, entry.name);
-      if (!existsSync(join(path, "build.mjs")) && !existsSync(join(path, "scene.ts"))) continue;
-      const key = entry.name.toLowerCase();
-      if (projects.has(key)) throw Error("Duplicate project slug: " + projects.get(key) + ", " + path);
-      projects.set(key, path);
-    }
-  }
-  return [...projects.values()].sort();
+  return [...projectIndex(join(root, "examples")).values()].sort();
 }

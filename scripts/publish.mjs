@@ -42,13 +42,18 @@ if (argv.includes("--shelves")) {
 
 const slug = argv.find((a) => !a.startsWith("--") && argv[argv.indexOf(a) - 1]?.startsWith("--") !== true);
 if (!slug || !SLUG.test(slug)) die("give the lesson's slug, e.g. node scripts/publish.mjs mechanical-watch --wing machines --shelf mechanisms");
+let project;
+try {
+  project = projectPath(ROOT, slug);
+} catch (err) {
+  die(err.message);
+}
 const lesson = join(ROOT, "dist", `${slug}.html`);
 if (!existsSync(lesson)) die(`dist/${slug}.html is missing. Build the lesson first.`);
 const html = readFileSync(lesson, "utf8");
 if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize lesson (no studio director or steps).`);
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
-const project = projectPath(ROOT, slug);
 const review = join(project, "review.json");
 try {
   const config = extractStudioConfigFromHtml(html);
