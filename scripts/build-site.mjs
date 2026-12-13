@@ -30,7 +30,6 @@ for (const p of plates) {
     const { bytes, manifest } = inspectPlate(SITE, p);
     const html = bytes.toString("utf8");
     if (!isVisualizeLesson(html)) problems.push(`${where}: ${p.lesson} is not a lesson built by Visualize`);
-    if (manifest.engine === "unknown") problems.push(`${where}: check lesson engine and catalog stage`);
     p.stepList = lessonSteps(html);
     p.sizeMB = +(bytes.length / 1048576).toFixed(1);
     p.review = manifest.review;

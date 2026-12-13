@@ -14,14 +14,14 @@ function page(items, { limit = 20, offset = 0 }) {
 }
 
 export function listLessonsFiltered(catalog, args) {
-  const { lessons, skipped } = catalog.list();
+  const { lessons, skipped, nextScanOffset } = catalog.list({scanOffset: args.scanOffset});
   const results = lessons.filter(m =>
     (!args.query || search([m.id, m.title, m.about], args.query.toLowerCase())) &&
     (!args.engine || args.engine === m.engine) &&
     (!args.wing || args.wing === m.wing) &&
     (args.hasEvidence === undefined || args.hasEvidence === m.hasEvidence) &&
     (args.reviewed === undefined || args.reviewed === m.review.reviewed));
-  return { ...page(results, args), skipped };
+  return { ...page(results, args), skipped, nextScanOffset };
 }
 
 export function getLessonAnatomy(catalog, { lessonId }) {
@@ -83,14 +83,14 @@ export function inspectLessonEvidence(catalog, filters) {
   };
 }
 
-export function routeTopicWithCatalog(catalog, { prompt, engine }) {
+export function routeTopicWithCatalog(catalog, { prompt, engine, scanOffset }) {
   const routing = routeTopic(prompt, { engine });
   const tokens = new Set(prompt.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 &&
     !["how", "does", "work", "works", "explain", "visualize", "the", "and", "with"].includes(w)));
-  const { lessons, skipped } = catalog.list();
+  const { lessons, skipped, nextScanOffset } = catalog.list({scanOffset});
   const existingMatches = lessons.map(m => ({
     id: m.id, title: m.title, engine: m.engine, review: m.review,
     matchScore: [...tokens].filter(token => search([m.id, m.title, m.about], token)).length,
   })).filter(m => m.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore).slice(0, 3);
-  return { routing, existingMatches, skipped };
+  return { routing, existingMatches, skipped, nextScanOffset };
 }

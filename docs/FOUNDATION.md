@@ -39,7 +39,7 @@ const { manifest } = catalog.load("nvidia-rubin-nvl72");
 console.log(manifest.engine, manifest.engineSource, manifest.review.status, manifest.review.why);
 ```
 
-`catalog.list()` returns `{ lessons, skipped }`. A trusted Node caller can also read the raw `config` from `load()`. Keep that object local. For a single HTML buffer, use `readLessonManifest(bytes, { reviewBytes })`. For the review alone, use `reviewStatus(bytes, reviewBytes)`. Both inputs are file bytes. See [agent inspection](MCP.md) for scope and status meanings.
+`catalog.list()` returns `{ lessons, skipped, nextScanOffset }`. A trusted Node caller can also read the raw `config` from `load()`. Keep that object local. For a single HTML buffer, use `readLessonManifest(bytes, { reviewBytes })`. For the review alone, use `reviewStatus(bytes, reviewBytes)`. Both inputs are file bytes. See [agent inspection](MCP.md) for scope and status meanings.
 
 ## Trace one parameter
 
@@ -75,8 +75,10 @@ done
 4. From the candidate compare the two builds with the same browser. Only use trusted local builds.
 
 ```sh
-node scripts/compare-studio.mjs /tmp/visualize-base /tmp/visualize-candidate dist/comparison lru-studio schwarzschild
+node scripts/compare-studio.mjs /tmp/visualize-base /tmp/visualize-candidate dist/comparison --added-engine lru-studio schwarzschild
 ```
+
+Use `--added-engine` only when crossing the first engine metadata migration. It permits just the addition of C on LRU or A on turbofan and reports that exception. Omit the flag for strict comparison.
 
 The comparison checks serialized configuration and three sampled states per lesson, including telemetry and screenshots. It freezes the clock, seeds randomness and disables CSS animation. Inspect the saved PNGs and state JSON for differences. Run live Studio checks separately for interaction, timing and viewport behavior. Sampled frames cannot establish every animation or factual claim.
 

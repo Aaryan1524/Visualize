@@ -203,6 +203,7 @@ test("local verification and the catalogue reject incomplete, stale or blocked f
   r.visual.blockers.push("bad label");
   save();
   assert.equal(reviewFor(p,site).reviewed,false);
+  assert.match(reviewFor(p,site).why, /visual review incomplete or blocked/);
   r.visual.blockers = [];
   save();
   writeFileSync(htmlPath,html+" ");
@@ -315,6 +316,7 @@ test("CLI, gallery, catalog and MCP agree on signed, incomplete and stale review
   const plate = { slug: "toy", stage: "2d", lesson: "lessons/toy.html" };
   write("gallery/catalog/plates/toy.json", plate);
   const c = sourcedFixture();
+  c.engine = "C";
   const html = studioPage(c);
   const record = {
     sceneId: "toy", reviewer: "independent", round: 1, htmlSha256: sha256(html), modelSha256: sha256(c.modelSrc),
@@ -345,6 +347,17 @@ test("CLI, gallery, catalog and MCP agree on signed, incomplete and stale review
     assert.deepEqual(cli.review, mcp.review);
   };
   check("authenticated", signed);
+  const commons = join(root, "gallery/commons/tester/toy");
+  mkdirSync(commons, { recursive:true });
+  writeFileSync(join(commons, "lesson.html"), html);
+  writeFileSync(join(commons, "review.json"), JSON.stringify(signed));
+  const submission = { ...plate, source:"community", _login:"tester", _folderSlug:"toy", lesson:"commons/tester/toy/lesson.html" };
+  assert.equal(reviewFor(submission).authenticated, true);
+  const conflict = reviewFor({ ...submission, stage:"3d" });
+  assert.equal(conflict.authenticated, false);
+  assert.match(conflict.why, /engine C.*stage.*2d/i);
+  writeFileSync(join(commons, "lesson.html"), studioPage({...c, sceneId:"different"}));
+  assert.match(reviewFor(submission).why, /sceneId.*slug/i);
   check("unsigned", record);
   check("unsigned", { ...record, signatures: signatures.slice(0, 1) });
   check("invalid", { ...signed, round: 2 });

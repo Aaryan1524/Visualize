@@ -8,4 +8,4 @@ if (options.some(option => option !== "--include-dist")) {
   process.exit(options.includes("--help") ? 0 : 2);
 }
 const catalog = createCatalog({ includeDist: options.includes("--include-dist") });
-await startStdioServer({ ctx: { catalog } });
+process.exitCode = await startStdioServer({ ctx: { catalog } });

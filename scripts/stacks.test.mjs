@@ -69,7 +69,8 @@ test("the Reviewed badge needs a passing review for this lesson, kept inside gal
       assert.equal(reviewFor(p).reviewed, false, "a pre-voice review must never badge a changed page");
     } else {
       const proof = checkReviewRecord(html, r);
-      assert.equal(reviewFor(p).reviewed, proof.authenticated, p.slug);
+      assert.equal(proof.authenticated, true, p.slug + ' needs both signatures on a current review');
+      assert.equal(reviewFor(p).reviewed, true, p.slug);
     }
   }
 });

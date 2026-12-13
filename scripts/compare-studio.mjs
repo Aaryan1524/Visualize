@@ -8,7 +8,9 @@ import { pathToFileURL } from "node:url";
 import { launch, settle } from "./lib/browser.mjs";
 import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 
-const [before, after, output, ...slugs] = process.argv.slice(2);
+const [before, after, output, ...args] = process.argv.slice(2);
+const allowEngine = args.includes("--added-engine");
+const slugs = args.filter(s => s !== "--added-engine");
 if (!slugs.length || slugs.some(id => !/^[a-z0-9-]+$/.test(id))) {
   throw Error("Usage: node scripts/compare-studio.mjs <baseline-pages> <candidate-pages> <report-dir> <slug> ...");
 }
@@ -84,7 +86,14 @@ try {
     const [a, b] = [before, after].map(dir => resolve(dir, slug + ".html"));
     const config = path => extractStudioConfigFromHtml(readFileSync(path, "utf8"));
     const original = config(a);
-    assert.deepEqual(config(b), original, slug + " configuration, voice or evidence changed");
+    const candidate = config(b);
+    if (allowEngine && !Object.hasOwn(original, "engine") && Object.hasOwn(candidate, "engine")) {
+      const expected = { "lru-studio": "C", "turbofan-studio": "A" }[slug];
+      assert.ok(expected && candidate.engine === expected, slug + " unexpected engine addition");
+      console.log(slug + " acquired engine " + expected);
+      delete candidate.engine;
+    }
+    assert.deepEqual(candidate, original, slug + " configuration, voice or evidence changed");
     const n = original.steps.length;
     const steps = [...new Set([0, Math.floor(n / 2), n - 1])];
     const first = await capture(browser, a, steps, join(output, slug, "before"));

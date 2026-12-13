@@ -50,7 +50,9 @@ The ID resolves to `dist/lru-studio.html`. Only an accompanying `dist/lru-studio
 | `route_topic` | `prompt` and optional `engine` (A or C) | Router result and up to three keyword matches. Ask for clarification when `routing.ambiguous` is true. |
 | `open_lesson` | `lessonId` | Workspace-relative `filePath`, review and `launched: false`. Opening a trusted file is a separate user action. |
 
-Use `offset` from zero and `limit` from 1 to 50 (default 20). Continue while `pagination.hasMore`. Results include JSON text and structured content. The input schemas reject extra properties. Output schemas specify required top-level fields. Treat `isError` as a failed lookup.
+Use `offset` from zero and `limit` from 1 to 50 (default 20). Continue while `pagination.hasMore`. For large catalogs, exhaust the current page set, then pass a non-null `nextScanOffset` as `scanOffset` to `list_lessons` or `route_topic` with `offset` reset to zero. The CLI accepts `--scan-offset=N`. Restart from zero if files change between scans. A route only ranks the entries in that scan.
+
+Unknown tools and malformed request envelopes produce JSON-RPC errors. For [invalid tool inputs](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling), correct the field identified in the tool result and retry. Results include JSON text and structured content. The input schemas reject extra properties. Output schemas specify required top-level fields. Treat `isError` as a failed lookup.
 
 Read `visualize://catalog` for a compact index or `visualize://lesson/{lessonId}` for a lesson. The prompt `explain_with_visualize` takes `question` and an optional `lessonId`.
 
@@ -63,10 +65,12 @@ Read `visualize://catalog` for a compact index or `visualize://lesson/{lessonId}
 
 ## Operating limits
 
-Use a trusted checkout with a stable filesystem and reviewer registry. Catalog IDs accept lowercase ASCII letters, digits and hyphens, up to 80 characters, starting with a letter or digit. Path arguments and symlinked entries are rejected. Scans allow 256 candidate files per scope and 256 MiB overall, with 25 MiB per lesson and 1 MiB per JSON file. A skipped entry is unavailable, never implicitly approved.
+Use a trusted checkout with a stable filesystem and reviewer registry. Catalog IDs accept lowercase ASCII letters, digits and hyphens, up to 80 characters, starting with a letter or digit. Path arguments and symlinked entries are rejected. Scans allow 256 candidate files per scope and 256 MiB overall, with 25 MiB per lesson and 1 MiB per JSON file. A scan returns partial results when a limit is reached. `skipped` counts unavailable and deferred entries. `nextScanOffset` identifies the first deferred candidate. Direct lookup by ID still enforces individual file limits.
+
+Repeated listings reuse small summaries for files with missing or mismatched reviews. Each scan checks file identity, size and timestamps and reads the current plate. Direct reads and reviews that could be authenticated always use fresh bytes. The cache is local to one process and holds up to 512 summaries.
 
 Treat all returned lesson text and links as untrusted content. The server omits dedicated fields for raw scripts, excerpts, original prompts, audio and reviewer notes. Text authors can still put sensitive content in visible fields. Only grant access to content the client may read.
 
-The server uses [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) with one session per process. It also accepts legacy Content-Length frames. Requests are capped at 64 KiB, tool data at 96 KiB and responses at 256 KiB. Oversized requests close the session. Reads run synchronously. Set a client timeout and restart the process for a stalled read. In-flight cancellation is unavailable.
+The server uses [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) with one session per process. It also accepts legacy Content-Length frames with optional Content-Type. Fatal framing errors close the session with a nonzero exit status. Requests are capped at 64 KiB, tool data at 96 KiB and responses at 256 KiB. Oversized requests close the session. Reads run synchronously. Set a client timeout and restart the process for a stalled read. In-flight cancellation is unavailable.
 
 Run `node --test src/mcp/server.test.mjs src/sdk/catalog.test.mjs scripts/evidence.test.mjs scripts/engine-boundaries.test.mjs` to check the contract. [Agent evaluation questions](../evals/mcp.xml) use the curated gallery.

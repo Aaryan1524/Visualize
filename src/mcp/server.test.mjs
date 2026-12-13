@@ -22,11 +22,14 @@ test("only read-only actions are advertised and unexpected arguments fail closed
   assert.deepEqual(tools.map(t => t.name), ["list_lessons","get_lesson","inspect_evidence","route_topic","open_lesson"]);
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.inputSchema.additionalProperties));
   for (const [name, args] of [
-    ["run_experiment", { lessonId }], ["open_lesson", { lessonId, launch: true }],
+    ["open_lesson", { lessonId, launch: true }],
     ["get_lesson", {}], ["list_lessons", { limit: 51 }], ["list_lessons", { offset: 0.5 }],
     ["list_lessons", { reviewed: "false" }], ["inspect_evidence", { lessonId, kind: "true" }],
     ["route_topic", { prompt: " " }], ["route_topic", { prompt: "a".repeat(2049) }],
-  ]) assert.equal(call(name, args).error.code, -32602);
+  ]) assert.equal(call(name, args).result.isError, true);
+  assert.equal(call("run_experiment", {lessonId}).error.code, -32602);
+  assert.equal(call("get_lesson", []).error.code, -32602);
+  assert.match(call("list_lessons", {limit:51}).result.content[0].text, /limit.*50/);
   for (const id of ["../outside", "dist/test.html", "/etc", "local:missing"]) {
     assert.equal(call("open_lesson", { lessonId: id }).result.isError, true);
   }
@@ -89,7 +92,7 @@ for (const legacy of [false, true]) test("real stdio session, no write grant, le
     request("initialize", { protocolVersion: "2025-03-26" }), request("ping")];
   const input = messages.map(m => {
     const s = JSON.stringify(m);
-    return legacy ? "Content-Length: " + Buffer.byteLength(s) + "\r\n\r\n" + s : s + "\n";
+    return legacy ? "Content-Length: " + Buffer.byteLength(s) + "\r\nContent-Type: application/json; charset=utf-8\r\n\r\n" + s : s + "\n";
   }).join("");
   const root = join(import.meta.dirname, "../..");
   const r = spawnSync(process.execPath, ["--permission", "--allow-fs-read=" + root,
@@ -122,4 +125,13 @@ test("separate sessions recover from broken JSON, handle split UTF-8 and bound i
   assert.equal(a[1].id, "🌍");
   assert.match(b[0].error.message, /64 KiB/);
   assert.match(c[0].error.message, /Incomplete/);
+});
+
+test("fatal transport failures return an error and a nonzero exit code", () => {
+  for (const input of ["Content-Length: 1\r\nContent-Length: 8\r\n\r\n{}", "a".repeat(65537)]) {
+    const r = spawnSync(process.execPath, [join(import.meta.dirname,"../../scripts/mcp-server.mjs")],
+      { input, encoding:"utf8", timeout:5000 });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /-32700/);
+  }
 });

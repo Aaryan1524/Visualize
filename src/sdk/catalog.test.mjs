@@ -72,3 +72,45 @@ test("malformed, oversized, redirected and symlinked entries never become readab
   writeFileSync(join(root,"gallery/catalog/plates/demo.json"), JSON.stringify({slug:"demo", lesson:"../dist/large.html"}));
   assert.throws(() => catalog.load("demo"), /path must match/);
 });
+
+test("an oversized draft scope leaves curated results and routing usable, with a scan continuation", t => {
+  const root = workspace(t);
+  const catalog = createCatalog({root, includeDist:true});
+  for (let i = 0; i < 257; i++) writeFileSync(join(root, "dist/d" + i + ".html"), page());
+  const first = callTool("list_lessons", {limit:1}, {catalog}).structuredContent;
+  assert.equal(first.items[0].id, "demo");
+  assert.equal(first.skipped, 1);
+  const tail = callTool("list_lessons", {scanOffset:first.nextScanOffset}, {catalog}).structuredContent;
+  assert.equal(tail.items.length, 1);
+  assert.equal(tail.nextScanOffset, null);
+  const route = callTool("route_topic", {prompt:"demo"}, {catalog}).structuredContent;
+  assert.equal(route.existingMatches[0].id, "demo");
+  assert.equal(route.skipped, 1);
+});
+
+test("draft byte limits preserve earlier results, and each request can resume", t => {
+  const root = workspace(t);
+  const catalog = createCatalog({root, includeDist:true, scanBytes:1024});
+  writeFileSync(join(root, "dist/a.html"), page({title:"a".repeat(520)}));
+  writeFileSync(join(root, "dist/b.html"), page({title:"b".repeat(520)}));
+  const first = catalog.list();
+  assert.deepEqual(first.lessons.map(m => m.id), ["demo","local:a"]);
+  assert.equal(first.skipped, 1);
+  assert.deepEqual(catalog.list({scanOffset:first.nextScanOffset}).lessons.map(m=>m.id), ["local:b"]);
+});
+
+test("listing recognizes changes to HTML, review sidecars and plate metadata", t => {
+  const root = workspace(t);
+  const catalog = createCatalog({root});
+  const list = () => catalog.list().lessons[0];
+  assert.equal(list().review.status, "missing");
+  list().review.reviewed = true;
+  assert.equal(list().review.reviewed, false);
+  writeFileSync(join(root, "gallery/lessons/demo.html"), page({title:"New title"}));
+  assert.equal(list().title, "New title");
+  writeFileSync(join(root,"gallery/catalog/plates/demo.json"), JSON.stringify({slug:"demo",lesson:"lessons/demo.html",stage:"2d"}));
+  assert.equal(list().engine,"C");
+  mkdirSync(join(root,"gallery/catalog/reviews"));
+  writeFileSync(join(root,"gallery/catalog/reviews/demo.json"), "{");
+  assert.equal(list().review.status, "malformed");
+});

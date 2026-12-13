@@ -42,6 +42,9 @@ export function inspectReview(bytes, recordBytes) {
     return result(proof.authenticated ? "authenticated" : "unsigned", "matched", proof);
   } catch (err) {
     const status = ["expired", "revoked", "source_due"].includes(err?.reviewCode) ? err.reviewCode : "invalid";
-    return result(status, "matched");
+    const failure = result(status, "matched");
+    // Only local intake diagnostics need the underlying verifier message.
+    failure.proof.diagnostic = err.message;
+    return failure;
   }
 }

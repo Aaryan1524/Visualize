@@ -6,7 +6,7 @@
 //   gallery/catalog/plates/<slug>.json      curated plates (lesson in gallery/lessons/)
 //   gallery/commons/<github>/<slug>/        community plates: plate.json, lesson.html,
 //                                           preview.webp and review.json
-import { inspectPlate, MAX_LESSON_BYTES } from "../../src/sdk/catalog.mjs";
+import { CatalogError, inspectPlate, MAX_LESSON_BYTES } from "../../src/sdk/catalog.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -110,9 +110,12 @@ export const lessonSceneId = (html) => html.match(/"sceneId":"([^"]+)"/)?.[1] ??
 export function reviewFor(p, site = SITE) {
   try {
     const { manifest, proof } = inspectPlate(site, { ...p, slug: p.slug ?? p._folderSlug });
-    return { ...proof, ...manifest.review, byAuthor: p.source === "community" };
-  } catch {
-    return { reviewed: false, authenticated: false, status: "unavailable", why: "Lesson or review unavailable." };
+    const { diagnostic, ...details } = proof;
+    const why = diagnostic && p.source === "community" ? diagnostic : manifest.review.why;
+    return { ...details, ...manifest.review, why, byAuthor: p.source === "community" };
+  } catch (err) {
+    const why = err instanceof CatalogError ? err.message : "Lesson or review unavailable.";
+    return { reviewed: false, authenticated: false, status: "unavailable", why };
   }
 }
 

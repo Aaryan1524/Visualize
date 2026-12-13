@@ -39,7 +39,7 @@ export function handleJsonRpcMessage(msg, ctx = {}) {
         capabilities: { tools: {}, resources: {}, prompts: {} },
       });
     }
-    if (ctx.phase && ctx.phase !== "ready") return rpcError(id, -32002, "Initialize the session first");
+    if (ctx.phase === "new") return rpcError(id, -32002, "Initialize the session first");
     ctx.catalog ??= createCatalog(ctx);
     switch (method) {
       case "tools/list": return ok({ tools: TOOL_DEFINITIONS });
@@ -71,18 +71,23 @@ async function* messages(input) {
     while (pending.length) {
       const newline = pending.indexOf(10);
       if (newline < 0 && pending.length <= MAX_REQUEST) break;
-      const legacy = /^Content-Length:/i.test(pending.subarray(0, 15).toString("ascii"));
+      const legacy = /^Content-(Length|Type):/i.test(pending.subarray(0, 15).toString("ascii"));
       let start = 0, size = newline;
       if (legacy) {
         const end = pending.indexOf("\r\n\r\n");
         if (end < 0 && pending.length <= 1024) break;
-        const header = end >= 0 && end <= 1024 && /^Content-Length:\s*(\d+)$/i.exec(pending.subarray(0, end).toString("ascii"));
-        if (!header) { yield { legacy, error: "Invalid Content-Length" }; return; }
+        const lines = end < 0 || end > 1024 ? [] : pending.subarray(0, end).toString("latin1").split("\r\n");
+        const lengths = lines.filter(line => /^Content-Length:/i.test(line));
+        const length = lengths.length === 1 && /^Content-Length:[ \t]*(\d+)[ \t]*$/i.exec(lengths[0]);
+        if (!length || !lines.every(line => /^[a-z0-9-]+:[\t -~]*$/i.test(line))) {
+          yield { legacy, error: "Invalid Content-Length frame", fatal: true };
+          return;
+        }
         start = end + 4;
-        size = Number(header[1]);
+        size = Number(length[1]);
       }
       if (size < 0 || size > MAX_REQUEST) {
-        yield { legacy, error: "Request exceeds 64 KiB" };
+        yield { legacy, error: "Request exceeds 64 KiB", fatal: true };
         return;
       }
       if (pending.length < start + size) break;
@@ -95,12 +100,12 @@ async function* messages(input) {
       } catch { yield { legacy, error: "Invalid JSON" }; }
     }
   }
-  if (pending.length) yield { error: "Incomplete request" };
+  if (pending.length) yield { error: "Incomplete request", fatal: true };
 }
 
 export async function startStdioServer({ input = process.stdin, output = process.stdout, ctx = {} } = {}) {
   const session = { ...ctx, phase: "new" };
-  for await (const { msg, legacy, error } of messages(input)) {
+  for await (const { msg, legacy, error, fatal } of messages(input)) {
     const payload = error ? rpcError(null, -32700, error) : handleJsonRpcMessage(msg, session);
     if (!payload) continue;
     let json = JSON.stringify(payload);
@@ -109,5 +114,7 @@ export async function startStdioServer({ input = process.stdin, output = process
     }
     const frame = legacy ? `Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}` : json + "\n";
     if (!output.write(frame)) await once(output, "drain");
+    if (fatal) return 1;
   }
+  return 0;
 }
