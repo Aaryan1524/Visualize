@@ -6,7 +6,7 @@
 //   gallery/catalog/plates/<slug>.json      curated plates (lesson in gallery/lessons/)
 //   gallery/commons/<github>/<slug>/        community plates: plate.json, lesson.html,
 //                                           preview.webp and review.json
-import { checkReviewRecord } from "../../src/review/review-record.mjs";
+import { inspectPlate, MAX_LESSON_BYTES } from "../../src/sdk/catalog.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ export const ROOT = join(import.meta.dirname, "..", "..");
 export const SITE = join(ROOT, "gallery");
 
 /** Biggest lesson file the Commons accepts while lessons are served from GitHub Pages. */
-export const MAX_LESSON_BYTES = 25 * 1024 * 1024;
+export { MAX_LESSON_BYTES };
 export const SLUG = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 export const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 
@@ -108,19 +108,12 @@ export const lessonSceneId = (html) => html.match(/"sceneId":"([^"]+)"/)?.[1] ??
 
 // Old pre-voice verdicts remain in the archive, without a current badge.
 export function reviewFor(p, site = SITE) {
-  const file = p.source === "community" ? join(site, "commons", p._login, p._folderSlug, "review.json") : join(site, "catalog", "reviews", `${p.slug}.json`);
-  if (!existsSync(file)) return { reviewed: false, why: "no review on file" };
-  let r;
-  try { r = JSON.parse(readFileSync(file, "utf8")); } catch { return { reviewed: false, why: "review.json does not parse" }; }
   try {
-    const proof = checkReviewRecord(readFileSync(join(site,p.lesson)),r);
-    const reviewed = proof.authenticated;
-    return {...proof,reviewed,byAuthor:p.source==="community",
-      why:reviewed ? "authenticated reviews" : "two trusted reviewer signatures required"};
-  } catch (err) {
-    return { reviewed: false, why: err.message };
+    const { manifest, proof } = inspectPlate(site, { ...p, slug: p.slug ?? p._folderSlug });
+    return { ...proof, ...manifest.review, byAuthor: p.source === "community" };
+  } catch {
+    return { reviewed: false, authenticated: false, status: "unavailable", why: "Lesson or review unavailable." };
   }
-
 }
 
 /**

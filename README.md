@@ -156,6 +156,12 @@ For example, the [black hole lesson](examples/schwarzschild/) calculates a radiu
 
 Use the [local Node API](docs/FOUNDATION.md#use-visualize-from-a-node-agent) to inspect a built lesson's configuration without executing its model. Existing lessons can keep importing `studioPage` from [src/studio/director.mjs](src/studio/director.mjs).
 
+### Inspect lessons from an agent
+
+Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/inspect-lesson.mjs nvidia-rubin-nvl72` to see one file’s engine, evidence counts, digest and review status.
+
+The [read-only MCP server](docs/MCP.md) lets an agent find lessons, inspect controls, trace disputed claims to sources and suggest a renderer. It reads embedded data without running a lesson. Local drafts require explicit opt-in. The gallery and CLI share the same review checks. A signed review applies only to the exact file the reviewers checked.
+
 ### Built-in guardrails
 
 - **Visual focus.** Neutral surfaces keep the structure legible. Accents draw attention to active parts, packets and flows. Engine A can mark inferred parts with `inferred: true` so they appear translucent.
@@ -253,7 +259,8 @@ Visualize/
 │   ├── evidence/            Claims, sources and semantic checks
 │   ├── validation/          Model checks and visual QA rules
 │   ├── review/              Benchmarks, review records and signatures
-│   └── sdk/                 Local Node API
+│   ├── mcp/                 Read-only agent tools and stdio transport
+│   └── sdk/                 Local Node API and lesson catalog
 ├── domains/                 Independent reference cases
 ├── examples/
 │   ├── studio/              New Studio lessons

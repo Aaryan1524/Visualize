@@ -133,6 +133,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
 
       const cfg = extractStudioConfigFromHtml(html);
       assert.equal(cfg.sceneId, tc.slug);
+      assert.equal(cfg.engine, tc.engine);
       assert.match(cfg.title, /^Draft · /);
       assert.equal(cfg.evidence, undefined);
       const evidence = JSON.parse(readFileSync(join(projDir, "evidence.json"), "utf8"));

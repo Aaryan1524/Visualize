@@ -8,7 +8,7 @@ export const sourceHash = text => createHash("sha256").update(normalizeSource(te
 export function requireCurrent(e, today = new Date().toISOString().slice(0, 10)) {
   if (e?.version !== 2 || e.draft) throw new Error("Complete evidence version 2 for final review and publication.");
   for (const s of e.sources) {
-    if (s.url && (!s.recheckBy || s.recheckBy <= today)) throw new Error(s.id + " is due for source recheck. Reopen the original and review affected claims.");
+    if (s.url && (!s.recheckBy || s.recheckBy <= today)) throw Object.assign(new Error(s.id + " is due for source recheck. Reopen the original and review affected claims."), {reviewCode:"source_due"});
   }
 }
 

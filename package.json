@@ -30,6 +30,8 @@
     "test": "node --test \"src/**/*.test.ts\" \"src/**/*.test.mjs\" \"examples/**/*.test.ts\" \"examples/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
+    "mcp": "node scripts/mcp-server.mjs",
+    "inspect": "node scripts/inspect-lesson.mjs",
     "verify": "node scripts/verify.mjs",
     "shoot": "node scripts/shoot.mjs",
     "verify:controls": "node scripts/verify.mjs --controls --quick",

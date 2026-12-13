@@ -21,6 +21,7 @@ For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use 
 | Evidence, validation and review | `src/evidence/`, `src/validation/`, `src/review/`, [reviewers](trust/README.md) | `node --test scripts/evidence.test.mjs scripts/trust.test.mjs scripts/studio-review.test.mjs` |
 | Add reference cases | [Domain guide](domains/README.md) | `node --test scripts/trust.test.mjs scripts/foundation.test.mjs` |
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |
+| Inspect lessons or add an agent tool | [MCP contract](docs/MCP.md), `src/mcp/`, `src/sdk/catalog.mjs`, `src/review/status.mjs` | `node --test src/mcp/server.test.mjs src/sdk/catalog.test.mjs scripts/evidence.test.mjs scripts/engine-boundaries.test.mjs` |
 | Change the gallery | `scripts/build-site.mjs`, `gallery/assets/` | `node scripts/build-site.mjs --check` |
 | Maintain older projects | `scripts/legacy/`, [examples](examples/legacy/README.md) | `pnpm verify`, `pnpm check:drawing` |
 
@@ -29,6 +30,7 @@ For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use 
 - Lesson scenes import `src/studio/engine-a.ts` or `src/studio/engine-c.ts`. Inside each engine, import sibling modules directly. Local runtime imports may reach that engine and `src/contracts/` only. The [boundary tests](scripts/engine-boundaries.test.mjs) check bundled imports and cycles.
 - Keep v4 imports and commands working. Expose new public functionality through the owning entry point. Use `src/sdk/index.mjs` for Node integrations. Keep CLI argument parsing in `scripts/` and reusable behavior in its owning module.
 - For a new lesson field, trace it through normalization, HTML generation, playback and validation. Test the field in a built page and check that a v4 lesson without it still works.
+- Keep inspection read-only. Use the shared manifest and review status. Never evaluate lesson code to discover metadata, infer trust from signature counts, or accept a client-supplied filesystem path.
 - Preserve offline playback. Keep Node dependencies, local source excerpts and private keys out of exports. UI, spoken results and challenges must agree with the model.
 
 ## Verify before handing off

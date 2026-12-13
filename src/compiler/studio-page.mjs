@@ -74,6 +74,7 @@ const ICONS = {
  * @param {string} o.title
  * @param {string} [o.about]
  * @param {string} [o.sceneId]
+ * @param {"A"|"C"} [o.engine]
  * @param {"light"|"dark"} [o.themeDefault="light"]
  * @param {{ name: string, label: string, defaults?: Record<string, number|string|boolean> }[]} [o.variants]
  * @param {{ id: string, label: string, min: number, max: number, step?: number, unit?: string }[]} [o.controls]

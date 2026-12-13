@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkReviewRecord } from "../src/review/review-record.mjs";
 import { ROOT, SITE, sha256, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, reviewFor, isVisualizeLesson } from "./lib/plates.mjs";
 
 test("taxonomy: unique ids and three-letter codes", () => {
@@ -67,7 +68,8 @@ test("the Reviewed badge needs a passing review for this lesson, kept inside gal
     if (r.htmlSha256 !== sha256(html)) {
       assert.equal(reviewFor(p).reviewed, false, "a pre-voice review must never badge a changed page");
     } else {
-      assert.equal(reviewFor(p).reviewed, true, p.slug + " has a current but invalid record");
+      const proof = checkReviewRecord(html, r);
+      assert.equal(reviewFor(p).reviewed, proof.authenticated, p.slug);
     }
   }
 });

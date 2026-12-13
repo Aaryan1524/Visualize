@@ -9,6 +9,7 @@ const html = studioPage({
   title: "How a Jet Engine Works",           // Required: 3-6 words
   about: "High-bypass cutaway turbofan",     // Single-line caption (NOT 'subtitle')
   hint: "Drag to orbit · Scroll to zoom",    // Default for Engine A; pass "" for Engine C
+  engine: "A",                              // A for spatial, C for diagrams. Older builds may omit it.
   sceneId: "turbofan-studio",                // Required slug
   themeDefault: "light",                     // "light" | "dark"
   variants: [                                // Use 'name' (NOT 'id'); never override variant keys in step.sim!

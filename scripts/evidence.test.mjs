@@ -1,6 +1,10 @@
+import { execFileSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { attest } from "../src/review/attestation.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { studioPage } from "../src/studio/director.mjs";
@@ -283,4 +287,71 @@ test("a real source cannot supply an arbitrary number or a substituted unit", ()
   assert.throws(() => validateEvidence(c), /missing from the cited text/);
   claim.text = "The device has 288 GB.";
   validateEvidence(c);
+});
+
+test("CLI, gallery, catalog and MCP agree on signed, incomplete and stale reviews", async t => {
+  // Use an isolated verifier checkout. No test keys enter the real registry.
+  const root = mkdtempSync(join(tmpdir(), "review-parity-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const path of ["src/contracts", "src/validation", "src/evidence", "src/review", "src/sdk", "src/mcp",
+    "src/studio/router.mjs", "domains", "scripts/lib/plates.mjs", "scripts/inspect-lesson.mjs"]) {
+    cpSync(join(import.meta.dirname, "..", path), join(root, path), { recursive: true });
+  }
+  const load = path => import(pathToFileURL(join(root, path)));
+  const { reviewFor } = await load("scripts/lib/plates.mjs");
+  const { createCatalog } = await load("src/sdk/catalog.mjs");
+  const { callTool } = await load("src/mcp/tools.mjs");
+  const catalog = createCatalog();
+  for (const path of ["trust", "gallery/catalog/plates", "gallery/catalog/reviews", "gallery/lessons"]) {
+    mkdirSync(join(root, path), { recursive: true });
+  }
+  const write = (path, data) => writeFileSync(join(root, path), JSON.stringify(data));
+  const roles = ["visual", "conceptual"];
+  const keys = roles.map(() => generateKeyPairSync("ed25519"));
+  const owners = roles.map((role, i) => ({
+    id: role, roles: [role], domains: ["general"], validFrom: "2000-01-01", expires: "2099-01-01",
+    publicKey: keys[i].publicKey.export({ type: "spki", format: "pem" }),
+  }));
+  const plate = { slug: "toy", stage: "2d", lesson: "lessons/toy.html" };
+  write("gallery/catalog/plates/toy.json", plate);
+  const c = sourcedFixture();
+  const html = studioPage(c);
+  const record = {
+    sceneId: "toy", reviewer: "independent", round: 1, htmlSha256: sha256(html), modelSha256: sha256(c.modelSrc),
+    shotSha256s: Object.fromEntries(EXPECTED_SHOTS.map(name => [name, sha256(name)])),
+    visual: { status: "pass", summary: "No overlaps", blockers: [] },
+    conceptual: {
+      status: "pass", summary: "Checked inputs", blockers: [],
+      claimChecks: { four: { verdict: "supported", reason: "Two plus two is four", citations: { trace: "Read the first line of the fixture." } } },
+      stepChecks: ["Both integers agree with the explanation."],
+      caseChecks: { match: "Two plus two equals four", miss: "Three plus three equals six" },
+      meaning: { "four/trace": { relation: "supports", scope: "A single test pair", context: "The row is an example", challenge: "The example has no broader application" } },
+    },
+  };
+  const signatures = roles.map((role, i) => attest(record, role, "general", keys[i].privateKey, "2020-01-01T00:00:00Z"));
+  const signed = { ...record, signatures };
+  const check = (status, review, registration = {}, page = html) => {
+    writeFileSync(join(root, "gallery", plate.lesson), page);
+    write("trust/reviewers.json", { reviewers: [{ ...owners[0], ...registration }, owners[1]] });
+    write("gallery/catalog/reviews/toy.json", review);
+    const cli = JSON.parse(execFileSync(process.execPath, [join(root, "scripts/inspect-lesson.mjs"), "toy"]));
+    const mcp = callTool("inspect_evidence", { lessonId: "toy" }, { catalog }).structuredContent;
+    const { byAuthor, approved, benchmark, ...gallery } = reviewFor(plate);
+    if (status === "authenticated") assert.equal(approved.length, 2);
+    assert.equal(cli.review.status, status);
+    assert.equal(cli.review.reviewed, status === "authenticated");
+    assert.deepEqual(cli.review, gallery);
+    assert.deepEqual(cli.review, catalog.list().lessons[0].review);
+    assert.deepEqual(cli.review, mcp.review);
+  };
+  check("authenticated", signed);
+  check("unsigned", record);
+  check("unsigned", { ...record, signatures: signatures.slice(0, 1) });
+  check("invalid", { ...signed, round: 2 });
+  check("revoked", signed, { revoked: true });
+  check("expired", signed, { expires: "2021-01-01" });
+  check("changed", signed, {}, html + " ");
+  Object.assign(c.evidence.sources[0], { url: "https://example.org", accessed: "2020-01-01", recheckBy: "2021-01-01" });
+  const overdue = studioPage(c);
+  check("source_due", { ...record, htmlSha256: sha256(overdue) }, {}, overdue);
 });

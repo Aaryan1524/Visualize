@@ -130,6 +130,7 @@ const STEPS = [
 ];
 
 const html = studioPage({
+  engine: "C",
   title: "How an LRU Cache Works",
   about: "O(1) Hash Map + Recency Rail · Tactile Instrument",
   hint: "",

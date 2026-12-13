@@ -304,7 +304,7 @@
     clearInterval(B.timer); B.plate = p; B.studio = null;
     const i = d.lessons.indexOf(p), prev = d.lessons[i - 1], after = d.lessons[i + 1], next = after ?? d.lessons[0];
     const community = p.source === "community";
-    const facts = [`${p.steps} steps${p.voiced ? ", narrated" : ""}`, p.mode === "2d" ? "2D rails" : "3D cutaway", p.variants.length > 1 ? p.variants.join(" / ") : null, p.reviewed ? ("signed reviews ✓") : "not reviewed", community ? esc(p.author) : null, p.agent, p.buildMinutes ? `${p.buildMinutes} min build` : null, `${p.sizeMB} MB`].filter(Boolean);
+    const facts = [`${p.steps} steps${p.voiced ? ", narrated" : ""}`, p.mode === "2d" ? "2D rails" : "3D cutaway", p.variants.length > 1 ? p.variants.join(" / ") : null, community ? p.author : null, p.agent, p.buildMinutes ? `${p.buildMinutes} min build` : null, `${p.sizeMB} MB`].filter(Boolean);
     B.el.setAttribute("aria-label", p.title);
     B.el.innerHTML = `
       <div class="cell b-stage"><img class="poster" src="${esc(p.thumbnail)}" alt=""></div>
@@ -314,7 +314,8 @@
             <span class="b-nav"><button type="button" data-go="${prev?.slug ?? ""}" ${prev ? "" : "disabled"} aria-label="Previous lesson" title="Previous lesson  [">←</button><button type="button" data-go="${after?.slug ?? ""}" ${after ? "" : "disabled"} aria-label="Next lesson" title="Next lesson  ]">→</button><button type="button" class="b-close" aria-label="Close" title="Close  esc">✕</button></span></div>
           <h2 class="b-title">${esc(p.title)}</h2>
           <p class="b-sum">${esc(p.summary)}</p>
-          <div class="b-facts">${facts.map((f) => `<span>${f}</span>`).join("")}<a href="${esc(p.lesson)}" target="_blank" rel="noopener">Full page ↗</a></div>
+          <p class="review-note"><strong>${esc(p.review?.label ?? "Review unavailable")}</strong> · ${esc(p.review?.why ?? "No current status for this copy.")}</p>
+          <div class="b-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}<a href="${esc(p.lesson)}" target="_blank" rel="noopener">Full page ↗</a></div>
         </section>
         <section class="cell b-steps${community ? " locked" : ""}">
           <h3>${community ? "Steps" : "Steps · click to jump"}</h3>

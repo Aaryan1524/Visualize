@@ -163,6 +163,9 @@ input[type="range"]:disabled { opacity: .35; cursor: default; }
 .card-foot { display: block; font-family: var(--mono); font-size: 11px; color: var(--soft); margin-top: 8px; letter-spacing: 0; }
 .card-foot .tok { white-space: nowrap; }
 .card-foot .line { display: block; }
+.review-line { white-space: nowrap; color: var(--ink-2); }
+.review-line[data-review="authenticated"] { color: #216044; }
+.review-note { font-size: 12px; color: var(--ink-2); margin: 0 0 9px; }
 .card[hidden], .sub[hidden] { display: none; }
 .card.opening .card-fig .fig { visibility: hidden; }
 .sub + .sub { margin-top: 40px; }
@@ -259,7 +262,7 @@ input[type="range"]:disabled { opacity: .35; cursor: default; }
 .bento.shown .b-side > :nth-child(3) { transition-delay: .12s; }
 .b-about { padding: 16px 18px 30px; overflow: auto; scrollbar-width: thin; }
 /* a cell that scrolls fades out at its foot, so a cut line reads as "more below", and its padding lets the last line clear the fade */
-.b-about::after, .b-steps::after { content: ""; position: sticky; bottom: -30px; display: block; height: 30px; margin: -30px -18px 0; background: linear-gradient(rgba(251, 250, 246, 0), var(--sheet) 70%); pointer-events: none; }
+.b-steps::after { content: ""; position: sticky; bottom: -30px; display: block; height: 30px; margin: -30px -18px 0; background: linear-gradient(rgba(251, 250, 246, 0), var(--sheet) 70%); pointer-events: none; }
 .b-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--soft); font-size: 12px; margin-bottom: 12px; }
 .b-nav { display: flex; gap: 2px; }
 .b-nav button { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: var(--soft); font-size: 13px; transition: color .15s, background .15s; }
