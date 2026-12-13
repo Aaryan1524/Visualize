@@ -1,0 +1,11 @@
+// Local Node API for agents and authoring tools. Browser scenes import the
+// appropriate engine entry point directly to keep Node dependencies out.
+export { routeTopic, ENGINES } from "../studio/router.mjs";
+export { normalizeStudioConfig } from "../contracts/studio.mjs";
+export { studioPage, embeddedModel } from "../compiler/studio-page.mjs";
+export { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
+export { validateEvidence } from "../evidence/validate.mjs";
+export { verifySources, requireCurrent } from "../evidence/source-proof.mjs";
+export { checkLesson } from "../validation/evidence-check.mjs";
+export { checkReviewRecord } from "../review/review-record.mjs";
+export { benchmarkCases, packRecord, runBenchmarks } from "../review/benchmarks.mjs";

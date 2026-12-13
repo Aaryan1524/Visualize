@@ -2,6 +2,8 @@
 
 Thank you for helping. Visualize is an Agent Skill: a coding agent reads `SKILL.md`, writes a small model of an idea, draws it from the kit, and proves with checks that the page shows what the model computed. A contribution is good when it makes the **next figure an agent builds** clearer, truer or better looking, not only the one in front of you.
 
+For code changes, use the [task map](AGENTS.md) and [compatibility checks](docs/FOUNDATION.md). For subject expertise, see [how to add independent reference cases](domains/README.md).
+
 ## Ways to help
 
 | You want to | Start here |

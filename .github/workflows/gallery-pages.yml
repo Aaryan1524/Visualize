@@ -14,10 +14,15 @@ on:
       - "scripts/lib/attestation.mjs"
       - "scripts/lib/benchmarks.mjs"
       - "trust/**"
+      - "domains/**"
+      - "src/contracts/**"
+      - "src/review/**"
+      - "src/evidence/**"
+      - "src/validation/**"
       - "scripts/lib/evidence-check.mjs"
       - "scripts/studio-voice.mjs"
       - "src/studio/evidence.mjs"
-      - "examples/*/review.json"
+      - "examples/**/review.json"
   workflow_dispatch:
 
 permissions:

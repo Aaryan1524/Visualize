@@ -101,6 +101,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       }
 
       const buildSrc = readFileSync(join(projDir, "build.mjs"), "utf8");
+      assert.ok(!buildSrc.includes(JSON.stringify(ROOT)), "Builds must not embed a local checkout path");
       assert.ok(buildSrc.includes(`hint: ${JSON.stringify(tc.hint)}`), `build.mjs must set hint to ${JSON.stringify(tc.hint)}`);
 
       // 3. Running build.mjs WITHOUT --out for an external --dir must write into <dir>/dist/<slug>.html (never repo dist/)

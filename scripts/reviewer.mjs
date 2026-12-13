@@ -2,10 +2,10 @@
 import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import { dirname, relative, sep } from "node:path";
 import { realpathSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { fingerprint, attest, authenticate } from "./lib/attestation.mjs";
-import { checkReviewRecord } from "./lib/review-record.mjs";
-import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
-import { packRecord } from "./lib/benchmarks.mjs";
+import { fingerprint, attest, authenticate } from "../src/review/attestation.mjs";
+import { checkReviewRecord } from "../src/review/review-record.mjs";
+import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { packRecord } from "../src/review/benchmarks.mjs";
 
 function outsideProject(path) {
   const root = realpathSync(new URL("../",import.meta.url));

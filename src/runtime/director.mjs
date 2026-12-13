@@ -1,0 +1,1140 @@
+// Browser-side Director runtime. Serialized via toString() into the standalone HTML page,
+// so it must not reference any module-scoped identifiers outside its own body.
+export function directorRuntime(CONFIG, externalSimModel) {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("studio-canvas");
+  const stepsNav = $("sd-steps");
+  const telemetryEl = $("sd-telemetry");
+  const themeBtn = $("sd-theme-btn");
+  const soundBtn = $("sd-sound-btn");
+  const calloutLayer = $("sd-callouts");
+  const calloutSvg = $("sd-callout-svg");
+  const challengeEl = $("sd-challenge");
+  const challengePromptEl = $("sd-challenge-prompt");
+  const challengeStatusEl = $("sd-challenge-status");
+  const continueBtn = $("sd-continue-btn");
+  const subtitleBtn = $("sd-subtitle");
+  const subtitleTextEl = $("sd-subtitle-text");
+  const subProgressFill = $("sd-sub-progress-fill");
+  const tunePanel = $("sd-tune");
+  const tuneBtn = $("sd-tune-btn");
+  const challengeBtn = $("sd-challenge-btn");
+  const prevBtn = $("sd-prev");
+  const playBtn = $("sd-play");
+  const nextBtn = $("sd-next");
+  const resetBtn = $("sd-reset-btn");
+
+  const STEPS = CONFIG.steps || [];
+  const VARIANTS = CONFIG.variants || [];
+  const CONTROLS = CONFIG.controls || [];
+  const TELEMETRY = CONFIG.telemetry || [];
+  const VOICE = CONFIG.voice || null;
+
+  const compileErrors = [];
+  const runtimeIssues = [];
+  const tryOutCompileErrors = new Set();
+
+  const recordIssue = (kind, label, err) => {
+    const message = err && typeof err === "object" && "message" in err ? String(err.message) : String(err);
+    if (runtimeIssues.length < 100) {
+      runtimeIssues.push({ kind, label, message });
+    }
+    return message;
+  };
+
+  const compileFn = (src, fallback, label) => {
+    if (!src) return fallback;
+    try {
+      const fn = new Function("return (" + src + ");")();
+      if (typeof fn === "function") return fn;
+      const msg = `Expression for ${label} did not evaluate to a function`;
+      console.error("[studio] failed to compile " + label + ":", msg);
+      compileErrors.push({ label, message: msg });
+      recordIssue("compile", label, msg);
+      return fallback;
+    } catch (err) {
+      console.error("[studio] failed to compile " + label + ":", err);
+      const message = recordIssue("compile", label, err);
+      compileErrors.push({ label, message });
+      return fallback;
+    }
+  };
+
+  const telemetryFns = TELEMETRY.map((t) =>
+    compileFn(
+      t.formatSrc,
+      (sim) => (sim && sim[t.id] != null ? String(sim[t.id]) : ""),
+      `telemetry:${t.id}`,
+    ),
+  );
+  const tryOutFns = STEPS.map((s, idx) => {
+    if (!s.tryOut) return null;
+    const beforeCount = compileErrors.length;
+    const fn = compileFn(s.tryOut.checkSrc, () => false, `tryOut:step${idx}`);
+    if (compileErrors.length > beforeCount) {
+      tryOutCompileErrors.add(idx);
+    }
+    return fn;
+  });
+
+  // Identify keys whose values differ across variants so variant choice persists across steps.
+  const variantKeys = new Set();
+  if (VARIANTS.length > 1) {
+    const allKeys = new Set();
+    for (const v of VARIANTS) {
+      for (const k of Object.keys(v.defaults || {})) allKeys.add(k);
+    }
+    for (const k of allKeys) {
+      const first = VARIANTS[0].defaults?.[k];
+      if (VARIANTS.some((v) => v.defaults?.[k] !== first)) variantKeys.add(k);
+    }
+  }
+
+  const getVariantObj = (name) =>
+    VARIANTS.find((v) => v.name === name) || VARIANTS[0] || { name: "default", label: "Default", defaults: {} };
+
+  const initialVariant = VARIANTS[0]?.name || "default";
+  const state = {
+    step: 0,
+    variant: initialVariant,
+    theme: CONFIG.themeDefault === "dark" ? "dark" : "light",
+    playing: false,
+    soundOn: true,
+    controlsOpen: false,
+    captionsCollapsed: true,
+    challengePinned: false,
+    challengeMet: false,
+    userTouched: new Set(),
+    params: { ...(VARIANTS[0]?.defaults || {}), ...(STEPS[0]?.sim || {}) },
+    simOut: {},
+    telemetrySnapshot: [],
+    calloutBoxes: [],
+  };
+
+  let controller = null;
+  let audioEl = null;
+  let silentTimerStart = 0;
+  let silentDuration = 5.5;
+  let lastFrameTime = performance.now();
+  let stepStartTime = lastFrameTime;
+  let calloutNodes = [];
+  const loggedStepErrors = new Set();
+
+  function logStepError(key, prefix, err) {
+    if (loggedStepErrors.has(key)) return;
+    loggedStepErrors.add(key);
+    console.error(prefix, err);
+    recordIssue("runtime", key, err);
+  }
+
+  function getSimFn() {
+    return typeof externalSimModel === "function"
+      ? externalSimModel
+      : typeof globalThis.simModel === "function"
+        ? globalThis.simModel
+        : null;
+  }
+
+  function runSim(params, variantName, t = 0, throttlePerStep = false) {
+    const fn = getSimFn();
+    if (!fn) return { ...params };
+    try {
+      const out = fn({ ...params }, variantName, t);
+      return out && typeof out === "object" ? out : { ...params };
+    } catch (err) {
+      if (throttlePerStep) {
+        logStepError("simModel", "[studio] simModel threw:", err);
+      } else {
+        console.error("[studio] simModel threw:", err);
+        recordIssue("runtime", "simModel", err);
+      }
+      return { ...params };
+    }
+  }
+
+  function formatControlValue(ctrl, val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return "";
+    if (ctrl.values) return String(num) + ctrl.unit;
+    const stepStr = String(ctrl.step || 1);
+    const decimals = stepStr.includes(".") ? stepStr.split(".")[1].length : 0;
+    const isPercent01 = ctrl.unit === "%" && ctrl.max <= 1.0001 && ctrl.min >= 0;
+    if (isPercent01) return `${Math.round(num * 100)}%`;
+    const formatted =
+      decimals > 0
+        ? num.toFixed(Math.min(decimals, 2)).replace(/\.0+$/, "").replace(/(\.\d*[1-9])0+$/, "$1")
+        : String(Math.round(num));
+    return ctrl.unit ? `${formatted}${ctrl.unit}` : formatted;
+  }
+
+  function getVoiceClip(stepIdx, variantName) {
+    if (!VOICE) return null;
+    const map = VOICE.variants && typeof VOICE.variants === "object" ? VOICE.variants : VOICE;
+    const list =
+      (Array.isArray(map?.[variantName]) && map[variantName]) ||
+      (Array.isArray(map?.[VARIANTS[0]?.name]) && map[VARIANTS[0]?.name]) ||
+      (Array.isArray(VOICE) ? VOICE : null) ||
+      (map && typeof map === "object" ? Object.values(map).find((v) => Array.isArray(v)) : null);
+    if (!list) return null;
+    return list[stepIdx] || null;
+  }
+
+  function stopAudio() {
+    if (audioEl) {
+      try {
+        audioEl.pause();
+        audioEl.onended = null;
+        audioEl.onerror = null;
+        audioEl.src = "";
+      } catch {}
+      audioEl = null;
+    }
+  }
+
+  function setProgress(ratio) {
+    const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+    if (subProgressFill) subProgressFill.style.width = `${(clamped * 100).toFixed(1)}%`;
+  }
+
+  function updateThemeUI() {
+    document.documentElement.dataset.theme = state.theme;
+    document.body.dataset.theme = state.theme;
+    if (themeBtn) {
+      const label = themeBtn.querySelector("span");
+      if (label) label.textContent = state.theme === "dark" ? "Light" : "Dark";
+      themeBtn.setAttribute("aria-label", state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+    }
+  }
+
+  function updateSoundUI() {
+    if (!soundBtn) return;
+    soundBtn.setAttribute("aria-pressed", String(state.soundOn));
+    const label = soundBtn.querySelector("span");
+    if (label) label.textContent = state.soundOn ? "Sound" : "Muted";
+    const wave = soundBtn.querySelector(".sd-sound-wave");
+    if (wave) wave.style.opacity = state.soundOn ? "1" : "0.2";
+  }
+
+  function updatePlayUI() {
+    if (!playBtn) return;
+    playBtn.dataset.playing = String(state.playing);
+    playBtn.setAttribute("aria-label", state.playing ? "Pause narration" : "Play narration");
+    const label = playBtn.querySelector(".sd-play-label");
+    if (label) label.textContent = state.playing ? "Pause" : "Play";
+  }
+
+  function syncSlidersFromParams() {
+    for (const ctrl of CONTROLS) {
+      if (ctrl.values) {
+        const target = Number(state.params[ctrl.id]);
+        state.params[ctrl.id] = ctrl.values.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a);
+      }
+      if (!tunePanel) continue;
+      const input = tunePanel.querySelector(`input[data-control="${ctrl.id}"]`);
+      const out = tunePanel.querySelector(`[data-control-val="${ctrl.id}"]`);
+      const val = state.params[ctrl.id];
+      if (input && val != null) {
+        input.value = String(ctrl.values ? ctrl.values.indexOf(val) : val);
+        if (ctrl.values) input.setAttribute("aria-valuetext", formatControlValue(ctrl, val));
+      }
+      if (out && val != null) out.textContent = formatControlValue(ctrl, val);
+    }
+  }
+
+  function syncVariantButtons() {
+    for (const btn of document.querySelectorAll(".sd-variant-btn")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.variant === state.variant));
+    }
+  }
+
+  function syncStepPills() {
+    if (!stepsNav) return;
+    for (const btn of stepsNav.querySelectorAll(".sd-step")) {
+      const idx = Number(btn.dataset.step);
+      if (idx === state.step) btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+    }
+  }
+
+  function updateTelemetry(throttlePerStep = false) {
+    if (!telemetryEl) return;
+    const snap = [];
+    for (let i = 0; i < TELEMETRY.length; i++) {
+      const item = TELEMETRY[i];
+      let val = "";
+      try {
+        const res = telemetryFns[i](state.simOut, state.params, state.variant);
+        val = res == null ? "" : String(res);
+      } catch (err) {
+        if (throttlePerStep) {
+          logStepError(
+            `telemetry:${item.id}`,
+            "[studio] telemetry formatter threw (" + item.id + "):",
+            err,
+          );
+        } else {
+          console.error("[studio] telemetry formatter threw (" + item.id + "):", err);
+          recordIssue("runtime", `telemetry:${item.id}`, err);
+        }
+        val = "";
+      }
+      snap.push({ id: item.id, label: item.label, value: val });
+    }
+    const unchanged =
+      snap.length === state.telemetrySnapshot.length &&
+      snap.every((s, idx) => s.value === state.telemetrySnapshot[idx]?.value);
+    if (unchanged && state.telemetrySnapshot.length > 0) return;
+
+    const frag = document.createDocumentFragment();
+    for (const item of snap) {
+      const span = document.createElement("span");
+      span.className = "sd-tel-item";
+      const lbl = document.createElement("span");
+      lbl.className = "sd-tel-label";
+      lbl.textContent = item.label;
+      const num = document.createElement("span");
+      num.className = "sd-tel-val";
+      num.textContent = item.value;
+      span.append(lbl, num);
+      frag.appendChild(span);
+    }
+    telemetryEl.replaceChildren(frag);
+    state.telemetrySnapshot = snap;
+  }
+
+  function updateSubtitle() {
+    const step = STEPS[state.step];
+    const clip = getVoiceClip(state.step, state.variant);
+    const text = (clip && clip.text) || step?.narrationByVariant?.[state.variant] || step?.narration || step?.title || "";
+    if (subtitleTextEl) subtitleTextEl.textContent = text;
+    if (subtitleBtn) {
+      subtitleBtn.dataset.collapsed = String(state.captionsCollapsed);
+      subtitleBtn.setAttribute("aria-pressed", String(!state.captionsCollapsed));
+      subtitleBtn.style.display = text ? "" : "none";
+    }
+  }
+
+  function evaluateChallenge(throttlePerStep = false) {
+    const step = STEPS[state.step];
+    const tryOut = step?.tryOut;
+    const hasTryOut = Boolean(tryOut);
+    state.challengeMet = false;
+
+    if (challengeBtn) {
+      challengeBtn.setAttribute("aria-pressed", String(hasTryOut && !challengeEl?.hidden));
+    }
+    if (!challengeEl) return;
+
+    if (!hasTryOut) {
+      challengeEl.hidden = true;
+      challengeEl.dataset.verified = "false";
+      return;
+    }
+
+    let ok = false;
+    if (tryOutFns[state.step]) {
+      try {
+        ok = Boolean(tryOutFns[state.step](state.simOut, state.params, state.variant));
+      } catch (err) {
+        if (throttlePerStep) {
+          logStepError(`tryOut:step${state.step}`, "[studio] tryOut check threw:", err);
+        } else {
+          console.error("[studio] tryOut check threw:", err);
+          recordIssue("runtime", `tryOut:step${state.step}`, err);
+        }
+        ok = false;
+      }
+    }
+
+    state.challengeMet = ok;
+    challengeEl.hidden = false;
+    challengeEl.dataset.verified = String(ok);
+    if (challengePromptEl) challengePromptEl.textContent = tryOut.prompt;
+    if (challengeStatusEl) {
+      challengeStatusEl.textContent = ok
+        ? tryOut.successText || "Verified with the live simulation."
+        : "Use the presets or Tune sliders below — verified live.";
+    }
+    if (continueBtn) {
+      continueBtn.textContent = state.step < STEPS.length - 1 ? "Continue →" : "Finish ✓";
+    }
+  }
+
+  function recomputeSim(syncSceneNow) {
+    const elapsedSec = Math.max(0, (performance.now() - stepStartTime) / 1000);
+    state.simOut = runSim(state.params, state.variant, elapsedSec);
+    updateTelemetry();
+    evaluateChallenge();
+    if (syncSceneNow && controller?.update) {
+      try {
+        controller.update(0, state.simOut, { ...state.params }, STEPS[state.step]);
+      } catch (err) {
+        logStepError("controller.update", "[studio] controller.update threw:", err);
+      }
+    }
+  }
+
+  // ---- Collision-Aware Floating Callout Layer (HARD BUDGET: MAX 2) ----
+  function rebuildCalloutDom() {
+    if (!calloutLayer || !calloutSvg) return;
+    for (const n of calloutNodes) n.chip.remove();
+    calloutNodes = [];
+    calloutSvg.replaceChildren();
+
+    const step = STEPS[state.step];
+    const list = (step?.callouts || []).slice(0, 2);
+    const NS = "http://www.w3.org/2000/svg";
+
+    for (const item of list) {
+      const chip = document.createElement("div");
+      chip.className = "sd-callout-chip";
+      chip.dataset.target = item.target;
+      chip.dataset.visible = "false";
+      chip.textContent = item.label;
+      calloutLayer.appendChild(chip);
+
+      const line = document.createElementNS(NS, "path");
+      line.setAttribute("class", "sd-callout-line");
+      line.style.display = "none";
+      const halo = document.createElementNS(NS, "circle");
+      halo.setAttribute("class", "sd-callout-halo");
+      halo.setAttribute("r", "5.5");
+      halo.style.display = "none";
+      const dot = document.createElementNS(NS, "circle");
+      dot.setAttribute("class", "sd-callout-dot");
+      dot.setAttribute("r", "3");
+      dot.style.display = "none";
+
+      calloutSvg.append(line, halo, dot);
+      calloutNodes.push({ item, chip, line, halo, dot });
+    }
+  }
+
+  function layoutCallouts() {
+    if (!calloutNodes.length) {
+      state.calloutBoxes = [];
+      return;
+    }
+    const W = window.innerWidth || 1280;
+    const H = window.innerHeight || 720;
+    const marginX = 20;
+    const minY = 88;
+    const bottomReserve = state.controlsOpen ? 196 : 144;
+    const maxYBase = Math.max(minY + 40, H - bottomReserve);
+
+    const visible = [];
+    for (const node of calloutNodes) {
+      let pos = null;
+      try {
+        pos = controller?.getCalloutPos?.(node.item.target) ?? null;
+      } catch (err) {
+        logStepError(
+          `callout:${node.item.target}`,
+          "[studio] getCalloutPos threw (" + node.item.target + "):",
+          err,
+        );
+        pos = null;
+      }
+      let ax = NaN;
+      let ay = NaN;
+      let ok = false;
+      if (Array.isArray(pos) && pos.length >= 2) {
+        ax = Number(pos[0]);
+        ay = Number(pos[1]);
+        ok = Number.isFinite(ax) && Number.isFinite(ay);
+      } else if (pos && typeof pos === "object" && pos.visible !== false) {
+        ax = Number(pos.x);
+        ay = Number(pos.y);
+        ok = Number.isFinite(ax) && Number.isFinite(ay);
+      }
+
+      if (!ok || ax < -30 || ax > W + 30 || ay < -30 || ay > H + 30) {
+        node.chip.dataset.visible = "false";
+        node.line.style.display = "none";
+        node.halo.style.display = "none";
+        node.dot.style.display = "none";
+        continue;
+      }
+
+      const w = node.chip.offsetWidth || Math.min(220, Math.max(90, node.item.label.length * 7.2 + 24));
+      const h = node.chip.offsetHeight || 29;
+      const place = node.item.place;
+      let rawX;
+      let rawY;
+      if (place === "top") {
+        rawX = ax - w / 2;
+        rawY = ay - 52 - h;
+      } else if (place === "bottom") {
+        rawX = ax - w / 2;
+        rawY = ay + 46;
+      } else if (place === "left") {
+        rawX = ax - 54 - w;
+        rawY = ay - h / 2;
+      } else if (place === "right") {
+        rawX = ax + 54;
+        rawY = ay - h / 2;
+      } else {
+        const side = ax < W * 0.5 ? -1 : 1;
+        const dy = ay < H * 0.44 ? -44 : 36;
+        rawX = side < 0 ? ax - 54 - w : ax + 54;
+        rawY = ay + dy - h / 2;
+      }
+
+      const clampBox = (b) => {
+        b.x = Math.max(marginX, Math.min(W - b.w - marginX, b.x));
+        b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
+      };
+
+      const box = { node, ax, ay, x: rawX, y: rawY, w, h };
+      clampBox(box);
+      visible.push(box);
+    }
+
+    // Deterministic 2D AABB repulsion when 2 callouts are visible
+    if (visible.length === 2) {
+      const pad = 14;
+      const clamp = (b) => {
+        b.x = Math.max(marginX, Math.min(W - b.w - marginX, b.x));
+        b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
+      };
+      const [a, b] = visible;
+      for (let iter = 0; iter < 6; iter++) {
+        const ox = Math.min(a.x + a.w + pad, b.x + b.w + pad) - Math.max(a.x, b.x);
+        const oy = Math.min(a.y + a.h + pad, b.y + b.h + pad) - Math.max(a.y, b.y);
+        if (ox <= 0 || oy <= 0) break;
+
+        if (oy <= ox * 1.35) {
+          const aFirst = a.ay < b.ay || (a.ay === b.ay && a.y <= b.y);
+          const half = oy * 0.5 + 1;
+          if (aFirst) {
+            a.y -= half;
+            b.y += half;
+          } else {
+            b.y -= half;
+            a.y += half;
+          }
+          clamp(a);
+          clamp(b);
+        } else {
+          const aLeft = a.ax < b.ax || (a.ax === b.ax && a.x <= b.x);
+          const half = ox * 0.5 + 1;
+          if (aLeft) {
+            a.x -= half;
+            b.x += half;
+          } else {
+            b.x -= half;
+            a.x += half;
+          }
+          clamp(a);
+          clamp(b);
+        }
+
+        // If still overlapping after clamping one axis, separate on the alternate axis
+        const ox2 = Math.min(a.x + a.w + pad, b.x + b.w + pad) - Math.max(a.x, b.x);
+        const oy2 = Math.min(a.y + a.h + pad, b.y + b.h + pad) - Math.max(a.y, b.y);
+        if (ox2 > 0 && oy2 > 0) {
+          const aLeft = a.ax <= b.ax;
+          const shift = ox2 * 0.5 + 2;
+          if (aLeft) {
+            a.x -= shift;
+            b.x += shift;
+          } else {
+            b.x -= shift;
+            a.x += shift;
+          }
+          clamp(a);
+          clamp(b);
+        }
+      }
+    }
+
+    const snap = [];
+    for (const box of visible) {
+      const { node, ax, ay, x, y, w, h } = box;
+      node.chip.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      node.chip.dataset.visible = "true";
+
+      // Attach leader hairline to the nearest horizontal edge of the chip
+      let ex = x + w / 2;
+      let ey = y + h / 2;
+      let elbowX = ex;
+      if (ax < x) {
+        ex = x;
+        elbowX = Math.max(ax, x - 12);
+      } else if (ax > x + w) {
+        ex = x + w;
+        elbowX = Math.min(ax, x + w + 12);
+      } else {
+        ey = ay < y ? y : y + h;
+        elbowX = ex;
+      }
+
+      const d = `M${ax.toFixed(1)},${ay.toFixed(1)} L${elbowX.toFixed(1)},${ey.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`;
+      node.line.setAttribute("d", d);
+      node.line.style.display = "";
+      node.halo.setAttribute("cx", ax.toFixed(1));
+      node.halo.setAttribute("cy", ay.toFixed(1));
+      node.halo.style.display = "";
+      node.dot.setAttribute("cx", ax.toFixed(1));
+      node.dot.setAttribute("cy", ay.toFixed(1));
+      node.dot.style.display = "";
+
+      snap.push({
+        target: node.item.target,
+        label: node.item.label,
+        x: Math.round(x),
+        y: Math.round(y),
+        w: Math.round(w),
+        h: Math.round(h),
+        ax: Math.round(ax),
+        ay: Math.round(ay),
+      });
+    }
+    state.calloutBoxes = snap;
+  }
+
+  // ---- Playback & Audio Sequencing ----
+  function onStepMediaFinished() {
+    if (!state.playing) return;
+    const step = STEPS[state.step];
+    // Pause cleanly on interactive micro-challenges until verified!
+    if (step?.tryOut && !state.challengeMet) {
+      pausePlayback();
+      setProgress(1);
+      return;
+    }
+    if (state.step < STEPS.length - 1) {
+      seekStep(state.step + 1, { keepPlaying: true });
+    } else {
+      pausePlayback();
+      setProgress(1);
+    }
+  }
+
+  function startCurrentStepMedia() {
+    stopAudio();
+    setProgress(0);
+    if (!state.playing) return;
+
+    const clip = getVoiceClip(state.step, state.variant);
+    if (state.soundOn && clip && clip.audio) {
+      const src = String(clip.audio).startsWith("data:")
+        ? clip.audio
+        : `data:${clip.type || "audio/mpeg"};base64,${clip.audio}`;
+      const el = new Audio(src);
+      audioEl = el;
+      el.onended = () => {
+        if (audioEl !== el) return;
+        setProgress(1);
+        onStepMediaFinished();
+      };
+      el.onerror = () => {
+        if (audioEl !== el) return;
+        audioEl = null;
+        silentDuration = Number(clip.duration) || 5.5;
+        silentTimerStart = performance.now();
+      };
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          if (audioEl !== el) return;
+          audioEl = null;
+          silentDuration = Number(clip.duration) || 5.5;
+          silentTimerStart = performance.now();
+        });
+      }
+      return;
+    }
+
+    silentDuration = Number(clip?.duration) || 5.5;
+    silentTimerStart = performance.now();
+  }
+
+  function startPlayback() {
+    if (!STEPS.length) return;
+    if (state.step >= STEPS.length - 1 && !STEPS[state.step]?.tryOut) {
+      seekStep(0, { keepPlaying: true });
+      return;
+    }
+    state.playing = true;
+    updatePlayUI();
+    startCurrentStepMedia();
+  }
+
+  function pausePlayback() {
+    state.playing = false;
+    stopAudio();
+    updatePlayUI();
+  }
+
+  // ---- Director State Mutations ----
+  function seekStep(k, opts = {}) {
+    if (!STEPS.length) return;
+    const clamped = Math.max(0, Math.min(STEPS.length - 1, Number(k) || 0));
+    state.step = clamped;
+    stepStartTime = performance.now();
+    loggedStepErrors.clear();
+    state.userTouched.clear();
+
+    const step = STEPS[clamped];
+    const evidenceButton = $("sd-evidence-btn");
+    if (evidenceButton) {
+      const today = new Date().toISOString().slice(0, 10);
+      const uncertain = CONFIG.evidence.claims.some(c => c.steps.includes(clamped) &&
+        (["unknown", "disputed"].includes(c.kind) || CONFIG.evidence.sources.some(s =>
+          c.sources?.includes(s.id) && s.recheckBy && today >= s.recheckBy)));
+      evidenceButton.toggleAttribute("data-caution", uncertain);
+      evidenceButton.textContent = uncertain ? "Evidence · uncertainty" : "Evidence";
+    }
+    if (step.variant) {
+      state.variant = step.variant;
+      syncVariantButtons();
+    }
+    const vObj = getVariantObj(state.variant);
+    const nextParams = { ...(vObj.defaults || {}), ...(step.sim || {}) };
+    // Preserve active non-default variant's distinguishing parameters across steps
+    if (VARIANTS.length > 1 && state.variant !== VARIANTS[0].name) {
+      for (const vk of variantKeys) {
+        if (vObj.defaults && vk in vObj.defaults) nextParams[vk] = vObj.defaults[vk];
+      }
+    }
+    state.params = nextParams;
+
+    if (!opts.keepPlaying) {
+      pausePlayback();
+      setProgress(0);
+    }
+
+    syncStepPills();
+    syncSlidersFromParams();
+    updateSubtitle();
+
+    if (controller) {
+      try {
+        controller.setFocus?.(step.focus, step.accents || null);
+      } catch (err) {
+        console.error("[studio] setFocus threw:", err);
+        recordIssue("runtime", "setFocus", err);
+      }
+      try {
+        controller.setReveal?.(step.reveal);
+      } catch (err) {
+        console.error("[studio] setReveal threw:", err);
+        recordIssue("runtime", "setReveal", err);
+      }
+      try {
+        controller.setCamera?.(step.camera?.preset ?? "hero", step.camera?.zoom ?? 1);
+      } catch (err) {
+        console.error("[studio] setCamera threw:", err);
+        recordIssue("runtime", "setCamera", err);
+      }
+    }
+
+    recomputeSim(true);
+    rebuildCalloutDom();
+    layoutCallouts();
+
+    if (opts.keepPlaying) startCurrentStepMedia();
+  }
+
+  function setVariant(name) {
+    const vObj = VARIANTS.find((v) => v.name === name);
+    if (!vObj) return;
+    state.variant = vObj.name;
+    const next = { ...state.params };
+    for (const [k, val] of Object.entries(vObj.defaults || {})) {
+      if (variantKeys.has(k) || (!state.userTouched.has(k) && !Object.hasOwn(STEPS[state.step]?.sim ?? {}, k))) next[k] = val;
+    }
+    state.params = next;
+    syncVariantButtons();
+    syncSlidersFromParams();
+    updateSubtitle();
+    recomputeSim(true);
+    layoutCallouts();
+    if (state.playing) startCurrentStepMedia();
+  }
+
+  function setSim(patch) {
+    if (!patch || typeof patch !== "object") return;
+    for (const [k, v] of Object.entries(patch)) {
+      state.params[k] = v;
+      state.userTouched.add(k);
+    }
+    syncSlidersFromParams();
+    recomputeSim(true);
+    layoutCallouts();
+  }
+
+  function setTheme(theme) {
+    state.theme = theme === "dark" ? "dark" : "light";
+    updateThemeUI();
+    try {
+      controller?.setTheme?.(state.theme);
+    } catch (err) {
+      console.error("[studio] setTheme threw:", err);
+      recordIssue("runtime", "setTheme", err);
+    }
+  }
+
+  function toggleControls(open) {
+    state.controlsOpen = typeof open === "boolean" ? open : !state.controlsOpen;
+    if (tunePanel) tunePanel.hidden = !state.controlsOpen;
+    if (tuneBtn) tuneBtn.setAttribute("aria-pressed", String(state.controlsOpen));
+    document.body.dataset.controlsOpen = String(state.controlsOpen);
+    layoutCallouts();
+  }
+
+  function parseHash() {
+    const raw = (window.location.hash || "").replace(/^#/, "");
+    if (!raw) return {};
+    const params = new URLSearchParams(raw);
+    const out = {};
+    if (params.has("theme")) out.theme = params.get("theme");
+    if (params.has("variant")) out.variant = params.get("variant");
+    if (params.has("step")) {
+      const n = Number(params.get("step"));
+      if (Number.isFinite(n)) out.step = n;
+    }
+    return out;
+  }
+
+  function applyHash() {
+    const h = parseHash();
+    if (h.theme === "dark" || h.theme === "light") setTheme(h.theme);
+    if (h.variant && VARIANTS.some((v) => v.name === h.variant)) {
+      state.variant = h.variant;
+      syncVariantButtons();
+    }
+    if (typeof h.step === "number") {
+      seekStep(h.step);
+    } else if (h.variant) {
+      setVariant(h.variant);
+    }
+  }
+
+  // ---- Wire DOM Events ----
+  if (stepsNav) {
+    stepsNav.addEventListener("click", (e) => {
+      const btn = e.target.closest(".sd-step");
+      if (!btn) return;
+      seekStep(Number(btn.dataset.step));
+    });
+  }
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => setTheme(state.theme === "dark" ? "light" : "dark"));
+  }
+
+  if (soundBtn) {
+    soundBtn.addEventListener("click", () => {
+      state.soundOn = !state.soundOn;
+      updateSoundUI();
+      if (!state.soundOn) stopAudio();
+      else if (state.playing) startCurrentStepMedia();
+    });
+  }
+
+  if (subtitleBtn) {
+    subtitleBtn.addEventListener("click", () => {
+      state.captionsCollapsed = !state.captionsCollapsed;
+      updateSubtitle();
+    });
+  }
+
+  if (prevBtn) prevBtn.addEventListener("click", () => seekStep(state.step - 1));
+  if (nextBtn) nextBtn.addEventListener("click", () => seekStep(state.step + 1));
+  if (playBtn) {
+    playBtn.addEventListener("click", () => {
+      if (state.playing) pausePlayback();
+      else startPlayback();
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      try {
+        controller?.resetCamera?.();
+      } catch (err) {
+        console.error("[studio] resetCamera threw:", err);
+        recordIssue("runtime", "resetCamera", err);
+      }
+      const cam = STEPS[state.step]?.camera;
+      if (cam) {
+        try {
+          controller?.setCamera?.(cam.preset, cam.zoom);
+        } catch (err) {
+          console.error("[studio] setCamera threw:", err);
+          recordIssue("runtime", "setCamera", err);
+        }
+      }
+    });
+  }
+
+  if (tuneBtn) tuneBtn.addEventListener("click", () => toggleControls());
+
+  if (tunePanel) {
+    tunePanel.addEventListener("input", (e) => {
+      const input = e.target.closest("input[data-control]");
+      if (!input) return;
+      const id = input.dataset.control;
+      const val = CONTROLS.find(c => c.id === id)?.values?.[Number(input.value)] ?? Number(input.value);
+      if (Number.isFinite(val)) setSim({ [id]: val });
+    });
+  }
+
+  for (const btn of document.querySelectorAll(".sd-variant-btn")) {
+    btn.addEventListener("click", () => setVariant(btn.dataset.variant));
+  }
+
+  if (challengeBtn) {
+    challengeBtn.addEventListener("click", () => {
+      const currHas = Boolean(STEPS[state.step]?.tryOut);
+      if (currHas && challengeEl) {
+        challengeEl.hidden = !challengeEl.hidden;
+        challengeBtn.setAttribute("aria-pressed", String(!challengeEl.hidden));
+        return;
+      }
+      const nextIdx = STEPS.findIndex((s, i) => i >= state.step && s.tryOut);
+      const anyIdx = nextIdx >= 0 ? nextIdx : STEPS.findIndex((s) => s.tryOut);
+      if (anyIdx >= 0) seekStep(anyIdx);
+    });
+  }
+
+  if (continueBtn) {
+    continueBtn.addEventListener("click", () => {
+      if (state.step < STEPS.length - 1) seekStep(state.step + 1);
+      else if (challengeEl) challengeEl.hidden = true;
+    });
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      seekStep(state.step + 1);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      seekStep(state.step - 1);
+    } else if (e.key === " " && tag !== "BUTTON") {
+      e.preventDefault();
+      if (state.playing) pausePlayback();
+      else startPlayback();
+    } else if (e.key === "r" || e.key === "R") {
+      resetBtn?.click();
+    } else if (e.key === "t" || e.key === "T") {
+      if (CONTROLS.length) toggleControls();
+    } else if (e.key === "d" || e.key === "D") {
+      setTheme(state.theme === "dark" ? "light" : "dark");
+    } else if (e.key === "m" || e.key === "M") {
+      soundBtn?.click();
+    } else if (e.key === "c" || e.key === "C") {
+      subtitleBtn?.click();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    try {
+      controller?.resize?.();
+    } catch (err) {
+      console.error("[studio] resize threw:", err);
+      recordIssue("runtime", "resize", err);
+    }
+    layoutCallouts();
+  });
+
+  window.addEventListener("hashchange", applyHash);
+
+  // ---- Mount Scene Engine ----
+  const initialHash = parseHash();
+  if (initialHash.theme === "dark" || initialHash.theme === "light") {
+    state.theme = initialHash.theme;
+  }
+  if (initialHash.variant && VARIANTS.some((v) => v.name === initialHash.variant)) {
+    state.variant = initialHash.variant;
+  }
+  if (typeof initialHash.step === "number") {
+    state.step = Math.max(0, Math.min(Math.max(0, STEPS.length - 1), initialHash.step));
+  }
+
+  updateThemeUI();
+  updateSoundUI();
+  updatePlayUI();
+  syncVariantButtons();
+
+  if (globalThis.STUDIO_SCENE && typeof globalThis.STUDIO_SCENE.mount === "function" && canvas) {
+    try {
+      controller = globalThis.STUDIO_SCENE.mount(canvas, {
+        sceneId: CONFIG.sceneId,
+        theme: state.theme,
+        variant: state.variant,
+        params: { ...state.params },
+        step: STEPS[state.step] || null,
+        steps: STEPS,
+        simModel: runSim,
+        getSize: () => ({
+          width: canvas.clientWidth || window.innerWidth,
+          height: canvas.clientHeight || window.innerHeight,
+          dpr: Math.min(window.devicePixelRatio || 1, 2),
+        }),
+      });
+    } catch (err) {
+      console.error("[studio] scene mount failed:", err);
+    }
+  }
+
+  // Apply initial step & theme to mounted scene
+  if (controller?.setTheme) {
+    try {
+      controller.setTheme(state.theme);
+    } catch (err) {
+      console.error("[studio] setTheme threw:", err);
+      recordIssue("runtime", "setTheme", err);
+    }
+  }
+  seekStep(state.step);
+
+  // Sync visual-honesty inferred-parts legend pill (hidden unless parts are marked inferred: true or inferredNote is set)
+  const getStageRef = () => canvas?.__studioStage ?? null;
+  const getInferredIds = () => {
+    if (typeof controller?.getInferredIds === "function") return controller.getInferredIds() || [];
+    const st = getStageRef();
+    return typeof st?.getInferredIds === "function" ? st.getInferredIds() || [] : [];
+  };
+  const getSubjectBounds = () => {
+    if (typeof controller?.getSubjectBounds === "function") return controller.getSubjectBounds();
+    const st = getStageRef();
+    return typeof st?.getSubjectBounds === "function" ? st.getSubjectBounds() : null;
+  };
+  const inferredPillEl = $("sd-inferred-pill");
+  const inferredIdsInit = getInferredIds();
+  if (inferredPillEl && (inferredIdsInit.length > 0 || CONFIG.inferredNote)) {
+    const labelEl = inferredPillEl.querySelector(".sd-inferred-text");
+    if (labelEl) {
+      labelEl.textContent = CONFIG.inferredNote || "Translucent parts inferred";
+    }
+    inferredPillEl.hidden = false;
+    inferredPillEl.addEventListener("click", () => {
+      const evBtn = $("sd-evidence-btn");
+      if (evBtn) evBtn.click();
+    });
+  }
+
+  // ---- Main Render & Media Sync Loop ----
+  function tick(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    const simFn = getSimFn();
+    if (simFn && simFn.length >= 3) {
+      const elapsedSec = Math.max(0, (now - stepStartTime) / 1000);
+      state.simOut = runSim(state.params, state.variant, elapsedSec, true);
+      updateTelemetry(true);
+      evaluateChallenge(true);
+    }
+
+    if (controller?.update) {
+      try {
+        controller.update(dt, state.simOut, { ...state.params }, STEPS[state.step]);
+      } catch (err) {
+        logStepError("controller.update", "[studio] controller.update threw:", err);
+      }
+    }
+
+    if (state.playing) {
+      if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+        setProgress(audioEl.currentTime / audioEl.duration);
+      } else if (!audioEl) {
+        const elapsed = (now - silentTimerStart) / 1000;
+        setProgress(elapsed / Math.max(0.5, silentDuration));
+        if (elapsed >= silentDuration) onStepMediaFinished();
+      }
+    }
+
+    layoutCallouts();
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---- Deterministic Headless QA API ----
+  window.__studio = {
+    get steps() {
+      return STEPS;
+    },
+    get currentStep() {
+      return state.step;
+    },
+    get variant() {
+      return state.variant;
+    },
+    pause: pausePlayback,
+    seekStep: (k) => seekStep(k),
+    setVariant: (name) => setVariant(name),
+    setSim: (patch) => setSim(patch),
+    setTheme: (t) => setTheme(t),
+    toggleControls: (open) => toggleControls(open),
+    settle: (frames = 18, dtSec = 0.08) => {
+      const n = Math.max(1, Math.min(60, Math.round(Number(frames) || 18)));
+      const stepDt = Math.max(0.01, Math.min(0.1, Number(dtSec) || 0.08));
+      try {
+        for (let i = 0; i < n; i++) {
+          if (canvas) canvas.__studioSkipDraw = i < n - 1;
+          if (controller?.update) {
+            try {
+              controller.update(stepDt, state.simOut, { ...state.params }, STEPS[state.step]);
+            } catch (err) {
+              logStepError("controller.update", "[studio] controller.update threw:", err);
+              break;
+            }
+          }
+        }
+      } finally {
+        if (canvas) canvas.__studioSkipDraw = false;
+      }
+      layoutCallouts();
+      return { frames: n, virtualMs: Math.round(n * stepDt * 1000) };
+    },
+    diagnostics: () => ({
+      engineKind: controller?.engineKind ?? (document.querySelector?.(".ec-svg") ? "C" : "A"),
+      registeredIds: typeof controller?.getRegisteredIds === "function" ? controller.getRegisteredIds() : null,
+      inferredIds: getInferredIds(),
+      subjectBounds: getSubjectBounds(),
+      cameraPresets: typeof controller?.getCameraPresets === "function" ? controller.getCameraPresets() : null,
+      variantKeys: Array.from(variantKeys),
+      controls: CONTROLS.slice(),
+      stepsMeta: STEPS.map((s, idx) => ({
+        step: idx,
+        rawCalloutCount: s.rawCalloutCount ?? (s.callouts || []).length,
+        callouts: (s.callouts || []).map((c) => c.target),
+        focus: s.focus,
+        reveal: s.reveal,
+        cameraPreset: s.camera?.preset ?? null,
+        simKeys: Object.keys(s.sim || {}),
+        hasTryOut: Boolean(s.tryOut),
+        tryOutCompiledOk: s.tryOut ? !tryOutCompileErrors.has(idx) : true,
+      })),
+      compileErrors: compileErrors.slice(),
+      runtimeIssues: runtimeIssues.slice(),
+    }),
+    state: () => ({
+      sceneId: CONFIG.sceneId,
+      step: state.step,
+      stepTitle: STEPS[state.step]?.title ?? "",
+      variant: state.variant,
+      theme: state.theme,
+      playing: state.playing,
+      soundOn: state.soundOn,
+      controlsOpen: state.controlsOpen,
+      captionsOpen: !state.captionsCollapsed,
+      params: { ...state.params },
+      sim: state.simOut,
+      telemetry: state.telemetrySnapshot.slice(),
+      callouts: state.calloutBoxes.slice(),
+      challenge: {
+        active: Boolean(STEPS[state.step]?.tryOut && challengeEl && !challengeEl.hidden),
+        verified: state.challengeMet,
+        prompt: STEPS[state.step]?.tryOut?.prompt ?? null,
+      },
+    }),
+  };
+}

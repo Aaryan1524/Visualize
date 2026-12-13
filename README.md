@@ -12,7 +12,7 @@
   <a href="#install"><img src="https://img.shields.io/badge/Antigravity-skill-1b1b19?style=flat-square" alt="Antigravity skill"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent_Skills-open_standard-1b1b19?style=flat-square" alt="Agent Skills open standard"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2024-1b1b19?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24 or later"></a>
-  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-3.2.0-c85a17?style=flat-square" alt="Version 3.2.0"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-4.0.0-c85a17?style=flat-square" alt="Version 4.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1b1b19?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml"><img src="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -227,28 +227,29 @@ Start a new agent session and you're ready. Update anytime with `git pull`.
 
 <br>
 
+Start with [the agent task map](AGENTS.md) or [the integration and migration guide](docs/FOUNDATION.md).
+
 ```text
 visualize/
-├── SKILL.md                     Studio v3.1 pipeline, 2-Engine split & guardrails
-├── src/studio/
-│   ├── engine-a.ts              Engine A: Three.js Orthographic Matte-Clay 3D CAD + Volumetric WebGL shaders
-│   ├── engine-c.ts              Engine C: 2D Tactile Conceptual Studio (strip, track, flowPipe, arcLink, stageNode)
-│   ├── director.mjs             Unified Frameless Director Shell (telemetry, focus/reveal, callouts, challenges)
-│   ├── studio-page.mjs          Standalone offline HTML bundler
-│   └── router.mjs               Deterministic 2-Engine topic router
-├── scripts/
-│   ├── new-studio.mjs           Route & scaffold a new Engine A or Engine C studio project
-│   ├── check-studio.mjs         Headless Chrome runtime, telemetry, callout & visual screenshot gate
-│   ├── studio-review.mjs        Dual fresh-context verifier brief generator & SHA-256 verification gate
-│   └── studio-voice.mjs         Offline Kokoro TTS narration with technical-token normalization
-├── references/
-│   ├── studio-engines.md        Type-exact Engine A (17 primitives) & Engine C (5 primitives) cheat-sheets
-│   ├── studio-director.md       Storyboard schema, simModel contract, challenges & diagnostics
-│   └── studio-qa.md             QA pipeline, verifier schema & recovery triage
-└── examples/
-    ├── turbofan-studio/         Flagship Engine A: High-bypass turbofan with airVolume + jetPlume
-    ├── venturi-atomizer/        Flagship Engine A: Cutaway glass Bernoulli atomizer with mistCone
-    └── lru-studio/              Flagship Engine C: Tactile O(1) LRU cache with lift-arc spring rail
+├── SKILL.md                     Lesson authoring workflow
+├── src/
+│   ├── sdk/                     Node entry point for agents and tooling
+│   ├── studio/                  Stable v4 imports, router and player styles
+│   ├── engines/
+│   │   ├── spatial/             Engine A geometry, materials, lighting and stage
+│   │   └── diagram/             Engine C layout, motion, gestures and stage
+│   ├── contracts/               Studio configuration and HTML extraction
+│   ├── compiler/                Standalone HTML generation
+│   ├── runtime/                 Browser player and evidence view
+│   ├── evidence/                Claims, sources and semantic checks
+│   ├── validation/              Model checks and visual QA rules
+│   └── review/                  Benchmark evaluation, reviews and signatures
+├── domains/                     Independent reference cases
+├── scripts/                     CLI entry points and regression checks
+├── references/                  Authoring manuals
+└── examples/                    Existing v4 projects retain their paths
+    ├── studio/                  New Studio projects and example index
+    └── legacy/                  New scene and drawing projects and index
 ```
 
 ```sh

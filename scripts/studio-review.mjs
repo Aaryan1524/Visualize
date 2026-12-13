@@ -10,17 +10,17 @@
 // `verify` enforces independent metadata, live HTML/model/screenshot SHA-256 freshness,
 // and zero open blockers (nits are logged cleanly without blocking shipping).
 
-import { semanticChecks } from "./lib/meaning.mjs";
-import { benchmarkCases, benchmarkStatus } from "./lib/benchmarks.mjs";
-import { verifySources } from "./lib/source-proof.mjs";
+import { semanticChecks } from "../src/evidence/meaning.mjs";
+import { benchmarkCases, benchmarkStatus } from "../src/review/benchmarks.mjs";
+import { verifySources } from "../src/evidence/source-proof.mjs";
 import { stepCopy } from "../src/studio/evidence.mjs";
-import { checkReviewRecord, EXPECTED_SHOTS } from "./lib/review-record.mjs";
+import { checkReviewRecord, EXPECTED_SHOTS } from "../src/review/review-record.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { embeddedModel } from "../src/studio/director.mjs";
-import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
+import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_SCRIPT = resolve(HERE, "studio-review.mjs");

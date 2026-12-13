@@ -1,5 +1,6 @@
 // The Stacks catalogue stays honest as it grows: every plate shelves, call numbers never move,
 // the Reviewed badge needs its proof, and the Commons rejects plates that break the rules.
+import { projectPath } from "./lib/projects.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -56,9 +57,9 @@ test("call numbers are unique and never move when a newer plate joins the shelf"
 test("the Reviewed badge needs a passing review for this lesson, kept inside gallery/", () => {
   for (const p of loadPlates().filter((x) => x.source === "curated")) {
     const kept = join(SITE, "catalog", "reviews", `${p.slug}.json`);
-    const original = join(ROOT, "examples", p.slug, "review.json");
+    const original = join(projectPath(ROOT, p.slug), "review.json");
     // the site's copy must match the original wherever the original is in this checkout
-    if (existsSync(original)) assert.ok(existsSync(kept), `${p.slug}: copy examples/${p.slug}/review.json to gallery/catalog/reviews/${p.slug}.json`);
+    if (existsSync(original)) assert.ok(existsSync(kept), `${p.slug}: copy ${original} to gallery/catalog/reviews/${p.slug}.json`);
     if (existsSync(original) && existsSync(kept)) assert.equal(readFileSync(kept, "utf8"), readFileSync(original, "utf8"), `${p.slug}: gallery/catalog/reviews/${p.slug}.json is out of date`);
     if (!existsSync(kept)) { assert.equal(reviewFor(p).reviewed, false); continue; }
     const r = JSON.parse(readFileSync(kept, "utf8"));

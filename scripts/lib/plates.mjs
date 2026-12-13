@@ -6,7 +6,7 @@
 //   gallery/catalog/plates/<slug>.json      curated plates (lesson in gallery/lessons/)
 //   gallery/commons/<github>/<slug>/        community plates: plate.json, lesson.html,
 //                                           preview.webp and review.json
-import { checkReviewRecord } from "./review-record.mjs";
+import { checkReviewRecord } from "../../src/review/review-record.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";

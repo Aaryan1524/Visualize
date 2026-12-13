@@ -119,12 +119,14 @@ The shared player exposes it for you:
 - `#scrub`, `#play`, `#voice`, `#try`, `#labBtn`, `#lab` and `#predict`;
 - every callout as `<g class="label">` holding a `<text>`.
 
-Then:
+For a newly scaffolded figure, run these commands from the repository root. Set `name` to the project slug. For older projects or a custom `--dir`, set `project` to the actual project directory.
 
 ```sh
-node --test examples/<name>/model.test.mjs
-node examples/<name>/build.mjs --out dist/<name>.html
-node scripts/check-drawing.mjs dist/<name>.html     # must print: drawing: passed
+name=my-figure
+project="examples/legacy/$name"
+node --test "$project/model.test.mjs"
+node "$project/build.mjs" --out "dist/$name.html"
+node scripts/check-drawing.mjs "dist/$name.html"
 ```
 
 `check-drawing` checks at 1440×900 and 1280×800, on every step of every What if variant, the answered prediction, Now you try and the lab at each input's minimum and maximum. It fails on any of these:

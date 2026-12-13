@@ -50,11 +50,16 @@ Follow the studio restraint and OKLab contrast rules in `references/look.md`. Ke
 
 ## Verification gate
 
-Build with `node examples/<name>/build.mjs`, record narration with `node examples/<name>/voice.mjs`, run an independent review via `scripts/review-brief.mjs`, and pass:
+Run these commands from the repository root with your project slug. For existing projects or a custom `--dir`, set `project` to the actual project directory. Record narration before building so the HTML includes it.
 
 ```sh
-node --test examples/<name>/model.test.mjs
-node scripts/check-drawing.mjs dist/<name>.html   # must print: drawing: passed
+name=my-concept
+project="examples/legacy/$name"
+node --test "$project/model.test.mjs"
+node "$project/voice.mjs"
+node "$project/build.mjs" --out "dist/$name.html"
 ```
+
+Use `scripts/review-brief.mjs` to prepare an independent review of that build. After incorporating the review, rebuild with the same output path and run `node scripts/check-drawing.mjs "dist/$name.html"`.
 
 `check-drawing.mjs` runs the camera checks and the look checks (`scripts/lib/look.mjs`: OKLab cap-vs-wall and subject-vs-stage contrast, framing variety, subject span, leader length/crossing, and visibility). Shoot every step in both light and dark themes (`scripts/shoot-steps.mjs`) and inspect callout clearance, `View A` alignment, leader lines after switching `What if`, and detail sharpness.

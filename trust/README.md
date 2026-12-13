@@ -36,7 +36,7 @@ Signatures bind the complete review including HTML digest, screenshots, model, b
 
 ## Maintain a reference benchmark
 
-In `scripts/lib/benchmarks.mjs` maintain a reference implementation independent of the subject model. Define its inputs, units, expected outputs, scope and a nearby wrong answer. Recompute the expected cases from primary references, inspect the generator, and check a deliberately broken implementation before signing. Domain names are explicit. `general` has no benchmark. The cache trace and whole-percent fan split apply only to their respective example models.
+In [domains](../domains/README.md) maintain a reference implementation independent of the subject model. Define its inputs, units, expected outputs, scope and a nearby wrong answer. Recompute the expected cases from primary references, inspect the generator, and check a deliberately broken implementation before signing. Domain names are explicit. `general` has no benchmark. The cache trace and whole-percent fan split apply only to their respective example models.
 
 ```sh
 node scripts/reviewer.mjs pack-brief lru-trace > trust/lru-trace.json
