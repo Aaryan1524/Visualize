@@ -346,3 +346,53 @@ it("routes everyday visual questions without requiring an engine flag", () => {
     assert.equal(route.mode, "interactive");
   }
 });
+
+describe("Everyday words in a physical explanation", () => {
+  for (const prompt of [
+    "How does a vending machine queue coins?",
+    "How does a pinball machine queue balls?",
+    "How does a ticket queue machine dispense numbers?",
+    "Show fractions of a second in a mechanical stopwatch.",
+    "How does a gearbox split power in fractions?",
+  ]) {
+    it(prompt, () => {
+      const route = routeTopic(prompt);
+      assert.equal(route.engine, "A", route.reason);
+      assert.equal(route.ambiguous, false);
+    });
+  }
+  it("retains strong conceptual signals in mixed prompts", () => {
+    for (const prompt of [
+      "Queueing theory for a single machine",
+      "What is the break-even point for a vending machine?",
+      "Explain the cache hit rate of a GPU",
+      "Compare fractions using a number line",
+    ]) {
+      const route = routeTopic(prompt);
+      assert.equal(route.engine, "C", route.reason);
+      assert.equal(route.ambiguous, false, route.reason);
+    }
+  });
+});
+
+describe("Respect the requested starting view", () => {
+  for (const [prompt, expected] of [
+    ["Don't walk me through it, just let me play with the jet engine", "interactive"],
+    ["I don’t want a tutorial, let me explore the model", "interactive"],
+    ["No step-by-step, just the interactive model", "interactive"],
+    ["Skip the lesson and let me drag the sliders", "interactive"],
+    ["Make an interactive lesson on fractions", "interactive"],
+    ["Studio mode is fine but start interactive mode", "interactive"],
+    ["Use Studio mode, not Interactive mode", "studio"],
+    ["Interactive mode for later, start in Studio mode", "studio"],
+    ["Do not use Studio mode", "interactive"],
+    ["I want a guided interactive lesson without narration", "studio"],
+    ["Skip narration but walk us through the process", "studio"],
+    ["An interactive lesson with a voice-over", "studio"],
+    ["No narration or tutorial", "interactive"],
+    ["Walk me through an interactive model in Studio mode", "studio"],
+    ["Don't give me a step by step walkthrough", "interactive"],
+  ]) {
+    it(prompt, () => assert.equal(routeTopic(prompt).mode, expected));
+  }
+});

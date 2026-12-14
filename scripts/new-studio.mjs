@@ -11,6 +11,7 @@
 //   - scene.mjs      (routed engine starter scene implementing globalThis.STUDIO_SCENE)
 //   - build.mjs      (esbuild bundler + studioPage() standalone HTML emitter)
 
+import { modeFlag } from "./lib/presentation.mjs";
 import { projectPath } from "./lib/projects.mjs";
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -33,9 +34,9 @@ export function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--topic") topic = argv[++i] ?? null;
     else if (arg === "--engine") engine = argv[++i] ?? null;
-    else if (arg === "--mode") {
-      mode = argv[++i];
-      if (!mode) throw new Error("--mode needs auto, interactive or studio.");
+    else if (arg === "--mode" || arg.startsWith("--mode=")) {
+      mode = modeFlag(arg, argv[i + 1], { allowAuto: true });
+      if (arg === "--mode") i++;
     } else if (arg === "--dir") dir = argv[++i] ?? null;
     else if (arg === "--force") force = true;
     else if (arg === "-h" || arg === "--help") {

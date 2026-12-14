@@ -29,6 +29,9 @@ export function installPresentation(config, studio) {
   }
   // Play and its keyboard equivalent enter the guide before the Director starts audio.
   document.getElementById("sd-play").addEventListener("click", () => studio.setMode("studio"), true);
+  // Native dialog controls and scrolling keep their keyboard behavior. Do
+  // not let a bubbled key operate the paused lesson behind the evidence.
+  document.getElementById("sd-evidence")?.addEventListener("keydown", (event) => event.stopPropagation());
   window.addEventListener("keydown", (event) => {
     if (event.key === " " && !event.target.closest?.("button, input, select, textarea, dialog")) {
       studio.setMode("studio");
@@ -44,9 +47,13 @@ export function installPresentation(config, studio) {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (!w || !h) return;
-      const scale = 1.35 * h / w;
+      // Leave vertical room for the two compact rows and the bottom dock.
+      // The framing stays fixed while the user toggles panels or views.
+      const short = w >= 560 && w > h && h <= 500;
+      const scale = short ? h / Math.max(h - 110, h / 1.5) : 1.35 * h / w;
       if (scale > 1) {
-        camera.setViewOffset(w, h, w * (1 - scale) / 2, h * (1 - scale) / 2, w * scale, h * scale);
+        const shift = short ? 16 * scale : 0;
+        camera.setViewOffset(w, h, w * (1 - scale) / 2, h * (1 - scale) / 2 + shift, w * scale, h * scale);
         fitted = true;
       } else if (fitted) {
         camera.clearViewOffset();
@@ -68,12 +75,13 @@ export function installPresentation(config, studio) {
 
   function requestedMode() {
     const name = new URLSearchParams(location.hash.slice(1)).get("mode");
-    return name === "interactive" || name === "studio" ? name : config.mode;
+    return name === "interactive" || name === "studio" ? name : null;
   }
   // Existing scenes can queue their own caption defaults while mounting.
   // Apply the requested presentation after those defaults, before first paint.
-  queueMicrotask(() => studio.setMode(requestedMode()));
+  queueMicrotask(() => studio.setMode(requestedMode() ?? config.mode));
   window.addEventListener("hashchange", () => {
-    if (new URLSearchParams(location.hash.slice(1)).has("mode")) studio.setMode(requestedMode());
+    const next = requestedMode();
+    if (next) studio.setMode(next);
   });
 }

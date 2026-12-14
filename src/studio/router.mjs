@@ -234,9 +234,13 @@ const SIGNAL_RULES = {
   ],
   C: [
     // CS, algorithms, data structures, protocols, distributed systems, ML, logic/circuits, math, finance
-    { label: "fractions", re: /\bfractions?\b|\b\d+\/\d+ (?:is |versus |vs\.? ).*\b\d+\/\d+\b/, weight: 5 },
+    // Bare "queue" can be a verb and "fractions" a unit. Alone they are useful
+    // hints, but a mechanism takes precedence over either incidental word.
+    { label: "fractions", re: /\bfractions?\b/, weight: 1 },
+    { label: "fraction comparison", re: /\b(?:compare|add|subtract|multiply|divide) fractions?\b|\b\d+\/\d+ (?:is |versus |vs\.? ).*\b\d+\/\d+\b/, weight: 5 },
     { label: "cost comparison", re: /\bbreak[- ]?even\b|\b(?:monthly|weekly) pass\b|\bpay per (?:ride|trip|use)\b/, weight: 5 },
-    { label: "queues", re: /\b(?:queueing|queuing|queues?)\b/, weight: 5 },
+    { label: "queues", re: /\bqueues?\b/, weight: 1 },
+    { label: "queueing", re: /\bqueue?ing\b|\bqueue (?:length|capacity|depth|backlog|theory)\b/, weight: 5 },
     { label: "cache behavior", re: /\bcache (?:capacity|eviction|hit rate)\b/, weight: 5 },
     { label: "lru cache", re: /\b(lru|lfu) caches?\b/, weight: 6 },
     { label: "bloom filter", re: /\bbloom filters?\b/, weight: 6 },
@@ -329,6 +333,19 @@ function buildResult(code, { reason, confidence, matchedSignals }) {
   };
 }
 
+// Keep the scope of a negation to one format (or a short list of formats).
+// A following "but walk me through it" is still a positive request.
+const DECLINED_FORMAT = new RegExp([
+  /\b(?:don't|do not|not|no|without|skip|avoid)\s+/.source,
+  /(?:(?:give me|want|need|use|start in|a|an|any|the)\s+){0,4}/.source,
+  "(?:" + [
+    /interactive mode|studio mode|walk (?:me|us) through/.source,
+    /(?:step[ -]by[ -]step|guided)(?: (?:tour|lesson|tutorial|walk[ -]?through))?/.source,
+    /narration|voice[ -]?over|voice|audio|guide|tour|walk[ -]?through|lesson|tutorial|deep dive/.source,
+  ].join("|") + ")",
+  /(?: or (?:lesson|tutorial|narration|voice[ -]?over))?\b/.source,
+].join(""), "g");
+
 /**
  * Deterministically route a topic prompt to Engine A (3D Physical CAD Studio)
  * or Engine C (2D Tactile Conceptual Studio).
@@ -341,12 +358,14 @@ export function routeTopic(prompt, opts = {}) {
   if (opts?.mode !== undefined && opts.mode !== "auto") {
     return { ...result, mode: requireMode(opts.mode), modeReason: "Explicit presentation choice." };
   }
-  // A silent walkthrough is still a walkthrough. Ignore negated voice cues only.
-  const intent = String(prompt ?? "").toLowerCase()
-    .replace(/\b(?:no|without|skip|don't use|do not use) (?:any |a )?(?:narration|voice[ -]?over|voice|audio|guided (?:tour|lesson|walkthrough)|walkthrough|guide|tour)\b/g, "");
-  const explicit = intent.match(/\b(interactive|studio) mode\b/);
-  if (explicit) return { ...result, mode: explicit[1], modeReason: "Presentation named in the request." };
-  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|lesson|tutorial|deep dive)\b/.test(intent);
+  // Remove declined formats, keeping the next independent instruction.
+  // "No voice-over, walk me through ..." still opens the silent guide.
+  const intent = String(prompt ?? "").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ")
+    .replace(DECLINED_FORMAT, "");
+  const named = [...intent.matchAll(/\b(interactive|studio) mode\b/g)].at(-1);
+  if (named) return { ...result, mode: named[1], modeReason: "Presentation named in the request." };
+  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|deep dive)\b/.test(intent)
+    || (/\b(?:lesson|tutorial)\b/.test(intent) && !/\binteractive\b/.test(intent));
   return {
     ...result,
     mode: guided ? "studio" : "interactive",

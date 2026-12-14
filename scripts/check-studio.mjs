@@ -14,6 +14,7 @@ import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
 import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 import { requireCurrent } from "../src/evidence/source-proof.mjs";
 import { auditStates, checkLesson, replayCases } from "../src/validation/evidence-check.mjs";
+import { checkPresentation } from "./lib/check-presentation.mjs";
 import { chromePath } from "./lib/browser.mjs";
 
 import {
@@ -217,7 +218,7 @@ async function restoreInitialState(page, defaultVariant) {
   await settleFrames(page, 4);
 }
 
-async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfig }) {
+async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfig, phone }) {
   const failures = [];
   const warnings = [];
   const savedShots = [];
@@ -829,6 +830,8 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
       await restoreInitialState(page, defaultVariant);
     }
 
+    if (phone) failures.push(...await checkPresentation(page, phone));
+
     // 9. Collect any unhandled promise rejections, diagnostics errors & runtime errors
     const { rejections, diagErrors } = await page.evaluate(() => ({
       rejections: window.__studioQaRejections || [],
@@ -887,6 +890,9 @@ async function main() {
         { label: "1280x800", width: 1280, height: 800 },
       ];
 
+  const phones = parsedConfig?.mode && !fast
+    ? [{ width: 844, height: 390 }, { width: 360, height: 640 }]
+    : [];
   const browser = await launchStudioChrome();
   const allFailures = [];
   const allWarnings = [];
@@ -901,6 +907,7 @@ async function main() {
       const res = await auditViewport(browser, url, vp, {
         shotsDir: i === 0 && shotsDir ? resolve(shotsDir) : null,
         allSteps: i === 0 && allSteps,
+        phone: phones[i],
         parsedConfig,
       });
       allFailures.push(...res.failures);
