@@ -80,6 +80,9 @@ test("routing respects manual choices, ambiguity and real catalog matches", () =
   assert.equal(read("route_topic", { prompt: "quux" }).routing.ambiguous, true);
   assert.equal(read("route_topic", { prompt: "Text only. Show an LRU cache" }).action, "skip");
   assert.equal(read("route_topic", { prompt: "Show me a turbine cache" }).action, "clarify");
+  const incident = read("route_topic", { prompt: "Why did our jet engine fail? We have no data." });
+  assert.equal(incident.action, "clarify");
+  assert.deepEqual(incident.existingMatches, []);
   const quiet = read("route_topic", { prompt: "Step by step, explain the jet engine without voice." });
   assert.equal(quiet.routing.mode, "studio");
   assert.equal(quiet.routing.muted, true);

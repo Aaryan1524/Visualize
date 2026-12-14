@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A request to explain an incident with no measurements could trigger a speculative reconstruction. The shared lookup now asks for evidence when it recognizes an explicit information gap. Hypothetical experiments remain available.
+
 - A host could choose a different skill with the same name. The offline selection trial compares skill files and records observed selections, uncertain outcomes and format violations separately from routing tests.
 
 - A silent walkthrough could play a cached voice track. The router now records silence independently from the opening view. New silent scaffolds omit cached narration, and compatible files can start muted via a link.

@@ -60,8 +60,10 @@ Read `action` first. It is advice for a host that has already chosen to call Vis
 | `skip` | Respect the requested format or unrelated task. The router skipped the catalog. |
 | `scan` | Continue the bounded search with `nextScanOffset`. |
 | `inspect` | Compare `get_lesson` steps and controls with the question. Check `inspect_evidence` and review status. If no candidate fits, continue scanning or plan a new lesson. |
-| `clarify` | Resolve the subject or perspective with the user before building. |
+| `clarify` | Read `reason`. Resolve ambiguity or obtain missing observations before attributing a cause. |
 | `build` | The scan found no close match and the renderer choice is clear. Follow the skill's full authoring and review process if a visual is appropriate. |
+
+For “Why did the queue grow yesterday? We have no metrics yet.” the router asks for evidence before searching for a lesson. A queue simulation can illustrate plausible causes. Establishing what happened requires observations from that incident. If none are available, label any example hypothetical and leave the cause unknown. This check recognizes common English phrases for missing evidence. Apply the same judgment to other wording even when the router suggests a build.
 
 `matchBasis` lists normalized subject terms or phrases from the ID, title, summary or slider labels. The manifest indexes up to 16 labels of at most 64 characters. A single generic control like “mass” cannot identify a lesson. The relative `matchScore` ranks results within a scan. It measures neither factual accuracy nor user intent. Equal scores favor a current authenticated review, then support for control links and view switching. Compare the candidate's own engine and mode with the request. Handle `routing.ambiguous` before **building**. A candidate can still be worth inspecting when the engine is uncertain.
 

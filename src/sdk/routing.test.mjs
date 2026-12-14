@@ -46,6 +46,38 @@ test("explicit output constraints take priority without reading the catalog", ()
   }
 });
 
+test("a real incident with explicitly missing observations needs evidence before a model", () => {
+  for (const prompt of [
+    "Why did the queue grow yesterday? We have no metrics yet.",
+    "Show why our jet engine failed last week. We don't have any readings.",
+    "What caused the production outage? Logs are unavailable.",
+    "Diagnose my cache slowdown without telemetry.",
+    "Explain the root cause of yesterday’s delays. We didn't collect any data.",
+    "Why is our LRU cache slow? No traces.",
+  ]) {
+    const answer = routeTopicWithCatalog({ list: () => assert.fail("Unexpected catalog lookup for " + prompt) },
+      { prompt, engine: "A", mode: "studio" });
+    assert.equal(answer.action, "clarify", prompt);
+    assert.match(answer.reason, /evidence/i);
+    assert.deepEqual(answer.existingMatches, []);
+    assert.equal(answer.nextScanOffset, null);
+    assert.equal(answer.routing.mode, "studio");
+  }
+  assert.equal(route("Text only. Why did our queue grow? No logs.").action, "skip");
+});
+
+test("a generic explanation or an explicitly hypothetical experiment needs no incident records", () => {
+  for (const prompt of [
+    "Show me a queue with no metrics panel.",
+    "Why can a queue grow? We have no real measurements.",
+    "Show what could happen to our queue with double the traffic. We have no metrics yet.",
+    "Illustrate two possible causes for yesterday's backlog with a toy queue and no data.",
+    "Why did our queue grow yesterday? Here is the trace.",
+    "Why did our queue grow yesterday with no data loss?",
+    "Show how my jet engine works without an audio track.",
+  ]) assert.ok(["build", "inspect"].includes(route(prompt).action), prompt);
+});
+
 test("rank real subjects including short IDs and distinctive phrases", () => {
   for (const [prompt, id] of examples.catalog) {
     const { action, existingMatches } = route(prompt);

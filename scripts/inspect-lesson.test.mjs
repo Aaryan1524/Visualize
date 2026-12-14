@@ -16,6 +16,8 @@ test("topic CLI matches the SDK from outside the checkout and supports both flag
   assert.deepEqual(JSON.parse(result.stdout), routeTopicWithCatalog(createCatalog(), { prompt }));
   const noOutput = run("--topic=Text only. Show a jet engine", "--scan-offset=0");
   assert.equal(JSON.parse(noOutput.stdout).action, "skip");
+  const incident = run("--topic", "Why did the queue grow yesterday? We have no metrics yet.");
+  assert.equal(JSON.parse(incident.stdout).action, "clarify");
   const last = run("--scan-offset=1000000", "--topic", "Show a jet engine");
   assert.equal(JSON.parse(last.stdout).action, "build");
 });

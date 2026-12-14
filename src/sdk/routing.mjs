@@ -17,6 +17,22 @@ const otherRequests = [
   /^(?:(?:can|could|would) you )?(?:please )?(?:generate|create|take|make|draw) (?:\w+ ){0,4}(?:photo|photograph|portrait|wallpaper|logo)\b(?: of| for|[.!?]?$)/,
 ];
 
+// A catalog can explain a mechanism. It cannot establish what caused an
+// individual incident when the question explicitly says observations are missing.
+const observations = /(?:logs?|metrics?|telemetry|traces?|readings?|measurements?|observations?|records?|data|evidence)/.source;
+const missingObservations = new RegExp(
+  /\b(?:no|without|missing|(?:don't|do not|didn't|did not|couldn't) (?:have|collect|record|capture)) /.source +
+  /(?:(?:any|the|real|relevant|historical|actual|sensor) ){0,3}/.source + observations +
+  /\b(?! (?:loss|(?:is |was |were )?lost|panel|display|overlay|collection)\b)/.source + "|" +
+  /\b/.source + observations + / (?:are |is |were |was )?(?:missing|unavailable|not (?:available|collected|recorded))\b/.source
+);
+
+function needsIncidentEvidence(text) {
+  const specific = /\b(?:our|my|production|incident|yesterday|today|this morning|last (?:night|week|month))\b/;
+  const causal = /\b(?:why (?:did|does|is|are|was|were|has|have|my|our|the|this)|what (?:caused|went wrong)|root cause|diagnose)\b/;
+  return specific.test(text) && causal.test(text) && missingObservations.test(text);
+}
+
 // Compare complete words across punctuation, case and common plurals. Keep
 // short identifiers such as V6. Never let the "local:" scope become a topic.
 function words(text) {
@@ -88,6 +104,11 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
   const routing = routeTopic(text, { engine, mode });
   if (otherRequests.some(rule => rule.test(text))) {
     return { action: "skip", reason: "Honor the requested format or task outside Visualize.",
+      routing, existingMatches: [], skipped: 0, nextScanOffset: null };
+  }
+  if (needsIncidentEvidence(text)) {
+    return { action: "clarify",
+      reason: "Ask for incident evidence such as a redacted trace, timeline or measurements. Without it, offer a hypothetical example and leave the actual cause unknown.",
       routing, existingMatches: [], skipped: 0, nextScanOffset: null };
   }
 
