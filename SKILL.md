@@ -19,7 +19,9 @@ Honor the requested format. When the user wants a visual explanation, use the or
 
 Both use one full-quality scene, tested simulation, guided sequence and Evidence panel. Never reduce detail, resolution, source checks or review to save time. Use the same HTML for follow-ups. Play enters Studio. Switching back pauses playback and preserves the experiment.
 
-Before building, check for a relevant existing lesson via the catalog or MCP if available. Verify it answers this question, inspect the evidence and report its actual review status. If the manifest has a mode, link directly with `#mode=interactive` or `#mode=studio&step=2` (zero-based). Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
+Before building, call MCP `route_topic` or run `node <skill>/scripts/inspect-lesson.mjs --topic "<question>"` with the question as one argument. Read `action` first. Respect other formats on `skip`, resolve uncertainty on `clarify`, continue an incomplete `scan`, or `inspect` candidates before deciding to `build`. Confirm that the steps and controls answer the question. Inspect evidence and report the exact file's review status. Topic overlap alone establishes neither relevance nor correctness.
+
+For follow-ups use the same file when supported. If the manifest has a mode, link directly with `#mode=interactive` or `#mode=studio&step=2` (zero-based). Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
 
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 

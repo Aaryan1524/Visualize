@@ -1,6 +1,6 @@
 // Read-only projections for MCP. Avoid returning executable callbacks, original
 // prompts, embedded audio, review notes, source excerpts or absolute paths.
-import { routeTopic } from "../studio/router.mjs";
+export { routeTopicWithCatalog } from "../sdk/routing.mjs";
 import { CatalogError } from "../sdk/catalog.mjs";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -81,16 +81,4 @@ export function inspectLessonEvidence(catalog, filters) {
     })),
     matchedCount: claims.length, totalClaims: manifest.claimCount, pagination,
   };
-}
-
-export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffset }) {
-  const routing = routeTopic(prompt, { engine, mode });
-  const tokens = new Set(prompt.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 &&
-    !["how", "does", "work", "works", "explain", "visualize", "the", "and", "with"].includes(w)));
-  const { lessons, skipped, nextScanOffset } = catalog.list({scanOffset});
-  const existingMatches = lessons.map(m => ({
-    id: m.id, title: m.title, engine: m.engine, mode: m.mode, review: m.review,
-    matchScore: [...tokens].filter(token => search([m.id, m.title, m.about], token)).length,
-  })).filter(m => m.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore).slice(0, 3);
-  return { routing, existingMatches, skipped, nextScanOffset };
 }

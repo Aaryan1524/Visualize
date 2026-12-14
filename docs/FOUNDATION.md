@@ -25,6 +25,7 @@ This is a local Node entry point. A consuming tool can choose each operation exp
 | Operation | API | What it establishes |
 |---|---|---|
 | Choose a renderer | `routeTopic(prompt)` | A recommendation. Handle `ambiguous` before scaffolding. |
+| Look for an existing lesson | `routeTopicWithCatalog(createCatalog(), { prompt })` | Follow the [suggested action](MCP.md#decide-whether-to-reuse-a-lesson). Check the candidate's controls, evidence and review before reuse. |
 | Prepare or build trusted input | `normalizeStudioConfig(spec)`, `studioPage(spec)` | A normalized configuration or offline HTML. See [director contract](../references/studio-director.md). |
 | Inspect a build | `extractStudioConfigFromHtml(html)`, `checkLesson(config)` | Parse and check the declared lesson structure. Leave missing metadata unknown. |
 | Recheck evidence | `verifySources(evidence, directory)`, `requireCurrent(evidence)` | Pinned excerpts and freshness under [evidence rules](../references/evidence.md). Meaning and source quality still require review. |

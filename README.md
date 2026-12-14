@@ -136,6 +136,8 @@ Try “Show me how changing the bypass ratio affects a jet engine” or “Walk 
 
 Switch views without losing your inputs, step, preset or camera. **Play** enters Studio. **Interactive** pauses narration. Both use the same renderer and **Evidence** drawer. No connection or model call is needed to switch.
 
+To check for an existing lesson, run `node scripts/inspect-lesson.mjs --topic "How does a jet engine work?"`. You'll see which terms matched, what evidence is available and whether the exact file has a current review. An agent can use the same [read-only lookup](docs/MCP.md) before deciding to build.
+
 To try both locally after installation, run these commands from the repo root.
 
 ```sh

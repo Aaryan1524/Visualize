@@ -1,5 +1,7 @@
 # Evals
 
+For agent routing, run `node --test src/sdk/routing.test.mjs`. The [100 regression prompts](routing.json) exercise 60 engine and view choices, 10 ambiguities, 10 format or task exclusions, 10 expected matches and 10 cases with no relevant match among nine fixed subjects. These examples informed development. Measure actual host selection separately with [fresh chat trials](agent-selection.md).
+
 Held-out prompts: none of these concepts ships as an example. After the 0.3 round, the kit was changed in response to what these five prompts exposed, so they are no longer clean tests of generalisation: a later round should use prompts the kit was not shaped by, and say which kind it ran. Score each run on the criteria below, and record any manual repair. A with/without-skill comparison needs fresh sessions with the same model, prompt and tool budget.
 
 Score each run on two lists. The first is whether a reader is better off; the second is whether the skill was followed. The 0.3 round scored only the second and the skill "won" five of five while teaching worse in four, so the first list decides.

@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createCatalog } from "./catalog.mjs";
+import { routeTopicWithCatalog } from "../mcp/catalog.mjs";
+
+const examples = JSON.parse(readFileSync(new URL("../../evals/routing.json", import.meta.url)));
+// Freeze the comparison set. Publishing a new lesson should not break a negative example.
+const ids = new Set(examples.catalog.map(([, id]) => id));
+const lessons = createCatalog().list().lessons.filter(m => ids.has(m.id));
+const catalog = { list: () => ({ lessons, skipped: 0, nextScanOffset: null }) };
+const route = (prompt, options) => routeTopicWithCatalog(catalog, { prompt, ...options });
+
+test("routing examples cover 100 distinct requests against the original nine subjects", () => {
+  const prompts = Object.values(examples).flat().map(item => Array.isArray(item) ? item[0] : item);
+  assert.equal(prompts.length, 100);
+  assert.equal(new Set(prompts).size, 100);
+  assert.equal(lessons.length, 9);
+});
+
+for (const [group, engine, mode] of [
+  ["physical", "A", "interactive"], ["conceptual", "C", "interactive"],
+  ["guidedPhysical", "A", "studio"], ["guidedConceptual", "C", "studio"],
+]) {
+  test(group + " prompts choose both the right renderer and the right entry view", () => {
+    for (const prompt of examples[group]) {
+      const { routing: r } = route(prompt);
+      assert.deepEqual([r.ambiguous, r.engine, r.mode], [false, engine, mode], prompt);
+    }
+  });
+}
+
+test("unknown subjects and tied signals need clarification", () => {
+  for (const prompt of examples.clarify) {
+    const result = route(prompt);
+    assert.equal(result.routing.ambiguous, true, prompt);
+    assert.equal(result.action, "clarify", prompt);
+  }
+});
+
+test("explicit output constraints take priority without reading the catalog", () => {
+  for (const prompt of examples.skip) {
+    const result = routeTopicWithCatalog({ list: () => assert.fail(prompt) }, { prompt });
+    assert.equal(result.action, "skip", prompt);
+    assert.deepEqual(result.existingMatches, []);
+  }
+});
+
+test("rank real subjects including short IDs and distinctive phrases", () => {
+  for (const [prompt, id] of examples.catalog) {
+    const { action, existingMatches } = route(prompt);
+    assert.equal(existingMatches[0]?.id, id, prompt);
+    assert.equal(action, "inspect", prompt);
+    assert.ok(existingMatches[0].matchBasis.length);
+  }
+});
+
+test("incidental words and engine families alone never recommend an unrelated lesson", () => {
+  for (const prompt of examples.noMatch) assert.deepEqual(route(prompt).existingMatches, [], prompt);
+});
+
+test("a shared verb, brand, or partial identifier is insufficient", () => {
+  for (const prompt of [
+    "Why is jet lag worse going east?", "What is a Tesla coil?", "Show how spacecraft fly.",
+    "An atmospheric jet stream", "Show a multi-dimensional array", "Can I catch a falling object?",
+    "I want to watch a V60 brew coffee", "How can I sort an array of agents?",
+  ]) assert.deepEqual(route(prompt).existingMatches, [], prompt);
+  assert.equal(route("Show a jet-engine cutaway").existingMatches[0].id, "turbofan-studio");
+  assert.equal(route("Explain EUV").existingMatches[0].id, "asml-euv");
+  assert.equal(route("Explain Ｖ６").existingMatches[0].id, "v6-engine");
+  assert.equal(route("Show how a wristwatch works").action, "build");
+});
+
+test("requested output differs from an explanation of a format", () => {
+  for (const prompt of [
+    "Only Mermaid please", "Give me a plain text answer.", "Just the SQL query, please.",
+    "Can you generate a photo of a jet engine?", "Do not generate a diagram. What is a jet engine?",
+  ]) assert.equal(route(prompt).action, "skip", prompt);
+  for (const prompt of [
+    "Use SVG paths to explain Bézier curves", "Show how an ASCII encoding works",
+    "Make a cutaway of a camera, without voice", "Show me a lesson on SQL query planning.",
+    "Show the queue without a tutorial.", "Compare CSS layouts with an interactive model",
+  ]) assert.notEqual(route(prompt).action, "skip", prompt);
+});
+
+test("preserve scan boundaries and report incomplete catalog searches", () => {
+  const partial = { list: opts => {
+    assert.equal(opts.scanOffset, 13);
+    return { lessons: [], skipped: 34, nextScanOffset: 20 };
+  } };
+  const answer = routeTopicWithCatalog(partial, { prompt: "A bicycle derailleur", scanOffset: 13 });
+  assert.deepEqual([answer.action, answer.skipped, answer.nextScanOffset], ["scan", 34, 20]);
+  for (const prompt of [null, [], "   ", "x".repeat(2049)]) assert.throws(() => route(prompt), /topic/);
+});
+
+test("rank ties deterministically, keep review and evidence, and emit no original prompt or file paths", () => {
+  const manifests = ["b", "d", "a", "c"].map(suffix => ({
+    id: "local:sample-" + suffix, title: "Café geometry", about: "private-marker",
+    filePath: "/private-marker", engine: "A", mode: null, review: { status: "missing", reviewed: false },
+    evidenceStatus: "draft", originalPrompt: "private-marker",
+  }));
+  const result = routeTopicWithCatalog({ list: () => ({ lessons: manifests, skipped: 0, nextScanOffset: null }) },
+    { prompt: "Cafe\u0301 geometry secret-prompt", engine: "C", mode: "studio" });
+  assert.deepEqual(result.existingMatches.map(m => m.id), ["local:sample-a", "local:sample-b", "local:sample-c"]);
+  assert.equal(result.routing.engine, "C");
+  assert.equal(result.routing.mode, "studio");
+  assert.deepEqual(result.existingMatches[0].review, manifests[0].review);
+  assert.equal(result.existingMatches[0].evidenceStatus, "draft");
+  assert.doesNotMatch(JSON.stringify(result), /private-marker|secret-prompt/);
+});

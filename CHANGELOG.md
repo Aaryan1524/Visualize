@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A Moon question could suggest a flying car and “watch a queue” could select a timepiece. The CLI, SDK and MCP now share a catalog lookup that explains matches, respects output constraints and flags uncertain requests.
+
 - A machine queuing objects could be mistaken for a software queue, and declining a tutorial could still start one. The router now distinguishes those requests. The CLI accepts both mode flag styles, and phone checks cover small tap targets, overlapping labels and stretched canvases after rotation.
 
 - Opening a lesson used to hide the controls and captions. New lessons open in Interactive or Studio according to the question. Switch in place, or link to either view in the same offline file. Historical builds opt in with `--mode`.

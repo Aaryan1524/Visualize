@@ -1,0 +1,93 @@
+// Read-only advice for hosts that have selected Visualize. No lesson code,
+// original prompt, browser launch or build is part of the result.
+import { routeTopic } from "../studio/router.mjs";
+import { CatalogError } from "./catalog.mjs";
+
+// These are output constraints and unrelated tasks. Simply mentioning a
+// format ("show how SVG paths work") must not disqualify an explanation.
+const otherRequests = [
+  /\b(?:one|1|single) (?:short )?sentence only\b/,
+  /\b(?:plain text|text|ascii|mermaid|(?:raw )?svg|(?:sql )?query|code|json)(?: source| output)? only\b/,
+  /\b(?:only|just) (?:the )?(?:ascii|mermaid|(?:raw )?svg|plain text|sql query|json)\b/,
+  /\b(?:return|output|write|give me|provide|use) (?:a |an |plain |raw ){0,2}(?:ascii|mermaid|svg|plain text)(?: (?:tree|diagram|source|code|answer)\b|[.?!]?$)/,
+  /\b(?:no|without|skip|avoid|(?:don't|do not) (?:use|generate|create|draw|make)) (?:a |any |the )?(?:diagrams?|visuals?|visuali[sz]ations?|animations?|interactive model)\b/,
+  /\b(?:i will|i'll) visuali[sz]e (?:it|this|that) myself\b/,
+  /\bwhat does (?:the word )?["']?visuali[sz]e["']? mean\b/,
+  /^(?:please )?(?:fix|adjust|style|align|center)\b.*\b(?:css|html|stylesheet)\b/,
+  /^(?:(?:can|could|would) you )?(?:please )?(?:generate|create|take|make|draw) (?:\w+ ){0,4}(?:photo|photograph|portrait|wallpaper|logo)\b(?: of| for|[.!?]?$)/,
+];
+
+// Compare complete words across punctuation, case and common plurals. Keep
+// short identifiers such as V6. Never let the "local:" scope become a topic.
+function words(text) {
+  const tokens = text?.slice(0, 4096).normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return tokens.map(t => t.length >= 5 && /[^siu]s$/.test(t) ? t.slice(0, -1) : t);
+}
+
+const generic = new Set((
+  "how what when where which who why can will would could want like please let " +
+  "the and for this that from with without into over about through under between two " +
+  "one time make give see show watch work explain visualize visualise build draw animate " +
+  "inside view change compare guided lesson interactive studio mode tutorial step model " +
+  "system process example machine engine mechanism concept run take move use happen look " +
+  "does are was were have has then than there these those they their our your its you " +
+  "diagram visual explanation learn tell guide an of me to as at in by or on it is do be " +
+  "fly catch find turn go"
+).split(" "));
+const informative = t => t.length >= 2 && !generic.has(t);
+
+function phrases(tokens) {
+  const pairs = new Set();
+  for (let i = 1; i < tokens.length; i++) {
+    const a = tokens[i - 1], b = tokens[i];
+    if (informative(a) && (informative(b) || b === "engine" || b === "machine") && a !== b) pairs.add(a + " " + b);
+  }
+  return pairs;
+}
+
+function matchLesson(m, terms, pairs) {
+  const id = words(m.id.replace(/^local:/, "")).filter(informative);
+  const title = words(m.title);
+  const subject = new Set([...id, ...title].filter(informative));
+  const hits = [...subject].filter(term => terms.has(term));
+  // Require corroboration for partial titles. "Jet engine" counts, "jet lag"
+  // does not. A short exact subject, model number or acronym can stand alone.
+  const titlePairs = [...phrases(title)].filter(pair => pairs.has(pair));
+  const acronyms = words(m.title?.slice(0, 4096).match(/\b\w*[A-Z]{2,}\w*\b/g)?.join(" "));
+  const singleId = hits.length === 1 && id.includes(hits[0]) &&
+    (id.length === 1 || terms.size === 1 || /\d/.test(hits[0]) || acronyms.includes(hits[0]));
+  // A single word in a synopsis (e.g. "light") is never a subject match.
+  const summary = [...phrases(words(m.about))].filter(pair => pairs.has(pair));
+  if (hits.length < 2 && !singleId && !titlePairs.length && !summary.length) return null;
+  return {
+    id: m.id, title: m.title, engine: m.engine, mode: m.mode,
+    evidenceStatus: m.evidenceStatus, review: m.review,
+    matchScore: 4 * hits.length + 2 * titlePairs.length + Math.min(3, summary.length),
+    matchBasis: [...titlePairs, ...hits, ...summary].slice(0, 5),
+  };
+}
+
+export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffset }) {
+  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2048) {
+    throw new CatalogError("INVALID_INPUT", "Supply a topic of 1 to 2048 characters.");
+  }
+  const text = prompt.trim().normalize("NFKC").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ");
+  const routing = routeTopic(text, { engine, mode });
+  if (otherRequests.some(rule => rule.test(text))) {
+    return { action: "skip", reason: "Honor the requested format or task outside Visualize.",
+      routing, existingMatches: [], skipped: 0, nextScanOffset: null };
+  }
+
+  const tokens = words(text), terms = new Set(tokens.filter(informative)), pairs = phrases(tokens);
+  const { lessons, skipped, nextScanOffset } = catalog.list({ scanOffset });
+  const existingMatches = lessons.map(m => matchLesson(m, terms, pairs)).filter(Boolean)
+    .sort((a, b) => b.matchScore - a.matchScore || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 3);
+  const result = { routing, existingMatches, skipped, nextScanOffset };
+  if (existingMatches.length) return { ...result, action: "inspect",
+    reason: "Check the subject, controls, evidence and review status before reusing a lesson." };
+  if (nextScanOffset != null) return { ...result, action: "scan",
+    reason: "Continue with nextScanOffset before concluding that no lesson matches." };
+  if (routing.ambiguous) return { ...result, action: "clarify",
+    reason: "Clarify the subject or perspective before choosing a renderer." };
+  return { ...result, action: "build", reason: "No close match in this scan. Use the recommended engine and view for a new lesson." };
+}
