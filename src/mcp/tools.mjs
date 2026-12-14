@@ -1,5 +1,6 @@
 import { kinds } from "../evidence/validate.mjs";
 import { CatalogError } from "../sdk/catalog.mjs";
+import { MODES } from "../contracts/presentation.mjs";
 import { listLessonsFiltered, getLessonAnatomy, inspectLessonEvidence, routeTopicWithCatalog } from "./catalog.mjs";
 
 const string = { type: "string", minLength: 1, maxLength: 256 };
@@ -49,8 +50,8 @@ export const TOOL_DEFINITIONS = [
   tool("inspect_evidence", "Filter claims by ID, zero-based step, kind or keyword. Includes source references, limits and review status.",
     { lessonId, claimId: string, step: integer, kind: { ...string, enum: kinds }, query: string, ...pagination },
     ["lessonId"], inspectLessonEvidence),
-  tool("route_topic", "Recommend a renderer and find related lessons. An ambiguous route needs user clarification.",
-    { prompt: text, engine, scanOffset }, ["prompt"], routeTopicWithCatalog),
+  tool("route_topic", "Recommend a renderer and Interactive or Studio presentation, and find related lessons. An ambiguous route needs user clarification.",
+    { prompt: text, engine, mode: { ...string, enum: ["auto", ...MODES] }, scanOffset }, ["prompt"], routeTopicWithCatalog),
   tool("open_lesson", "Resolve a workspace-relative HTML reference only. Never launches a browser.",
     { lessonId }, ["lessonId"], (catalog, { lessonId }) => {
       const { id, filePath, review } = catalog.load(lessonId).manifest;

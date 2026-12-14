@@ -1,0 +1,56 @@
+.sd-modes {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 10px;
+  padding: 3px;
+  background: var(--glass);
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  box-shadow: var(--shadow-soft);
+  pointer-events: auto;
+}
+.sd-modes button {
+  cursor: pointer;
+  font: 600 12px/1 var(--sans);
+  color: var(--ink-2);
+  background: transparent;
+  border: none;
+  border-radius: 18px;
+  padding: 9px 14px;
+}
+.sd-modes button:hover { background: var(--glass-hover); }
+.sd-modes button[aria-pressed="true"] {
+  background: var(--pill-active);
+  color: var(--pill-active-ink);
+}
+.sd-tune, .sd-subtitle-wrap { width: max-content; }
+@media (max-width: 680px) {
+  .sd-brand { align-items: center; }
+  .sd-modes { margin-top: 5px; }
+  .sd-tune { gap: 8px; padding: 10px; }
+  .sd-control { width: 100%; }
+  .sd-control input[type="range"] { flex: 1; min-width: 48px; }
+  .sd-subtitle { font-size: 12px; }
+}
+body[data-mode] .sd-challenge { top: calc(var(--sd-top-height, 130px) + 10px); }
+.sd-tune, .sd-subtitle-wrap { bottom: calc(30px + var(--sd-dock-height, 46px)); }
+body[data-controls-open="true"] .sd-subtitle-wrap {
+  bottom: calc(40px + var(--sd-dock-height, 46px) + var(--sd-tune-height, 44px));
+}
+@media (max-width: 700px) {
+  .sd-dock {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: center;
+    height: auto;
+    border-radius: 22px;
+    gap: 3px;
+    width: max-content;
+    padding: 5px;
+  }
+  .sd-divider { display: none; }
+  .sd-variants { grid-column: 1 / -1; grid-row: 1; max-width: calc(100vw - 44px); overflow-x: auto; }
+  .sd-btn { padding: 0 6px; font-size: 11px; gap: 3px; }
+  .sd-dock-group { gap: 0; }
+  .sd-btn-icon { width: 30px; min-width: 30px; }
+}

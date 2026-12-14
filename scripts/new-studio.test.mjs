@@ -37,7 +37,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
     {
       engine: "C",
       slug: "raft-demo",
-      topic: "Raft consensus protocol",
+      topic: "Walk me through the Raft consensus protocol",
       kit: "engine-c.ts",
       hint: "",
       primitives: ["createEditorialStage", "strip", "track", "arcLink"],
@@ -134,6 +134,12 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       const cfg = extractStudioConfigFromHtml(html);
       assert.equal(cfg.sceneId, tc.slug);
       assert.equal(cfg.engine, tc.engine);
+      assert.equal(cfg.mode, tc.slug === "raft-demo" ? "studio" : "interactive");
+      if (tc.slug === "raft-demo") {
+        execFileSync(process.execPath, [join(projDir, "build.mjs"), "--mode", "interactive", "--out", outHtml]);
+        const other = extractStudioConfigFromHtml(readFileSync(outHtml, "utf8"));
+        assert.deepEqual(other, { ...cfg, mode: "interactive" });
+      }
       assert.match(cfg.title, /^Draft · /);
       assert.equal(cfg.evidence, undefined);
       const evidence = JSON.parse(readFileSync(join(projDir, "evidence.json"), "utf8"));

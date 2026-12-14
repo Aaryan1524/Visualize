@@ -300,3 +300,49 @@ describe("Studio 2-Engine Topic Router", () => {
     }
   });
 });
+
+describe("Presentation is independent of renderer selection", () => {
+  for (const [prompt, mode] of [
+    ["Show me how a jet engine works", "interactive"],
+    ["Compare the hit rate of these LRU caches", "interactive"],
+    ["Explore the recording studio microphone without narration", "interactive"],
+    ["An LRU cache with no voice-over", "interactive"],
+    ["Walk me through a turbofan", "studio"],
+    ["A guided tour of a black hole without narration", "studio"],
+    ["Explain LRU step-by-step", "studio"],
+    ["A narrated lesson about fractions", "studio"],
+    ["Show me a silent walkthrough", "studio"],
+    ["Open this lesson in interactive mode", "interactive"],
+    ["Use Studio mode for the cache", "studio"],
+    ["Explore fractions without a guided tour", "interactive"],
+  ]) {
+    it(prompt, () => {
+      for (const engine of ["A", "C"]) {
+        const route = routeTopic(prompt, { engine, mode: "auto" });
+        assert.equal(route.mode, mode);
+        assert.equal(route.engine, engine);
+        assert.ok(route.modeReason);
+      }
+    });
+  }
+  it("explicit mode wins without overriding ambiguity", () => {
+    assert.equal(routeTopic("guided tour", { mode: "interactive" }).mode, "interactive");
+    assert.equal(routeTopic("quux", { mode: "studio" }).ambiguous, true);
+    assert.throws(() => routeTopic("jet engine", { mode: "quick" }), /mode/);
+  });
+});
+
+it("routes everyday visual questions without requiring an engine flag", () => {
+  for (const [prompt, engine] of [
+    ["Why does the Moon change shape?", "A"],
+    ["Show me why 2/3 is larger than 3/5", "C"],
+    ["Is a monthly pass cheaper than paying per ride?", "C"],
+    ["What happens when a queue fills up?", "C"],
+    ["Let me change cache capacity and watch eviction", "C"],
+  ]) {
+    const route = routeTopic(prompt);
+    assert.equal(route.engine, engine, prompt);
+    assert.equal(route.ambiguous, false, prompt);
+    assert.equal(route.mode, "interactive");
+  }
+});

@@ -640,3 +640,22 @@ test("window.__studio.settle() advances virtual frames deterministically and dia
   assert.deepEqual(Array.from(diag.inferredIds), ["hidden_plumbing"]);
   assert.equal(diag.subjectBounds.w, 800);
 });
+
+test("presentation is opt-in and shares one scene with the legacy player", async () => {
+  const { inspectArtifact } = await import("../sdk/lesson.mjs");
+  const build = (mode) => studioPage({ ...sampleSpec(), engine: "A", mode });
+  const original = build(undefined);
+  assert.doesNotMatch(original, /sd-modes|installPresentation/);
+  assert.equal(inspectArtifact(Buffer.from(original)).manifest.mode, null);
+  for (const invalid of ["auto", "", null, "quick"]) assert.throws(() => build(invalid), /mode/);
+  for (const mode of ["interactive", "studio"]) {
+    const html = build(mode);
+    const { manifest, config } = inspectArtifact(Buffer.from(html));
+    assert.equal(manifest.mode, mode);
+    assert.equal(config.mode, mode);
+    assert.equal(html.match(/const STUDIO_CONFIG =/g).length, 1);
+    assert.match(html, /class="sd-modes"/);
+    assert.match(html, /installPresentation/);
+    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode });
+  }
+});

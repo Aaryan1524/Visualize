@@ -7,6 +7,8 @@
 //     protocol, ML, circuit/logic, math, or finance topic.
 // Engine B (flat 2D schematics for physical objects) has been retired.
 
+import { requireMode } from "../contracts/presentation.mjs";
+
 export const ENGINES = Object.freeze({
   A: Object.freeze({
     engine: "A",
@@ -108,7 +110,7 @@ const SIGNAL_RULES = {
     },
     {
       label: "astronomy & planetary",
-      re: /\bblack holes?\b|\bevent horizons?\b|\bgravitational lensing\b|\baccretion disks?\b|\bearth(?:'s|\s+has|\s+have)?\s+seasons?\b|\baxial tilt\b|\borbital mechanics?\b|\bsolar system\b|\bplanetary orbits?\b/,
+      re: /\bblack holes?\b|\bevent horizons?\b|\bgravitational lensing\b|\baccretion disks?\b|\bearth(?:'s|\s+has|\s+have)?\s+seasons?\b|\baxial tilt\b|\borbital mechanics?\b|\bsolar system\b|\bplanetary orbits?\b|\b(?:lunar|moon) phases?\b|\bphases? of the moon\b|\bmoon changes? shape\b/,
       weight: 6,
     },
     {
@@ -232,6 +234,10 @@ const SIGNAL_RULES = {
   ],
   C: [
     // CS, algorithms, data structures, protocols, distributed systems, ML, logic/circuits, math, finance
+    { label: "fractions", re: /\bfractions?\b|\b\d+\/\d+ (?:is |versus |vs\.? ).*\b\d+\/\d+\b/, weight: 5 },
+    { label: "cost comparison", re: /\bbreak[- ]?even\b|\b(?:monthly|weekly) pass\b|\bpay per (?:ride|trip|use)\b/, weight: 5 },
+    { label: "queues", re: /\b(?:queueing|queuing|queues?)\b/, weight: 5 },
+    { label: "cache behavior", re: /\bcache (?:capacity|eviction|hit rate)\b/, weight: 5 },
     { label: "lru cache", re: /\b(lru|lfu) caches?\b/, weight: 6 },
     { label: "bloom filter", re: /\bbloom filters?\b/, weight: 6 },
     { label: "b-tree", re: /\bb\+?-?trees?\b|\bred[- ]black trees?\b|\bavl trees?\b|\blsm[- ]trees?\b|\bmerkle trees?\b/, weight: 6 },
@@ -328,9 +334,27 @@ function buildResult(code, { reason, confidence, matchedSignals }) {
  * or Engine C (2D Tactile Conceptual Studio).
  *
  * @param {string} prompt
- * @param {{ engine?: "A"|"C"|"3D"|"2D"|"physical"|"conceptual"|string }} [opts]
+ * @param {{ mode?: "interactive"|"studio"|"auto", engine?: "A"|"C"|"3D"|"2D"|"physical"|"conceptual"|string }} [opts]
  */
 export function routeTopic(prompt, opts = {}) {
+  const result = routeEngine(prompt, opts);
+  if (opts?.mode !== undefined && opts.mode !== "auto") {
+    return { ...result, mode: requireMode(opts.mode), modeReason: "Explicit presentation choice." };
+  }
+  // A silent walkthrough is still a walkthrough. Ignore negated voice cues only.
+  const intent = String(prompt ?? "").toLowerCase()
+    .replace(/\b(?:no|without|skip|don't use|do not use) (?:any |a )?(?:narration|voice[ -]?over|voice|audio|guided (?:tour|lesson|walkthrough)|walkthrough|guide|tour)\b/g, "");
+  const explicit = intent.match(/\b(interactive|studio) mode\b/);
+  if (explicit) return { ...result, mode: explicit[1], modeReason: "Presentation named in the request." };
+  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|lesson|tutorial|deep dive)\b/.test(intent);
+  return {
+    ...result,
+    mode: guided ? "studio" : "interactive",
+    modeReason: guided ? "Start with the requested guided explanation." : "Start with hands-on exploration.",
+  };
+}
+
+function routeEngine(prompt, opts) {
   const override = normalizeOverride(opts?.engine);
   if (override) {
     return buildResult(override, {

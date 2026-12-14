@@ -17,7 +17,8 @@ For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use 
 | Route or scaffold | `src/studio/router.mjs`, `scripts/new-studio.mjs`, `scripts/lib/projects.mjs` | `node --test src/studio/router.test.mjs scripts/new-studio.test.mjs scripts/lib/projects.test.mjs` |
 | 3D geometry, materials, lighting or camera | `src/engines/spatial/` | `node --test src/engines/spatial/*.test.ts src/studio/engine-a*.test.ts` |
 | Diagram layout, motion or gestures | `src/engines/diagram/` | `node --test src/engines/diagram/*.test.ts src/studio/engine-c.test.ts` |
-| Change a field or the player | `src/contracts/`, `src/compiler/studio-page.mjs`, `src/runtime/`, `src/studio/director.css` | `node --test src/studio/director.test.mjs scripts/check-studio.test.mjs` |
+| Change how agents choose a view | `SKILL.md`, `agents/openai.yaml`, `src/studio/router.mjs`, [selection prompts](evals/agent-selection.md) | `node --test src/studio/router.test.mjs scripts/new-studio.test.mjs src/mcp/server.test.mjs` |
+| Change a field or the player | `src/contracts/`, `src/compiler/studio-page.mjs`, `src/runtime/`, `src/studio/director.css`, `src/studio/presentation.css` | `node --test src/studio/director.test.mjs scripts/check-studio.test.mjs` |
 | Evidence, validation and review | `src/evidence/`, `src/validation/`, `src/review/`, [reviewers](trust/README.md) | `node --test scripts/evidence.test.mjs scripts/trust.test.mjs scripts/studio-review.test.mjs` |
 | Add reference cases | [Domain guide](domains/README.md) | `node --test scripts/trust.test.mjs scripts/foundation.test.mjs` |
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |

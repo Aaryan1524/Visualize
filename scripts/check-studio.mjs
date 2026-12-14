@@ -266,7 +266,43 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
     await page.goto(url, { waitUntil: "load", timeout: 20000 });
     await page.waitForFunction(() => Boolean(window.__studio), { timeout: 6000 }).catch(() => {});
     await page.evaluate(() => document.fonts?.ready).catch(() => {});
-    // Captions start off for viewers, but QA checks the busiest screen: open them, so the callout
+    // Exercise both entry points before QA changes panels, steps or simulation inputs.
+    const modeFailure = await page.evaluate(() => {
+      if (typeof STUDIO_CONFIG === "undefined" || !STUDIO_CONFIG.mode) return;
+      const api = window.__studio;
+      if (!api?.setMode) return "missing __studio.setMode";
+      const start = api.state();
+      const interactive = start.mode === "interactive";
+      if (start.mode !== STUDIO_CONFIG.mode || start.playing ||
+          start.controlsOpen !== (interactive && STUDIO_CONFIG.controls.length > 0) ||
+          start.captionsOpen !== !interactive) return "incorrect presentation on load";
+      const slider = document.querySelector("input[data-control]");
+      if (slider) {
+        slider.value = slider.value === slider.max ? slider.min : slider.max;
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const changed = api.state();
+      for (const mode of [interactive ? "studio" : "interactive", start.mode]) {
+        const button = document.querySelector('.sd-modes button[data-mode="' + mode + '"]');
+        if (!button?.offsetWidth) return "missing presentation switch";
+        button.click();
+        const current = api.state();
+        if (current.mode !== mode || button.getAttribute("aria-pressed") !== "true" ||
+            current.playing || current.step !== start.step || current.variant !== start.variant ||
+            current.theme !== start.theme || JSON.stringify(current.params) !== JSON.stringify(changed.params)) {
+          return "switching to " + mode + " changed the experiment or failed";
+        }
+      }
+      api.seekStep(start.step);
+      document.getElementById("sd-play").click();
+      if (!api.state().playing || api.state().mode !== "studio") return "Play did not enter Studio";
+      api.setMode("interactive");
+      if (api.state().playing) return "Interactive did not pause playback";
+      api.setMode(start.mode);
+    });
+    if (modeFailure) failures.push(`[${vp.label}] ${modeFailure}`);
+
+    // QA checks the busiest screen: open captions, so the callout
     // overlap check and the reviewers' screenshots see the full caption bar a viewer gets on C.
     await page.evaluate(() => {
       const cc = document.getElementById("sd-subtitle");
@@ -419,6 +455,8 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
           ["#sd-subtitle", "#sd-subtitle"],
           ["#sd-challenge", "#sd-challenge"],
           [".sd-dock", ".sd-dock"],
+          [".sd-modes", ".sd-modes"],
+          ["body[data-mode] #sd-tune", "#sd-tune"],
         ]) {
           const el = document.querySelector(selector);
           if (isVisibleEl(el)) {
@@ -665,13 +703,20 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
       for (const cap of captures) {
         await page.evaluate(
           ({ step, theme }) => {
-            window.__studio.toggleControls?.(false);
+            // Capture the real entry panels in both themes. Keep later frames captioned.
+            const api = window.__studio;
+            const interactive = step === 0 && api.state().mode === "interactive";
+            api.toggleControls?.(interactive && Boolean(document.querySelector("input[data-control]")));
+            if (api.state().mode && api.state().captionsOpen === interactive) document.getElementById("sd-subtitle")?.click();
             window.__studio.setTheme(theme);
             window.__studio.seekStep(step);
           },
           cap,
         );
         await waitForTransition(page, 380);
+        if (parsedConfig?.mode) await page.evaluate(() => {
+          for (const anim of document.querySelector(".sd-subtitle-wrap").getAnimations()) anim.finish();
+        });
         const shotPath = join(shotsDir, cap.name);
         await page.screenshot({ path: shotPath });
         savedShots.push(shotPath);

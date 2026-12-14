@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-command Visualize Studio project scaffolder (2-Engine Architecture).
 //
-//   node scripts/new-studio.mjs <slug> --topic "<prompt>" [--engine A|C|3d|2d] [--dir <folder>] [--force]
+//   node scripts/new-studio.mjs <slug> --topic "<prompt>" [--engine A|C|3d|2d] [--mode auto|interactive|studio] [--dir <folder>] [--force]
 //
 // Routes the topic to Engine A (3D Physical CAD Studio) or Engine C (2D Tactile Conceptual Studio),
 // refuses silent low-confidence guessing unless --engine is explicitly provided,
@@ -25,6 +25,7 @@ export function parseArgs(argv) {
   let slug = null;
   let topic = null;
   let engine = null;
+  let mode = "auto";
   let dir = null;
   let force = false;
 
@@ -32,18 +33,21 @@ export function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--topic") topic = argv[++i] ?? null;
     else if (arg === "--engine") engine = argv[++i] ?? null;
-    else if (arg === "--dir") dir = argv[++i] ?? null;
+    else if (arg === "--mode") {
+      mode = argv[++i];
+      if (!mode) throw new Error("--mode needs auto, interactive or studio.");
+    } else if (arg === "--dir") dir = argv[++i] ?? null;
     else if (arg === "--force") force = true;
     else if (arg === "-h" || arg === "--help") {
       console.log(
-        'Usage: node scripts/new-studio.mjs <slug> --topic "<prompt>" [--engine A|C|3d|2d] [--dir <folder>] [--force]',
+        'Usage: node scripts/new-studio.mjs <slug> --topic "<prompt>" [--engine A|C|3d|2d] [--mode auto|interactive|studio] [--dir <folder>] [--force]',
       );
       process.exit(0);
     } else if (!arg.startsWith("--") && !slug) {
       slug = arg;
     }
   }
-  return { slug, topic, engine, dir, force };
+  return { slug, topic, engine, mode, dir, force };
 }
 
 function sanitizeSlug(raw) {
@@ -565,6 +569,7 @@ function generateBuildMjs({
   title,
   route,
   directorImport,
+  modeImport,
   pkgJsonRel,
   insideRepoExamples,
 }) {
@@ -577,13 +582,14 @@ function generateBuildMjs({
   return `#!/usr/bin/env node
 // Standalone HTML Studio builder for "${slug}" (${route.name}).
 //
-//   node build.mjs [--out <page.html>]
+//   node build.mjs [--out <page.html>] [--mode interactive|studio]
 //
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioPage } from "${directorImport}";
+import { buildMode } from "${modeImport}";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const manifest = new URL("${pkgJsonRel}", import.meta.url);
@@ -622,6 +628,7 @@ const html = studioPage({
   hint: ${JSON.stringify(hint)},
   sceneId: ${JSON.stringify(slug)},
   engine: ${JSON.stringify(route.engine)},
+  mode: buildMode(process.argv, ${JSON.stringify(route.mode)}),
   themeDefault: "light",
   variants: [
     { name: "baseline", label: "Baseline", defaults: { gain: 1.0, intensity: 60 } },
@@ -648,10 +655,10 @@ console.log(\`Built \${out} (\${(Buffer.byteLength(html) / 1024).toFixed(1)} KB)
 `;
 }
 
-export function scaffoldStudio({ slug: rawSlug, topic, engine, dir, force = false }) {
+export function scaffoldStudio({ slug: rawSlug, topic, engine, mode, dir, force = false }) {
   const slug = sanitizeSlug(rawSlug);
   const prompt = String(topic ?? slug.replace(/-/g, " ")).trim();
-  const route = routeTopic(prompt, engine ? { engine } : {});
+  const route = routeTopic(prompt, { engine, mode });
 
   if (route.ambiguous && !engine) {
     const signals = route.matchedSignals.length > 0 ? route.matchedSignals.join(", ") : "none";
@@ -701,6 +708,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, dir, force = fals
       title,
       route,
       directorImport,
+      modeImport: relImport(realTargetDir, join(ROOT, "scripts/lib/presentation.mjs")),
       pkgJsonRel,
       insideRepoExamples,
     }),
@@ -720,7 +728,7 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.slug) {
     console.error(
-      'Usage: node scripts/new-studio.mjs <slug> --topic "<prompt>" [--engine A|C|3d|2d] [--dir <folder>] [--force]',
+      'Usage: node scripts/new-studio.mjs <slug> --topic "<prompt>" [--engine A|C|3d|2d] [--mode auto|interactive|studio] [--dir <folder>] [--force]',
     );
     process.exit(1);
   }
@@ -741,6 +749,7 @@ function main() {
 
   console.log(`Studio scaffold created: ${res.targetDir}`);
   console.log(`  Engine:     Engine ${res.route.engine} — ${res.route.name} (${res.route.kitPath})`);
+  console.log(`  Mode:       ${res.route.mode} — ${res.route.modeReason}`);
   console.log(`  Confidence: ${Math.round(res.route.confidence * 100)}%`);
   console.log(`  Reason:     ${res.route.reason}`);
   console.log(`  Primitives: ${res.route.recommendedPrimitives.join(", ")}`);

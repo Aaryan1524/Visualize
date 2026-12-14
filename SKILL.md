@@ -1,28 +1,36 @@
 ---
 name: visualize
-description: Build interactive, voice-guided, source-grounded visual explanations using a 2-Engine Studio Kit (Engine A KeyShot-grade 3D CAD for physical objects, machines, instruments, vehicles, astronomy, and organs; Engine C Braun/Rams 2D tactile instruments for algorithms, systems, protocols, ML, and math) wrapped in a frameless Director shell with Evidence Layer V2, per-generation usage benchmarking, Kokoro voiceover, headless Chrome QA, and dual parallel fresh-context blind verifiers. Outputs a standalone offline HTML page.
+description: Use Visualize when someone wants to see how something works, explore a what-if, compare changing inputs, or follow a process visually. Create an interactive offline model or a guided visual lesson for mechanisms, spatial relationships, algorithms, data flow and math. Examples include cutaways, simulations and step-by-step explanations. Respect requests for plain text, Mermaid, raw SVG or another specific format. Skip simple fact lookups, image generation and UI styling.
 license: MIT
-compatibility: Works in Claude Code, Codex and Antigravity. Requires Node.js 24+ and Google Chrome/Chromium. Run `npm install` (or `pnpm install`) once.
 metadata:
   version: "4.0.0"
 ---
 
 # Visualize Studio (`v4.0`) — KeyShot CAD + Evidence V2 + Usage Benchmarks
 
-One focused Builder grounds every `/visualize` prompt in verified primary sources, routes to **Engine A** (3D Physical CAD) or **Engine C** (2D Tactile Conceptual), packages a standalone offline HTML page with an interactive **Evidence** panel, tracks model/token/time/cost receipts, and passes automated Chrome QA + **2 parallel read-only fresh-context blind verifiers** on the final artifact.
+For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. Install dependencies once with `pnpm install` or `npm install`.
 
-## Pipeline (`<skill>` = this repo)
+## Choose the opening view
 
-Execute in exact order for every request:
+Honor the requested format. When the user wants a visual explanation, use the original question as the topic. Choose the presentation independently of the rendering engine.
+
+- **Interactive** for exploration, comparisons and “what happens if”. Open with controls ready. Make the subject and the result visible together. The first useful adjustment must change the model and a clearly labeled result. Avoid an introductory title screen.
+- **Studio** for guided lessons, walkthroughs, deep dives and narration. Start with the first explanation visible. Make the steps tell a causal story. Include voice when requested and respect silent requests.
+
+Both use one full-quality scene, tested simulation, guided sequence and Evidence panel. Never reduce detail, resolution, source checks or review to save time. Use the same HTML for follow-ups. Play enters Studio. Switching back pauses playback and preserves the experiment.
+
+Before building, check for a relevant existing lesson via the catalog or MCP if available. Verify it answers this question, inspect the evidence and report its actual review status. If the manifest has a mode, link directly with `#mode=interactive` or `#mode=studio&step=2` (zero-based). Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
+
+## Pipeline for new or changed lessons (`<skill>` = this repo)
 
 ### 0. Usage Accounting (Always On)
 Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact dist/<slug>.html` and report model, total tokens, active duration, estimated cost (with pricing basis or explicit gaps), and reviewer threads (`--worker <id>`).
 
 ### 1. Route, Scaffold & Ground in Evidence V2
 ```sh
-node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" [--dir <folder>] [--engine A|C]
+node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" [--dir <folder>] [--engine A|C] [--mode auto|interactive|studio]
 ```
-Use the project and output paths printed by the command. Without `--dir`, new projects go to `examples/studio/<slug>/`. Existing examples keep their paths.
+Check the printed engine and mode. Use `--mode` to override the recommendation when the user requests a specific experience. Use the project and output paths printed by the command. Without `--dir`, new projects go to `examples/studio/<slug>/`. Existing examples keep their paths.
 
 Before writing `model.mjs` or `scene.mjs`:
 - **Evidence V2 ([references/evidence.md](references/evidence.md)):** Collect primary sources or supplied artifacts for every material claim. Save permitted excerpts privately in `<folder>/.sources/<id>.txt`, pin snapshots via `evidence-sources.mjs --hash`, map titles/narration/callouts/challenges to claims via `--outline`, set a refresh date, and remove `draft` when complete. Write independent reference cases + nearby wrong answers before coding the model. Mark unknowns explicitly; cite both sides when credible sources disagree; never claim human expert review from AI output.
@@ -38,7 +46,7 @@ node --test <folder>/model.test.mjs && node <folder>/build.mjs --no-voice
 ```
 
 ### 3. Check, Synthesize Voice & Shoot Final Artifact
-Use `--gpu` locally for fast hardware-accelerated Chrome checks; omit the two voice lines for silent builds:
+Use `--gpu` locally for fast hardware-accelerated Chrome checks; skip synthesis for silent builds and reuse matching local voice clips only when the transcript still agrees. Test both modes in the final HTML.
 ```sh
 node <skill>/scripts/evidence-sources.mjs dist/<slug>.html --sources <folder>/.sources
 node <skill>/scripts/check-studio.mjs dist/<slug>.html --fast --evidence [--gpu]

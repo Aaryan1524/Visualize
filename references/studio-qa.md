@@ -16,6 +16,8 @@ node scripts/check-studio.mjs dist/<slug>.html --evidence --shots <dir>/shots --
 
 `check-studio.mjs` checks across `1440×900` and `1280×800`: zero console/page/WebGL errors, non-blank canvas, valid `diagnostics()`, finite telemetry, callout budget/bounds/chrome clearance, variant separation, Light/Dark themes, evidence scopes, reference cases, transcript parity, and challenge true/false checks, saving `step0-light.png`, `step0-dark.png`, `mid-focus.png`, and `final-step.png`.
 
+Mode-enabled pages also exercise the switch with a changed input and verify that Play enters Studio and Interactive pauses it. The first two screenshots show the opening panels in each theme. Later frames include captions. Inspect a portrait viewport separately for wrapping controls and cropped subjects.
+
 ## 2. Dual Parallel Fresh-Context Blind Verifiers (Never Self-Review)
 
 ```bash

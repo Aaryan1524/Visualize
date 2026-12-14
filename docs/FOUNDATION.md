@@ -2,6 +2,10 @@
 
 Use [the task map](../AGENTS.md) to find the implementation and focused tests. Existing lessons keep their imports and output paths. The compatibility baseline is v4.0.0 at `3f2a18f`.
 
+## Choose the starting view
+
+Call `routeTopic(prompt, { mode: "auto" })` from `src/sdk/index.mjs`. Pass its resolved `mode` and confirmed `engine` to `studioPage`. Handle ambiguous engines before building. Both presentations share one model and renderer. Omit `mode` to preserve legacy page output. For runtime behavior see the [player contract](../references/studio-director.md).
+
 ## Use Visualize from a Node agent
 
 From the repository root, run this example with `node --input-type=module`. It reads the embedded JSON without loading the lesson in a browser or executing its model.

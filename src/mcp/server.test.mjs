@@ -68,6 +68,9 @@ test("trace a disputed claim to both sources, distinguish absent evidence and em
 test("routing respects manual choices, ambiguity and real catalog matches", () => {
   const answer = read("route_topic", { prompt: "Explain NVIDIA Rubin", engine: "C" });
   assert.equal(answer.routing.engine, "C");
+  assert.equal(answer.routing.mode, "interactive");
+  assert.equal(read("route_topic", { prompt: "Explain NVIDIA Rubin", mode: "studio" }).routing.mode, "studio");
+  assert.equal(call("route_topic", { prompt: "LRU", mode: "quick" }).result.isError, true);
   assert.equal(answer.existingMatches[0].id, lessonId);
   assert.equal(read("route_topic", { prompt: "quux" }).routing.ambiguous, true);
 });

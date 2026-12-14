@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- Opening a lesson used to hide the controls and captions. New lessons open in Interactive or Studio according to the question. Switch in place, or link to either view in the same offline file. Historical builds opt in with `--mode`.
+
 - A signed Commons lesson could pass intake and block Pages when its engine disagreed with the gallery card. Publishing, intake and the site build now share that check. The gallery, CLI and read-only MCP tools report which review applies to each HTML file. Large catalog scans can resume without losing earlier results.
 
 ## [3.2.0] (2026-12-02) — Real-World Reference Grounding & Adversarial Fresh-Context Verifiers

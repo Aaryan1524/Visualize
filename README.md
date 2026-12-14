@@ -1,7 +1,7 @@
 <h1 align="center">Visualize</h1>
 
 <p align="center">
-  <b>Turn a one-line prompt into an interactive, voice-guided 3D cutaway or tactile explainer with inspectable evidence.</b><br>
+  <b>Explore a 3D cutaway or tactile diagram, then follow a guided explanation in the same offline file.</b><br>
   Volumetric WebGL 3D CAD for physical machines &amp; devices · Braun/Rams tactile instruments for algorithms &amp; systems.<br>
   Explore a running model, inspect its assumptions and follow its references.
 </p>
@@ -127,13 +127,23 @@ git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/vi
 
 **2. Start a new session and ask for an explanation.**
 
-```text
-/visualize explain how a V6 engine works
+Try “Show me how changing the bypass ratio affects a jet engine” or “Walk me through how an LRU cache decides what to evict.” An enabled agent can select the skill from your question. Selection depends on the host. To request it explicitly, use `/visualize` or `$visualize` in Codex.
+
+| Opening view | What you see |
+|---|---|
+| **Interactive** | Start with live controls. Move a slider and watch the model and readings change. |
+| **Studio** | Start with captions. Play the guided sequence with any embedded narration. |
+
+Switch views without losing your inputs, step, preset or camera. **Play** enters Studio. **Interactive** pauses narration. Both use the same renderer and **Evidence** drawer. No connection or model call is needed to switch.
+
+To try both locally after installation, run these commands from the repo root.
+
+```sh
+node examples/turbofan-studio/build.mjs --mode interactive --out dist/jet-demo.html
+node examples/lru-studio/build.mjs --mode studio --out dist/cache-demo.html
 ```
 
-*(In Codex, type `$visualize ...`.)*
-
-Open the **standalone HTML file** in your browser. Step through the explanation, change a parameter in **Tune**, and watch the model update. Use **Evidence** to inspect the assumptions behind the current step. The finished file works offline, including any embedded narration.
+Open either HTML file in a browser. Append `#mode=studio&step=2` to open the third step directly. These are local previews. Review status applies to the exact file that was checked.
 
 ---
 

@@ -47,8 +47,10 @@ The ID resolves to `dist/lru-studio.html`. Only an accompanying `dist/lru-studio
 | `list_lessons` | Optional `query`, `engine` (A, C, unknown), `wing`, `hasEvidence`, `reviewed`, pagination | Manifest summaries in stable ID order per scope, plus the number of skipped entries |
 | `get_lesson` | `lessonId` | Steps, narration, controls, variants, telemetry labels, evidence counts and review |
 | `inspect_evidence` | `lessonId` and optional `claimId`, zero-based `step`, `kind`, `query`, pagination | Matching claims, their source references, lesson limits and review. An empty result may mean a filter missed. Check `evidenceStatus` and `totalClaims`. |
-| `route_topic` | `prompt` and optional `engine` (A or C) | Router result and up to three keyword matches. Ask for clarification when `routing.ambiguous` is true. |
+| `route_topic` | `prompt` and optional `engine` (A or C) and `mode` (auto, interactive or studio) | Router result and up to three keyword matches. Ask for clarification when `routing.ambiguous` is true. |
 | `open_lesson` | `lessonId` | Workspace-relative `filePath`, review and `launched: false`. Opening a trusted file is a separate user action. |
+
+Read `routing.mode` and `routing.modeReason` separately from the engine choice. A matching lesson with a non-null `mode` supports both entry points. Append `#mode=interactive` or `#mode=studio` to the resolved file URL. A null mode indicates no recognized declaration. Confirm relevance and review status before reuse. The router never runs a build.
 
 Use `offset` from zero and `limit` from 1 to 50 (default 20). Continue while `pagination.hasMore`. For large catalogs, exhaust the current page set, then pass a non-null `nextScanOffset` as `scanOffset` to `list_lessons` or `route_topic` with `offset` reset to zero. The CLI accepts `--scan-offset=N`. Restart from zero if files change between scans. A route only ranks the entries in that scan.
 
