@@ -6,6 +6,7 @@
 
 ```js
 const html = studioPage({
+  mode: "interactive",                       // or "studio" for guided entry
   title: "How a Jet Engine Works",           // Required: 3-6 words
   about: "High-bypass cutaway turbofan",     // Single-line caption (NOT 'subtitle')
   hint: "Drag to orbit · Scroll to zoom",    // Default for Engine A; pass "" for Engine C
@@ -69,3 +70,9 @@ const html = studioPage({
 ## 4. Headless QA Bridge (`window.__studio`)
 
 `steps`, `currentStep`, `variant`, `seekStep(k)`, `setVariant(name)`, `setSim(patch)`, `setTheme(t)`, `toggleControls(b)`, `state()`, and `diagnostics()` (`engineKind`, `registeredIds`, `cameraPresets`, `variantKeys`, `controls`, `stepsMeta`, `compileErrors`, `runtimeIssues`).
+
+## Presentation and compatibility
+
+`new-studio.mjs --mode auto` uses the question to choose an opening view. The builder stores the resolved choice. Pass `--mode interactive` or `--mode studio` to override it at scaffold or build time. Both commands also accept the equals form, such as `--mode=studio`. Only scaffolding takes `auto`. Existing builders without a mode keep their original output. The compiler accepts only resolved modes or an omitted field.
+
+On opted-in pages, `window.__studio.state().mode` reports the current view and `window.__studio.setMode("studio")` switches in place without starting audio. Interactive pauses playback. Each mode remembers whether the controls and captions were open. The fragment `#mode=interactive&step=2&theme=dark` selects an opening view without editing the reviewed file. Invalid mode fragments leave the active view alone. Test both views, Play, a non-default slider value and a return to the original step.

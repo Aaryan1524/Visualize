@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 import { CHALLENGE_CHECK_SRC, STEP6_OFFSET_US } from "./model.mjs";
 
@@ -177,7 +178,9 @@ const STEPS = [
   },
 ];
 
+const mode = buildMode(process.argv);
 const html = studioPage({
+  ...(mode ? { engine: "A", mode } : {}),
   title: "Helion Polaris Pulsed Fusion",
   about: "Colliding plasma rings · direct energy recovery",
   hint: "Drag to orbit · Scroll to zoom",

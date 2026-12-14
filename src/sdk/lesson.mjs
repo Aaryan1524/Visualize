@@ -1,3 +1,4 @@
+import { MODES } from "../contracts/presentation.mjs";
 import { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
 import { inspectReview } from "../review/status.mjs";
 
@@ -19,6 +20,7 @@ export function inspectArtifact(bytes, { id, stage, reviewBytes } = {}) {
     title: typeof config.title === "string" ? config.title : config.sceneId,
     engine: conflict || unknown ? "unknown" : declared ?? catalog ?? "unknown",
     engineSource: conflict ? "conflict" : unknown ? "unsupported" : declared ? "lesson" : catalog ? "catalog" : "absent",
+    mode: MODES.includes(config.mode) ? config.mode : null,
     stepCount: config.steps.length,
     hasEvidence: Boolean(evidence),
     evidenceVersion: Number.isInteger(evidence?.version) ? evidence.version : null,

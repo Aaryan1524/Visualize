@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -61,7 +62,9 @@ steps.at(-1).tryOut={
   checkSrc:"s => s.mass === 20",
   successText:"About 59 km. Double the mass, double the radius.",
 };
+const mode = buildMode(process.argv);
 const html = studioPage({
+  ...(mode ? { engine: "A", mode } : {}),
   title:"The edge of a black hole", about:"Schwarzschild model · Illustrative light",
   sceneId:"schwarzschild",themeDefault:"dark",hint:"Drag to adjust the view · Tune to change mass",
   steps,engineBundle,modelSrc,voice:VOICE,evidence:evidence.draft ? null : evidence,

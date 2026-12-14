@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
@@ -238,7 +239,9 @@ const STEPS = [
   },
 ];
 
+const mode = buildMode(process.argv);
 const html = studioPage({
+  ...(mode ? { engine: "A", mode } : {}),
   title: "How a Venturi Atomizer Works",
   about: "Bernoulli pressure drop & mist breakup · 3D CAD Studio",
   hint: "Drag to orbit · Scroll to zoom",

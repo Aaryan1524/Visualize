@@ -5,6 +5,7 @@
 //   writeFileSync(out, studioPage({ ... }));
 //
 import { normalizeStudioConfig } from "../contracts/studio.mjs";
+import { installPresentation } from "../runtime/presentation.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
 import { readFileSync } from "node:fs";
@@ -81,6 +82,7 @@ const ICONS = {
  * @param {object[]} [o.steps]
  * @param {{ id: string, label: string, formatSrc?: string|Function }[]} [o.telemetry]
  * @param {object|null} [o.voice]
+ * @param {"interactive"|"studio"} [o.mode]
  * @param {string} [o.modelSrc]
  * @param {string} [o.engineBundle]
  */
@@ -131,7 +133,7 @@ export function studioPage(o = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
-${directorCss()}
+${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : ""}
 </style>
 </head>
 <body data-theme="${themeDefault}" data-scene="${esc(sceneId)}" data-controls-open="false">
@@ -148,7 +150,11 @@ ${directorCss()}
       <h1 class="sd-title">${esc(title)}</h1>
       ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
-      <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>
+      <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
+      <div class="sd-modes" role="group" aria-label="Presentation">
+        <button type="button" data-mode="interactive" title="Explore the model">Interactive</button>
+        <button type="button" data-mode="studio" title="Follow the guided steps">Studio</button>
+      </div>` : ""}
     </div>
     <nav class="sd-steps" id="sd-steps" aria-label="Story steps">${stepPillsHtml}</nav>
     <div class="sd-right">
@@ -207,7 +213,7 @@ ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
 (${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
-${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}
+${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}${config.mode ? `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio);` : ""}
 </script>
 </body>
 </html>

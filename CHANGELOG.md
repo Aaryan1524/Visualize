@@ -4,6 +4,10 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A machine queuing objects could be mistaken for a software queue, and declining a tutorial could still start one. The router now distinguishes those requests. The CLI accepts both mode flag styles, and phone checks cover small tap targets, overlapping labels and stretched canvases after rotation.
+
+- Opening a lesson used to hide the controls and captions. New lessons open in Interactive or Studio according to the question. Switch in place, or link to either view in the same offline file. Historical builds opt in with `--mode`.
+
 - A signed Commons lesson could pass intake and block Pages when its engine disagreed with the gallery card. Publishing, intake and the site build now share that check. The gallery, CLI and read-only MCP tools report which review applies to each HTML file. Large catalog scans can resume without losing earlier results.
 
 ## [3.2.0] (2026-12-02) — Real-World Reference Grounding & Adversarial Fresh-Context Verifiers

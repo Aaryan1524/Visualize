@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 import { DEFAULTS, VARIANTS } from "./model.mjs";
 
@@ -151,7 +152,9 @@ const STEPS = [
   },
 ];
 
+const mode = buildMode(process.argv);
 const html = studioPage({
+  ...(mode ? { engine: "A", mode } : {}),
   title: "How the Neuralink Chip Works",
   about: "Coin-sized brain implant · 1,024 tiny sensors · wireless link",
   hint: "Drag to orbit · Scroll to zoom",

@@ -7,6 +7,8 @@
 //     protocol, ML, circuit/logic, math, or finance topic.
 // Engine B (flat 2D schematics for physical objects) has been retired.
 
+import { requireMode } from "../contracts/presentation.mjs";
+
 export const ENGINES = Object.freeze({
   A: Object.freeze({
     engine: "A",
@@ -108,7 +110,7 @@ const SIGNAL_RULES = {
     },
     {
       label: "astronomy & planetary",
-      re: /\bblack holes?\b|\bevent horizons?\b|\bgravitational lensing\b|\baccretion disks?\b|\bearth(?:'s|\s+has|\s+have)?\s+seasons?\b|\baxial tilt\b|\borbital mechanics?\b|\bsolar system\b|\bplanetary orbits?\b/,
+      re: /\bblack holes?\b|\bevent horizons?\b|\bgravitational lensing\b|\baccretion disks?\b|\bearth(?:'s|\s+has|\s+have)?\s+seasons?\b|\baxial tilt\b|\borbital mechanics?\b|\bsolar system\b|\bplanetary orbits?\b|\b(?:lunar|moon) phases?\b|\bphases? of the moon\b|\bmoon changes? shape\b/,
       weight: 6,
     },
     {
@@ -232,6 +234,14 @@ const SIGNAL_RULES = {
   ],
   C: [
     // CS, algorithms, data structures, protocols, distributed systems, ML, logic/circuits, math, finance
+    // Bare "queue" can be a verb and "fractions" a unit. Alone they are useful
+    // hints, but a mechanism takes precedence over either incidental word.
+    { label: "fractions", re: /\bfractions?\b/, weight: 1 },
+    { label: "fraction comparison", re: /\b(?:compare|add|subtract|multiply|divide) fractions?\b|\b\d+\/\d+ (?:is |versus |vs\.? ).*\b\d+\/\d+\b/, weight: 5 },
+    { label: "cost comparison", re: /\bbreak[- ]?even\b|\b(?:monthly|weekly) pass\b|\bpay per (?:ride|trip|use)\b/, weight: 5 },
+    { label: "queues", re: /\bqueues?\b/, weight: 1 },
+    { label: "queueing", re: /\bqueue?ing\b|\bqueue (?:length|capacity|depth|backlog|theory)\b/, weight: 5 },
+    { label: "cache behavior", re: /\bcache (?:capacity|eviction|hit rate)\b/, weight: 5 },
     { label: "lru cache", re: /\b(lru|lfu) caches?\b/, weight: 6 },
     { label: "bloom filter", re: /\bbloom filters?\b/, weight: 6 },
     { label: "b-tree", re: /\bb\+?-?trees?\b|\bred[- ]black trees?\b|\bavl trees?\b|\blsm[- ]trees?\b|\bmerkle trees?\b/, weight: 6 },
@@ -323,14 +333,47 @@ function buildResult(code, { reason, confidence, matchedSignals }) {
   };
 }
 
+// Keep the scope of a negation to one format (or a short list of formats).
+// A following "but walk me through it" is still a positive request.
+const DECLINED_FORMAT = new RegExp([
+  /\b(?:don't|do not|not|no|without|skip|avoid)\s+/.source,
+  /(?:(?:give me|want|need|use|start in|a|an|any|the)\s+){0,4}/.source,
+  "(?:" + [
+    /interactive mode|studio mode|walk (?:me|us) through/.source,
+    /(?:step[ -]by[ -]step|guided)(?: (?:tour|lesson|tutorial|walk[ -]?through))?/.source,
+    /narration|voice[ -]?over|voice|audio|guide|tour|walk[ -]?through|lesson|tutorial|deep dive/.source,
+  ].join("|") + ")",
+  /(?: or (?:lesson|tutorial|narration|voice[ -]?over))?\b/.source,
+].join(""), "g");
+
 /**
  * Deterministically route a topic prompt to Engine A (3D Physical CAD Studio)
  * or Engine C (2D Tactile Conceptual Studio).
  *
  * @param {string} prompt
- * @param {{ engine?: "A"|"C"|"3D"|"2D"|"physical"|"conceptual"|string }} [opts]
+ * @param {{ mode?: "interactive"|"studio"|"auto", engine?: "A"|"C"|"3D"|"2D"|"physical"|"conceptual"|string }} [opts]
  */
 export function routeTopic(prompt, opts = {}) {
+  const result = routeEngine(prompt, opts);
+  if (opts?.mode !== undefined && opts.mode !== "auto") {
+    return { ...result, mode: requireMode(opts.mode), modeReason: "Explicit presentation choice." };
+  }
+  // Remove declined formats, keeping the next independent instruction.
+  // "No voice-over, walk me through ..." still opens the silent guide.
+  const intent = String(prompt ?? "").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ")
+    .replace(DECLINED_FORMAT, "");
+  const named = [...intent.matchAll(/\b(interactive|studio) mode\b/g)].at(-1);
+  if (named) return { ...result, mode: named[1], modeReason: "Presentation named in the request." };
+  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|deep dive)\b/.test(intent)
+    || (/\b(?:lesson|tutorial)\b/.test(intent) && !/\binteractive\b/.test(intent));
+  return {
+    ...result,
+    mode: guided ? "studio" : "interactive",
+    modeReason: guided ? "Start with the requested guided explanation." : "Start with hands-on exploration.",
+  };
+}
+
+function routeEngine(prompt, opts) {
   const override = normalizeOverride(opts?.engine);
   if (override) {
     return buildResult(override, {

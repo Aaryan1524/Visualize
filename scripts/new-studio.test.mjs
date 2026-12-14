@@ -37,7 +37,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
     {
       engine: "C",
       slug: "raft-demo",
-      topic: "Raft consensus protocol",
+      topic: "Walk me through the Raft consensus protocol",
       kit: "engine-c.ts",
       hint: "",
       primitives: ["createEditorialStage", "strip", "track", "arcLink"],
@@ -134,6 +134,12 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       const cfg = extractStudioConfigFromHtml(html);
       assert.equal(cfg.sceneId, tc.slug);
       assert.equal(cfg.engine, tc.engine);
+      assert.equal(cfg.mode, tc.slug === "raft-demo" ? "studio" : "interactive");
+      if (tc.slug === "raft-demo") {
+        execFileSync(process.execPath, [join(projDir, "build.mjs"), "--mode", "interactive", "--out", outHtml]);
+        const other = extractStudioConfigFromHtml(readFileSync(outHtml, "utf8"));
+        assert.deepEqual(other, { ...cfg, mode: "interactive" });
+      }
       assert.match(cfg.title, /^Draft · /);
       assert.equal(cfg.evidence, undefined);
       const evidence = JSON.parse(readFileSync(join(projDir, "evidence.json"), "utf8"));
@@ -224,5 +230,38 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
         ),
       (err) => err.status !== 0 && /2-Engine architecture/i.test(String(err.stderr || "")),
     );
+  });
+});
+
+describe("opening view flags", () => {
+  it("accepts both CLI spellings for scaffolds, generated builds and existing builders", () => {
+    const folder = join(TMP_ROOT, "mode-options");
+    const run = (entry, ...args) => execFileSync(process.execPath, [entry, ...args], { cwd: ROOT, encoding: "utf8" });
+    const out = join(folder, "lesson.html");
+    const config = () => extractStudioConfigFromHtml(readFileSync(out, "utf8"));
+    const stdout = run(NEW_STUDIO, "mode-options", "--topic", "LRU cache", "--mode=studio", "--dir", folder);
+    assert.match(stdout, /Mode:\s+studio/);
+    const generated = join(folder, "build.mjs");
+    run(generated, "--out", out);
+    assert.equal(config().mode, "studio");
+    run(generated, "--mode=interactive", "--out", out);
+    assert.equal(config().mode, "interactive");
+    const existing = join(ROOT, "examples/lru-studio/build.mjs");
+    run(existing, "--mode=studio", "--out", out);
+    assert.equal(config().mode, "studio");
+    run(existing, "--mode", "interactive", "--out", out);
+    assert.equal(config().mode, "interactive");
+    run(existing, "--out", out);
+    assert.equal(config().mode, undefined);
+  });
+  it("rejects invalid modes before writing and explains auto is for scaffolding", async () => {
+    const { parseArgs } = await import("./new-studio.mjs");
+    const { buildMode } = await import("./lib/presentation.mjs");
+    assert.equal(parseArgs(["--mode=auto"]).mode, "auto");
+    for (const flags of [["--mode"], ["--mode="], ["--mode=fast"], ["--mode","quick"]]) {
+      assert.throws(() => parseArgs(flags), /auto.*interactive.*studio/);
+      assert.throws(() => buildMode(flags), /interactive.*studio/);
+    }
+    assert.throws(() => buildMode(["--mode=auto"]), /interactive.*studio/);
   });
 });

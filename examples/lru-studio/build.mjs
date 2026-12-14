@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
@@ -130,6 +131,7 @@ const STEPS = [
 ];
 
 const html = studioPage({
+  mode: buildMode(process.argv),
   engine: "C",
   title: "How an LRU Cache Works",
   about: "O(1) Hash Map + Recency Rail · Tactile Instrument",

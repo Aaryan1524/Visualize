@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 import { DEFAULTS, VARIANTS } from "./model.mjs";
 
@@ -152,7 +153,9 @@ const STEPS = [
   },
 ];
 
+const mode = buildMode(process.argv);
 const html = studioPage({
+  ...(mode ? { engine: "A", mode } : {}),
   title: "How an Exotic Concert Grand Piano Works",
   about: "Double-escapement action & 18-ton harp · 3D CAD",
   hint: "Drag to orbit · Scroll to zoom",
