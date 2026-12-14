@@ -23,6 +23,8 @@ Before building, call MCP `route_topic` or run `node <skill>/scripts/inspect-les
 
 For follow-ups about the same lesson, use its exact ID. Read `get_lesson` and `inspect_evidence` (CLI `--details` and `--evidence`). Pass the earlier `review.sha256` as `expectedSha256` on subsequent reads. Use [open_lesson](docs/MCP.md#resume-an-experiment) for a checked link to the requested mode, zero-based step, preset or slider values. Never claim a result from link creation alone. A mode switch in the open page preserves the experiment. For local drafts the trusted host must opt into `--include-dist`. Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
 
+For a silent walkthrough, keep Studio and captions. Pass `muted: true` to `open_lesson` (CLI `--mute`) when reusing a compatible file. If the user wants the audio removed entirely, build without voice and verify the new file.
+
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 
 ### 0. Usage Accounting (Always On)

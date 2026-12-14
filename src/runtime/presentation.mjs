@@ -1,3 +1,9 @@
+// Register before the Director. A preset change while playing would start
+// the next voice clip before the presentation could apply the mute setting.
+export function pauseForSilentLink() {
+  if (new URLSearchParams(location.hash.slice(1)).get("mute") === "1") window.__studio?.pause();
+}
+
 // Serialized into the offline page. The Director owns the live model and media.
 export function installPresentation(config, studio, controlPatch) {
   const buttons = document.querySelectorAll(".sd-modes button");
@@ -99,9 +105,13 @@ export function installPresentation(config, studio, controlPatch) {
   // must leave the learner's live experiment untouched.
   function applyLink(initial) {
     const params = new URLSearchParams(location.hash.slice(1));
+    const muted = (initial && config.muted) || params.get("mute") === "1";
+    // Only the reader can turn sound back on.
+    if (muted && state().soundOn) document.getElementById("sd-sound-btn").click();
     const name = params.get("mode");
     if (name === "interactive" || name === "studio") studio.setMode(name);
     else if (initial) studio.setMode(config.mode);
+    if (muted && mode === "studio" && !state().captionsOpen) captions.click();
     const entries = [];
     for (const [key, raw] of params) {
       if (!key.startsWith("p.")) continue;

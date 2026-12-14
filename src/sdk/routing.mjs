@@ -65,7 +65,7 @@ function matchLesson(m, terms, pairs) {
   const extra = [...details].filter(pair => pairs.has(pair) && !titlePairs.includes(pair));
   if (hits.length < 2 && !singleId && !titlePairs.length && !extra.length) return null;
   return {
-    id: m.id, title: m.title, engine: m.engine, mode: m.mode,
+    id: m.id, title: m.title, engine: m.engine, mode: m.mode, muted: m.muted,
     controlLinkVersion: m.controlLinkVersion, evidenceStatus: m.evidenceStatus, review: m.review,
     matchScore: 4 * hits.length + 2 * titlePairs.length + Math.min(3, extra.length),
     matchBasis: [...titlePairs, ...hits, ...extra].slice(0, 5),

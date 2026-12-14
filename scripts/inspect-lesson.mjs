@@ -8,7 +8,7 @@ import { routeTopicWithCatalog } from "../src/sdk/routing.mjs";
 function usage() {
   console.error("Usage: node scripts/inspect-lesson.mjs [--include-dist] [--topic <question>] [--scan-offset=N]\n" +
     "       node scripts/inspect-lesson.mjs [--include-dist] <lessonId> [--details | --evidence [--step N] [--claim-id <id>] [--offset N]]\n" +
-    "       node scripts/inspect-lesson.mjs [--include-dist] <lessonId> [--mode <view>] [--step N] [--variant <name>] [--set id=value]...\n" +
+    "       node scripts/inspect-lesson.mjs [--include-dist] <lessonId> [--mode <view>] [--mute] [--step N] [--variant <name>] [--set id=value]...\n" +
     "       With a lesson ID, add --expected-sha256 <digest> to require the same file.");
   process.exit(2);
 }
@@ -25,7 +25,7 @@ function options() {
     options: {
       "include-dist": { type: "boolean" }, topic: string, "scan-offset": string, "expected-sha256": string,
       details: { type: "boolean" }, evidence: { type: "boolean" }, "claim-id": string, offset: string,
-      mode: string, step: string, variant: string, set: { ...string, multiple: true },
+      mode: string, mute: { type: "boolean" }, step: string, variant: string, set: { ...string, multiple: true },
     },
     tokens: true, allowPositionals: true,
   });
@@ -36,7 +36,7 @@ function options() {
     seen.add(token.name);
   }
   const [id] = positionals;
-  const { topic: prompt, mode, variant, details, evidence } = values;
+  const { topic: prompt, mode, mute: muted, variant, details, evidence } = values;
   const scanOffset = integer(values["scan-offset"]);
   const expectedSha256 = values["expected-sha256"];
   if (expectedSha256 !== undefined && !id) usage();
@@ -50,7 +50,7 @@ function options() {
     if (!Number.isFinite(value)) usage();
     controls[key] = value;
   }
-  const link = mode !== undefined || variant !== undefined || controls || (!evidence && step !== undefined);
+  const link = mode !== undefined || muted || variant !== undefined || controls || (!evidence && step !== undefined);
   if (positionals.length > 1 || (positionals.length && (!id || id.startsWith("-"))) ||
       (prompt !== undefined && (!prompt.trim() || prompt.length > 2048)) ||
       (id && (prompt || scanOffset !== undefined)) || ((link || details || evidence) && !id) ||
@@ -63,7 +63,7 @@ function options() {
   if (values.offset !== undefined) filters.offset = integer(values.offset);
   return { includeDist: values["include-dist"], id, prompt, scanOffset, filters, expectedSha256,
     tool: details ? "get_lesson" : evidence ? "inspect_evidence" : null,
-    link: link ? { lessonId: id, mode, step, variant, controls, expectedSha256 } : null };
+    link: link ? { lessonId: id, mode, muted, step, variant, controls, expectedSha256 } : null };
 }
 
 let args;

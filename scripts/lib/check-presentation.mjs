@@ -95,6 +95,33 @@ export async function checkPresentation(page, viewport) {
         return ["Re-selecting the preset did not restore the original value and highlight"];
       }
     }
+    if (typeof STUDIO_CONFIG.muted === "boolean") {
+      api.setMode("studio");
+      if (api.state().captionsOpen) document.getElementById("sd-subtitle").click();
+      if (!api.state().soundOn) document.getElementById("sd-sound-btn").click();
+      // Simulate narration already in progress without emitting audio. A
+      // preset change can restart the voice before a late mute handler runs.
+      const nextPreset = STUDIO_CONFIG.variants.find(v => v.name !== api.state().variant);
+      const silent = new URLSearchParams({ mode: "studio", mute: "1" });
+      if (nextPreset) silent.set("variant", nextPreset.name);
+      const AudioPlayer = window.Audio;
+      let starts = 0;
+      try {
+        window.Audio = class extends AudioPlayer { play() { starts++; return Promise.resolve(); } };
+        document.getElementById("sd-play").click();
+        starts = 0;
+        await go(silent);
+        const after = api.state();
+        if (starts || after.playing || after.soundOn || !after.captionsOpen) {
+          return ["A silent guide must stop narration before changing presets and show captions"];
+        }
+      } finally {
+        api.pause();
+        window.Audio = AudioPlayer;
+      }
+      await go(new URLSearchParams({ mode: "interactive", mute: "0" }));
+      if (api.state().soundOn) return ["A link overrode the reader's mute setting"];
+    }
     return [];
   }));
 

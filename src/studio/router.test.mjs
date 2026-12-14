@@ -302,6 +302,25 @@ describe("Studio 2-Engine Topic Router", () => {
 });
 
 describe("Presentation is independent of renderer selection", () => {
+  it("treats a request for silence separately from the opening view", () => {
+    for (const prompt of ["Step by step, explain the jet engine without voice.", "A silent walkthrough of a grand piano.",
+      "No narration, walk me through the cache.", "Captions only for a heat pump.", "Mute the audio in the tutorial.",
+      "A silent tour of a grand piano.", "Explain it step by step but don't use a voice-over.",
+      "Give me a guided lesson with the audio off.", "A tutorial without a voiceover."]) {
+      const route = routeTopic(prompt);
+      assert.equal(route.mode, "studio", prompt);
+      assert.equal(route.muted, true, prompt);
+    }
+    assert.equal(routeTopic("Let me play with a silent film camera").muted, false);
+    assert.equal(routeTopic("Do not mute the guided tour").muted, false);
+    assert.equal(routeTopic("Give me a tutorial without subtitles").muted, false);
+    assert.equal(routeTopic("No voiceover. Show a jet engine", { mode: "interactive" }).muted, true);
+    assert.equal(routeTopic("I don't want audio, show the model").muted, true);
+    for (const prompt of ["Don't narrate this, I want to experiment.", "Show me the jet engine without a voice-over."]) {
+      assert.equal(routeTopic(prompt).muted, true, prompt);
+      assert.equal(routeTopic(prompt).mode, "interactive", prompt);
+    }
+  });
   for (const [prompt, mode] of [
     ["Show me how a jet engine works", "interactive"],
     ["Compare the hit rate of these LRU caches", "interactive"],

@@ -3,7 +3,7 @@ import { CatalogError } from "./catalog.mjs";
 
 // Resolve against the current bytes. The client supplies a catalog ID and
 // structured choices, never a filesystem path or an arbitrary URL fragment.
-export function resolveLessonLink(catalog, { lessonId, expectedSha256, mode, step, variant, controls }) {
+export function resolveLessonLink(catalog, { lessonId, expectedSha256, mode, muted, step, variant, controls }) {
   const { manifest, config } = catalog.load(lessonId, { expectedSha256 });
   const { id, filePath, review } = manifest;
   const params = new URLSearchParams();
@@ -12,6 +12,15 @@ export function resolveLessonLink(catalog, { lessonId, expectedSha256, mode, ste
       throw new CatalogError("INVALID_MODE", "This file does not support the requested view. Check get_lesson or omit mode.");
     }
     params.set("mode", mode);
+  }
+  if (muted !== undefined && typeof muted !== "boolean") {
+    throw new CatalogError("INVALID_INPUT", "Use a boolean for muted.");
+  }
+  if (muted) {
+    if (typeof manifest.muted !== "boolean") {
+      throw new CatalogError("UNSUPPORTED", "This page cannot start muted from a link. Turn sound off before pressing Play.");
+    }
+    params.set("mute", "1");
   }
   if (step !== undefined) {
     if (!Number.isSafeInteger(step) || step < 0 || step >= manifest.stepCount) {

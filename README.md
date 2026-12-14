@@ -149,6 +149,8 @@ node examples/lru-studio/build.mjs --mode studio --out dist/cache-demo.html
 
 Open either HTML file in a browser. Append `#mode=studio&step=2` to open the third step directly. These are local previews. Review status applies to the exact file that was checked.
 
+For a quiet walkthrough, open `dist/jet-demo.html#mode=studio&mute=1`. Play advances the captions silently. You can enable sound yourself if the file includes narration.
+
 **Try a follow-up.** Ask “What gets evicted with three slots?” An agent can link back to the [same cache experiment](docs/MCP.md#resume-an-experiment) without rebuilding it. Open `dist/cache-demo.html#mode=interactive&step=5&variant=tight&p.accessStep=7&p.capacity=3` to try it. Change capacity to four and watch which key leaves the rail.
 
 ---

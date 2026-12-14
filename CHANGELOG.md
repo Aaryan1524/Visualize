@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A silent walkthrough could play a cached voice track. The router now records silence independently from the opening view. New silent scaffolds omit cached narration, and compatible files can start muted via a link.
+
 - A follow-up link could open a different experiment from the one requested. New Interactive and Studio builds accept validated slider values. Agents can check the file digest across calls and link to a specific step, preset and experiment. A preset loses its highlight when its identifying values change.
 
 - A phone opening on an exercise could cover the labels with the challenge card. The dock now opens that exercise on demand and keeps the live verification.

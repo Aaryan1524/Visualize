@@ -40,7 +40,7 @@ test("link flags are scoped to exact lesson IDs and reject unsupported views", (
   assert.equal(link.href, "gallery/lessons/turbofan-studio.html#step=2&variant=airliner");
   assert.equal(link.launched, false);
   for (const args of [
-    ["--topic", "test", "--mode=studio"], ["--step=1"], ["--step", "-1", "demo"],
+    ["--topic", "test", "--mode=studio"], ["--mute"], ["--step=1"], ["--step", "-1", "demo"],
     ["--step=0.5", "demo"], ["--set=foo", "demo"], ["--set", "foo=true", "demo"],
     ["--set", "foo=1", "--set=foo=2", "demo"], ["--mode=studio", "--mode", "interactive", "demo"],
   ]) assert.equal(run(...args).status, 2, args.join(" "));

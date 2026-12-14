@@ -49,7 +49,7 @@ The ID resolves to `dist/lru-studio.html`. Only an accompanying `dist/lru-studio
 | `get_lesson` | `lessonId` | Steps, narration, controls, variants, telemetry labels, evidence counts and review |
 | `inspect_evidence` | `lessonId` and optional `claimId`, zero-based `step`, `kind`, `query`, pagination | Matching claims, their source references, lesson limits and review. An empty result may mean a filter missed. Check `evidenceStatus` and `totalClaims`. |
 | `route_topic` | `prompt` and optional `engine` (A or C), `mode` (auto, interactive or studio) and `scanOffset` | Recommended `action`, reason, renderer, opening view and up to three lesson candidates. |
-| `open_lesson` | `lessonId` and optional `mode`, zero-based `step`, `variant` and numeric `controls` | Workspace-relative `filePath`, `href` including the checked fragment, review and `launched: false`. Opening a trusted file is a separate user action. |
+| `open_lesson` | `lessonId` and optional `mode`, `muted`, zero-based `step`, `variant` and numeric `controls` | Workspace-relative `filePath`, `href` including the checked fragment, review and `launched: false`. Opening a trusted file is a separate user action. |
 
 ### Decide whether to reuse a lesson
 
@@ -66,6 +66,8 @@ Read `action` first. It is advice for a host that has already chosen to call Vis
 `matchBasis` lists normalized subject terms or phrases from the ID, title, summary or slider labels. The manifest indexes up to 16 labels of at most 64 characters. A single generic control like “mass” cannot identify a lesson. The relative `matchScore` ranks results within a scan. It measures neither factual accuracy nor user intent. Equal scores favor a current authenticated review, then support for control links and view switching. Compare the candidate's own engine and mode with the request. Handle `routing.ambiguous` before **building**. A candidate can still be worth inspecting when the engine is uncertain.
 
 Read `routing.mode` and `routing.modeReason` separately from the engine choice. A matching lesson with a non-null `mode` supports both entry points. Append `#mode=interactive` or `#mode=studio` to the resolved file URL. A null mode indicates no recognized declaration.
+
+For “walk me through it without voice”, expect `routing.mode` to be `studio` and `routing.muted` to be true. Pass those settings to `open_lesson`. A boolean `muted` in the lesson manifest declares its opening sound preference and support for mute links. A null value means support is unknown. The CLI accepts `--mode studio --mute`. A mute link silences playback and leaves embedded audio in the file. Only a reader can switch it back on.
 
 ### Resume an experiment
 

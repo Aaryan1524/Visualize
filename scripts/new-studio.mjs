@@ -583,7 +583,7 @@ function generateBuildMjs({
   return `#!/usr/bin/env node
 // Standalone HTML Studio builder for "${slug}" (${route.name}).
 //
-//   node build.mjs [--out <page.html>] [--mode interactive|studio]
+//   node build.mjs [--out <page.html>] [--mode interactive|studio] [--voice|--no-voice]
 //
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -600,10 +600,11 @@ const { buildSync } = createRequire(manifest)("esbuild");
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : ${defaultOutExpr};
 
-// Automatically embed offline Kokoro narration when voice.json exists beside build.mjs
+// A silent request must not pick up a previously generated narration file.
 const voicePath = join(HERE, "voice.json");
 const evidence = JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8"));
-const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const muted = process.argv.includes("--no-voice") || (${JSON.stringify(route.muted)} && !process.argv.includes("--voice"));
+const VOICE = !muted && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
@@ -630,6 +631,7 @@ const html = studioPage({
   sceneId: ${JSON.stringify(slug)},
   engine: ${JSON.stringify(route.engine)},
   mode: buildMode(process.argv, ${JSON.stringify(route.mode)}),
+  muted,
   themeDefault: "light",
   variants: [
     { name: "baseline", label: "Baseline", defaults: { gain: 1.0, intensity: 60 } },
@@ -761,7 +763,11 @@ function main() {
   console.log("  Next steps (replace the demonstration, complete evidence.json and remove draft):");
   console.log(`    1. node --test ${modelTestPath} && node ${buildPath} --no-voice`);
   console.log(`       node ${join(ROOT, "scripts", "evidence-sources.mjs")} ${htmlPath} --sources ${join(res.targetDir, ".sources")}`);
-  console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
+  if (res.route.muted) {
+    console.log("    2. Play silently with captions. This build omits cached narration unless you explicitly pass --voice.");
+  } else {
+    console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
+  }
   console.log(`    3. node ${checkScript} ${htmlPath} --evidence --shots ${shotsDir}`);
   console.log(`    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);
   console.log("    5. Dispatch both independent reviewers and save their verdicts using the printed schema.");

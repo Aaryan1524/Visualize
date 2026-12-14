@@ -341,14 +341,24 @@ function buildResult(code, { reason, confidence, matchedSignals }) {
 // A following "but walk me through it" is still a positive request.
 const DECLINED_FORMAT = new RegExp([
   /\b(?:don't|do not|not|no|without|skip|avoid)\s+/.source,
-  /(?:(?:give me|want|need|use|start in|a|an|any|the)\s+){0,4}/.source,
+  /(?:(?:give me|want|need|use|include|add|start in|a|an|any|the)\s+){0,4}/.source,
   "(?:" + [
     /interactive mode|studio mode|walk (?:me|us) through/.source,
     /(?:step[ -]by[ -]step|guided)(?: (?:tour|lesson|tutorial|walk[ -]?through))?/.source,
-    /narration|voice[ -]?over|voice|audio|guide|tour|walk[ -]?through|lesson|tutorial|deep dive/.source,
+    /narrat(?:e|ion)|voice[ -]?over|voice|audio|guide|tour|walk[ -]?through|lesson|tutorial|deep dive/.source,
   ].join("|") + ")",
   /(?: or (?:lesson|tutorial|narration|voice[ -]?over))?\b/.source,
 ].join(""), "g");
+
+// Silence controls playback, independently of the request for a guide. Keep
+// subject descriptions such as "silent film camera" out of this decision.
+function requestsSilence(text) {
+  const intent = text.replace(/\b(?:don't|do not|never|not) mute\b/g, "");
+  return /\b(?:no|skip|avoid|without|(?:don't|do not) (?:want|use|add|include)) (?:a |an |the |any )?(?:narration|voice(?:[ -]?over)?|audio|sound)\b/.test(intent)
+    || /\b(?:(?:don't|do not) narrate|(?:audio|sound|narration) off)\b/.test(intent)
+    || /\b(?:silent|muted) (?:guided )?(?:tour|lesson|tutorial|walk[ -]?through|guide|playback|video|explanation)\b/.test(intent)
+    || /\b(?:mute (?:the )?(?:voice|sound|audio|narration)|start muted|captions?[ -]only)\b/.test(intent);
+}
 
 /**
  * Deterministically route a topic prompt to Engine A (3D Physical CAD Studio)
@@ -358,17 +368,17 @@ const DECLINED_FORMAT = new RegExp([
  * @param {{ mode?: "interactive"|"studio"|"auto", engine?: "A"|"C"|"3D"|"2D"|"physical"|"conceptual"|string }} [opts]
  */
 export function routeTopic(prompt, opts = {}) {
-  const result = routeEngine(prompt, opts);
+  const text = String(prompt ?? "").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ");
+  const result = { ...routeEngine(prompt, opts), muted: requestsSilence(text) };
   if (opts?.mode !== undefined && opts.mode !== "auto") {
     return { ...result, mode: requireMode(opts.mode), modeReason: "Explicit presentation choice." };
   }
   // Remove declined formats, keeping the next independent instruction.
   // "No voice-over, walk me through ..." still opens the silent guide.
-  const intent = String(prompt ?? "").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ")
-    .replace(DECLINED_FORMAT, "");
+  const intent = text.replace(DECLINED_FORMAT, "");
   const named = [...intent.matchAll(/\b(interactive|studio) mode\b/g)].at(-1);
   if (named) return { ...result, mode: named[1], modeReason: "Presentation named in the request." };
-  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|deep dive)\b/.test(intent)
+  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|deep dive|captions?[ -]only|(?:silent|muted) (?:tour|guide))\b/.test(intent)
     || (/\b(?:lesson|tutorial)\b/.test(intent) && !/\binteractive\b/.test(intent));
   return {
     ...result,

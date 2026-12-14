@@ -6,7 +6,7 @@
 //
 import { normalizeStudioConfig } from "../contracts/studio.mjs";
 import { controlPatch } from "../contracts/presentation.mjs";
-import { installPresentation } from "../runtime/presentation.mjs";
+import { installPresentation, pauseForSilentLink } from "../runtime/presentation.mjs";
 import { installCompactChallenge } from "../runtime/challenge-view.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
@@ -85,6 +85,7 @@ const ICONS = {
  * @param {{ id: string, label: string, formatSrc?: string|Function }[]} [o.telemetry]
  * @param {object|null} [o.voice]
  * @param {"interactive"|"studio"} [o.mode]
+ * @param {boolean} [o.muted]
  * @param {string} [o.modelSrc]
  * @param {string} [o.engineBundle]
  */
@@ -127,6 +128,7 @@ export function studioPage(o = {}) {
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
   const cleanedModel = embeddedModel(o.modelSrc);
   const cleanedBundle = safeScript(o.engineBundle);
+  const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";
   const extensions = [
     config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
     config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
@@ -219,7 +221,7 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
 ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
-(${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
+${beforeDirector}(${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
 ${extensions}
 </script>
 </body>

@@ -647,6 +647,11 @@ test("presentation is opt-in and shares one scene with the legacy player", async
   const original = build(undefined);
   assert.doesNotMatch(original, /sd-modes|installPresentation|installCompactChallenge|controlLinkVersion/);
   assert.equal(inspectArtifact(Buffer.from(original)).manifest.mode, null);
+  assert.equal(inspectArtifact(Buffer.from(original)).manifest.muted, null);
+  assert.throws(() => studioPage({ ...sampleSpec(), muted: true }), /presentation mode/);
+  assert.throws(() => studioPage({ ...sampleSpec(), mode: "studio", muted: "no" }), /boolean/);
+  const silent = studioPage({ ...sampleSpec(), mode: "studio", muted: true });
+  assert.equal(inspectArtifact(Buffer.from(silent)).manifest.muted, true);
   for (const invalid of ["auto", "", null, "quick"]) assert.throws(() => build(invalid), /mode/);
   for (const mode of ["interactive", "studio"]) {
     const html = build(mode);
@@ -656,7 +661,7 @@ test("presentation is opt-in and shares one scene with the legacy player", async
     assert.equal(html.match(/const STUDIO_CONFIG =/g).length, 1);
     assert.match(html, /class="sd-modes"/);
     assert.match(html, /installPresentation/);
-    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode, controlLinkVersion: 1 });
+    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode, controlLinkVersion: 1, muted: false });
     assert.equal(manifest.controlLinkVersion, 1);
     assert.match(html, /function controlPatch/);
     assert.match(html, /function installCompactChallenge/);

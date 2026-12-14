@@ -30,6 +30,8 @@ test("link generation is deterministic, read-only and tied to exact lesson metad
   assert.deepEqual(link.review, artifact.manifest.review);
   assert.deepEqual(call(args).structuredContent, link);
   assert.equal(call({}).structuredContent.href, "dist/demo.html");
+  assert.equal(call({ mode: "studio", muted: true }).structuredContent.href, "dist/demo.html#mode=studio&mute=1");
+  assert.equal(call({ muted: "yes" }).isError, true);
   assert.equal(call({ controls: { distance: 10 } }).structuredContent.href, "dist/demo.html#p.distance=10");
   assert.deepEqual(callTool("get_lesson", { lessonId }, { catalog }).structuredContent.controls[2].values, [1,10,100]);
   assert.equal(artifact.manifest.controlLinkVersion, 1);
@@ -70,13 +72,15 @@ test("unknown presets, conflicting steps and malformed input fail without a misl
 });
 
 test("older files retain step links but never advertise a new unsupported view or setting", () => {
-  for (const mode of [undefined, "studio"]) {
-    const old = { ...artifact.config, mode, controlLinkVersion: undefined };
+  for (const [mode, controlLinkVersion] of [[undefined, undefined], ["studio", undefined], ["studio", 1]]) {
+    const old = { ...artifact.config, mode, controlLinkVersion, muted: undefined };
     const bytes = Buffer.from("<script>const STUDIO_CONFIG = " + JSON.stringify(old) + ";</script>");
     const { config, manifest } = inspectArtifact(bytes, { id: lessonId });
     const legacy = { load: () => ({ config, manifest: { ...manifest, filePath: "dist/demo.html" } }) };
     assert.equal(call({ step: 0 }, legacy).structuredContent.href, "dist/demo.html#step=0");
-    assert.equal(call({ controls: { capacity: 3 } }, legacy).isError, true);
+    assert.equal(Boolean(call({ controls: { capacity: 3 } }, legacy).isError), !controlLinkVersion);
+    assert.equal(manifest.muted, null);
+    assert.equal(call({ muted: true }, legacy).isError, true);
     assert.equal(Boolean(call({ mode: "interactive" }, legacy).isError), !mode);
   }
 });

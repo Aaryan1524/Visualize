@@ -57,6 +57,7 @@ export const TOOL_DEFINITIONS = [
     { prompt: text, engine, mode: { ...string, enum: ["auto", ...MODES] }, scanOffset }, ["prompt"], routeTopicWithCatalog),
   tool("open_lesson", "Get a workspace-relative href. Optional zero-based step, preset name, view and control values must match get_lesson. Never launches a browser or runs the model.",
     { lessonId, expectedSha256, step: integer, variant: string, mode: { ...string, enum: MODES },
+      muted: { ...boolean, description: "True starts playback muted on supporting pages. False leaves the current setting alone." },
       controls: { type: "object", minProperties: 1, maxProperties: 32, additionalProperties: { type: "number" },
         description: "Control ID to numeric value. Requires controlLinkVersion 1. Use values for discrete controls." } },
     ["lessonId"], resolveLessonLink),
