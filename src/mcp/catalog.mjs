@@ -24,24 +24,27 @@ export function listLessonsFiltered(catalog, args) {
   return { ...page(results, args), skipped, nextScanOffset };
 }
 
-export function getLessonAnatomy(catalog, { lessonId }) {
-  const { manifest, config } = catalog.load(lessonId);
+export function getLessonAnatomy(catalog, { lessonId, expectedSha256 }) {
+  const { manifest, config } = catalog.load(lessonId, { expectedSha256 });
   return {
     ...manifest,
     steps: config.steps.map((s, step) => ({
-      step, ...fields(s, ["title", "tab", "narration"]),
+      step, ...fields(s, ["title", "tab", "narration", "variant"]),
       callouts: list(s.callouts).map(c => fields(c, ["target", "label"])),
       hasChallenge: Boolean(s.tryOut),
     })),
     variants: list(config.variants).map(v => fields(v, ["name", "label"])),
-    controls: list(config.controls).map(c => fields(c, ["id", "label", "min", "max", "step", "unit"])),
+    controls: list(config.controls).map(c => ({
+      ...fields(c, ["id", "label", "min", "max", "step", "unit"]),
+      ...(Array.isArray(c?.values) && c.values.every(Number.isFinite) ? { values: c.values } : {}),
+    })),
     telemetry: list(config.telemetry).map(t => fields(t, ["id", "label"])),
     evidenceSummary: { version: manifest.evidenceVersion, claims: manifest.claimCount, sources: manifest.sourceCount },
   };
 }
 
 export function inspectLessonEvidence(catalog, filters) {
-  const { manifest, config } = catalog.load(filters.lessonId);
+  const { manifest, config } = catalog.load(filters.lessonId, { expectedSha256: filters.expectedSha256 });
   if (filters.step >= manifest.stepCount) throw new CatalogError("INVALID_STEP", "Step outside the lesson.");
   const evidence = config.evidence;
   const sources = new Map(list(evidence?.sources).map(source => {

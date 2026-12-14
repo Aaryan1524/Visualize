@@ -136,6 +136,8 @@ Try “Show me how changing the bypass ratio affects a jet engine” or “Walk 
 
 Switch views without losing your inputs, step, preset or camera. **Play** enters Studio. **Interactive** pauses narration. Both use the same renderer and **Evidence** drawer. No connection or model call is needed to switch.
 
+On phones, tap **Challenge** for the exercise and **Back to model** to try it. Reopen the challenge to see whether your settings solved it.
+
 To check for an existing lesson, run `node scripts/inspect-lesson.mjs --topic "How does a jet engine work?"`. You'll see which terms matched, what evidence is available and whether the exact file has a current review. An agent can use the same [read-only lookup](docs/MCP.md) before deciding to build.
 
 To try both locally after installation, run these commands from the repo root.
@@ -146,6 +148,8 @@ node examples/lru-studio/build.mjs --mode studio --out dist/cache-demo.html
 ```
 
 Open either HTML file in a browser. Append `#mode=studio&step=2` to open the third step directly. These are local previews. Review status applies to the exact file that was checked.
+
+**Try a follow-up.** Ask “What gets evicted with three slots?” An agent can link back to the [same cache experiment](docs/MCP.md#resume-an-experiment) without rebuilding it. Open `dist/cache-demo.html#mode=interactive&step=5&variant=tight&p.accessStep=7&p.capacity=3` to try it. Change capacity to four and watch which key leaves the rail.
 
 ---
 

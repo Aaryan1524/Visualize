@@ -108,3 +108,27 @@ test("rank ties deterministically, keep review and evidence, and emit no origina
   assert.equal(result.existingMatches[0].evidenceStatus, "draft");
   assert.doesNotMatch(JSON.stringify(result), /private-marker|secret-prompt/);
 });
+
+test("a control phrase can locate an experiment without making a single slider name a topic", () => {
+  const entries = [
+    { id: "turbofan", title: "Jet engine", about: "Explore the bypass ratio.", review: { reviewed: false } },
+    { id: "local:jet-demo", title: "Jet engine", mode: "interactive", controlLinkVersion: 1,
+      controlLabels: ["Throttle", "Bypass ratio"], review: { reviewed: false } },
+  ];
+  const find = prompt => routeTopicWithCatalog({ list: () => ({ lessons: entries, skipped: 0, nextScanOffset: null }) },
+    { prompt }).existingMatches;
+  assert.deepEqual(find("Change the bypass ratio.").map(m => m.id), ["local:jet-demo", "turbofan"]);
+  assert.deepEqual(find("Change the throttle"), []);
+  assert.deepEqual(find("Show me a street bypass."), []);
+});
+
+test("equally relevant matches prioritize verified reviews, then link support, then stable IDs", () => {
+  const entries = [
+    { id: "local:black-hole" }, { id: "local:black-hole-demo", mode: "interactive", controlLinkVersion: 1 },
+    { id: "other", mode: "studio" }, { id: "signed", review: { reviewed: true } },
+  ].map(m => ({ title: "The edge of a black hole", ...m }));
+  const { existingMatches } = routeTopicWithCatalog({
+    list: () => ({ lessons: entries, skipped: 0, nextScanOffset: null }),
+  }, { prompt: "Let me change the mass of a black hole" });
+  assert.deepEqual(existingMatches.map(m => m.id), ["signed", "local:black-hole-demo", "other"]);
+});

@@ -56,15 +56,28 @@ function matchLesson(m, terms, pairs) {
   const acronyms = words(m.title?.slice(0, 4096).match(/\b\w*[A-Z]{2,}\w*\b/g)?.join(" "));
   const singleId = hits.length === 1 && id.includes(hits[0]) &&
     (id.length === 1 || terms.size === 1 || /\d/.test(hits[0]) || acronyms.includes(hits[0]));
-  // A single word in a synopsis (e.g. "light") is never a subject match.
-  const summary = [...phrases(words(m.about))].filter(pair => pairs.has(pair));
-  if (hits.length < 2 && !singleId && !titlePairs.length && !summary.length) return null;
+  // A single word in a synopsis or control (e.g. "light") is never a
+  // subject match. Count each phrase once, even if a panel repeats it.
+  const details = phrases(words(m.about));
+  for (const label of m.controlLabels ?? []) {
+    for (const pair of phrases(words(label))) details.add(pair);
+  }
+  const extra = [...details].filter(pair => pairs.has(pair) && !titlePairs.includes(pair));
+  if (hits.length < 2 && !singleId && !titlePairs.length && !extra.length) return null;
   return {
     id: m.id, title: m.title, engine: m.engine, mode: m.mode,
-    evidenceStatus: m.evidenceStatus, review: m.review,
-    matchScore: 4 * hits.length + 2 * titlePairs.length + Math.min(3, summary.length),
-    matchBasis: [...titlePairs, ...hits, ...summary].slice(0, 5),
+    controlLinkVersion: m.controlLinkVersion, evidenceStatus: m.evidenceStatus, review: m.review,
+    matchScore: 4 * hits.length + 2 * titlePairs.length + Math.min(3, extra.length),
+    matchBasis: [...titlePairs, ...hits, ...extra].slice(0, 5),
   };
+}
+
+function rank(a, b) {
+  return b.matchScore - a.matchScore ||
+    Number(b.review?.reviewed === true) - Number(a.review?.reviewed === true) ||
+    Number(b.controlLinkVersion === 1) - Number(a.controlLinkVersion === 1) ||
+    Number(Boolean(b.mode)) - Number(Boolean(a.mode)) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffset }) {
@@ -81,7 +94,7 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
   const tokens = words(text), terms = new Set(tokens.filter(informative)), pairs = phrases(tokens);
   const { lessons, skipped, nextScanOffset } = catalog.list({ scanOffset });
   const existingMatches = lessons.map(m => matchLesson(m, terms, pairs)).filter(Boolean)
-    .sort((a, b) => b.matchScore - a.matchScore || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 3);
+    .sort(rank).slice(0, 3);
   const result = { routing, existingMatches, skipped, nextScanOffset };
   if (existingMatches.length) return { ...result, action: "inspect",
     reason: "Check the subject, controls, evidence and review status before reusing a lesson." };

@@ -4,6 +4,10 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A follow-up link could open a different experiment from the one requested. New Interactive and Studio builds accept validated slider values. Agents can check the file digest across calls and link to a specific step, preset and experiment. A preset loses its highlight when its identifying values change.
+
+- A phone opening on an exercise could cover the labels with the challenge card. The dock now opens that exercise on demand and keeps the live verification.
+
 - A Moon question could suggest a flying car and “watch a queue” could select a timepiece. The CLI, SDK and MCP now share a catalog lookup that explains matches, respects output constraints and flags uncertain requests.
 
 - A machine queuing objects could be mistaken for a software queue, and declining a tutorial could still start one. The router now distinguishes those requests. The CLI accepts both mode flag styles, and phone checks cover small tap targets, overlapping labels and stretched canvases after rotation.

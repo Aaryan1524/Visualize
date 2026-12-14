@@ -26,6 +26,7 @@ This is a local Node entry point. A consuming tool can choose each operation exp
 |---|---|---|
 | Choose a renderer | `routeTopic(prompt)` | A recommendation. Handle `ambiguous` before scaffolding. |
 | Look for an existing lesson | `routeTopicWithCatalog(createCatalog(), { prompt })` | Follow the [suggested action](MCP.md#decide-whether-to-reuse-a-lesson). Check the candidate's controls, evidence and review before reuse. |
+| Resume an experiment | `resolveLessonLink(catalog, { lessonId, mode, step, variant, controls })` | Only `lessonId` is required. Returns a [validated relative link](MCP.md#resume-an-experiment). It never executes the model. |
 | Prepare or build trusted input | `normalizeStudioConfig(spec)`, `studioPage(spec)` | A normalized configuration or offline HTML. See [director contract](../references/studio-director.md). |
 | Inspect a build | `extractStudioConfigFromHtml(html)`, `checkLesson(config)` | Parse and check the declared lesson structure. Leave missing metadata unknown. |
 | Recheck evidence | `verifySources(evidence, directory)`, `requireCurrent(evidence)` | Pinned excerpts and freshness under [evidence rules](../references/evidence.md). Meaning and source quality still require review. |
@@ -44,7 +45,7 @@ const { manifest } = catalog.load("nvidia-rubin-nvl72");
 console.log(manifest.engine, manifest.engineSource, manifest.review.status, manifest.review.why);
 ```
 
-`catalog.list()` returns `{ lessons, skipped, nextScanOffset }`. A trusted Node caller can also read the raw `config` from `load()`. Keep that object local. For a single HTML buffer, use `readLessonManifest(bytes, { reviewBytes })`. For the review alone, use `reviewStatus(bytes, reviewBytes)`. Both inputs are file bytes. See [agent inspection](MCP.md) for scope and status meanings.
+`catalog.list()` returns `{ lessons, skipped, nextScanOffset }`. Pass `{ expectedSha256: manifest.review.sha256 }` as the second argument to `catalog.load(id, options)` or include the same field in `resolveLessonLink` to reject changed bytes. A trusted Node caller can also read the raw `config` from `load()`. Keep that object local. For a single HTML buffer, use `readLessonManifest(bytes, { reviewBytes })`. For the review alone, use `reviewStatus(bytes, reviewBytes)`. Both inputs are file bytes. See [agent inspection](MCP.md) for scope and status meanings.
 
 ## Trace one parameter
 
@@ -84,6 +85,8 @@ node scripts/compare-studio.mjs /tmp/visualize-base /tmp/visualize-candidate dis
 ```
 
 Use `--added-engine` only when crossing the first engine metadata migration. It permits just the addition of C on LRU or A on turbofan and reports that exception. Omit the flag for strict comparison.
+
+When comparing earlier dual-view files with their first control-link builds, pass `--added-control-links`. This allows only the new `controlLinkVersion: 1` declaration on files with an existing mode. States and screenshots must still agree exactly.
 
 The comparison checks serialized configuration and three sampled states per lesson, including telemetry and screenshots. It freezes the clock, seeds randomness and disables CSS animation. Inspect the saved PNGs and state JSON for differences. Run live Studio checks separately for interaction, timing and viewport behavior. Sampled frames cannot establish every animation or factual claim.
 

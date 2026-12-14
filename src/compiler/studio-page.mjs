@@ -5,7 +5,9 @@
 //   writeFileSync(out, studioPage({ ... }));
 //
 import { normalizeStudioConfig } from "../contracts/studio.mjs";
+import { controlPatch } from "../contracts/presentation.mjs";
 import { installPresentation } from "../runtime/presentation.mjs";
+import { installCompactChallenge } from "../runtime/challenge-view.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
 import { readFileSync } from "node:fs";
@@ -125,6 +127,11 @@ export function studioPage(o = {}) {
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
   const cleanedModel = embeddedModel(o.modelSrc);
   const cleanedBundle = safeScript(o.engineBundle);
+  const extensions = [
+    config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
+    config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
+    config.mode && hasAnyChallenge && `\n(${installCompactChallenge.toString()})(window.__studio);`,
+  ].filter(Boolean).join("");
 
   return `<!doctype html>
 <html lang="en" data-theme="${themeDefault}">
@@ -213,7 +220,7 @@ ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
 (${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
-${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}${config.mode ? `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio);` : ""}
+${extensions}
 </script>
 </body>
 </html>

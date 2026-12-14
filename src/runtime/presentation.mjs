@@ -1,5 +1,5 @@
 // Serialized into the offline page. The Director owns the live model and media.
-export function installPresentation(config, studio) {
+export function installPresentation(config, studio, controlPatch) {
   const buttons = document.querySelectorAll(".sd-modes button");
   const captions = document.getElementById("sd-subtitle");
   const state = studio.state;
@@ -73,15 +73,48 @@ export function installPresentation(config, studio) {
   });
   for (const panel of document.querySelectorAll(".sd-top, .sd-dock, .sd-tune")) measure.observe(panel);
 
-  function requestedMode() {
-    const name = new URLSearchParams(location.hash.slice(1)).get("mode");
-    return name === "interactive" || name === "studio" ? name : null;
+  // A linked or hand-edited experiment can diverge from the active preset
+  // (e.g. a 4:1 bypass ratio with "Airliner (8:1)" selected). Watch the
+  // Director's shared slider readouts so every change path uses the same rule.
+  // Keep the authored variant for scene logic and narration.
+  const variantKeys = studio.diagnostics().variantKeys;
+  const distinguishing = config.controls.filter(c => variantKeys.includes(c.id));
+  const tune = document.getElementById("sd-tune");
+  if (tune && distinguishing.length) {
+    const presets = document.querySelectorAll(".sd-variant-btn");
+    const syncPreset = () => {
+      const { variant, params } = state();
+      const defaults = config.variants.find(v => v.name === variant)?.defaults ?? {};
+      const adjusted = distinguishing.some(c => Object.hasOwn(defaults, c.id) && defaults[c.id] !== params[c.id]);
+      for (const button of presets) {
+        button.setAttribute("aria-pressed", String(!adjusted && button.dataset.variant === variant));
+      }
+    };
+    new MutationObserver(syncPreset).observe(tune, { subtree: true, childList: true });
+    syncPreset();
+  }
+
+  // The Director applies authored step and preset defaults first. Only
+  // explicitly linked slider values override them. An ordinary mode change
+  // must leave the learner's live experiment untouched.
+  function applyLink(initial) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const name = params.get("mode");
+    if (name === "interactive" || name === "studio") studio.setMode(name);
+    else if (initial) studio.setMode(config.mode);
+    const entries = [];
+    for (const [key, raw] of params) {
+      if (!key.startsWith("p.")) continue;
+      const value = Number(raw);
+      if (String(value) !== raw || entries.length >= 32) return;
+      entries.push([key.slice(2), value]);
+    }
+    if (!entries.length) return;
+    const patch = controlPatch(config.controls, entries);
+    if (patch) studio.setSim(patch);
   }
   // Existing scenes can queue their own caption defaults while mounting.
   // Apply the requested presentation after those defaults, before first paint.
-  queueMicrotask(() => studio.setMode(requestedMode() ?? config.mode));
-  window.addEventListener("hashchange", () => {
-    const next = requestedMode();
-    if (next) studio.setMode(next);
-  });
+  queueMicrotask(() => applyLink(true));
+  window.addEventListener("hashchange", () => applyLink(false));
 }

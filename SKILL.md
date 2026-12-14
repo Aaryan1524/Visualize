@@ -21,7 +21,7 @@ Both use one full-quality scene, tested simulation, guided sequence and Evidence
 
 Before building, call MCP `route_topic` or run `node <skill>/scripts/inspect-lesson.mjs --topic "<question>"` with the question as one argument. Read `action` first. Respect other formats on `skip`, resolve uncertainty on `clarify`, continue an incomplete `scan`, or `inspect` candidates before deciding to `build`. Confirm that the steps and controls answer the question. Inspect evidence and report the exact file's review status. Topic overlap alone establishes neither relevance nor correctness.
 
-For follow-ups use the same file when supported. If the manifest has a mode, link directly with `#mode=interactive` or `#mode=studio&step=2` (zero-based). Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
+For follow-ups about the same lesson, use its exact ID. Read `get_lesson` and `inspect_evidence` (CLI `--details` and `--evidence`). Pass the earlier `review.sha256` as `expectedSha256` on subsequent reads. Use [open_lesson](docs/MCP.md#resume-an-experiment) for a checked link to the requested mode, zero-based step, preset or slider values. Never claim a result from link creation alone. A mode switch in the open page preserves the experiment. For local drafts the trusted host must opt into `--include-dist`. Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
 
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 

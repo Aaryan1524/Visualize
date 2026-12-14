@@ -2,6 +2,7 @@
 // appropriate engine entry point directly to keep Node dependencies out.
 export { routeTopic, ENGINES } from "../studio/router.mjs";
 export { routeTopicWithCatalog } from "./routing.mjs";
+export { resolveLessonLink } from "./links.mjs";
 export { normalizeStudioConfig } from "../contracts/studio.mjs";
 export { studioPage, embeddedModel } from "../compiler/studio-page.mjs";
 export { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";

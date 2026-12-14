@@ -21,6 +21,10 @@ export function inspectArtifact(bytes, { id, stage, reviewBytes } = {}) {
     engine: conflict || unknown ? "unknown" : declared ?? catalog ?? "unknown",
     engineSource: conflict ? "conflict" : unknown ? "unsupported" : declared ? "lesson" : catalog ? "catalog" : "absent",
     mode: MODES.includes(config.mode) ? config.mode : null,
+    controlLinkVersion: MODES.includes(config.mode) && config.controlLinkVersion === 1 ? 1 : null,
+    // Bounded search hints. Read the live lesson for actual IDs, ranges and stops.
+    controlLabels: Array.isArray(config.controls) ? config.controls.slice(0, 16)
+      .map(c => c?.label).filter(s => typeof s === "string" && s.length <= 64) : [],
     stepCount: config.steps.length,
     hasEvidence: Boolean(evidence),
     evidenceVersion: Number.isInteger(evidence?.version) ? evidence.version : null,

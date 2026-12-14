@@ -53,5 +53,71 @@ export async function checkPresentation(page, viewport) {
   });
   if (!ignored) errors.push("Invalid mode fragment changed the active presentation");
 
+  errors.push(...await page.evaluate(async () => {
+    if (STUDIO_CONFIG.controlLinkVersion !== 1 || !STUDIO_CONFIG.controls.length) return [];
+    const api = window.__studio;
+    const go = async params => {
+      const applied = new Promise(resolve => window.addEventListener("hashchange", resolve, { once: true }));
+      location.hash = params.toString();
+      await applied;
+    };
+    const { variantKeys } = api.diagnostics();
+    const preset = STUDIO_CONFIG.variants.find(v => v.name === api.state().variant);
+    const varying = STUDIO_CONFIG.controls.find(c => variantKeys.includes(c.id) &&
+      preset?.defaults[c.id] === api.state().params[c.id] && c.min < c.max);
+    const ctrl = varying ?? STUDIO_CONFIG.controls[0];
+    const initial = api.state().params[ctrl.id];
+    const next = initial === ctrl.min ? (ctrl.values?.[1] ?? ctrl.min + ctrl.step) : ctrl.min;
+    const key = "p." + ctrl.id;
+    const params = new URLSearchParams({ mode: "interactive", [key]: String(next) });
+    await go(params);
+    const input = [...document.querySelectorAll("input[data-control]")].find(el => el.dataset.control === ctrl.id);
+    const shown = ctrl.values ? ctrl.values[Number(input?.value)] : Number(input?.value);
+    const matches = value => Math.abs(value - next) <= 1e-10 * Math.max(1, Math.abs(next));
+    if (!matches(api.state().params[ctrl.id]) || !matches(shown) || api.state().mode !== "interactive") {
+      return ["Linked value did not reach the simulation and slider for " + ctrl.id];
+    }
+    const selected = () => document.querySelector('.sd-variant-btn[aria-pressed="true"]');
+    if (varying && selected()) return ["A modified control still shows the original preset as selected"];
+    // A bad entry must prevent even a valid sibling from taking effect.
+    params.set(key, String(initial));
+    params.set("p.", "1");
+    await go(params);
+    if (!matches(api.state().params[ctrl.id])) return ["Invalid link applied a partial slider update"];
+    await go(new URLSearchParams({ mode: "studio" }));
+    if (api.state().mode !== "studio" || !matches(api.state().params[ctrl.id])) {
+      return ["Switching views reset the linked experiment"];
+    }
+    if (varying) {
+      api.setVariant(preset.name);
+      await Promise.resolve();
+      if (selected()?.dataset.variant !== preset.name || api.state().params[ctrl.id] !== initial) {
+        return ["Re-selecting the preset did not restore the original value and highlight"];
+      }
+    }
+    return [];
+  }));
+
+  // Check a real late step. The opening step rarely includes a challenge.
+  if (await page.evaluate(() => STUDIO_CONFIG.controlLinkVersion === 1 && STUDIO_CONFIG.steps.some(s => s.tryOut))) {
+    const issue = await page.evaluate(() => {
+      const api = window.__studio;
+      const last = STUDIO_CONFIG.steps.findLastIndex(s => s.tryOut);
+      api.seekStep(last);
+      const panel = document.getElementById("sd-challenge");
+      if (panel.offsetWidth) return "An unsolicited challenge panel covers the phone view";
+      const before = api.state();
+      document.getElementById("sd-challenge-btn").click();
+      const dialog = panel.closest("dialog");
+      if (!dialog?.open || !panel.offsetWidth || !dialog.contains(document.activeElement)) {
+        return "Challenge did not open a focused dialog on the phone";
+      }
+      dialog.querySelector(".sd-challenge-close").click();
+      const after = api.state();
+      if (dialog.open || panel.offsetWidth || last !== after.step ||
+          JSON.stringify(before.params) !== JSON.stringify(after.params)) return "Closing a challenge changed the experiment";
+    });
+    if (issue) errors.push(issue);
+  }
   return errors.map(error => "[" + viewport.width + "x" + viewport.height + "] " + error);
 }

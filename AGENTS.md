@@ -23,6 +23,7 @@ For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use 
 | Add reference cases | [Domain guide](domains/README.md) | `node --test scripts/trust.test.mjs scripts/foundation.test.mjs` |
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |
 | Inspect lessons or add an agent tool | [MCP contract](docs/MCP.md), `src/mcp/`, `src/sdk/catalog.mjs`, `src/review/status.mjs` | `node --test src/mcp/server.test.mjs src/sdk/catalog.test.mjs scripts/evidence.test.mjs scripts/engine-boundaries.test.mjs` |
+| Resume an experiment | [Link contract](docs/MCP.md#resume-an-experiment), `src/sdk/links.mjs`, `src/contracts/presentation.mjs`, `src/runtime/presentation.mjs` | `node --test src/sdk/links.test.mjs scripts/inspect-lesson.test.mjs`, then `pnpm check:studio` |
 | Change the gallery | `scripts/build-site.mjs`, `gallery/assets/` | `node scripts/build-site.mjs --check` |
 | Maintain older projects | `scripts/legacy/`, [examples](examples/legacy/README.md) | `pnpm verify`, `pnpm check:drawing` |
 

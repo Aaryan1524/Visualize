@@ -49,6 +49,8 @@ test("inspection CLIs have no cycles, renderers, compiler, lesson imports or pro
     assert.ok(!active.has(path), "Cycle at " + path);
     active.add(path);
     for (const dep of inputs[path].imports) {
+      // Only the argument parser for the inspection CLI needs Node's parseArgs.
+      if (path === "scripts/inspect-lesson.mjs" && dep.external && dep.path === "node:util") continue;
       const allowed = dep.external
         ? /^node:(fs|path|crypto|events)$/
         : /^(domains\/|src\/(sdk|mcp|contracts|review|validation|evidence)\/|src\/studio\/router\.mjs$)/;
