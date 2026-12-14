@@ -117,6 +117,9 @@ export function normalizeStudioConfig(o = {}) {
   }
   const title = String(o.title ?? "Studio");
   const about = String(o.about ?? "");
+  if (o.engine !== undefined && !["A", "C"].includes(o.engine)) {
+    throw new Error("studioPage: engine must be A or C.");
+  }
   const sceneId = String(o.sceneId ?? "studio");
   const themeDefault = o.themeDefault === "dark" ? "dark" : "light";
   const variants = normalizeVariants(o.variants);
@@ -128,6 +131,7 @@ export function normalizeStudioConfig(o = {}) {
     title,
     about,
     sceneId,
+    ...(o.engine ? { engine: o.engine } : {}),
     themeDefault,
     variants,
     controls,

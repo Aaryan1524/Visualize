@@ -18,10 +18,12 @@
 </p>
 
 <p align="center">
-  <a href="#30-second-quick-start">Quick start</a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#where-the-claims-come-from">Verification</a> ·
+  <a href="#repository-layout">Repository layout</a> ·
+  <a href="#contributing">Contributing</a> ·
   <a href="#install">Install</a> ·
   <a href="#prompts-to-try">Prompts</a> ·
   <a href="#requirements">Requirements</a>
@@ -37,7 +39,7 @@
 
 ## Showcase
 
-One preview per lesson. Select a linked figure to open its interactive lesson.
+Select a linked preview to open a lesson, or [browse the interactive gallery](https://aaryan1524.github.io/Visualize/).
 
 <table>
   <tr>
@@ -104,11 +106,13 @@ One preview per lesson. Select a linked figure to open its interactive lesson.
 
 ---
 
-## 30-second quick start
+<a id="30-second-quick-start"></a>
 
-Works out of the box in **Claude Code**, **Codex**, and **Antigravity** (and any [Agent Skills](https://agentskills.io)-compatible agent).
+## Quick start
 
-**1. Clone into your agent's skills folder & install once:**
+Use **Node.js 24+** and a compatible coding agent. For browser checks, install Chrome or Chromium. If you want to work on Visualize itself, see [Contributing](#contributing).
+
+**1. Run the command for your agent once.**
 
 ```sh
 # Claude Code
@@ -121,7 +125,7 @@ git clone https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize
 git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize && cd ~/.gemini/config/skills/visualize && npm install
 ```
 
-**2. Open a new session and ask for any machine, phenomenon, algorithm, or system:**
+**2. Start a new session and ask for an explanation.**
 
 ```text
 /visualize explain how a V6 engine works
@@ -129,24 +133,40 @@ git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/vi
 
 *(In Codex, type `$visualize ...`.)*
 
-You get **one standalone offline HTML file** — interactive 3D orbit or tactile 2D instrument, light & dark themes, live monospace telemetry, offline Kokoro voiceover, What-If variants, Tune sliders, and a model-verified **Now You Try** challenge.
+Open the **standalone HTML file** in your browser. Step through the explanation, change a parameter in **Tune**, and watch the model update. Use **Evidence** to inspect the assumptions behind the current step. The finished file works offline, including any embedded narration.
 
 ---
 
 ## Architecture
 
-Visualize routes every prompt automatically (`src/studio/router.mjs`) to one of two deterministic, color-locked rendering engines wrapped in a single **Unified Frameless Director Shell** (`src/studio/director.mjs`):
+The [router](src/studio/router.mjs) recommends an engine for the topic. If the choice is ambiguous, the scaffolder asks for an explicit `--engine A` or `--engine C`. Both engines use the same player and produce a standalone HTML file.
 
-| Engine | Visual Idiom | Used For | Key Primitives |
+| Engine | When to use it | Public scene import | Example |
 |---|---|---|---|
-| **Engine A — 3D Physical CAD Studio** (`src/studio/engine-a.ts`) | Three.js Orthographic Matte-Clay + `EdgesGeometry` + `RoomEnvironment` + procedural GLSL volumetric shaders + damped `OrbitControls` | **Every physical object, machine, fluid/thermal/optical device, hardware, or organ** | `cutawayCylinder`, `bladeRing`, `combustorRing`, `shaft`, `pipe`, `spring`, `gear`, `glassVessel`, `liquidVolume`, `gasVolume`, `pistonPlunger`, `mistCone`, `airVolume`, `jetPlume`, `flowRibbon`, `boxPlate`, `baseMount` |
-| **Engine C — 2D Tactile Conceptual Studio** (`src/studio/engine-c.ts`) | Braun/Rams tactile instruments on warm drafting paper (`#f6f5f0`) / obsidian dark (`#111317`) | **Algorithms, data structures, protocols, distributed systems, ML/transformers, math, finance, circuits** | `strip` (switchboard stages/keys), `track` (milled rail with lift-arc spring reorder & eviction), `flowPipe` (packet lanes), `arcLink` (single-active-thread Bézier), `stageNode` |
+| **A · Spatial** | Physical objects, machines and phenomena where shape or motion matters | [engine-a.ts](src/studio/engine-a.ts) | [Turbofan cutaway](examples/turbofan-studio/) |
+| **C · Diagram** | Algorithms, protocols and systems where order or relationships matter | [engine-c.ts](src/studio/engine-c.ts) | [LRU cache](examples/lru-studio/) |
 
-### Built-in Guardrails
-- **Color Lock:** Structural hardware uses strictly 4 monochrome tokens (`clayLight`, `clayMid`, `clayDark`, `graphite`). Saturated accents (`orange`, `cobalt`, `ember`, `teal`, `gold`) are reserved for active `focus[]` highlights and invisible forces (airflow, flames, pressure, liquids, active packets).
-- **Volumetric WebGL Over Rigid Tubes:** Invisible physical forces use real procedural GLSL shaders (`airVolume` fBM mist, `jetPlume` Mach-diamond exhaust, volumetric `combustorRing` flames) with automatic Light/Dark `uDarkMode` adaptation.
-- **Single Source of Truth (`simModel`):** One pure function drives 3D/2D animation, quiet top-right telemetry, and live `Now You Try` challenge verification — with independent checks on declared results.
-- **Cinema-Minimal Chrome:** ≥85% unobstructed canvas, Dim & Illuminate, Progressive Reveal, hard callout budget (≤2 per step, collision-resolved), floating subtitle bar, and compact bottom pill dock.
+### How a lesson works
+
+1. The lesson's `simModel` calculates the state for the selected controls and variant. The scene, live readouts and **Now You Try** challenge use that state.
+2. The [compiler](src/compiler/studio-page.mjs) packages the model, scene, steps and available evidence and narration into one HTML file. The [player](src/runtime/director.mjs) manages playback, captions, camera changes and user input.
+3. The [validation tools](src/validation/) check declared model behavior and the browser output. [Domain cases](domains/README.md) provide independent expected results for selected models.
+
+For example, the [black hole lesson](examples/schwarzschild/) calculates a radius in its [model](examples/schwarzschild/model.mjs). Its [reference cases](domains/schwarzschild/cases.mjs) check the result across different masses and viewing angles. The renderer only needs to draw the scene.
+
+Use the [local Node API](docs/FOUNDATION.md#use-visualize-from-a-node-agent) to inspect a built lesson's configuration without executing its model. Existing lessons can keep importing `studioPage` from [src/studio/director.mjs](src/studio/director.mjs).
+
+### Inspect lessons from an agent
+
+Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/inspect-lesson.mjs nvidia-rubin-nvl72` to see one file’s engine, evidence counts, digest and review status.
+
+The [read-only MCP server](docs/MCP.md) lets an agent find lessons, inspect controls, trace disputed claims to sources and suggest a renderer. It reads embedded data without running a lesson. Local drafts require explicit opt-in. The gallery and CLI share the same review checks. A signed review applies only to the exact file the reviewers checked.
+
+### Built-in guardrails
+
+- **Visual focus.** Neutral surfaces keep the structure legible. Accents draw attention to active parts, packets and flows. Engine A can mark inferred parts with `inferred: true` so they appear translucent.
+- **Label limits.** Use up to two callouts per step in Engine A and one outer-margin callout in Engine C. The [director guide](references/studio-director.md) explains how to coordinate labels, camera moves and reveals.
+- **Shared components.** The [engine reference](references/studio-engines.md) covers 3D components such as `cutawayCylinder` and `airVolume`, plus diagram tools such as `strip`, `track` and `arcLink`.
 
 ---
 
@@ -156,16 +176,16 @@ Open **Evidence** to see the current step’s sources, assumptions and model lim
 
 New Studio builds carry [structured evidence](references/evidence.md). The checker tests declared model relationships, tries challenge answers across the controls and compares narration with the embedded transcript. New Commons submissions require [two registered reviewer signatures](trust/README.md) on the final review. Each generation should include its own [model, token, time and cost receipt](references/usage.md). The local verifier matches cited excerpts against saved source text and checks for overdue references. Reviewers must reopen the originals to judge meaning and context. A matching review records which file was checked. It cannot guarantee accuracy or certify an expert opinion.
 
-Try the two examples locally after setup.
+Try one example from each engine from the repository root after setup.
 
 ```sh
 node examples/lru-studio/build.mjs
-node scripts/check-studio.mjs dist/lru-studio.html --evidence --gpu
+node scripts/check-studio.mjs dist/lru-studio.html --evidence
 node examples/turbofan-studio/build.mjs
-node scripts/check-studio.mjs dist/turbofan-studio.html --evidence --gpu
+node scripts/check-studio.mjs dist/turbofan-studio.html --evidence
 ```
 
-Open either generated HTML file and explore Tune and Evidence. Omit `--gpu` for the default software renderer. See the [reliability checklist](docs/RELIABILITY.md) for outstanding work.
+Open either generated HTML file and explore Tune and Evidence. The checker tries hardware rendering on local macOS and defaults to software rendering elsewhere and in CI. Use `--software` or `--gpu` to select a renderer explicitly. See the [reliability checklist](docs/RELIABILITY.md) for outstanding work.
 
 ---
 
@@ -222,44 +242,38 @@ Start a new agent session and you're ready. Update anytime with `git pull`.
 
 ## Repository layout
 
-<details>
-<summary><b>Project structure &amp; developer commands</b></summary>
+Start with [AGENTS.md](AGENTS.md) for the implementation and first test for each task. [SKILL.md](SKILL.md) describes how to author a lesson. The [foundation guide](docs/FOUNDATION.md) covers the Node API, compatibility and visual comparisons.
 
-<br>
-
-Start with [the agent task map](AGENTS.md) or [the integration and migration guide](docs/FOUNDATION.md).
+The main Studio paths are shown below. Older rendering and drawing systems remain available for existing projects.
 
 ```text
-visualize/
-├── SKILL.md                     Lesson authoring workflow
+Visualize/
 ├── src/
-│   ├── sdk/                     Node entry point for agents and tooling
-│   ├── studio/                  Stable v4 imports, router and player styles
+│   ├── studio/              Stable v4 imports, topic router and player styles
 │   ├── engines/
-│   │   ├── spatial/             Engine A geometry, materials, lighting and stage
-│   │   └── diagram/             Engine C layout, motion, gestures and stage
-│   ├── contracts/               Studio configuration and HTML extraction
-│   ├── compiler/                Standalone HTML generation
-│   ├── runtime/                 Browser player and evidence view
-│   ├── evidence/                Claims, sources and semantic checks
-│   ├── validation/              Model checks and visual QA rules
-│   └── review/                  Benchmark evaluation, reviews and signatures
-├── domains/                     Independent reference cases
-├── scripts/                     CLI entry points and regression checks
-├── references/                  Authoring manuals
-└── examples/                    Existing v4 projects retain their paths
-    ├── studio/                  New Studio projects and example index
-    └── legacy/                  New scene and drawing projects and index
+│   │   ├── spatial/         Engine A geometry, materials, lighting and camera
+│   │   └── diagram/         Engine C layout, links, motion and gestures
+│   ├── contracts/           Configuration and embedded JSON extraction
+│   ├── compiler/            Standalone HTML generation
+│   ├── runtime/             Browser player and evidence panel
+│   ├── evidence/            Claims, sources and semantic checks
+│   ├── validation/          Model checks and visual QA rules
+│   ├── review/              Benchmarks, review records and signatures
+│   ├── mcp/                 Read-only agent tools and stdio transport
+│   └── sdk/                 Local Node API and lesson catalog
+├── domains/                 Independent reference cases
+├── examples/
+│   ├── studio/              New Studio lessons
+│   └── legacy/              New scenes and drawings in older formats
+├── scripts/                 CLI commands, templates and regression checks
+├── test/                    Shared fixtures and compatibility baselines
+├── gallery/                 Website, catalog and published lessons
+├── trust/                   Reviewer registry and benchmark approvals
+├── references/              Authoring manuals
+└── docs/                    Engineering guides
 ```
 
-```sh
-npm test                                                  # Full unit & integration test suite (690+ tests)
-npm run typecheck                                         # Strict TypeScript check
-node examples/turbofan-studio/build.mjs                   # Build dist/turbofan-studio.html
-node scripts/check-studio.mjs dist/turbofan-studio.html --shots /tmp/shots --fast
-```
-
-</details>
+New projects go under [examples/studio/](examples/studio/) or [examples/legacy/](examples/legacy/) by default. Existing examples such as `examples/lru-studio/` keep their original paths. Choose a unique slug across all three locations and use the paths printed by the scaffolder.
 
 ---
 
@@ -275,11 +289,33 @@ node scripts/check-studio.mjs dist/turbofan-studio.html --shots /tmp/shots --fas
 ## Limits
 
 - **Desktop first.** Standalone pages open on mobile, though the interactive 3D orbit + dock layout is tuned primarily for desktop viewports (`1280×800`+).
-- **Thorough by design.** Building a verified simulation model, 3D CAD or tactile 2D scene, headless Chrome QA, dual fresh-context reviews, and offline voiceover takes a real multi-step run — not an instant one-shot SVG dump.
+- **Build time varies.** Model tests, narration, browser checks and independent review all take time. A scaffold is a draft until the lesson has been checked.
 
 ## Contributing
 
-Contributions are welcome! Check the [open issues](https://github.com/Aaryan1524/Visualize/issues) for roadmap items (Engine A reciprocating primitives, Engine C lifelines/brackets, narration-vs-model numeric audit), or see [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
+Start with the smallest module that owns the behavior. Keep a calculation specific to one lesson in its model. Put independent expected results in [domains/](domains/README.md). Add reusable drawing behavior to the relevant engine.
+
+| I want to… | Start here |
+|---|---|
+| Create a Studio lesson | [Authoring workflow](SKILL.md) and [example index](examples/studio/README.md) |
+| Change a material or camera | [Spatial engine](src/engines/spatial/) |
+| Change diagram routing or gestures | [Diagram engine](src/engines/diagram/) |
+| Integrate a Node tool | [SDK entry point](src/sdk/index.mjs) and [worked example](docs/FOUNDATION.md#use-visualize-from-a-node-agent) |
+| Check a claim or review | [Evidence guide](references/evidence.md) and [reviewer guide](trust/README.md) |
+
+For development, use **Node 24+**, **pnpm 11** and **Chrome or Chromium**. Run these commands from the repository root to use the same dependency versions as CI.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm test
+pnpm typecheck
+pnpm check:reproducible
+pnpm check:studio
+```
+
+For rendering changes, [compare the same lesson across revisions](docs/FOUNDATION.md#check-a-migration). Reproducibility checks two builds of one revision. A visual comparison can reveal changes between revisions.
+
+See [contribution guidelines](CONTRIBUTING.md), [all CI checks](.github/workflows/ci.yml), [open issues](https://github.com/Aaryan1524/Visualize/issues), the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
 
 ## License
 

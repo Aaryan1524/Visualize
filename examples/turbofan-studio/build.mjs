@@ -185,6 +185,7 @@ const STEPS = [
 ];
 
 const html = studioPage({
+  engine: "A",
   title: "How a Jet Engine Works",
   about: "High-bypass cutaway turbofan · Interactive 3D CAD studio",
   sceneId: "turbofan-studio",

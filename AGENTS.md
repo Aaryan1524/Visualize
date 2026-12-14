@@ -1,7 +1,16 @@
 # Working on Visualize
 
-For lesson generation, follow [SKILL.md](SKILL.md). For repository changes start with the row below.
-Use Node 24+ and pnpm 11. Install with `pnpm install --frozen-lockfile`. Browser checks require Chrome.
+For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use Node 24+ and pnpm 11. Install with `pnpm install --frozen-lockfile`. Browser checks require Chrome or Chromium.
+
+## Decide where the code belongs
+
+1. **Find the owner first.** Read the relevant row below, a caller and a nearby test. Search for an existing implementation before creating a file.
+2. **Keep one-off behavior with its lesson.** Use `scripts/new-studio.mjs` for a new lesson. Keep its model, scene, evidence and tests together in `examples/studio/<slug>/`. Edit existing projects in place. Use `projectPath` and `projectDirs` from `scripts/lib/projects.mjs` for lookup and discovery.
+3. **Separate subject knowledge from rendering.** A black hole's radius calculation belongs in its lesson model. Independent reference cases belong in `domains/<id>/`, registered in `domains/index.mjs`. A reusable rendering effect belongs in the relevant engine.
+4. **Extend a focused module first.** For example, add a 3D surface finish in `src/engines/spatial/surfaces.ts`. Extract a module when it has a distinct responsibility and a clear interface. Create a directory only when related files need one. Name it for the work it owns. Avoid catch-all helpers, speculative folders and copied implementations.
+5. **Keep the map current.** When an entry point, task or command changes, update the relevant row and linked guide. Keep public instructions in [README.md](README.md) and lesson authoring instructions in [SKILL.md](SKILL.md) consistent with the code.
+
+## Find the implementation and first test
 
 | Task | Start here | First check |
 |---|---|---|
@@ -12,10 +21,21 @@ Use Node 24+ and pnpm 11. Install with `pnpm install --frozen-lockfile`. Browser
 | Evidence, validation and review | `src/evidence/`, `src/validation/`, `src/review/`, [reviewers](trust/README.md) | `node --test scripts/evidence.test.mjs scripts/trust.test.mjs scripts/studio-review.test.mjs` |
 | Add reference cases | [Domain guide](domains/README.md) | `node --test scripts/trust.test.mjs scripts/foundation.test.mjs` |
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |
+| Inspect lessons or add an agent tool | [MCP contract](docs/MCP.md), `src/mcp/`, `src/sdk/catalog.mjs`, `src/review/status.mjs` | `node --test src/mcp/server.test.mjs src/sdk/catalog.test.mjs scripts/evidence.test.mjs scripts/engine-boundaries.test.mjs` |
 | Change the gallery | `scripts/build-site.mjs`, `gallery/assets/` | `node scripts/build-site.mjs --check` |
 | Maintain older projects | `scripts/legacy/`, [examples](examples/legacy/README.md) | `pnpm verify`, `pnpm check:drawing` |
 
-- Keep the v4 imports and commands working. Import engine internals directly within each engine. Avoid importing the public entry points from their own implementations.
+## Keep dependencies predictable
+
+- Lesson scenes import `src/studio/engine-a.ts` or `src/studio/engine-c.ts`. Inside each engine, import sibling modules directly. Local runtime imports may reach that engine and `src/contracts/` only. The [boundary tests](scripts/engine-boundaries.test.mjs) check bundled imports and cycles.
+- Keep v4 imports and commands working. Expose new public functionality through the owning entry point. Use `src/sdk/index.mjs` for Node integrations. Keep CLI argument parsing in `scripts/` and reusable behavior in its owning module.
+- For a new lesson field, trace it through normalization, HTML generation, playback and validation. Test the field in a built page and check that a v4 lesson without it still works.
+- Keep inspection read-only. Use the shared manifest and review status. Never evaluate lesson code to discover metadata, infer trust from signature counts, or accept a client-supplied filesystem path.
 - Preserve offline playback. Keep Node dependencies, local source excerpts and private keys out of exports. UI, spoken results and challenges must agree with the model.
+
+## Verify before handing off
+
+- Run the focused checks above. For a bug fix, show that the regression test fails before the fix and passes afterward.
+- For shared code changes run `pnpm test`, `pnpm typecheck`, `pnpm check:reproducible` and `pnpm check:studio`. For visual changes, [compare the same lesson before and after](docs/FOUNDATION.md#check-a-migration) and explain any differences.
 - Preserve old receipts and reviews. Changed HTML needs fresh verification before publication. Never update a digest just to pass a test.
-- Add a regression case for each behavior fix. For shared changes run `pnpm test`, `pnpm typecheck`, `pnpm check:reproducible` and `pnpm check:studio`. See [CI](.github/workflows/ci.yml) for all release checks.
+- Report what changed, which checks ran and any gaps. See [CI](.github/workflows/ci.yml) for the full release checks.

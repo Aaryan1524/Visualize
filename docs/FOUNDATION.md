@@ -29,6 +29,26 @@ This is a local Node entry point. A consuming tool can choose each operation exp
 
 Treat thrown errors as failed checks. Keep drafts distinct from reviewed work. Avoid inferring an engine from a topic when reading old HTML. Do not execute code from arbitrary HTML to recover missing data.
 
+## Read a manifest
+
+```js
+import { createCatalog } from "./src/sdk/index.mjs";
+
+const catalog = createCatalog();
+const { manifest } = catalog.load("nvidia-rubin-nvl72");
+console.log(manifest.engine, manifest.engineSource, manifest.review.status, manifest.review.why);
+```
+
+`catalog.list()` returns `{ lessons, skipped, nextScanOffset }`. A trusted Node caller can also read the raw `config` from `load()`. Keep that object local. For a single HTML buffer, use `readLessonManifest(bytes, { reviewBytes })`. For the review alone, use `reviewStatus(bytes, reviewBytes)`. Both inputs are file bytes. See [agent inspection](MCP.md) for scope and status meanings.
+
+## Trace one parameter
+
+1. In [the LRU builder](../examples/lru-studio/build.mjs), find `capacity` in the control and variant defaults. The builder declares Engine C and embeds the model.
+2. [Normalization](../src/contracts/studio.mjs) prepares the controls. The [compiler](../src/compiler/studio-page.mjs) serializes them into the standalone page.
+3. [The player](../src/runtime/director.mjs) passes the active parameters to `runSim`. [The model](../examples/lru-studio/model.mjs) clamps capacity to 2–5 and evicts the least recently used entry when the cache fills.
+4. [Evidence tests](../scripts/evidence.test.mjs) compare the eviction order with independent timestamps. [Domain cases](../domains/lru-trace/cases.mjs) supply additional checks. Run `pnpm check:studio` for browser replay.
+5. Inspect the resulting file with `node scripts/inspect-lesson.mjs --include-dist local:lru-studio`. The manifest identifies the engine without executing the model.
+
 ## Where changes belong
 
 - The compiler writes the standalone document. The runtime controls playback, input, telemetry and evidence display. Keep serialized callbacks self-contained. Test a real HTML build when moving their dependencies.
@@ -55,8 +75,10 @@ done
 4. From the candidate compare the two builds with the same browser. Only use trusted local builds.
 
 ```sh
-node scripts/compare-studio.mjs /tmp/visualize-base /tmp/visualize-candidate dist/comparison lru-studio schwarzschild
+node scripts/compare-studio.mjs /tmp/visualize-base /tmp/visualize-candidate dist/comparison --added-engine lru-studio schwarzschild
 ```
+
+Use `--added-engine` only when crossing the first engine metadata migration. It permits just the addition of C on LRU or A on turbofan and reports that exception. Omit the flag for strict comparison.
 
 The comparison checks serialized configuration and three sampled states per lesson, including telemetry and screenshots. It freezes the clock, seeds randomness and disables CSS animation. Inspect the saved PNGs and state JSON for differences. Run live Studio checks separately for interaction, timing and viewport behavior. Sampled frames cannot establish every animation or factual claim.
 

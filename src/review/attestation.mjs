@@ -33,13 +33,14 @@ export function authenticate(record, domain, reviewers=registry(), now=new Date(
   for (const {signature,...header} of signed) {
     const {keyId,role,at} = header;
     const owner = reviewers.find(r=>fingerprint(r.publicKey)===keyId);
-    if (!owner || owner.revoked || !owner.id || !owner.roles?.includes(role) ||
+    if (owner?.revoked) throw Object.assign(Error("Untrusted key, domain or role for " + role), {reviewCode:"revoked"});
+    if (!owner || !owner.id || !owner.roles?.includes(role) ||
         !owner.domains?.includes(domain) || domain !== header.domain || !roles.includes(role)) {
       throw Error("Untrusted key, domain or role for " + role);
     }
     if (!Number.isFinite(Date.parse(at)) || Date.parse(at)>Date.parse(now) ||
         !(Date.parse(owner.validFrom)<=Date.parse(at) && Date.parse(owner.expires)>Date.parse(now))) {
-      throw Error("Reviewer signature or registration outside validity period");
+      throw Object.assign(Error("Reviewer signature or registration outside validity period"), {reviewCode:"expired"});
     }
     if (people.has(owner.id) || keys.has(keyId) || found.has(role)) throw Error("Distinct reviewers and roles required");
     if (typeof signature!=="string" || !verify(null,payload(record,header),owner.publicKey,Buffer.from(signature,"base64"))) {

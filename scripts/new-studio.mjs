@@ -621,6 +621,7 @@ const html = studioPage({
   about: ${JSON.stringify(subtitle)},
   hint: ${JSON.stringify(hint)},
   sceneId: ${JSON.stringify(slug)},
+  engine: ${JSON.stringify(route.engine)},
   themeDefault: "light",
   variants: [
     { name: "baseline", label: "Baseline", defaults: { gain: 1.0, intensity: 60 } },

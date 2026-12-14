@@ -16,6 +16,7 @@ on:
       - "trust/**"
       - "domains/**"
       - "src/contracts/**"
+      - "src/sdk/**"
       - "src/review/**"
       - "src/evidence/**"
       - "src/validation/**"

@@ -35,3 +35,29 @@ for (const [entry, folder] of [["a", "spatial"], ["c", "diagram"]]) {
     assert.ok(visited.has("src/engines/" + folder + "/stage.ts"));
   });
 }
+
+test("inspection CLIs have no cycles, renderers, compiler, lesson imports or process launchers", () => {
+  const entryPoints = ["scripts/mcp-server.mjs", "scripts/inspect-lesson.mjs"];
+  const { inputs } = buildSync({
+    absWorkingDir: root, entryPoints, bundle: true, write: false, platform: "node",
+    format: "esm", outdir: "dist", metafile: true,
+  }).metafile;
+  const visited = new Set();
+  const active = new Set();
+  function visit(path) {
+    if (visited.has(path)) return;
+    assert.ok(!active.has(path), "Cycle at " + path);
+    active.add(path);
+    for (const dep of inputs[path].imports) {
+      const allowed = dep.external
+        ? /^node:(fs|path|crypto|events)$/
+        : /^(domains\/|src\/(sdk|mcp|contracts|review|validation|evidence)\/|src\/studio\/router\.mjs$)/;
+      assert.match(dep.path, allowed, path + " imports " + dep.path);
+      if (!dep.external) visit(dep.path);
+    }
+    active.delete(path);
+    visited.add(path);
+  }
+  entryPoints.forEach(visit);
+  assert.ok(visited.has("src/review/review-record.mjs"));
+});

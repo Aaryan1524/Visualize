@@ -5,10 +5,11 @@
 //
 // Hand-written: gallery/assets/*, gallery/catalog/*, gallery/lessons/*, gallery/previews/*,
 // gallery/commons/<github>/<slug>/*. Everything else this script owns and rewrites.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
-import { SITE, loadTaxonomy, loadPlates, validatePlate, lessonSteps, reviewFor, assignCallNumbers, isVisualizeLesson, offlineLesson } from "./lib/plates.mjs";
+import { inspectPlate } from "../src/sdk/catalog.mjs";
+import { SITE, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, isVisualizeLesson, offlineLesson } from "./lib/plates.mjs";
 
 const CHECK = process.argv.includes("--check");
 const REPO = "https://github.com/Aaryan1524/Visualize";
@@ -25,12 +26,18 @@ for (const p of plates) {
   for (const b of validatePlate(p, tax)) problems.push(`${where}: ${b}`);
   if (seen.has(p.slug)) problems.push(`${where}: slug "${p.slug}" is already used by ${seen.get(p.slug)}`);
   seen.set(p.slug, where);
-  if (p.lesson && existsSync(join(SITE, p.lesson))) {
-    const html = readFileSync(join(SITE, p.lesson), "utf8");
+  try {
+    const { bytes, manifest } = inspectPlate(SITE, p);
+    const html = bytes.toString("utf8");
     if (!isVisualizeLesson(html)) problems.push(`${where}: ${p.lesson} is not a lesson built by Visualize`);
     p.stepList = lessonSteps(html);
-    p.sizeMB = +(statSync(join(SITE, p.lesson)).size / 1048576).toFixed(1);
+    p.sizeMB = +(bytes.length / 1048576).toFixed(1);
+    p.review = manifest.review;
+    p.engine = manifest.engine;
+    p.evidenceStatus = manifest.evidenceStatus;
     if (!p.stepList.length) problems.push(`${where}: no steps found in ${p.lesson}`);
+  } catch (error) {
+    problems.push(`${where}: ${error.message}`);
   }
 }
 if (problems.length) {
@@ -39,7 +46,7 @@ if (problems.length) {
 }
 assignCallNumbers(plates, tax);
 for (const p of plates) {
-  const r = reviewFor(p);
+  const r = p.review;
   if (p.source === "community" && !r.authenticated) {
     throw Error("Unsigned or invalid Commons review for " + p.slug + " (" + r.why + ")");
   }
@@ -50,7 +57,7 @@ for (const p of plates) {
     p.lesson = safe;
   }
   p.reviewed = r.reviewed;
-  p.reviewByAuthor = !!r.byAuthor;
+  p.reviewByAuthor = p.source === "community";
   // the moving card: a curated lesson's loop is filmed by render-loops.mjs; a community lesson brings preview.mp4
   const loop = p.source === "community" ? `commons/${p._login}/${p._folderSlug}/preview.mp4` : `loops/${p.slug}.mp4`;
   if (existsSync(join(SITE, loop))) {
@@ -99,7 +106,8 @@ const catalog = {
   plates: plates.map((p) => ({
     slug: p.slug, call: p.call, title: p.title, summary: p.summary, prompt: p.prompt,
     wing: p.wing, shelf: p.shelf, stage: p.stage, steps: p.stepList.length, tabs: p.stepList.map((s) => s.tab),
-    variants: p.variants ?? [], voiced: !!p.voiced, reviewed: p.reviewed, source: p.source,
+    variants: p.variants ?? [], voiced: !!p.voiced, reviewed: p.reviewed,
+    review: p.review, engine: p.engine, evidenceStatus: p.evidenceStatus, source: p.source,
     author: { name: p.author.name, github: p.author.github ?? null }, added: p.added,
     url: p.url, lesson: p.lesson, preview: p.preview, loop: p.loop ?? null, sizeMB: p.sizeMB, featured: !!p.featured,
     stepList: p.stepList.map((s) => [s.tab, s.title]), reviewByAuthor: p.reviewByAuthor,
@@ -212,6 +220,7 @@ const modeOf = (p) => (p.stage === "2d" ? "2D" : "3D");
  */
 const fig = (p, lazy = true) => `<span class="fig"><img src="${esc(p.poster ?? p.preview)}" alt="" width="760" height="460"${lazy ? ' loading="lazy"' : ""} decoding="async">${p.loop ? `<video data-loop="${esc(p.loop)}" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>` : ""}</span>`;
 /** A lesson card: the render on the paper, its title, one line, and a quiet mono footer. */
+const reviewLine = (p) => `<span class="review-line" data-review="${p.review.status}" title="${esc(p.review.why)}">${esc(p.review.label)}</span>`;
 const card = (p, { provenance = false } = {}) => {
   const line = (toks) => toks.filter(Boolean).map((t) => `<span class="tok">${esc(t)}</span>`).join('<span class="sep"> · </span>');
   // community cards carry provenance on its own line, so a long handle or agent name never orphans a word
@@ -222,7 +231,7 @@ const card = (p, { provenance = false } = {}) => {
   <span class="card-fig">${fig(p)}</span>
   <span class="card-title">${esc(p.title)}</span>
   <span class="card-sum">${esc(p.summary)}</span>
-  <span class="card-foot">${foot}</span>
+  <span class="card-foot">${foot} · ${reviewLine(p)}</span>
 </a>`;
 };
 const grid = (list, opts) => `<div class="grid">${list.map((p) => card(p, opts)).join("")}</div>`;
@@ -344,7 +353,7 @@ const pageSections = [];
             <p>Then two reviewers with no memory of the build read it in parallel. The <b>Concept &amp; Physics Auditor</b> reads the model and the script, lists the real-world facts first, then tries to break the math and the layout. The <b>Visual Design Director</b> sees only the four screenshots, never the code. Any blocker means fix, rebuild, re-shoot and review again, up to two rounds.</p>
           </div>
           <div class="prose">
-            <p><span class="mono">studio-review.mjs verify</span> seals both verdicts with SHA-256 hashes of the page, the model and the screenshots, and refuses without the Chrome pass stamp. ${reviewedCount} of the ${official.length} lessons carry a matching review record for the final file. Older pre-audio records remain archived. The badge requires two distinct registered signers for the lesson domain. Benchmark approval is separate.</p>
+            <p><span class="mono">studio-review.mjs verify</span> seals both verdicts with SHA-256 hashes of the page, the model and the screenshots, and refuses without the Chrome pass stamp. ${reviewedCount} of the ${official.length} lessons have a signed review for the current file. Older records remain archived. The badge requires two distinct registered signers for the lesson domain. Benchmark approval is separate.</p>
           </div>
         </div>
       </section>
@@ -425,7 +434,7 @@ const libraryMain = () => `
             <span class="card-title">${esc(spot.title)}</span>
             <span class="card-sum">${esc(spot.summary)}</span>
             <span class="note">The flagship lesson the 3D engine was built around. Seven steps from the intake to the exhaust, with an airliner and a fighter engine to compare: the same parts at a very different bypass ratio.</span>
-            <span class="card-foot">${esc(shelfOf(spot.wing, spot.shelf).name)} · ${spot.stepList.length} steps · ${modeOf(spot)}</span>
+            <span class="card-foot">${esc(shelfOf(spot.wing, spot.shelf).name)} · ${spot.stepList.length} steps · ${modeOf(spot)} · ${reviewLine(spot)}</span>
             <span class="go">Open the lesson →</span>
           </span>
         </a>
@@ -642,7 +651,8 @@ const manifest = plates.map((p) => ({
   steps: p.stepList.length, stepList: p.stepList.map((s) => [s.tab, s.title]),
   mode: p.stage, source: p.source === "community" ? "community" : "official",
   author: p.source === "community" ? `@${p.author.github}` : p.author.name, agent: p.agent ?? null, buildMinutes: p.buildMinutes ?? null,
-  variants: p.variants ?? [], voiced: !!p.voiced, reviewed: p.reviewed, reviewByAuthor: !!p.reviewByAuthor, featured: !!p.featured,
+  variants: p.variants ?? [], voiced: !!p.voiced, reviewed: p.reviewed,
+  review: p.review, engine: p.engine, evidenceStatus: p.evidenceStatus, reviewByAuthor: !!p.reviewByAuthor, featured: !!p.featured,
   thumbnail: p.preview, loop: p.loop ?? null, url: p.url, lesson: p.lesson, sizeMB: p.sizeMB,
 }));
 const sections = pageSections.flatMap(([page, href, main]) => sectionsOf(main).map((s) => ({ page, title: s.label, url: `${href}#${s.id}` })));

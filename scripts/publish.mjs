@@ -23,6 +23,7 @@ import { checkLesson } from "../src/validation/evidence-check.mjs";
 import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 import { verifyReviewFile } from "./studio-review.mjs";
 import { requireCurrent } from "../src/evidence/source-proof.mjs";
+import { checkPlateIdentity } from "../src/sdk/catalog.mjs";
 import { checkReviewRecord } from "../src/review/review-record.mjs";
 import { launch } from "./lib/browser.mjs";
 import { hasFfmpeg, renderLoop } from "./lib/loop.mjs";
@@ -55,8 +56,10 @@ if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize 
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
 const review = join(project, "review.json");
+let config;
 try {
-  const config = extractStudioConfigFromHtml(html);
+  config = extractStudioConfigFromHtml(html);
+  checkPlateIdentity(config, slug);
   checkLesson(config);
   requireCurrent(config.evidence);
   if (!dry) {
@@ -130,6 +133,8 @@ await page.goto(pathToFileURL(lesson).href, { waitUntil: "load" });
 await page.waitForFunction(() => window.__studio?.steps?.length > 0, { timeout: 30000 });
 // The renderer selects and mounts its stage at runtime.
 plate.stage = await page.evaluate(() => window.__studio.diagnostics?.().engineKind === "C" || document.querySelector(".ec-svg") ? "2d" : "3d");
+try { checkPlateIdentity(config, slug, plate.stage); }
+catch (err) { await browser.close(); die(err.message); }
 writeFileSync(join(out, "plate.json"), JSON.stringify(plate, null, 2) + "\n");
 await page.addStyleTag({ content: `[class^="sd-"]:not(.sd-stage), #sd-callout-svg, .sd-callouts { visibility: hidden !important; } .sd-stage, .sd-stage canvas { visibility: visible !important; }` });
 await new Promise((r) => setTimeout(r, 2500));

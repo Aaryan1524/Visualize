@@ -66,6 +66,10 @@ for (const p of community) {
     try { config = extractStudioConfigFromHtml(html); checkLesson(config); }
     catch (err) { bad.push(where + ": " + err.message); }
   }
+  const review = reviewFor(p, site);
+  if (!review.authenticated) {
+    bad.push(where + ": " + review.why.replace(/[\r\n|]/g, " "));
+  }
   if (!bad.length && browser) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900 });
@@ -130,12 +134,8 @@ for (const p of community) {
     if (network.length) bad.push(`${where}: the lesson tried to load ${network.length} thing(s) from the network, first: ${network[0]}. Lessons must work offline.`);
     await page.close();
   }
-  const review = reviewFor(p, site);
-  if (!review.authenticated) {
-    bad.push(where + ": a current final review is required (" + review.why + ")");
-  }
   failures.push(...bad);
-  report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why})`} |`);
+  report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why.replace(/[\r\n|]/g, " ")})`} |`);
 }
 await browser?.close();
 

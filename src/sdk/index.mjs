@@ -9,3 +9,6 @@ export { verifySources, requireCurrent } from "../evidence/source-proof.mjs";
 export { checkLesson } from "../validation/evidence-check.mjs";
 export { checkReviewRecord } from "../review/review-record.mjs";
 export { benchmarkCases, packRecord, runBenchmarks } from "../review/benchmarks.mjs";
+export { readLessonManifest } from "./lesson.mjs";
+export { createCatalog } from "./catalog.mjs";
+export { reviewStatus } from "../review/status.mjs";
