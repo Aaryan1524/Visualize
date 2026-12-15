@@ -32,6 +32,8 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 | Evidence, validation and review | `src/evidence/`, `src/validation/`, `src/review/`, [reviewers](trust/README.md) | `node --test scripts/evidence.test.mjs scripts/trust.test.mjs scripts/studio-review.test.mjs` |
 | Prepare an offline expert packet | [Reviewer guide](trust/README.md#prepare-an-offline-review-packet), `src/review/packet.mjs`, `src/review/packet.html`, `scripts/review-packet.mjs` | `node --test scripts/evidence.test.mjs scripts/trust.test.mjs` |
 | Add reference cases | [Domain guide](domains/README.md) | `node --test scripts/trust.test.mjs scripts/foundation.test.mjs` |
+| Compare local JS/TS changes | [Code review](docs/CODEBASE.md), `src/codebase/{git,syntax,graph,browse,report}.mjs`, `scripts/codebase.mjs` | `node --test src/codebase/*.test.mjs` |
+| Change the offline review interface | `src/codebase/{diagram,view,evidence}.mjs`, `src/codebase/view.{html,css}`, Engine C link routing | `pnpm check:codebase` |
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |
 | Inspect lessons or add an agent tool | [MCP contract](docs/MCP.md), `src/mcp/`, `src/sdk/catalog.mjs`, `src/review/status.mjs` | `node --test src/mcp/server.test.mjs src/sdk/catalog.test.mjs scripts/evidence.test.mjs scripts/engine-boundaries.test.mjs` |
 | Resume an experiment | [Link contract](docs/MCP.md#resume-an-experiment), `src/sdk/links.mjs`, `src/contracts/presentation.mjs`, `src/runtime/presentation.mjs` | `node --test src/sdk/links.test.mjs scripts/inspect-lesson.test.mjs`, then `pnpm check:studio` |
@@ -44,6 +46,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 - Keep v4 imports and commands working. Expose new public functionality through the owning entry point. Use `src/sdk/index.mjs` for Node integrations. Keep CLI argument parsing in `scripts/` and reusable behavior in its owning module.
 - For a new lesson field, trace it through normalization, HTML generation, playback and validation. Test the field in a built page and check that a v4 lesson without it still works.
 - Keep inspection read-only. Use the shared manifest and review status. Never evaluate lesson code to discover metadata, infer trust from signature counts, or accept a client-supplied filesystem path.
+- Keep Git comparisons opt-in and local. Analyze committed blobs through the trusted parser. Keep imports, possible calls, author interpretations and recorded results distinct. Keep the MCP inspector free of repository paths and process launchers.
 - Preserve offline playback. Keep Node dependencies, local source excerpts and private keys out of exports. UI, spoken results and challenges must agree with the model.
 
 ## Verify before handing off

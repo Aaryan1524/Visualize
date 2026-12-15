@@ -53,7 +53,7 @@ export const TOOL_DEFINITIONS = [
   tool("inspect_evidence", "Filter claims by ID, zero-based step, kind or keyword. Includes source references, limits and review status.",
     { lessonId, expectedSha256, claimId: string, step: integer, kind: { ...string, enum: kinds }, query: string, ...pagination },
     ["lessonId"], inspectLessonEvidence),
-  tool("route_topic", "Check action first. Skip other formats, clarify ambiguity, scan more entries, inspect potential matches or plan a new build. A match says nothing about factual accuracy. No build is run.",
+  tool("route_topic", "Check action first. Skip other formats, clarify missing context (including local PR comparisons), scan more entries, inspect potential matches or plan a new build. A match says nothing about factual accuracy. No build is run.",
     { prompt: text, engine, mode: { ...string, enum: ["auto", ...MODES] }, scanOffset }, ["prompt"], routeTopicWithCatalog),
   tool("open_lesson", "Get a workspace-relative href. Optional zero-based step, preset name, view and control values must match get_lesson. Never launches a browser or runs the model.",
     { lessonId, expectedSha256, step: integer, variant: string, mode: { ...string, enum: MODES },

@@ -34,6 +34,15 @@ function needsIncidentEvidence(text) {
   return specific.test(text) && causal.test(text) && missingObservations.test(text);
 }
 
+// A request about a particular change needs local commit IDs. Keep general
+// questions about Git and non-code meanings of PR in the lesson workflow.
+function requestsChangeReview(text) {
+  if (/\b(?:this|my|our|that) (?:pull request|git diff)\b/.test(text) ||
+      /\b(?:pr|pull request) #\d+\b/.test(text)) return true;
+  if (/\b(?:this|my|our|that|the) (?:pr|pull request|git diff)(?=$|[,.!?:']| (?:#\d+|diff|changes?|impact|touches|affects|please)\b)/.test(text)) return true;
+  return /\b(?:compare|visuali[sz]e|explain|map|walk me through|show me) (?:these|those|the two) commits\b/.test(text);
+}
+
 // Compare complete words across punctuation, case and common plurals. Keep
 // short identifiers such as V6. Never let the "local:" scope become a topic.
 function words(text) {
@@ -124,6 +133,12 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
   if (!illustrative && needsIncidentEvidence(text)) {
     return { action: "clarify",
       reason: "Ask for incident evidence such as a redacted trace, timeline or measurements. Without it, offer a hypothetical example and leave the actual cause unknown.",
+      routing, existingMatches: [], skipped: 0, nextScanOffset: null };
+  }
+
+  if (requestsChangeReview(text)) {
+    return { action: "clarify", workflow: "code-review",
+      reason: "Use the local JS/TS comparison in docs/CODEBASE.md. Resolve the local repository plus base and head commits from context. Ask only for missing details. The lookup did not read the target repository.",
       routing, existingMatches: [], skipped: 0, nextScanOffset: null };
   }
 

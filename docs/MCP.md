@@ -60,7 +60,7 @@ Read `action` first. It is advice for a host that has already chosen to call Vis
 | `skip` | Respect the requested format or unrelated task. The router skipped the catalog. |
 | `scan` | Continue the bounded search with `nextScanOffset`. |
 | `inspect` | Compare `get_lesson` steps and controls with the question. Check `inspect_evidence` and review status. If no candidate fits, continue scanning or plan a new lesson. |
-| `clarify` | Read `reason`. Resolve ambiguity or obtain missing observations before attributing a cause. |
+| `clarify` | Read `reason`. Resolve ambiguity or obtain missing observations before attributing a cause. With `workflow: "code-review"`, use the [local comparison guide](CODEBASE.md) and resolve the target and two revisions. The engine suggestion does not apply. |
 | `build` | The scan found no close match and the renderer choice is clear. Follow the skill's full authoring and review process if a visual is appropriate. |
 
 For “Why did the queue grow yesterday? We have no metrics yet.” the router asks for evidence before searching for a lesson. A queue simulation can illustrate plausible causes. Establishing what happened requires observations from that incident. If none are available, label any example hypothetical and leave the cause unknown. This check recognizes common English phrases for missing evidence. Apply the same judgment to other wording even when the router suggests a build.

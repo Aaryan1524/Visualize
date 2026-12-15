@@ -186,6 +186,18 @@ Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/i
 
 The [read-only MCP server](docs/MCP.md) lets an agent find lessons, inspect controls, trace disputed claims to sources and suggest a renderer. It reads embedded data without running a lesson. Local drafts require explicit opt-in. The gallery and CLI share the same review checks. A signed review applies only to the exact file the reviewers checked.
 
+### Visualize a pull request locally
+
+Try `/visualize this PR` with a local JavaScript or TypeScript repository and two known commits. The [experimental code review](docs/CODEBASE.md) shows which declarations changed, which files may depend on them and which paths have recorded outcomes. Switch between base and head, inspect a matching local source file, or explore a different starting point. The report works offline and leaves the target project unexecuted.
+
+For a comparison of the last committed change in this checkout, run the following from the trusted Visualize root.
+
+```sh
+node scripts/codebase.mjs --repo . --base HEAD^ --head HEAD --out review.html
+```
+
+The report includes relative paths and names. Check its contents before sharing. Missing observations remain unknown.
+
 ### Built-in guardrails
 
 - **Visual focus.** Neutral surfaces keep the structure legible. Accents draw attention to active parts, packets and flows. Engine A can mark inferred parts with `inferred: true` so they appear translucent.
@@ -283,6 +295,7 @@ Visualize/
 │   ├── evidence/            Claims, sources and semantic checks
 │   ├── validation/          Model checks and visual QA rules
 │   ├── review/              Benchmarks, review records and signatures
+│   ├── codebase/            Local Git comparison, static analysis and review interface
 │   ├── mcp/                 Read-only agent tools and stdio transport
 │   └── sdk/                 Local Node API and lesson catalog
 ├── domains/                 Independent reference cases
@@ -306,6 +319,7 @@ New projects go under [examples/studio/](examples/studio/) or [examples/legacy/]
 | Requirement | Needed for | Notes |
 |---|---|---|
 | **[Claude Code](https://code.claude.com/docs/en/overview)**, **[Codex](https://developers.openai.com/codex/skills)**, or **[Antigravity](https://antigravity.google)** | Running the skill | Follows the open Agent Skills format; tested across all three. |
+| **Git** | Code comparison | Both revisions must already be available locally. |
 | **Node.js 24+** | Builds & checks | Runs TypeScript directly via native type stripping. |
 | **Chrome or Chromium** | Visual & runtime QA | Auto-detected on macOS, Linux, and Windows (`CHROME_PATH` override supported). |
 | **~90 MB (once)** | Offline voiceover | Kokoro TTS downloads once on first narration run, then runs 100% offline. |
@@ -324,6 +338,7 @@ Start with the smallest module that owns the behavior. Keep a calculation specif
 | Create a Studio lesson | [Authoring workflow](SKILL.md) and [example index](examples/studio/README.md) |
 | Change a material or camera | [Spatial engine](src/engines/spatial/) |
 | Change diagram routing or gestures | [Diagram engine](src/engines/diagram/) |
+| Compare two commits | [Code review guide](docs/CODEBASE.md) and [offline browser check](scripts/check-codebase.mjs) |
 | Integrate a Node tool | [SDK entry point](src/sdk/index.mjs) and [worked example](docs/FOUNDATION.md#use-visualize-from-a-node-agent) |
 | Check a claim or review | [Evidence guide](references/evidence.md) and [reviewer guide](trust/README.md) |
 

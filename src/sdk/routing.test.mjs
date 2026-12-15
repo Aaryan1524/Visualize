@@ -232,3 +232,20 @@ test("explicit illustrative scenarios do not diagnose the real incident", () => 
   }
   assert.equal(route("Why did our queue grow? No data. Don't use a hypothetical example.").action, "clarify");
 });
+
+test("a PR request gets local comparison guidance without a catalog scan or implicit access", () => {
+  for (const prompt of ["/visualize this PR", "Show me what changed in this pull request",
+    "Visualize PR #58", "Walk me through the diff for my PR.", "Visualise this PR's impact",
+    "Compare these commits", "Visualize the changes in this Git diff"]) {
+    const result = routeTopicWithCatalog({ list: () => assert.fail("comparison needs no lesson scan") }, { prompt });
+    assert.equal(result.action, "clarify", prompt);
+    assert.equal(result.workflow, "code-review");
+    assert.match(result.reason, /base and head/);
+  }
+  for (const prompt of ["How do pull requests work?", "Explain the pull request process", "Show how the git diff algorithm works", "Explain what a Git diff is",
+    "Show how this PR campaign grew", "Visualize my PR interval over time",
+    "How can I improve my PR in a 5k?", "Visualize a merge sort", "Visualize this PR in plain text only",
+    "Explain why this PR broke production. We have no logs."]) {
+    assert.notEqual(route(prompt).workflow, "code-review", prompt);
+  }
+});
