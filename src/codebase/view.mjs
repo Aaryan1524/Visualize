@@ -12,7 +12,7 @@ const changes = graph.files.filter(changed);
 const initialPanel = observations.scenarios.length ? "checks" : "changes";
 const state = {
   focus: report.focus, side: "head", view: "calls", panel: initialPanel, scenario: 0,
-  filter: changes.length ? "changed" : "all", types: false, selected: null,
+  filter: changes.length ? "changed" : "all", types: false, selected: null, offset: 0,
 };
 const current = () => indices[state.side];
 const other = () => indices[state.side === "head" ? "base" : "head"];
@@ -35,6 +35,7 @@ function navigate(path, symbol, side, save = true) {
   state.focus = { path, symbol: symbol === undefined ? nameOf(files.get(path)) : symbol };
   state.view = "calls";
   state.selected = null;
+  state.offset = 0;
   state.side = side || (files.get(path)[state.side] != null ? state.side : other().side);
   state.panel = "changes";
   if (!changed(files.get(path))) state.filter = "all";
@@ -122,7 +123,7 @@ function draw() {
       dependency: "Dependency", importer: "Importer", truncated: "Partial path" }[item.role];
     const title = item.title;
     const sub = !item.present ? "Absent in " + state.side : item.name || title !== leaf(item.path)
-      ? ref(leaf(item.path), item.line) : ref(folder(item.path), item.line);
+      ? ref(leaf(item.path), item.line) : folder(item.path) + (item.line ? " · L" + item.line : "");
     const node = button(el("span", "node-name ellipsis", title), () => evidenceFor(item),
       "node " + (item.present ? item.role : "absent"));
     node.append(el("small", "ellipsis", sub));
@@ -142,11 +143,42 @@ const context = () => ({
   impact: possibleImpact(current(), state.focus.path, state.types),
 });
 
+function traceBar(page) {
+  const bar = $("trace");
+  bar.hidden = !page;
+  bar.replaceChildren();
+  if (!page) return;
+  const path = el("code", "ellipsis", page.path);
+  path.title = page.path;
+  bar.append(path);
+  if (page.source !== state.side) bar.append("Layout from " + page.source + " · path incomplete");
+  if (page.total > 3) {
+    const move = by => {
+      state.offset = page.first + by;
+      refresh();
+      const buttons = $("trace").querySelectorAll("button");
+      const same = buttons[by < 0 ? 0 : 1];
+      (same?.disabled ? buttons[by < 0 ? 1 : 0] : same)?.focus({ preventScroll: true });
+    };
+    const prev = button("← Earlier", () => move(-1), "secondary");
+    const next = button("Later →", () => move(1), "secondary");
+    prev.disabled = page.first === 0;
+    next.disabled = page.first + 3 >= page.total;
+    bar.append(prev, "Calls " + (page.first + 1) + "–" + (page.first + 3) + " of " + page.total, next);
+  }
+  bar.append(button("Overview", () => {
+    state.selected = null;
+    state.offset = 0;
+    refresh();
+    $("details").focus({ preventScroll: true });
+  }, "link"));
+}
+
 function refresh(reveal = false) {
   const file = activeFile();
   const options = symbols(file);
   const entries = observations.scenarios[state.scenario]?.entries ?? [];
-  const calls = callDiagram(current(), other(), state.focus, entries, state.selected);
+  const calls = callDiagram(current(), other(), state.focus, entries, state.selected, state.offset);
   callMode = !!calls && state.view === "calls";
   diagram = callMode ? calls : importDiagram(current(), file.path, state.types, state.selected);
   strip("filter", [["changed", "Changed", changes.length], ["all", "All", graph.files.length]], state.filter, key => {
@@ -171,6 +203,7 @@ function refresh(reveal = false) {
     $("views").firstChild.title = "Select a declaration with a caller in another file.";
   }
   strip("revision", [["base", "Base"], ["head", "Head"]], state.side, side => { state.side = side; refresh(); });
+  traceBar(diagram.page);
   $("canvas").dataset.rows = diagram.rows;
   $("canvas").dataset.cols = diagram.columns;
   draw();
@@ -201,7 +234,7 @@ $("coverage").replaceChildren("Scope and limits", icon("arrow", 14));
 $("export").onclick = () => showExport(context());
 $("reset").onclick = () => {
   history = [];
-  Object.assign(state, { focus: report.focus, side: "head", view: "calls", selected: null,
+  Object.assign(state, { focus: report.focus, side: "head", view: "calls", selected: null, offset: 0,
     panel: initialPanel, scenario: 0, filter: changes.length ? "changed" : "all", types: false });
   $("search").value = "";
   refresh(true);

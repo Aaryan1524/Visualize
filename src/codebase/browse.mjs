@@ -11,7 +11,7 @@ export function symbolChanges(graph, file) {
     if (!byName.has(symbol.name)) byName.set(symbol.name, { name: symbol.name, base: [], head: [] });
     byName.get(symbol.name)[side].push(symbol);
   }
-  const signature = definitions => JSON.stringify(definitions.map(s => [s.kind, s.digest, s.exported, s.default]));
+  const signature = definitions => JSON.stringify(definitions.map(s => [s.kind, s.digest, s.exported, s.default, s.noCallTarget]));
   return [...byName.values()].map(item => ({
     ...item,
     change: incomplete ? "unavailable" : !item.base.length ? "added" : !item.head.length ? "removed" :
@@ -55,7 +55,7 @@ export function indexGraph(graph, side) {
     if (data.diagnostics.length) counts.errors++;
     for (const symbol of data.symbols) {
       push(definitions, id(file.path, symbol.name), symbol);
-      if (symbol.exported) push(exported, id(file.path, symbol.default ? "default" : symbol.name), symbol);
+      if (symbol.exported && !symbol.noCallTarget) push(exported, id(file.path, symbol.default ? "default" : symbol.name), symbol);
     }
   }
   for (const { path, ...file } of graph.files) {
@@ -95,19 +95,25 @@ export const directCallers = (index, path, name) => index.callers.get(id(path, n
 
 export function pathsToSymbol(index, path, name) {
   const key = id(path, name);
-  const queue = [key];
-  const seen = new Map([[key, []]]);
+  // Share suffixes in memory. Copy only the first path exposed for each
+  // source file, even on a long chain of declarations within one module.
+  const queue = [{ target: key, suffix: null }];
+  const seen = new Set([key]);
   const paths = new Map();
-  for (const target of queue) {
+  for (const { target, suffix } of queue) {
     for (const site of index.callers.get(target) ?? []) {
-      const steps = [site, ...seen.get(target)];
-      if (!paths.has(site.path)) paths.set(site.path, steps);
+      const link = { site, suffix };
+      if (!paths.has(site.path)) {
+        const steps = [];
+        for (let part = link; part; part = part.suffix) steps.push(part.site);
+        paths.set(site.path, steps);
+      }
       if (!site.within) continue;
       const parent = id(site.path, site.within);
       const defs = index.definitions.get(parent);
       if (!seen.has(parent) && defs?.length === 1 && defs[0].kind === "function") {
-        seen.set(parent, steps);
-        queue.push(parent);
+        seen.add(parent);
+        queue.push({ target: parent, suffix: link });
       }
     }
   }

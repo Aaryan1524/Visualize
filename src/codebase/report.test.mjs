@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { comparison } from "../../test/fixtures/codebase.mjs";
+import { comparison, history } from "../../test/fixtures/codebase.mjs";
 import { prepareCodeReview, reviewOutline } from "../sdk/index.mjs";
 import { renderReview } from "./render.mjs";
 import { callDiagram, importDiagram, positionNodes } from "./diagram.mjs";
@@ -132,4 +132,31 @@ test("three paths never stack a shared intermediate on top of a distinct one", (
   ] };
   const boxes = positionNodes(diagram, 825, 230);
   assert.ok(Math.abs(boxes.get("outer").y - boxes.get("middle").y) >= boxes.get("outer").h + 5);
+});
+
+test("a selected long path can be followed from the requested entry to the actual declaration", async t => {
+  const tree = { "rule.ts": "export function valid(){ return true }" };
+  for (let n = 1; n <= 6; n++) {
+    const from = n === 1 ? "rule" : "gate" + (n - 1);
+    const name = n === 1 ? "valid" : from;
+    tree["gate" + n + ".ts"] = 'import {' + name + '} from "./' + from + '.ts";\nexport function gate' +
+      n + '(){return ' + name + '()}';
+  }
+  tree["first.mjs"] = 'import {gate6} from "./gate6.ts";gate6()';
+  const { graph, focus } = await prepareCodeReview({
+    ...history(t, tree, { "rule.ts": "export function valid(){return false}" }),
+    focus: "rule.ts", symbol: "valid",
+  });
+  const a = indexGraph(graph, "head"), b = indexGraph(graph, "base");
+  const starts = new Set();
+  for (const offset of [0, 3, 6]) {
+    const d = callDiagram(a, b, focus, [], "first.mjs", offset);
+    assert.equal(d.page.total, 7);
+    assert.equal(d.page.first, Math.min(4, offset));
+    assert.equal(d.edges.length, 3);
+    for (const e of d.edges) starts.add(e.site.path);
+    if (!offset) assert.equal(d.nodes[0].path, "first.mjs");
+    if (offset === 6) assert.equal(d.nodes.at(-1).role, "focus");
+  }
+  assert.equal(starts.size, 7);
 });

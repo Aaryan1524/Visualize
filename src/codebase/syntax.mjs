@@ -38,11 +38,14 @@ function extract(src, checker) {
     const symbol = {
       name, kind, line: line(node), end: lineAt(src, Math.max(0, node.getEnd() - 1)),
       exported: has(statement, K.ExportKeyword), default: isDefault,
+      ...(has(statement, K.DeclareKeyword) || /\.d\.[cm]?ts$/i.test(src.fileName) ||
+        ["type", "interface", "enum"].includes(kind) || (node.kind === K.FunctionDeclaration && !node.body)
+        ? { noCallTarget: true } : {}),
       digest: sha256(node.getText(src)), calls: [],
     };
     symbols.push(symbol);
     declarations.set(node, name);
-    binding(node.name, { symbol });
+    if (!symbol.noCallTarget) binding(node.name, { symbol });
   }
   function reference(node, spec, form, typeOnly = false) {
     const ref = { line: line(node), column: src.getLineAndCharacterOfPosition(node.getStart(src)).character + 1, spec: literal(spec), form, typeOnly, bindings: [], calls: [] };

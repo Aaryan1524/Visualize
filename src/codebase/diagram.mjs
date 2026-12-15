@@ -2,11 +2,23 @@ import { changed, directCallers, pathsToSymbol, unit } from "./browse.mjs";
 
 const leaf = path => path.split("/").at(-1);
 const key = (path, name) => JSON.stringify([path, name]);
-const distinct = values => [...new Set(values)];
+function diverseStarts(paths, all) {
+  const starts = [];
+  const endings = new Set();
+  // Prefer distinct visible chains when several entry points share a suffix.
+  for (const path of all) {
+    const end = JSON.stringify(paths.get(path).slice(-3).map(s => [s.path, s.line, s.target, s.name]));
+    if (endings.has(end)) continue;
+    starts.push(path);
+    endings.add(end);
+    if (starts.length === 3) break;
+  }
+  return starts;
+}
 
 // Use the opposite side only as a placement guide. Every drawn arrow needs
 // independent support in the displayed revision, including a matching caller.
-export function callDiagram(active, other, focus, entries, selected) {
+export function callDiagram(active, other, focus, entries, selected, offset = 0) {
   if (!focus.symbol) return null;
   const current = pathsToSymbol(active, focus.path, focus.symbol);
   const alternate = pathsToSymbol(other, focus.path, focus.symbol);
@@ -16,11 +28,16 @@ export function callDiagram(active, other, focus, entries, selected) {
     + Math.min(3, paths.get(path).length);
   all.sort((a, b) => order(b) - order(a));
   const recorded = entries.filter(e => all.includes(e.path));
-  const starts = distinct([...(selected && all.includes(selected) ? [selected] : []),
-    ...(recorded.length ? recorded.map(e => e.path) : all)]).slice(0, 3);
+  const pinned = selected && all.includes(selected);
+  const starts = pinned ? [selected] : recorded.length ? recorded.slice(0, 3).map(e => e.path) : diverseStarts(paths, all);
   if (!starts.length) return null;
 
   const depth = Math.min(3, Math.max(...starts.map(path => paths.get(path).length)));
+  const total = pinned ? paths.get(selected).length : 0;
+  const page = pinned ? {
+    path: selected, total, first: Math.min(Math.max(0, offset), total - depth),
+    source: current.has(selected) ? active.side : other.side,
+  } : null;
   const nodes = new Map();
   const edges = new Map();
   function node(path, name, column, row, role) {
@@ -42,13 +59,13 @@ export function callDiagram(active, other, focus, entries, selected) {
   let clipped = 0;
   starts.forEach((path, row) => {
     const full = paths.get(path);
-    const steps = full.slice(-depth);
-    if (steps.length < full.length) clipped++;
-    let prev = node(steps[0].path, steps.length < full.length ? steps[0].within : null, 0, row,
-      steps.length < full.length ? "truncated" : "entry");
+    const first = page?.first ?? Math.max(0, full.length - depth);
+    const steps = full.slice(first, first + depth);
+    if (!page && first) clipped++;
+    let prev = node(steps[0].path, first ? steps[0].within : null, 0, row, first ? "truncated" : "entry");
     steps.forEach((step, i) => {
       const column = depth - steps.length + i + 1;
-      const next = node(step.target, step.name, column, row, column === depth ? "focus" : "symbol");
+      const next = node(step.target, step.name, column, row, first + i + 1 === full.length ? "focus" : "symbol");
       const site = directCallers(active, step.target, step.name).find(s =>
         s.path === step.path && s.within === step.within && !!s.nested === !!step.nested);
       if (site && prev.present && next.present) {
@@ -59,7 +76,7 @@ export function callDiagram(active, other, focus, entries, selected) {
     });
   });
   return {
-    nodes: [...nodes.values()], edges: [...edges.values()], columns: depth + 1, rows: starts.length, clipped,
+    nodes: [...nodes.values()], edges: [...edges.values()], columns: depth + 1, rows: starts.length, clipped, page,
     shown: starts.filter(p => current.has(p)).length, total: [...current.keys()].filter(p => p !== focus.path).length,
   };
 }

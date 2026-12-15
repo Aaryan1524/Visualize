@@ -208,6 +208,7 @@ export function showPaths(ctx) {
   ];
   function select(path) {
     state.selected = path;
+    state.offset = 0;
     $("modal").close();
     ctx.refresh();
   }

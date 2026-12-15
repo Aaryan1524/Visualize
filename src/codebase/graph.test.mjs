@@ -106,3 +106,18 @@ test("committed blobs only, metadata privacy, digest stability, exclusions, same
   assert.throws(() => analyzeCodebase({ ...opts, scope: "../outside" }), /relative directory/);
   assert.throws(() => analyzeCodebase({ ...opts, scope: "absent" }), /No supported/);
 });
+
+test("a type declaration alone is never presented as an implementation call", t => {
+  const opts = history(t, {
+    "api.ts": "export interface Rule { check(): boolean }\nexport type Handler = () => void;",
+    "external.d.ts": "export function load(): void;",
+    "ambient.ts": "export declare function report(): void;",
+    "consumer.ts": 'import { Rule, Handler } from "./api.ts";import {load} from "./external.d.ts";import {report} from "./ambient.ts";\nnew Rule(); Handler(); load(); report();',
+  }, {});
+  const graph = analyzeCodebase(opts);
+  const idx = indexGraph(graph, "head");
+  for (const [path, name] of [["api.ts", "Rule"], ["api.ts", "Handler"], ["external.d.ts", "load"], ["ambient.ts", "report"]]) {
+    assert.equal(pathsToSymbol(idx, path, name).size, 0, name);
+  }
+  assert.equal(possibleImpact(idx, "api.ts").has("consumer.ts"), true);
+});

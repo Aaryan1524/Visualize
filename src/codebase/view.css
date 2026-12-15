@@ -67,6 +67,10 @@ kbd{padding:0 5px;border:1px solid var(--line);border-radius:4px;font-size:11px}
 .selection{gap:7px;flex:1;min-width:0;font-size:14px;font-weight:740}
 #path{min-width:0;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:740;letter-spacing:-.015em}
 #symbol{background:white;color:var(--accent);min-width:0;max-width:min(54%,300px);border:none;text-overflow:ellipsis}
+.trace:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 16px;border-bottom:1px solid var(--line);background:#f6f5ff;color:var(--accent);font-size:12px}
+.trace code{flex:1;min-width:110px}
+.trace button{height:29px;padding:0 8px;font-size:12px}
+.trace:not([hidden])+.canvas-wrap #canvas{height:clamp(148px,calc(var(--height)*.35 - 42px),260px)}
 .canvas-wrap{overflow:auto;background-color:#fbfbfe;background-image:radial-gradient(#dfe1eb .8px,transparent .8px);background-size:16px 16px}
 #canvas{position:relative;height:clamp(190px,calc(var(--height)*.35),310px);min-width:650px}
 #canvas[data-rows="3"]{height:clamp(230px,calc(var(--height)*.37),310px)}
