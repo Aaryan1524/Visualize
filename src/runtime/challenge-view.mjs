@@ -25,6 +25,18 @@ export function installCompactChallenge(studio) {
   const toggle = new MutationObserver(() => {
     if (trigger.hasAttribute("aria-pressed")) trigger.removeAttribute("aria-pressed");
   });
+  // Visibility is final only after the Director has evaluated the step.
+  // Keep a deliberate dismissal through slider and time-driven updates.
+  let dismissed = null;
+  const sync = () => {
+    if (media.matches) return;
+    if (dismissed !== null) {
+      if (state().step !== dismissed) dismissed = null;
+      else if (!panel.hidden) panel.hidden = true;
+    }
+    trigger.setAttribute("aria-pressed", String(!panel.hidden));
+  };
+  new MutationObserver(sync).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   const fit = () => {
     if (media.matches) {
       dialog.prepend(panel);
@@ -38,21 +50,29 @@ export function installCompactChallenge(studio) {
       dialog.after(panel);
       trigger.removeAttribute("aria-haspopup");
       trigger.setAttribute("aria-controls", panel.id);
-      trigger.setAttribute("aria-pressed", String(!panel.hidden));
+      sync();
     }
   };
   media.addEventListener("change", fit);
   if (media.matches) fit();
+  else sync();
 
   // The Director has already selected the next challenge, if necessary.
   trigger.addEventListener("click", () => {
-    if (!media.matches) return;
+    if (!media.matches) {
+      dismissed = panel.hidden ? state().step : null;
+      sync();
+      return;
+    }
     studio.pause();
     panel.hidden = false;
     dialog.showModal();
   });
   back.addEventListener("click", () => dialog.close());
-  document.getElementById("sd-continue-btn").addEventListener("click", () => dialog.close());
+  document.getElementById("sd-continue-btn").addEventListener("click", () => {
+    if (panel.hidden && !media.matches) dismissed = state().step;
+    dialog.close();
+  });
   dialog.addEventListener("keydown", event => event.stopPropagation());
   window.addEventListener("hashchange", () => dialog.close());
 }

@@ -87,6 +87,6 @@ const stage = withShortKeys(createEditorialStage(canvas, options), options.camer
 stage.setStep(step);
 ```
 
-Use `engine: "C"`, `shortKeys: true` and a presentation mode in `studioPage`. The adapter uses the authored camera and the first top or bottom annotation. Below 1200 pixels wide and on short landscape screens, it allocates space for captions and Tune, then positions the rows in stage coordinates so links and gestures still follow the tiles. Larger windows use the original geometry. For free-form diagrams, long labels and multiple rails, use `createEditorialStage` directly and omit `shortKeys`.
+Use `engine: "C"`, `shortKeys: true` and a presentation mode in `studioPage`. The adapter uses the authored camera and the first top or bottom annotation. Below 960 pixels wide and on short landscape screens, it allocates space for captions and Tune, then positions the rows in stage coordinates so links and gestures still follow the tiles. Larger windows use the original geometry. For free-form diagrams, long labels and multiple rails, use `createEditorialStage` directly and omit `shortKeys`.
 
 Run full `check-studio.mjs` to measure projected labels on the first and last steps. Also inspect the busiest step with the maximum number of tiles, a dropped tile if applicable, and both panels open. Switch orientation and confirm that captions can scroll when space is tight. See [the cache example](../examples/lru-studio/phone-layout.mjs) for a builder that preserves historical exports.

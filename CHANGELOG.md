@@ -4,7 +4,11 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
-- On phones and tablets, cache keys and values could shrink to a few pixels. Interactive and Studio cache builds and the Engine C starter now adapt the rows to the available space. Browser checks measure the rendered text and check for clipped controls and captions that open partway through.
+- The lookup could misread subject words like “query only” as output restrictions and miss related lessons phrased differently. It now distinguishes format requests, related terms and explicit hypothetical examples. Questions about silence can still include narration.
+
+- At 1100px the cache lesson used phone controls, and captions could cross Tune during a view change. Laptop layouts now reserve separate space for both panels. Challenge visibility and keyboard input at the first and last steps preserve the experiment.
+
+- On phones and tablets, cache keys and values could shrink to a few pixels. Interactive and Studio cache builds and the Engine C starter now adapt the rows to the available space. Browser checks measure projected SVG text, flag undersized keys and values, warn about tiny free-form labels and check for clipped controls and captions that open partway through.
 
 - A request to explain an incident with no measurements could trigger a speculative reconstruction. The shared lookup now asks for evidence when it recognizes an explicit information gap. Hypothetical experiments remain available.
 

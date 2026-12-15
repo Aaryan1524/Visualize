@@ -3,7 +3,7 @@ import { checkCalloutChromeOverlap } from "../../src/validation/studio.mjs";
 // Runs inside the exported page. SVG font-size is in stage units. The screen
 // transform also accounts for the current camera, scale and tile rotation.
 export async function checkShortKeyLabels() {
-  const svg = document.querySelector("svg.ec-short-keys");
+  const svg = document.querySelector("svg.ec-svg");
   if (!svg) return [];
   const issues = new Set();
   const api = window.__studio;
@@ -16,6 +16,17 @@ export async function checkShortKeyLabels() {
     const pending = svg.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
     await Promise.allSettled(pending.map(a => a.finished));
     await new Promise(requestAnimationFrame);
+    // Do not assume a diagram uses the opt-in strip/rail layout. Report
+    // tiny free-form type separately, since a stage may include decoration.
+    if (!svg.classList.contains("ec-short-keys")) {
+      for (const text of svg.querySelectorAll("text")) {
+        const matrix = text.getScreenCTM();
+        if (!matrix || !text.textContent.trim() || !text.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const px = parseFloat(getComputedStyle(text).fontSize) * Math.hypot(matrix.c, matrix.d);
+        if (px < 9) issues.add("step " + step + " diagram “" + text.textContent.slice(0, 48) + "” renders at " + px.toFixed(1) + "px");
+      }
+      continue;
+    }
     if (step > 0 && caption.scrollTop > 0) issues.add("The new caption opened partway through the text");
     const panels = [...document.querySelectorAll(
       ".sd-steps,.sd-telemetry,.sd-tune,.sd-subtitle,.sd-dock,.sd-challenge,.sd-callout-chip[data-visible=true]",
@@ -35,7 +46,7 @@ export async function checkShortKeyLabels() {
       const box = el.getBoundingClientRect();
       if (!box.width || !box.height) continue;
       const matrix = el.getScreenCTM();
-      const size = parseFloat(getComputedStyle(el).fontSize) * Math.hypot(matrix.a, matrix.b);
+      const size = parseFloat(getComputedStyle(el).fontSize) * Math.hypot(matrix.c, matrix.d);
       const value = el.matches(".ec-track-tile text:last-of-type");
       const name = "step " + step + " diagram " + (value ? "value " : "key ") + el.textContent;
       if (size < (value ? 9 : 11.5)) issues.add(name + " renders at " + size.toFixed(1) + "px");
@@ -61,7 +72,7 @@ export async function checkShortKeyLabels() {
 
 // Run after the desktop sweep on the same offline page. Inspect the actual DOM
 // after resize, including labels and buttons that the canvas audit cannot see.
-export async function checkPresentation(page, viewport) {
+export async function checkPresentation(page, viewport, warnings = []) {
   const errors = [];
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.setViewport(viewport);
@@ -224,6 +235,8 @@ export async function checkPresentation(page, viewport) {
       });
       for (const issue of await page.evaluate(checkShortKeyLabels)) results.push(report(size, issue));
     }
+  } else if (await page.$("svg.ec-svg")) {
+    for (const issue of await page.evaluate(checkShortKeyLabels)) warnings.push(report(viewport, issue));
   }
   return results;
 }

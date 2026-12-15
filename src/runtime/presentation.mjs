@@ -39,7 +39,21 @@ export function installPresentation(config, studio, controlPatch) {
   // not let a bubbled key operate the paused lesson behind the evidence.
   document.getElementById("sd-evidence")?.addEventListener("keydown", (event) => event.stopPropagation());
   window.addEventListener("keydown", (event) => {
-    if (event.key === " " && !event.target.closest?.("button, input, select, textarea, dialog")) {
+    if (event.target.closest?.("input, select, textarea, dialog, [contenteditable=true]")) return;
+    if (!/^(?:ArrowLeft|ArrowRight| |[rtdmc])$/i.test(event.key)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) {
+      // Leave browser shortcuts alone instead of forwarding them to the Director.
+      event.stopImmediatePropagation();
+      return;
+    }
+    if ((event.key === "ArrowLeft" && state().step === 0) ||
+        (event.key === "ArrowRight" && state().step === config.steps.length - 1)) {
+      // Re-seeking a clamped index would discard this experiment.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (event.key === " " && !event.target.closest?.("button")) {
       studio.setMode("studio");
     }
   }, true);

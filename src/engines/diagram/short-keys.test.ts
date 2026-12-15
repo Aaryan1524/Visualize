@@ -7,7 +7,8 @@ const logical = { width: 1120, height: 640 };
 const camera = { x: 560, y: 312, zoom: 1 };
 
 test("the key layout leaves an authored desktop composition alone", () => {
-  for (const view of [{ width: 1440, height: 900 }, { width: 1200, height: 768 }]) {
+  for (const view of [{ width: 1440, height: 900 }, { width: 1200, height: 768 },
+    { width: 1100, height: 760 }, { width: 960, height: 720 }]) {
     assert.equal(shortKeyLayout(view, logical, camera, true, true, false), null);
   }
 });
@@ -16,7 +17,7 @@ test("the strip clears the rail across cameras, panel states and both layout bou
   const views = [[320, 480], [375, 540], [320, 568], [360, 640], [390, 844],
     [430, 600], [480, 320], [540, 540], [560, 320], [568, 300], [600, 540],
     [700, 501], [700, 700], [720, 354], [740, 355], [844, 390], [900, 500],
-    [720, 540], [768, 1024], [980, 590], [1024, 768], [1199, 820]] as const;
+    [720, 540], [768, 1024], [900, 590], [950, 768], [959, 820]] as const;
   for (const [width, height] of views) {
     const view = { width, height };
     for (const [y, zoom] of [[244, 1.08], [344, 1.04], [312, .98]] as const) {

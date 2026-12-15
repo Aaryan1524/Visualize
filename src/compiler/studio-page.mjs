@@ -132,7 +132,7 @@ export function studioPage(o = {}) {
   const shortKeys = config.mode && config.engine === "C" && o.shortKeys === true;
   // Keep the dock, rendered rows and challenge dialog on the same breakpoint.
   // Apply only to our own templates, never to authored lesson text or code.
-  const fit = source => shortKeys ? source.replaceAll("(max-width: 700px)", "(max-width: 1199px)") : source;
+  const fit = source => shortKeys ? source.replaceAll("(max-width: 700px)", "(max-width: 959px)") : source;
   const playerCss = config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : "";
   const diagramCss = shortKeys ? readFileSync(join(HERE, "../engines/diagram/short-keys.css"), "utf8") : "";
   const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";

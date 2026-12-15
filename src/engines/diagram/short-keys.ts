@@ -7,7 +7,7 @@ export function shortKeyLayout(view: Size2D, logical: Size2D, camera: CameraStat
   const { width, height } = view;
   const inline = width >= 560 || (width >= 480 && height < 480);
   const landscape = inline && height <= 500 && width > height;
-  if (width >= 1200 && !landscape) return null;
+  if (width >= 960 && !landscape) return null;
 
   const { scale } = logicalToViewport(camera, camera, view, logical);
   const screenY = (fraction: number) => logicalToViewport({ x: 0, y: logical.height * fraction }, camera, view, logical).y;

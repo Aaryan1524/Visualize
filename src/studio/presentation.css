@@ -196,5 +196,83 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
 /* A nonzero transition on viewport dimensions makes the resize handler read
    the previous orientation. Keep the drawing buffer and CSS size in sync. */
 @media (prefers-reduced-motion: reduce) {
-  .sd-stage, #studio-canvas { transition: none !important; }
+  .sd-stage, #studio-canvas, .sd-top, .sd-top *, .sd-tune, .sd-tune *,
+  .sd-subtitle-wrap, .sd-subtitle-wrap *, .sd-dock, .sd-dock *, .sd-challenge {
+    transition: none !important;
+  }
+}
+
+/* Leave the middle of the laptop stage clear even with both panels open.
+   The first callout lane starts 88px below the top of the viewport. */
+@media (min-width: 960px) and (min-height: 501px) {
+  .sd-top { padding: 12px 20px 0; gap: 12px; }
+  .sd-title, .sd-about { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sd-hint { margin-top: 5px; }
+  .sd-modes { position: absolute; left: 50%; transform: translateX(-50%); top: 49px; margin: 0; padding: 2px; }
+  .sd-modes button { padding: 7px 12px; }
+  .sd-right { gap: 5px; }
+  .sd-telemetry { padding-block: 4px; border-radius: 16px; column-gap: 12px; row-gap: 3px; }
+  .sd-tel-item + .sd-tel-item::before { display: none; }
+  .sd-tel-item { gap: 5px; }
+  .sd-steps { max-width: min(41vw, 560px); }
+  .sd-utils { gap: 5px; }
+  body[data-mode] .sd-challenge {
+    width: clamp(204px, 18vw, 264px);
+    top: calc(var(--sd-top-height, 82px) + 24px);
+    left: 20px;
+    padding: 14px;
+    max-height: calc(100dvh - 360px);
+    overflow-y: auto;
+  }
+  .sd-challenge-prompt { font-size: 13px; text-wrap: pretty; }
+  .sd-challenge-status { font-size: 11.5px; }
+  .sd-tune, .sd-subtitle-wrap { bottom: calc(26px + var(--sd-dock-height, 46px)); }
+  /* Keep CC reachable through panel changes, including the first frame
+     before ResizeObserver has measured the new Tune row. */
+  .sd-subtitle-wrap { transition-property: opacity; }
+  body[data-controls-open="true"] .sd-subtitle-wrap:has([data-collapsed="true"]) {
+    left: auto;
+    right: 20px;
+    bottom: calc(30px + var(--sd-dock-height, 46px));
+    transform: none;
+  }
+  .sd-subtitle[data-collapsed="true"] { min-height: 32px; min-width: 44px; justify-content: center; }
+  .sd-tune { max-width: calc(100vw - 154px); }
+  body[data-controls-open="true"]:has(.sd-subtitle[data-collapsed="false"]) .sd-tune {
+    left: auto;
+    right: 20px;
+    transform: none;
+    width: calc(46vw - 28px);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  body:has(.sd-subtitle[data-collapsed="false"]) .sd-control {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    min-width: 0;
+  }
+  body:has(.sd-subtitle[data-collapsed="false"]) .sd-control-label { white-space: normal; overflow-wrap: anywhere; }
+  body:has(.sd-subtitle[data-collapsed="false"]) .sd-control-val { min-width: 0; }
+  body:has(.sd-subtitle[data-collapsed="false"]) .sd-control input { grid-area: 2 / 1 / 3 / -1; width: 100%; }
+  body[data-controls-open="true"] .sd-subtitle-wrap:has([data-collapsed="false"]) {
+    left: 20px;
+    bottom: calc(26px + var(--sd-dock-height, 46px));
+    width: calc(54vw - 28px);
+    transform: none;
+  }
+  body[data-controls-open="true"] .sd-subtitle[data-collapsed="false"] {
+    font-size: 13.5px;
+    width: 100%;
+    text-align: left;
+    padding: 11px 16px 13px;
+  }
+  .sd-btn:focus-visible, .sd-top button:focus-visible, .sd-subtitle:focus-visible,
+  .sd-variant-btn:focus-visible, .sd-continue-btn:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
 }

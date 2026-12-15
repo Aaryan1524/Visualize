@@ -44,6 +44,9 @@ export function withShortKeys(stage: EditorialStage, presets: Record<string, Cam
         callout?.place === "top", document.body.dataset.controlsOpen === "true",
         captions?.dataset.collapsed === "false");
       if (next && next.unit !== layout?.unit) svg.style.setProperty("--ec-key-unit", String(next.unit));
+      if (next && next.rail.slotH !== layout?.rail.slotH) {
+        svg.style.setProperty("--ec-rail-height", next.rail.slotH + "px");
+      }
       layout = next;
     },
     strip(id, spec) {

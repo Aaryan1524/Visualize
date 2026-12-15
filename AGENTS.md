@@ -2,6 +2,12 @@
 
 For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use Node 24+ and pnpm 11. Install with `pnpm install --frozen-lockfile`. Browser checks require Chrome or Chromium.
 
+## Design and review on laptops first
+
+Start visual work in a laptop browser. Review Interactive and Studio at 1440×900 and 1280×800, then try a shorter window such as 1280×720. Inspect the opening view, the busiest step and the challenge. Check that the part being explained stays visible with Tune and captions open, labels are readable, and trackpad and keyboard controls work. Compare the same states before and after changes.
+
+Keep existing phone and tablet regression checks running. Defer dedicated mobile optimization until the laptop experience is sound. Preserve laptop rendering quality and interaction depth when adapting smaller layouts.
+
 ## Decide where the code belongs
 
 1. **Find the owner first.** Read the relevant row below, a caller and a nearby test. Search for an existing implementation before creating a file.
@@ -20,7 +26,7 @@ For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use 
 | Fit a key strip and rail on phones and tablets | [Author guide](references/studio-engines.md#short-keys-on-phones-and-tablets), `src/studio/short-keys.ts`, `src/engines/diagram/short-keys.{ts,css}` | `node --test src/engines/diagram/short-keys.test.ts scripts/new-studio.test.mjs`, then `pnpm check:studio` |
 | Measure automatic skill selection | `SKILL.md`, `agents/openai.yaml`, [fresh chat trials](evals/agent-selection.md), `scripts/selection-trial.mjs` | `node --test scripts/selection-trial.test.mjs`, then compare observed choices on the target host |
 | Change the opening view or lesson matching | `src/studio/router.mjs`, `src/sdk/routing.mjs`, [routing prompts](evals/routing.json) | `node --test src/studio/router.test.mjs src/sdk/routing.test.mjs scripts/inspect-lesson.test.mjs src/mcp/server.test.mjs` |
-| Change a field or the player | `src/contracts/`, `src/compiler/studio-page.mjs`, `src/runtime/`, `src/studio/director.css`, `src/studio/presentation.css` | `node --test src/studio/director.test.mjs scripts/check-studio.test.mjs`, `pnpm check:studio` for browser checks including [phone layouts](scripts/lib/check-presentation.mjs) |
+| Change a field or the player | `src/contracts/`, `src/compiler/studio-page.mjs`, `src/runtime/`, `src/studio/director.css`, `src/studio/presentation.css` | `node --test src/studio/director.test.mjs scripts/check-studio.test.mjs`, `pnpm check:studio` for browser checks including [laptop layouts](scripts/lib/check-laptop.mjs) and [phone layouts](scripts/lib/check-presentation.mjs) |
 | Evidence, validation and review | `src/evidence/`, `src/validation/`, `src/review/`, [reviewers](trust/README.md) | `node --test scripts/evidence.test.mjs scripts/trust.test.mjs scripts/studio-review.test.mjs` |
 | Add reference cases | [Domain guide](domains/README.md) | `node --test scripts/trust.test.mjs scripts/foundation.test.mjs` |
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |
