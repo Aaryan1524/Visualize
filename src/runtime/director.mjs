@@ -829,6 +829,20 @@ export function directorRuntime(CONFIG, externalSimModel) {
     soundBtn.addEventListener("click", () => {
       state.soundOn = !state.soundOn;
       updateSoundUI();
+      // <dual-narration>
+      if (CONFIG.mode && state.playing) {
+        // Keep the same media clock while muting a running clip. A link
+        // opened in silence has no clip until the reader enables audio.
+        if (audioEl) {
+          audioEl.muted = !state.soundOn;
+        } else if (state.soundOn && getVoiceClip(state.step, state.variant)?.audio) {
+          const elapsed = Math.max(0, (performance.now() - silentTimerStart) / 1000);
+          startCurrentStepMedia();
+          if (audioEl) audioEl.currentTime = Math.min(elapsed, silentDuration);
+        }
+        return;
+      }
+      // </dual-narration>
       if (!state.soundOn) stopAudio();
       else if (state.playing) startCurrentStepMedia();
     });

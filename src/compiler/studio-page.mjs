@@ -38,6 +38,14 @@ function safeJson(data) {
     .replace(/\u2029/g, "\\u2029");
 }
 
+// v4 embeds the Director function verbatim. Preserve the historical bytes
+// for authors who omit --mode, including the original sound-button handler.
+function directorSource(mode) {
+  const source = directorRuntime.toString();
+  if (mode) return source;
+  return source.replace(/^ *\/\/ <dual-narration>\r?\n[\s\S]*?^ *\/\/ <\/dual-narration>\r?\n/m, "");
+}
+
 function safeScript(src) {
   return String(src ?? "").replace(/<\/(script)/gi, "<\\/$1");
 }
@@ -232,7 +240,7 @@ ${directorCss()}${fit(playerCss + diagramCss)}
 ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
-${beforeDirector}(${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
+${beforeDirector}(${directorSource(config.mode)})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
 ${extensions}
 </script>
 </body>

@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- Muting a playing Studio lesson after leaving the page idle could skip a step. Dual-view builds now keep the clip running silently and resume narration at the current position when sound is enabled.
+
 - A request to visualize a specific pull request previously led to a generic renderer choice. The [local JS/TS comparison](docs/CODEBASE.md) now separates source changes and possible calls from results tied to supplied logs. No target code runs during analysis.
 
 - Expert packets bind partial notes to a lesson and domain benchmark. Stronger checks reject copied interpretations, unit changes, untested result fields and ambiguous reviewer registrations.
