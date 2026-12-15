@@ -7,6 +7,7 @@ export function pauseForSilentLink() {
 // Serialized into the offline page. The Director owns the live model and media.
 export function installPresentation(config, studio, controlPatch) {
   const buttons = document.querySelectorAll(".sd-modes button");
+  const canvas = document.getElementById("studio-canvas");
   const captions = document.getElementById("sd-subtitle");
   const state = studio.state;
   const panels = {
@@ -58,32 +59,6 @@ export function installPresentation(config, studio, controlPatch) {
       studio.setMode("studio");
     }
   }, true);
-  // Fit the authored landscape frame on phones without resampling the canvas,
-  // changing lens, overriding orbit zoom, or moving projected label anchors.
-  const canvas = document.getElementById("studio-canvas");
-  const camera = canvas.__studioStage?.camera;
-  if (camera?.setViewOffset && !camera.view?.enabled) {
-    let fitted = false;
-    const fit = () => {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (!w || !h) return;
-      // Leave vertical room for the two compact rows and the bottom dock.
-      // The framing stays fixed while the user toggles panels or views.
-      const short = w >= 560 && w > h && h <= 500;
-      const scale = short ? h / Math.max(h - 110, h / 1.5) : 1.35 * h / w;
-      if (scale > 1) {
-        const shift = short ? 16 * scale : 0;
-        camera.setViewOffset(w, h, w * (1 - scale) / 2, h * (1 - scale) / 2 + shift, w * scale, h * scale);
-        fitted = true;
-      } else if (fitted) {
-        camera.clearViewOffset();
-        fitted = false;
-      }
-    };
-    fit();
-    window.addEventListener("resize", fit);
-  }
 
   // Wrapped controls, inferred-part labels and captions vary by lesson and viewport.
   const root = document.body.style;

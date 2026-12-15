@@ -264,6 +264,15 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
     width: calc(54vw - 28px);
     transform: none;
   }
+  .sd-caption-measure {
+    position: fixed;
+    visibility: hidden;
+    pointer-events: none;
+    width: min(706px, calc(54vw - 62px));
+    font: 400 13.5px/1.45 var(--sans);
+    letter-spacing: -0.008em;
+    text-wrap: balance;
+  }
   body[data-controls-open="true"] .sd-subtitle[data-collapsed="false"] {
     font-size: 13.5px;
     width: 100%;

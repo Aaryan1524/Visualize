@@ -31,7 +31,9 @@ export async function inspectLaptop() {
   const challenge = el("sd-challenge");
   const trigger = el("sd-challenge-btn");
   const input = document.querySelector(".sd-tune input");
-  for (const step of new Set([0, Math.floor(last / 2), last])) {
+  const steps = document.querySelector("[data-studio-readout]")
+    ? STUDIO_CONFIG.steps.keys() : new Set([0, Math.floor(last / 2), last]);
+  for (const step of steps) {
     api.setMode(step ? "studio" : "interactive");
     api.seekStep(step);
     api.toggleControls(Boolean(input));
@@ -50,7 +52,7 @@ export async function inspectLaptop() {
       }
     }
     const boxes = [...document.querySelectorAll(
-      ".sd-modes,.sd-title,.sd-about,.sd-hint,.sd-inferred-pill,.sd-steps,.sd-utils,.sd-telemetry,.sd-challenge,.sd-tune,.sd-subtitle,.sd-dock,.sd-callout-chip[data-visible=true]",
+      ".sd-modes,.sd-title,.sd-about,.sd-hint,.sd-inferred-pill,.sd-steps,.sd-utils,.sd-telemetry,[data-studio-readout],.sd-challenge,.sd-tune,.sd-subtitle,.sd-dock,.sd-callout-chip[data-visible=true]",
     )].filter(visible).map(node => [node.classList[0], node.getBoundingClientRect()]);
     for (const [i, [name, box]] of boxes.entries()) {
       if (box.left < -1 || box.right > innerWidth + 1 || box.top < -1 || box.bottom > innerHeight + 1) {
@@ -104,7 +106,8 @@ export async function inspectLaptop() {
 
 function cameraSnapshot() {
   const canvas = document.getElementById("studio-canvas");
-  const camera = canvas.__studioStage?.camera;
+  const stage = canvas.__studioStage;
+  const camera = stage?.controls?.rotateLeft && stage.camera;
   const diagram = document.querySelector("svg.ec-svg")?.__studioNavigation;
   if (!diagram && !camera) return;
   window.__studio.settle(48);

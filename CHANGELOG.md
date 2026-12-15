@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A 3D model could sit behind the captions. New dual-view exports fit the subject around laptop controls, keep detailed close-ups and yield to manual navigation. Shift with arrow keys and plus or minus move a focused camera. The black-hole equation now clears expanded captions.
+
 - The lookup could misread subject words like “query only” as output restrictions and miss related lessons phrased differently. It now distinguishes format requests, related terms and explicit hypothetical examples. Questions about silence can still include narration.
 
 - At 1100px the cache lesson used phone controls, and captions could cross Tune during a view change. Laptop layouts now reserve separate space for both panels. Challenge visibility and keyboard input at the first and last steps preserve the experiment.

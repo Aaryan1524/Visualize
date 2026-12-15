@@ -23,6 +23,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 | Route or scaffold | `src/studio/router.mjs`, `scripts/new-studio.mjs`, `scripts/lib/projects.mjs` | `node --test src/studio/router.test.mjs scripts/new-studio.test.mjs scripts/lib/projects.test.mjs` |
 | 3D geometry, materials, lighting or camera | `src/engines/spatial/` | `node --test src/engines/spatial/*.test.ts src/studio/engine-a*.test.ts` |
 | Diagram layout, motion or gestures | `src/engines/diagram/` | `node --test src/engines/diagram/*.test.ts src/studio/engine-c.test.ts` |
+| Fit a 3D model around laptop controls | `src/runtime/framing.mjs` | `node --test src/runtime/framing.test.mjs`, compare a close-up and a challenge in both views |
 | Keyboard camera controls and wheel zoom | `src/runtime/navigation.mjs`, `src/engines/diagram/navigation.ts` | `node --test src/engines/diagram/navigation.test.ts`, then `pnpm check:studio` |
 | Fit a key strip and rail on phones and tablets | [Author guide](references/studio-engines.md#short-keys-on-phones-and-tablets), `src/studio/short-keys.ts`, `src/engines/diagram/short-keys.{ts,css}` | `node --test src/engines/diagram/short-keys.test.ts scripts/new-studio.test.mjs`, then `pnpm check:studio` |
 | Measure automatic skill selection | `SKILL.md`, `agents/openai.yaml`, [fresh chat trials](evals/agent-selection.md), `scripts/selection-trial.mjs` | `node --test scripts/selection-trial.test.mjs`, then compare observed choices on the target host |
