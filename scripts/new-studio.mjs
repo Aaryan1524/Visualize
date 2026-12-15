@@ -333,8 +333,9 @@ globalThis.STUDIO_SCENE = { mount };
 `;
 }
 
-function generateSceneEngineC(kitImport, title) {
+function generateSceneEngineC(kitImport, layoutImport, title) {
   return `import { createEditorialStage } from "${kitImport}";
+import { withShortKeys } from "${layoutImport}";
 
 // Starter Engine C (2D Tactile Conceptual Studio) scene for: ${JSON.stringify(title)}
 const CAMERA_PRESETS = {
@@ -362,13 +363,13 @@ const REGISTERED_IDS = [
 ];
 
 export function mount(canvas, ctx = {}) {
-  const stage = createEditorialStage(canvas, {
+  const stage = withShortKeys(createEditorialStage(canvas, {
     width: 1000,
     height: 600,
     theme: ctx.theme === "dark" ? "dark" : "light",
     cameraPresets: CAMERA_PRESETS,
     initialCamera: "hero",
-  });
+  }), CAMERA_PRESETS, { heading: "ACTIVE", direction: "" });
 
   return {
     engineKind: "C",
@@ -403,7 +404,8 @@ export function mount(canvas, ctx = {}) {
     getCalloutPos(targetId) {
       return stage.projectAnchor(targetId);
     },
-    update(dt, sim = {}) {
+    update(dt, sim = {}, params, step) {
+      stage.setStep(step);
       const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016;
       const boosted = Number(sim.gain ?? 1.0) >= 1.3;
       const activeKey = boosted ? "B" : "A";
@@ -428,6 +430,9 @@ export function mount(canvas, ctx = {}) {
         eyebrow: "ACTIVE RAIL",
         slots: 4,
         evictEdge: true,
+        leftTick: "",
+        rightTick: "",
+        evictLabel: "edge",
         tiles: [
           { id: "tile_A", key: "A", sublabel: String(val), state: activeKey === "A" ? "active" : "idle", accent: "cobalt" },
           { id: "tile_B", key: "B", sublabel: String(Math.round(val * 1.4)), state: activeKey === "B" ? "active" : "idle", accent: "orange" },
@@ -629,7 +634,7 @@ const html = studioPage({
   about: ${JSON.stringify(subtitle)},
   hint: ${JSON.stringify(hint)},
   sceneId: ${JSON.stringify(slug)},
-  engine: ${JSON.stringify(route.engine)},
+  engine: ${JSON.stringify(route.engine)},${route.engine === "C" ? "\n  shortKeys: true," : ""}
   mode: buildMode(process.argv, ${JSON.stringify(route.mode)}),
   muted,
   themeDefault: "light",
@@ -695,7 +700,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, mode, dir, force 
   const sceneSrc =
     route.engine === "A"
       ? generateSceneEngineA(kitImport, title)
-      : generateSceneEngineC(kitImport, title);
+      : generateSceneEngineC(kitImport, relImport(realTargetDir, join(ROOT, "src/studio/short-keys.ts")), title);
 
   const defaultOutPath = insideRepoExamples
     ? join(ROOT, "dist", `${slug}.html`)

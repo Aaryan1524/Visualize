@@ -40,7 +40,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       topic: "Walk me through the Raft consensus protocol",
       kit: "engine-c.ts",
       hint: "",
-      primitives: ["createEditorialStage", "strip", "track", "arcLink"],
+      primitives: ["createEditorialStage", "withShortKeys", "setStep", "strip", "track", "arcLink"],
     },
   ];
 
@@ -125,6 +125,9 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       assert.ok(html.includes("STUDIO_CONFIG"));
       assert.ok(html.includes("STUDIO_SCENE"));
       assert.ok(html.includes("simModel"));
+      const query = tc.engine === "C" ? "(max-width: 1199px)" : "(max-width: 700px)";
+      assert.ok(html.includes("@media " + query), "Compact controls have a responsive layout");
+      assert.ok(html.includes('matchMedia("' + query), "Challenge dialog follows the controls");
       if (tc.hint) {
         assert.ok(html.includes(tc.hint), `Expected HTML to include hint "${tc.hint}"`);
       } else {

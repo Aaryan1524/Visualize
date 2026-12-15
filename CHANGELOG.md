@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- On phones and tablets, cache keys and values could shrink to a few pixels. Interactive and Studio cache builds and the Engine C starter now adapt the rows to the available space. Browser checks measure the rendered text and check for clipped controls and captions that open partway through.
+
 - A request to explain an incident with no measurements could trigger a speculative reconstruction. The shared lookup now asks for evidence when it recognizes an explicit information gap. Hypothetical experiments remain available.
 
 - A host could choose a different skill with the same name. The offline selection trial compares skill files and records observed selections, uncertain outcomes and format violations separately from routing tests.

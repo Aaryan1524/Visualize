@@ -26,8 +26,12 @@ const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JS
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
 // Bundle Engine C + scene.mjs into one self-contained IIFE script
+const mode = buildMode(process.argv);
 const bundleRes = buildSync({
   entryPoints: [join(HERE, "scene.mjs")],
+  // Omit the responsive layout entirely from legacy exports.
+  inject: mode ? [join(HERE, "phone-layout.mjs")] : [],
+  define: { "import.meta.dualView": String(Boolean(mode)) },
   bundle: true,
   write: false,
   format: "iife",
@@ -131,8 +135,9 @@ const STEPS = [
 ];
 
 const html = studioPage({
-  mode: buildMode(process.argv),
+  mode,
   engine: "C",
+  shortKeys: true,
   title: "How an LRU Cache Works",
   about: "O(1) Hash Map + Recency Rail · Tactile Instrument",
   hint: "",

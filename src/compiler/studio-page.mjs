@@ -78,6 +78,7 @@ const ICONS = {
  * @param {string} [o.about]
  * @param {string} [o.sceneId]
  * @param {"A"|"C"} [o.engine]
+ * @param {boolean} [o.shortKeys] Use the compact diagram strip and rail on phones and tablets.
  * @param {"light"|"dark"} [o.themeDefault="light"]
  * @param {{ name: string, label: string, defaults?: Record<string, number|string|boolean> }[]} [o.variants]
  * @param {{ id: string, label: string, min: number, max: number, step?: number, unit?: string }[]} [o.controls]
@@ -128,11 +129,17 @@ export function studioPage(o = {}) {
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
   const cleanedModel = embeddedModel(o.modelSrc);
   const cleanedBundle = safeScript(o.engineBundle);
+  const shortKeys = config.mode && config.engine === "C" && o.shortKeys === true;
+  // Keep the dock, rendered rows and challenge dialog on the same breakpoint.
+  // Apply only to our own templates, never to authored lesson text or code.
+  const fit = source => shortKeys ? source.replaceAll("(max-width: 700px)", "(max-width: 1199px)") : source;
+  const playerCss = config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : "";
+  const diagramCss = shortKeys ? readFileSync(join(HERE, "../engines/diagram/short-keys.css"), "utf8") : "";
   const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";
   const extensions = [
     config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
     config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
-    config.mode && hasAnyChallenge && `\n(${installCompactChallenge.toString()})(window.__studio);`,
+    config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
   ].filter(Boolean).join("");
 
   return `<!doctype html>
@@ -142,7 +149,7 @@ export function studioPage(o = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
-${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : ""}
+${directorCss()}${fit(playerCss + diagramCss)}
 </style>
 </head>
 <body data-theme="${themeDefault}" data-scene="${esc(sceneId)}" data-controls-open="false">

@@ -1,5 +1,64 @@
 import { checkCalloutChromeOverlap } from "../../src/validation/studio.mjs";
 
+// Runs inside the exported page. SVG font-size is in stage units. The screen
+// transform also accounts for the current camera, scale and tile rotation.
+export async function checkShortKeyLabels() {
+  const svg = document.querySelector("svg.ec-short-keys");
+  if (!svg) return [];
+  const issues = new Set();
+  const api = window.__studio;
+  const caption = document.getElementById("sd-subtitle");
+  for (const step of new Set([0, STUDIO_CONFIG.steps.length - 1])) {
+    api.seekStep(step);
+    api.settle();
+    // The virtual clock advances the springs. Even the reduced-motion CSS
+    // transition can leave the SVG at the previous camera for a paint.
+    const pending = svg.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
+    await Promise.allSettled(pending.map(a => a.finished));
+    await new Promise(requestAnimationFrame);
+    if (step > 0 && caption.scrollTop > 0) issues.add("The new caption opened partway through the text");
+    const panels = [...document.querySelectorAll(
+      ".sd-steps,.sd-telemetry,.sd-tune,.sd-subtitle,.sd-dock,.sd-challenge,.sd-callout-chip[data-visible=true]",
+    )].map(el => [el.classList[0], el.getBoundingClientRect()]);
+    const tune = document.getElementById("sd-tune");
+    if (tune?.offsetWidth) {
+      const bounds = tune.getBoundingClientRect();
+      for (const child of tune.querySelectorAll("input,.sd-control-label,.sd-control-val")) {
+        const rect = child.getBoundingClientRect();
+        if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1 ||
+            rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1) {
+          issues.add("The Tune panel clips " + (child.dataset.control || child.textContent));
+        }
+      }
+    }
+    for (const el of svg.querySelectorAll(".ec-strip-key text,.ec-track-tile text")) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const matrix = el.getScreenCTM();
+      const size = parseFloat(getComputedStyle(el).fontSize) * Math.hypot(matrix.a, matrix.b);
+      const value = el.matches(".ec-track-tile text:last-of-type");
+      const name = "step " + step + " diagram " + (value ? "value " : "key ") + el.textContent;
+      if (size < (value ? 9 : 11.5)) issues.add(name + " renders at " + size.toFixed(1) + "px");
+      if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) {
+        issues.add(name + " is off screen");
+      }
+      for (const [panel, other] of panels) {
+        if (Math.min(box.right, other.right) - Math.max(box.left, other.left) > 1 &&
+            Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 1) {
+          issues.add(name + " overlaps " + panel);
+        }
+      }
+    }
+    if (step === 0 && caption.scrollHeight > caption.clientHeight) {
+      caption.scrollTop = caption.scrollHeight;
+      const scrolled = caption.scrollTop;
+      api.settle(2);
+      if (!scrolled || caption.scrollTop !== scrolled) issues.add("Cannot hold a scroll position in the caption");
+    }
+  }
+  return [...issues];
+}
+
 // Run after the desktop sweep on the same offline page. Inspect the actual DOM
 // after resize, including labels and buttons that the canvas audit cannot see.
 export async function checkPresentation(page, viewport) {
@@ -146,5 +205,25 @@ export async function checkPresentation(page, viewport) {
     });
     if (issue) errors.push(issue);
   }
-  return errors.map(error => "[" + viewport.width + "x" + viewport.height + "] " + error);
+  const report = (size, error) => "[" + size.width + "x" + size.height + "] " + error;
+  const results = errors.map(error => report(viewport, error));
+  if (await page.$("svg.ec-short-keys")) {
+    // Exercise both panels together on phones, square windows and tablets.
+    const sizes = viewport.width > viewport.height
+      ? [viewport, { width: 480, height: 320 }, { width: 700, height: 700 }, { width: 720, height: 540 }]
+      : [viewport, { width: 320, height: 480 }, { width: 768, height: 1024 }];
+    for (const size of sizes) {
+      await page.setViewport(size);
+      await page.evaluate(async () => {
+        const api = window.__studio;
+        api.setMode("studio");
+        api.toggleControls(STUDIO_CONFIG.controls.length > 0);
+        if (!api.state().captionsOpen) document.getElementById("sd-subtitle").click();
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      for (const issue of await page.evaluate(checkShortKeyLabels)) results.push(report(size, issue));
+    }
+  }
+  return results;
 }
