@@ -164,3 +164,71 @@ test("equally relevant matches prioritize verified reviews, then link support, t
   }, { prompt: "Let me change the mass of a black hole" });
   assert.deepEqual(existingMatches.map(m => m.id), ["signed", "local:black-hole-demo", "other"]);
 });
+
+test("format and styling words in the subject leave the visual explanation available", () => {
+  const ordinary = [
+    "How does a query only return matching rows?",
+    "How do submarines navigate with no visuals?",
+    "How do bats hunt without visuals?",
+    "Explain how JSON only allows double quotes",
+    "Why does my SQL query only return one row?",
+    "Fix the alignment of these boxes in my CSS please, and show me how flexbox works",
+    "Explain why my code only works in production",
+    "How can a screen reader work without a diagram?",
+    "What happens if only JSON responses are allowed?",
+    "How does a poster printer layer ink?",
+  ];
+  assert.deepEqual(ordinary.filter(q => route(q).action === "skip"), []);
+  const formats = [
+    "Render an image of a beautiful canyon", "Make a poster about caching",
+    "Create a wallpaper showing the Milky Way", "Output JSON only",
+    "Explain the result in plain text only", "No visuals please, just answer.",
+    "Can you give me only the code?", "Write the answer without visuals.",
+    "Explain it, no diagrams", "Explain with text only, please.",
+    "Render only SVG for this chart", "Please give me a photo of the Moon.",
+  ];
+  assert.deepEqual(formats.filter(q => route(q).action !== "skip"), []);
+});
+
+test("natural phrases find related lessons without treating a loose noun as a match", () => {
+  const cases = [
+    ["How does the SpaceX tower catch the booster?", "mechazilla-catch"],
+    ["How do multiple AI agents coordinate?", "multiagent-orchestration"],
+    ["How does a flying car hover?", "morphing-evtol"],
+    ["How does liquid cooling work in a datacenter?", "nvidia-rubin-nvl72"],
+    ["How does an aircraft engine produce thrust?", "turbofan-studio"],
+    ["Explain a high-bypass engine", "turbofan-studio"],
+    ["How does a car engine work?", "v6-engine"],
+    ["How does an internal combustion engine work?", "v6-engine"],
+    ["How do airplane engines work?", "turbofan-studio"],
+    ["How does a tower retrieve a rocket booster?", "mechazilla-catch"],
+  ];
+  assert.deepEqual(cases.filter(([q, id]) => {
+    const r = route(q);
+    return r.action !== "inspect" || r.existingMatches[0]?.id !== id || !r.existingMatches[0].matchBasis.length;
+  }), []);
+  for (const prompt of ["Explain liquid cooling in a kitchen fridge", "How does a cooling fan spin?",
+    "How do aircraft wheels work?", "How does a car radio work?", "Explain a crane tower."]) {
+    assert.deepEqual(route(prompt).existingMatches, [], prompt);
+  }
+});
+
+test("plural and singular forms of switches, boxes and catches agree", () => {
+  for (const [subject, query] of [["Network Switch", "network switches"], ["Gear Boxes", "gear box"],
+    ["Latch Catch", "latch catches"], ["Network Cache", "network caches"]]) {
+    const example = { list: () => ({ lessons: [{ id: "sample", title: "How a " + subject + " works" }] }) };
+    assert.equal(routeTopicWithCatalog(example, { prompt: "Show " + query }).action, "inspect", query);
+  }
+});
+
+test("explicit illustrative scenarios do not diagnose the real incident", () => {
+  for (const prompt of [
+    "Show me why our queue would grow if arrivals doubled. We have no metrics yet, so use a made-up example.",
+    "Why did our queue grow? No logs. Show a hypothetical simulation instead.",
+  ]) {
+    const answer = route(prompt);
+    assert.ok(["build", "inspect"].includes(answer.action), prompt);
+    assert.match(answer.reason, /hypothetical/i);
+  }
+  assert.equal(route("Why did our queue grow? No data. Don't use a hypothetical example.").action, "clarify");
+});

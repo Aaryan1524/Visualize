@@ -223,6 +223,7 @@ const SIGNAL_RULES = {
       re: /\b(?<!software |system |transformer |neural |network |microservice |microservices |model )architecture\b|\bcathedrals?\b|\b(?<!wheatstone |diode |h-)bridges?\b(?!\s*rectifiers?)|\bsuspension bridge\b|\bdomes?\b|\btruss\b/,
       weight: 3,
     },
+    { label: "aircraft service unit", re: /^(?!.*\b(?:cache|eviction)\b)(?=.*\blru\b).*\b(?:avionics|aircraft|airliner|airplane|737|a320)\b/s, weight: 10 },
     { label: "vehicle", re: /\bvehicles?\b|\baircraft\b|\bhelicopter\b|\bsubmarine\b|\bbicycle\b/, weight: 2 },
     // "Watch a queue grow" is a viewing instruction. Require a timepiece noun.
     { label: "watch", re: /\b(?:wrist|stop|pocket[ -]?|smart)watch(?:es)?\b|\b(?:a|the|my|your|this|quartz|digital|analog(?:ue)?) watch\b|\bwatch (?:movement|mechanism|face|hands?)\b|\bwatches (?:tick|work|keep time)\b|\bclockwork\b|^watch(?:es)?[?.!]?$/, weight: 3 },
@@ -354,8 +355,16 @@ const DECLINED_FORMAT = new RegExp([
 // subject descriptions such as "silent film camera" out of this decision.
 function requestsSilence(text) {
   const intent = text.replace(/\b(?:don't|do not|never|not) mute\b/g, "");
-  return /\b(?:no|skip|avoid|without|(?:don't|do not) (?:want|use|add|include)) (?:a |an |the |any )?(?:narration|voice(?:[ -]?over)?|audio|sound)\b/.test(intent)
-    || /\b(?:(?:don't|do not) narrate|(?:audio|sound|narration) off)\b/.test(intent)
+  // Audio can be the subject. Bare "sound off" and "no audio" must
+  // describe the requested output, or stand on their own as an instruction.
+  const playback = /(?:^|[.,!?:;] | (?:but |and )?(?:with )?please )(?:no (?:audio|voice|sound)|(?:audio|sound) off)(?= please\b|[.,!?:;]|$)/;
+  const presentation = /\b(?:step[ -]by[ -]step|walk (?:me|us) through|walkthrough|guide|guided|lesson|tutorial|tour|playback|animation)\b/;
+  const atEnd = /\b(?:without (?:any |an? )?(?:sound|audio|voice)(?: track)?|(?:with )?no (?:audio|sound|voice)|(?:audio|sound) off)(?: please)?[.?!]*$/;
+  return playback.test(intent)
+    || (atEnd.test(intent) && (presentation.test(intent) || /^(?:show|visuali[sz]e|create|make|build|animate)\b/.test(intent)))
+    || /\b(?:no|without) (?:a |an |the |any )?(?:narration|voice[ -]?over)\b/.test(intent)
+    || /\b(?:skip|avoid|(?:don't|do not) (?:want|use|add|include)) (?:a |an |the |any )?(?:narration|voice(?:[ -]?over)?|audio|sound)\b/.test(intent)
+    || /\b(?:(?:don't|do not) narrate|narration off)\b/.test(intent)
     || /\b(?:silent|muted) (?:guided )?(?:tour|lesson|tutorial|walk[ -]?through|guide|playback|video|explanation)\b/.test(intent)
     || /\b(?:mute (?:the )?(?:voice|sound|audio|narration)|start muted|captions?[ -]only)\b/.test(intent);
 }

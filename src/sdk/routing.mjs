@@ -7,14 +7,15 @@ import { CatalogError } from "./catalog.mjs";
 // format ("show how SVG paths work") must not disqualify an explanation.
 const otherRequests = [
   /\b(?:one|1|single) (?:short )?sentence only\b/,
-  /\b(?:plain text|text|ascii|mermaid|(?:raw )?svg|(?:sql )?query|code|json)(?: source| output)? only\b/,
-  /\b(?:only|just) (?:the )?(?:ascii|mermaid|(?:raw )?svg|plain text|sql query|json)\b/,
+  /\b(?:plain text|text|ascii|mermaid|(?:raw )?svg|(?:sql )?query|code|json)(?: source| output)? only(?= (?:please|for)\b|[.,;:!?]|$)/,
+  /(?:^|[.,;:!?] |\b(?:give me|output|generate|return|render|write|use|provide) )(?:only|just) (?:the )?(?:ascii|mermaid|(?:raw )?svg|plain text|sql query|json|code)\b/,
   /\b(?:return|output|write|give me|provide|use) (?:a |an |plain |raw ){0,2}(?:ascii|mermaid|svg|plain text)(?: (?:tree|diagram|source|code|answer)\b|[.?!]?$)/,
-  /\b(?:no|without|skip|avoid|(?:don't|do not) (?:use|generate|create|draw|make)) (?:a |any |the )?(?:diagrams?|visuals?|visuali[sz]ations?|animations?|interactive model)\b/,
+  /(?:^|[.,;:!?] |(?:please|but|and) |(?:answer|explain|respond|write)(?: (?:it|this|the answer))? )(?:no|without) (?:a |any |the )?(?:diagrams?|visuals?|visuali[sz]ations?|animations?|interactive model)\b/,
+  /\b(?:skip|avoid|(?:don't|do not) (?:use|generate|create|draw|make)) (?:a |any |the )?(?:diagrams?|visuals?|visuali[sz]ations?|animations?|interactive model)\b/,
   /\b(?:i will|i'll) visuali[sz]e (?:it|this|that) myself\b/,
   /\bwhat does (?:the word )?["']?visuali[sz]e["']? mean\b/,
-  /^(?:please )?(?:fix|adjust|style|align|center)\b.*\b(?:css|html|stylesheet)\b/,
-  /^(?:(?:can|could|would) you )?(?:please )?(?:generate|create|take|make|draw) (?:\w+ ){0,4}(?:photo|photograph|portrait|wallpaper|logo)\b(?: of| for|[.!?]?$)/,
+  /^(?:please )?(?:fix|adjust|style|align|center)\b(?!.*\b(?:show|explain|visuali[sz]e|illustrate|walk me through)\b).*\b(?:css|html|stylesheet)\b/,
+  /^(?:(?:can|could|would) you )?(?:please )?(?:generate|create|take|make|draw|render|give me) (?:\w+ ){0,4}(?:photo|photograph|portrait|wallpaper|logo|poster|image)\b(?: of| for| about| showing| depicting| with|[.!?]?$)/,
 ];
 
 // A catalog can explain a mechanism. It cannot establish what caused an
@@ -37,7 +38,11 @@ function needsIncidentEvidence(text) {
 // short identifiers such as V6. Never let the "local:" scope become a topic.
 function words(text) {
   const tokens = text?.slice(0, 4096).normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  return tokens.map(t => t.length >= 5 && /[^siu]s$/.test(t) ? t.slice(0, -1) : t);
+  return tokens.map(t => {
+    if (/(?:tch|sh|ss|x|zz)es$/.test(t)) return t.slice(0, -2);
+    if (t.length >= 5 && /[^siu]s$/.test(t)) return t.slice(0, -1);
+    return t;
+  });
 }
 
 const generic = new Set((
@@ -56,12 +61,12 @@ function phrases(tokens) {
   const pairs = new Set();
   for (let i = 1; i < tokens.length; i++) {
     const a = tokens[i - 1], b = tokens[i];
-    if (informative(a) && (informative(b) || b === "engine" || b === "machine") && a !== b) pairs.add(a + " " + b);
+    if (informative(a) && (informative(b) || b === "engine" || b === "machine" || b === "catch") && a !== b) pairs.add(a + " " + b);
   }
   return pairs;
 }
 
-function matchLesson(m, terms, pairs) {
+function matchLesson(m, { terms, pairs, query }) {
   const id = words(m.id.replace(/^local:/, "")).filter(informative);
   const title = words(m.title);
   const subject = new Set([...id, ...title].filter(informative));
@@ -74,17 +79,25 @@ function matchLesson(m, terms, pairs) {
     (id.length === 1 || terms.size === 1 || /\d/.test(hits[0]) || acronyms.includes(hits[0]));
   // A single word in a synopsis or control (e.g. "light") is never a
   // subject match. Count each phrase once, even if a panel repeats it.
-  const details = phrases(words(m.about));
+  const summary = words(m.about);
+  const details = phrases(summary);
   for (const label of m.controlLabels ?? []) {
     for (const pair of phrases(words(label))) details.add(pair);
   }
   const extra = [...details].filter(pair => pairs.has(pair) && !titlePairs.includes(pair));
-  if (hits.length < 2 && !singleId && !titlePairs.length && !extra.length) return null;
+  // Allow related lessons only with corroboration. An unordered curated
+  // phrase handles "cooling in a data center" and "data-center cooling".
+  const related = (m.searchPhrases ?? []).map(words).find(tokens =>
+    tokens.length >= 2 && tokens.every(t => query.has(t)));
+  const support = hits.length && summary.find(t => terms.has(t) && !subject.has(t));
+  const direct = hits.length >= 2 || singleId || titlePairs.length || extra.length;
+  if (!direct && !related && !support) return null;
   return {
     id: m.id, title: m.title, engine: m.engine, mode: m.mode, muted: m.muted,
     controlLinkVersion: m.controlLinkVersion, evidenceStatus: m.evidenceStatus, review: m.review,
-    matchScore: 4 * hits.length + 2 * titlePairs.length + Math.min(3, extra.length),
-    matchBasis: [...titlePairs, ...hits, ...extra].slice(0, 5),
+    matchScore: direct ? 4 * hits.length + 2 * titlePairs.length + Math.min(3, extra.length) : 0.5,
+    matchBasis: direct ? [...titlePairs, ...hits, ...extra].slice(0, 5)
+      : related ? [related.join(" ")] : [...hits, support],
   };
 }
 
@@ -106,22 +119,27 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
     return { action: "skip", reason: "Honor the requested format or task outside Visualize.",
       routing, existingMatches: [], skipped: 0, nextScanOffset: null };
   }
-  if (needsIncidentEvidence(text)) {
+  const illustrative = /\b(?:use|show|give|make|simulate|illustrate|try|assume)(?: me)? (?:a |an |the )?(?:made[ -]up|hypothetical|fictional|toy|synthetic|illustrative) (?:case|example|model|scenario|simulation|data|numbers)\b/.test(
+    text.replace(/\b(?:don't|do not|never|not) (?:use|show|give|make|simulate|illustrate|try|assume)\b/g, ""));
+  if (!illustrative && needsIncidentEvidence(text)) {
     return { action: "clarify",
       reason: "Ask for incident evidence such as a redacted trace, timeline or measurements. Without it, offer a hypothetical example and leave the actual cause unknown.",
       routing, existingMatches: [], skipped: 0, nextScanOffset: null };
   }
 
-  const tokens = words(text), terms = new Set(tokens.filter(informative)), pairs = phrases(tokens);
+  const tokens = words(text);
   const { lessons, skipped, nextScanOffset } = catalog.list({ scanOffset });
-  const existingMatches = lessons.map(m => matchLesson(m, terms, pairs)).filter(Boolean)
+  const search = { terms: new Set(tokens.filter(informative)), pairs: phrases(tokens), query: new Set(tokens) };
+  const existingMatches = lessons.map(m => matchLesson(m, search)).filter(Boolean)
     .sort(rank).slice(0, 3);
   const result = { routing, existingMatches, skipped, nextScanOffset };
+  const scope = illustrative ? "Use hypothetical inputs only. The actual cause remains unknown. " : "";
   if (existingMatches.length) return { ...result, action: "inspect",
-    reason: "Check the subject, controls, evidence and review status before reusing a lesson." };
+    reason: scope + (existingMatches[0].matchScore < 1 ? "A related lesson may cover part of this question. " : "") +
+      "Check the subject, controls, evidence and review status before reusing a lesson." };
   if (nextScanOffset != null) return { ...result, action: "scan",
     reason: "Continue with nextScanOffset before concluding that no lesson matches." };
   if (routing.ambiguous) return { ...result, action: "clarify",
     reason: "Clarify the subject or perspective before choosing a renderer." };
-  return { ...result, action: "build", reason: "No close match in this scan. Use the recommended engine and view for a new lesson." };
+  return { ...result, action: "build", reason: scope + "No close match in this scan. Use the recommended engine and view for a new lesson." };
 }

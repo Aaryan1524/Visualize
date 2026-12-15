@@ -83,6 +83,10 @@ export function inspectPlate(site, plate, budget) {
   const text = (value, fallback = "") => typeof value === "string" ? value : fallback;
   return { bytes, config, proof, manifest: { ...manifest, filePath: "gallery/" + plate.lesson,
     source: community ? "community" : "curated", wing: text(plate.wing), shelf: text(plate.shelf),
+    // Curated vocabulary helps discovery only. It is not part of a signed artifact.
+    ...(!community && Array.isArray(plate.searchPhrases) ? {
+      searchPhrases: plate.searchPhrases.slice(0, 12).filter(s => typeof s === "string" && s.length <= 64),
+    } : {}),
     title: text(plate.title, manifest.title), about: text(plate.summary) } };
 }
 

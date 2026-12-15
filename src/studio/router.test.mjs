@@ -415,3 +415,19 @@ describe("Respect the requested starting view", () => {
     it(prompt, () => assert.equal(routeTopic(prompt).mode, expected));
   }
 });
+
+it("keeps questions about sound separate from narration controls", () => {
+  const questions = ["Why is there no sound in space?", "How do noise-cancelling headphones work without audio leaks?",
+    "How does a car stereo work with the audio off?", "Explain how a radio works with no voice signal",
+    "How do speakers work with no sound?", "Explain why the video has no audio."];
+  assert.deepEqual(questions.filter(prompt => routeTopic(prompt).muted), []);
+  for (const prompt of ["Walk me through it with no sound", "No audio please, show the jet engine",
+    "Explain a camera, sound off.", "How does sound travel? No voice please."]) {
+    assert.equal(routeTopic(prompt).muted, true, prompt);
+  }
+});
+
+it("uses aviation context to distinguish a line-replaceable unit from cache policy", () => {
+  assert.equal(routeTopic("How is an avionics LRU swapped on a 737?").engine, "A");
+  assert.equal(routeTopic("What is an LRU cache on an aircraft computer?").engine, "C");
+});

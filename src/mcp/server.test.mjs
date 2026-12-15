@@ -83,6 +83,10 @@ test("routing respects manual choices, ambiguity and real catalog matches", () =
   const incident = read("route_topic", { prompt: "Why did our jet engine fail? We have no data." });
   assert.equal(incident.action, "clarify");
   assert.deepEqual(incident.existingMatches, []);
+  const related = read("route_topic", { prompt: "How does an aircraft engine produce thrust?" });
+  assert.equal(related.action, "inspect");
+  assert.equal(related.existingMatches[0]?.id, "turbofan-studio");
+  assert.notEqual(read("route_topic", { prompt: "How does a query only return some rows?" }).action, "skip");
   const quiet = read("route_topic", { prompt: "Step by step, explain the jet engine without voice." });
   assert.equal(quiet.routing.mode, "studio");
   assert.equal(quiet.routing.muted, true);
