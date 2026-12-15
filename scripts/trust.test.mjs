@@ -85,3 +85,50 @@ test("a follow-up review excludes the gap between worker turns",()=>{
   assert.equal(result.totalTokens,20);
   assert.equal(result.durationMs,20);
 });
+
+test("a registration must grant exact roles and domains to distinct people and public keys", async () => {
+  const roles = ["conceptual", "visual"];
+  const keys = roles.map(() => generateKeyPairSync("ed25519"));
+  const domain = "abc", now = "2026-01-05T00:00:00Z";
+  const reviewers = roles.map((role, i) => ({ id: "person" + i, roles: [role], domains: [domain],
+    validFrom: "2025-01-01", expires: "2028-01-01",
+    publicKey: keys[i].publicKey.export({ type: "spki", format: "pem" }) }));
+  const record = { document: "example" };
+  record.signatures = roles.map((role,i) => attest(record,role,domain,keys[i].privateKey,now));
+  for (const patch of [{domains:"abc-other"}, {roles:"nonconceptual"}, {id:"PERSON1"},
+    {roles:["conceptual","typo"]}, {revoked:"false"}, {expires:"2027-02-30"}, {id:" "}]) {
+    assert.throws(() => authenticate(record,domain,[{...reviewers[0],...patch},reviewers[1]],now));
+  }
+  assert.throws(() => authenticate(record,domain,[...reviewers,reviewers[0]],now));
+  assert.throws(() => authenticate(record,domain,reviewers,now,[]));
+  const { reviewerCoverage } = await import("../src/review/attestation.mjs");
+  assert.deepEqual(reviewerCoverage(domain,reviewers,now), {
+    conceptual:1,visual:1,maintainer:0,independentPair:true,
+  });
+  assert.equal(reviewerCoverage(domain,[{...reviewers[0],roles}],now).independentPair,false);
+  assert.equal(reviewerCoverage(domain,[reviewers[0],{...reviewers[1],revoked:true}],now).independentPair,false);
+  assert.equal(reviewerCoverage(domain,reviewers,"2030-01-01").independentPair,false);
+  assert.ok(authenticate(record,domain,reviewers,now).authenticated);
+});
+
+test("semantic review cannot recycle the quote, claim or a placeholder as interpretation", () => {
+  const c = {kind:"sourced", id:"x", text:"The force applies to the spring.", sources:["s"],
+    passages:{s:"Only an example, in a vacuum."}};
+  const a = { scope:"A single test run in a sealed tank", context:"The chamber excludes friction", challenge:"Air changes the outcome",relation:"supports" };
+  for (const context of [" ONLY   an example, in a VACUUM. ", "The force applies to the spring.",
+    "a single test run in a sealed tank!", "Pending peer verification", "Placeholder for more review"]) {
+    assert.throws(() => verifyMeaning({claims:[c]}, {"x/s":{...a,context}}), /context/);
+  }
+  verifyMeaning({claims:[c]}, {"x/s":a});
+});
+
+test("benchmark packs catch plausible diameter and reversed thrust errors", async () => {
+  const { simModel: horizon } = await import("../examples/schwarzschild/model.mjs");
+  const { simulateEngine, VARIANTS } = await import("../examples/turbofan/model.mjs");
+  const engine = p => simulateEngine(VARIANTS.airliner, p.throttlePct, p.bypassRatio);
+  const radius = benchmarkCases("schwarzschild"), split = benchmarkCases("turbofan-split");
+  assert.equal(runBenchmarks(radius, [{}], horizon), 30);
+  assert.throws(() => runBenchmarks(radius, [{}], p => ({ radiusKm: 2 * horizon(p).radiusKm })), /radiusKm/);
+  assert.equal(runBenchmarks(split, [{}], engine), 10);
+  assert.throws(() => runBenchmarks(split, [{}], p => ({ ...engine(p), fanPushPct: engine(p).corePushPct })), /fanPushPct/);
+});

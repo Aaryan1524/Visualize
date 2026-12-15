@@ -129,6 +129,8 @@ git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/vi
 
 Try “Show me how changing the bypass ratio affects a jet engine” or “Walk me through how an LRU cache decides what to evict.” An enabled agent can select the skill from your question. Selection depends on the host. To request it explicitly, use `/visualize` or `$visualize` in Codex.
 
+For a factual or technical lesson, [prepare an offline expert review](trust/README.md#prepare-an-offline-review-packet) to inspect each claim, its original context and independent calculations. Review notes stay separate from signed approvals.
+
 If more than one installed skill is named `visualize`, check which file the agent opened. The [offline selection trial](evals/agent-selection.md#run-the-offline-trial) helps you compare the skill file and record choices across fresh chats.
 
 | Opening view | What you see |

@@ -34,7 +34,17 @@ export function checkReviewRecord(bytes, review) {
         (r.findings !== undefined && (!Array.isArray(r.findings) || r.findings.length)) ||
         (r.nits !== undefined && !Array.isArray(r.nits))) throw new Error(name + " review incomplete or blocked");
   }
-  const notes = review.conceptual.claimChecks;
+  checkConceptualNotes(config, review.conceptual);
+  const domain = config.evidence.domain ?? "general";
+  const benchmark = benchmarkStatus(domain);
+  if (benchmark && review.benchmarkDigest !== benchmark.digest) throw Error("Benchmark revision mismatch");
+  return {...authenticate(review, domain), benchmark};
+}
+
+// Validate the same fields in an unsigned work-in-progress and a formal review.
+// A complete set of notes confers no approval.
+export function checkConceptualNotes(config, conceptual) {
+  const notes = conceptual.claimChecks;
   const reviewNote = note => complete(note) && note.trim().length >= 12 && !/^(todo|tbd|placeholder|pending)\b/i.test(note.trim());
   const seenNotes = new Set();
   for (const { id, kind, sources = [] } of config.evidence.claims) {
@@ -47,17 +57,13 @@ export function checkReviewRecord(bytes, review) {
       if (!reviewNote(note.citations?.[source])) throw new Error("missing citation review for " + id + " / " + source);
     }
   }
-  const steps = review.conceptual.stepChecks;
+  const steps = conceptual.stepChecks;
   if (!Array.isArray(steps) || steps.length !== config.steps.length || !steps.every(reviewNote) ||
       new Set(steps.map(s => s.trim())).size !== steps.length) {
     throw new Error("Review the narration, labels, units and omissions on every step");
   }
   for (const t of config.evidence.cases) {
-    if (!reviewNote(review.conceptual.caseChecks?.[t.id])) throw new Error("missing independent reference calculation for " + t.id);
+    if (!reviewNote(conceptual.caseChecks?.[t.id])) throw new Error("missing independent reference calculation for " + t.id);
   }
-  verifyMeaning(config.evidence, review.conceptual.meaning);
-  const domain = config.evidence.domain ?? "general";
-  const benchmark = benchmarkStatus(domain);
-  if (benchmark && review.benchmarkDigest !== benchmark.digest) throw Error("Benchmark revision mismatch");
-  return {...authenticate(review, domain), benchmark};
+  verifyMeaning(config.evidence, conceptual.meaning);
 }
