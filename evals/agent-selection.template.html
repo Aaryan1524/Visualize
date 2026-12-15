@@ -78,7 +78,7 @@ dd{margin:0;font:500 14px var(--mono)}
 details{margin:7px 0 0;line-height:1.55}
 summary{min-height:44px;line-height:44px;font-weight:700;font-size:14px}
 details button{width:100%;margin:10px 0}
-#match{display:block;font:500 12px/1.5 var(--mono);overflow-wrap:anywhere}
+#match,#profile-match{display:block;font:500 12px/1.5 var(--mono);overflow-wrap:anywhere}
 #notice:not(:empty){position:fixed;z-index:1;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:94%;pointer-events:none;background:var(--ink);border-radius:10px;color:white;font-size:14px;padding:11px 16px}
 #summary{white-space:pre-line;font-size:13px}
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--sub);padding:12px 0 30px}
@@ -188,22 +188,27 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:
       <div class="results">
         <div class="row"><h2>Run progress</h2><span class="counter" id="count"></span></div>
         <nav id="grid" aria-label="Jump to prompt"></nav>
-        <dl class="stats" aria-live="polite">
-          <div class="row"><dt>Selected when useful</dt><dd id="used"></dd></div>
-          <div class="row"><dt>Unwanted calls</dt><dd id="unwanted"></dd></div>
-          <div class="row"><dt>Format violations</dt><dd id="violations"></dd></div>
-          <div class="row"><dt>Unclear selections</dt><dd id="unknown"></dd></div>
-        </dl>
-        <p class="help">Only confirmed choices count toward selection rates. Four open-ended prompts are left for your judgment.</p>
-        <details id="findings" hidden>
-          <summary>Review recorded prompts</summary>
-          <p id="summary"></p>
+        <details id="scores">
+          <summary>Reveal results</summary>
+          <dl class="stats" aria-live="polite">
+            <div class="row"><dt>Selected when useful</dt><dd id="used"></dd></div>
+            <div class="row"><dt>Unwanted calls</dt><dd id="unwanted"></dd></div>
+            <div class="row"><dt>Format violations</dt><dd id="violations"></dd></div>
+            <div class="row"><dt>Unclear selections</dt><dd id="unknown"></dd></div>
+          </dl>
+          <p class="help">Only confirmed choices count toward selection rates. Four open-ended prompts are left for your judgment.</p>
+          <details id="findings" hidden>
+            <summary>Review recorded prompts</summary>
+            <p id="summary"></p>
+          </details>
         </details>
         <details>
           <summary>How to identify the skill</summary>
           <p>Two skills can share a name. Check the path the agent opened, or compare its <code>SKILL.md</code> here. Files stay on this device. If the source is hidden, choose “Can’t tell”.</p>
           <button id="verify">Compare a SKILL.md file</button><input type="file" id="skill-file" hidden accept=".md">
           <output id="match"></output>
+          <button id="verify-profile">Compare agents/openai.yaml</button><input type="file" id="profile-file" hidden accept=".yaml,.yml">
+          <output id="profile-match"></output>
         </details>
       </div>
     </aside>
@@ -329,25 +334,35 @@ $("run-file").onchange = async event => {
     scoreSelection(trial, loaded);
     if ((pending || dirty) && !confirm("Replace the current unsaved run?")) return;
     Object.assign(run, loaded);
+    $("scores").open = false;
+    $("findings").open = false;
     for (const key of fields) $(key).value = run[key];
     dirty = pending = false;
     show(Math.max(0, trial.cases.findIndex(c => !observation(c.id))));
     notify("Saved run loaded.");
   } catch (e) { notify(e instanceof SyntaxError ? "Choose a valid run JSON file." : e.message); }
 };
-$("verify").onclick = () => $("skill-file").click();
-$("skill-file").onchange = async event => {
-  const [file] = event.target.files;
-  event.target.value = "";
-  if (!file) return;
-  if (file.size > 1024 * 1024) { $("match").textContent = "Choose a SKILL.md under 1 MiB."; return; }
-  try {
-    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
-    const sha = [...bytes].map(n => n.toString(16).padStart(2, "0")).join("");
-    $("match").textContent = sha === trial.skillSha256 ? "Exact match for this SKILL.md." :
-      "Different file or version · " + sha.slice(0, 12) + ". Verify which source the agent opened.";
-  } catch { $("match").textContent = "Cannot compare here. Check the skill path instead."; }
-};
+function compareFile(button, input, output, name, expected) {
+  let sequence = 0;
+  $(button).onclick = () => $(input).click();
+  $(input).onchange = async event => {
+    const [file] = event.target.files;
+    event.target.value = "";
+    if (!file) return;
+    const current = ++sequence;
+    const message = text => { if (current === sequence) $(output).textContent = text; };
+    if (file.size > 1024 * 1024) return message("Choose a file under 1 MiB.");
+    message("Comparing…");
+    try {
+      const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      const sha = [...bytes].map(n => n.toString(16).padStart(2, "0")).join("");
+      message(sha === expected ? "Exact match for this " + name + "." :
+        "Different file or version · " + sha.slice(0, 12) + ". Verify which source the agent opened.");
+    } catch { message("Cannot compare here. Check the skill path instead."); }
+  };
+}
+compareFile("verify", "skill-file", "match", "SKILL.md", trial.skillSha256);
+compareFile("verify-profile", "profile-file", "profile-match", "agents/openai.yaml", trial.profileSha256);
 window.addEventListener("beforeunload", event => {
   if (pending || dirty) { event.preventDefault(); event.returnValue = true; }
 });

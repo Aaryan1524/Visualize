@@ -80,10 +80,58 @@ test("the CLI writes a standalone page and scores an exported run from any worki
     observations: [{ id: positive, selection: "studio", format: "met" }] };
   writeFileSync(file, JSON.stringify(run));
   assert.deepEqual(JSON.parse(command("--score", file)), scoreSelection(trial, run));
+  const paired = JSON.parse(command("--compare", file, file));
+  assert.deepEqual(paired.settingsChanged, []);
+  assert.equal(paired.selection.confirmed, 1);
+  assert.throws(() => command("--compare", file));
+  assert.throws(() => command("--compare", file, dir));
   assert.throws(() => command("--out", file));
   assert.throws(() => command("--out", "trial.html", "--score", file));
   assert.throws(() => command("--other"));
   writeFileSync(join(dir, "keep.html"), "existing page");
   assert.throws(() => command("--out", "keep.html"));
   assert.equal(readFileSync(join(dir, "keep.html"), "utf8"), "existing page");
+});
+
+test("paired comparisons separate unknown, missing, discretionary and observed changes", async () => {
+  const { compareSelection } = await import("./selection-trial.mjs");
+  const run = (host, choices) => ({ ...blankRun(trial), host, model: "Fixture", observations:
+    choices.map(([id, selection, format = "unseen"]) => ({ id, selection, format })) });
+  const left = run("One", [
+    [positive, "none", "met"], [negative, "none"], [missed, "none"], [ambiguous, "studio", "violated"],
+    [unclear, "unknown"], [skipped, "other"],
+  ]);
+  const right = run("Two", [
+    [unclear, "studio"], [positive, "studio", "violated"], [missed, "other"], [negative, "studio"],
+    [ambiguous, "none", "met"],
+  ]);
+  const result = compareSelection(trial, left, right);
+  assert.deepEqual(result.settingsChanged, ["host"]);
+  assert.equal(result.paired, 5);
+  assert.equal(result.selection.confirmed, 3);
+  assert.deepEqual(result.selection.gained, [positive]);
+  assert.deepEqual(result.selection.lost, [negative]);
+  assert.deepEqual(result.selection.unknown, [unclear]);
+  assert.deepEqual(result.selection.discretionary, [ambiguous]);
+  assert.deepEqual(result.format.gained, [ambiguous]);
+  assert.deepEqual(result.format.lost, [positive]);
+  assert.equal(result.format.confirmed, 2);
+  assert.deepEqual(result.onlyLeft, [skipped]);
+  assert.equal(result.unobserved, 18);
+  assert.equal(compareSelection(trial, blankRun(trial), blankRun(trial)).paired, 0);
+  assert.throws(() => compareSelection(trial, left, { ...right, profileSha256: "another" }), /version/);
+  assert.throws(() => compareSelection(trial, left, { ...right, observations: right.observations.concat(right.observations) }), /duplicate/);
+});
+
+test("offline prompt checks never report a host choice", () => {
+  const raw = execFileSync(process.execPath, [join(import.meta.dirname, "selection-trial.mjs"), "--offline"],
+    { encoding: "utf8", cwd: tmpdir(), stdio: "pipe" });
+  const result = JSON.parse(raw);
+  assert.equal(result.hostSelection, "unmeasured");
+  assert.deepEqual(result.counts, { use: 12, skip: 8, judge: 4 });
+  assert.equal(result.cases.length, 24);
+  assert.deepEqual(result.failures, []);
+  assert.ok(result.cases.every(c => !("selection" in c) && c.parity && c.id));
+  assert.ok(result.cases.filter(c => c.group === "judge").every(c => c.expected === null));
+  assert.ok(result.cases.some(c => c.engine === "A" && c.mode === "studio"));
 });

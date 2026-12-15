@@ -71,6 +71,47 @@ export function scoreSelection(trial, run) {
   return score;
 }
 
+// Pair by immutable prompt ID, never row position or an aggregate percentage.
+// A recorded format can be judged even if the selected skill is hidden.
+export function compareSelection(trial, left, right) {
+  const indexRun = run => {
+    scoreSelection(trial, run);
+    return new Map(run.observations.map(item => [item.id, item]));
+  };
+  const a = indexRun(left), b = indexRun(right);
+  const fields = ["host", "model", "otherSkills"];
+  const settings = run => Object.fromEntries(fields.map(k => [k, run[k]]));
+  const selection = { confirmed: 0, gained: [], lost: [], unknown: [], discretionary: [] };
+  const format = { confirmed: 0, gained: [], lost: [] };
+  const result = {
+    suiteSha256: trial.suiteSha256, skillSha256: trial.skillSha256, profileSha256: trial.profileSha256,
+    left: settings(left), right: settings(right), settingsChanged: fields.filter(k => left[k] !== right[k]),
+    paired: 0, unobserved: 0, onlyLeft: [], onlyRight: [], selection, format,
+  };
+  function compare(metric, id, first, second) {
+    metric.confirmed++;
+    if (first !== second) metric[second ? "gained" : "lost"].push(id);
+  }
+  for (const { id, group } of trial.cases) {
+    const x = a.get(id), y = b.get(id);
+    if (!x && !y) result.unobserved++;
+    else if (!x || !y) result[x ? "onlyLeft" : "onlyRight"].push(id);
+    else {
+      result.paired++;
+      if (group === "judge") selection.discretionary.push(id);
+      else if (x.selection === "unknown" || y.selection === "unknown") selection.unknown.push(id);
+      else {
+        const desired = entry => (entry.selection === "studio") === (group === "use");
+        compare(selection, id, desired(x), desired(y));
+      }
+      if (x.format !== "unseen" && y.format !== "unseen") {
+        compare(format, id, x.format === "met", y.format === "met");
+      }
+    }
+  }
+  return result;
+}
+
 export function renderTrial(trial) {
   const data = JSON.stringify({ trial, run: blankRun(trial) }).replaceAll("<", "\\u003c");
   return read("evals/agent-selection.template.html")
@@ -82,15 +123,25 @@ export function renderTrial(trial) {
       .map(name => "/* " + read("src/render/fonts/" + name + "-OFL.txt") + " */").join("\n"));
 }
 
-function main(args) {
+function readRun(path) {
+  const file = statSync(path);
+  if (!file.isFile() || file.size > 65536) throw Error("Use a trial JSON file up to 64 KiB.");
+  try { return JSON.parse(readFileSync(path, "utf8")); }
+  catch { throw Error("Cannot read trial JSON."); }
+}
+
+async function main(args) {
   const trial = readTrial();
   const [command, path] = args;
   if (args.length === 2 && command === "--score") {
-    if (statSync(path).size > 65536) throw Error("Use a trial JSON file up to 64 KiB.");
-    let run;
-    try { run = JSON.parse(readFileSync(path, "utf8")); }
-    catch { throw Error("Cannot read trial JSON."); }
-    console.log(JSON.stringify(scoreSelection(trial, run), null, 2));
+    console.log(JSON.stringify(scoreSelection(trial, readRun(path)), null, 2));
+  } else if (args.length === 3 && command === "--compare") {
+    console.log(JSON.stringify(compareSelection(trial, readRun(path), readRun(args[2])), null, 2));
+  } else if (args.length === 1 && command === "--offline") {
+    const { checkOffline } = await import("./lib/selection-check.mjs");
+    const report = checkOffline(trial);
+    console.log(JSON.stringify(report, null, 2));
+    if (report.failures.length) process.exitCode = 1;
   } else if (args.length === 2 && command === "--out" && path.endsWith(".html")) {
     const page = renderTrial(trial);
     mkdirSync(dirname(path), { recursive: true });
@@ -102,10 +153,10 @@ function main(args) {
       }
     }
     console.log(trial.cases.length + " prompts · " + resolve(path));
-  } else throw Error("Use --out <new.html> or --score <run.json>.");
+  } else throw Error("Use --out <new.html>, --offline, --score <run.json> or --compare <left.json> <right.json>.");
 }
 
 if (resolve(process.argv[1] || "") === fileURLToPath(import.meta.url)) {
-  try { main(process.argv.slice(2)); }
+  try { await main(process.argv.slice(2)); }
   catch (err) { console.error(err.message); process.exitCode = 1; }
 }
