@@ -1,0 +1,96 @@
+import { posix } from "node:path";
+import { limits, snapshots, sha256 } from "./git.mjs";
+import { parseKey, parseSnapshots, parserVersion } from "./syntax.mjs";
+
+const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const substitutes = { ".js": [".ts", ".tsx"], ".jsx": [".tsx"], ".mjs": [".mts"], ".cjs": [".cts"] };
+
+function resolveTarget(path, spec, side) {
+  if (spec === null) return { resolution: "computed" };
+  if (spec.startsWith("node:")) return { resolution: "builtin" };
+  if (!/^\.{1,2}\//.test(spec)) return { resolution: "package-or-alias" };
+  if (/[?#\\\p{Cc}\p{Cf}%]/u.test(spec)) return { resolution: "unsupported" };
+  const target = posix.join(posix.dirname(path), spec);
+  if (target === ".." || target.startsWith("../")) return { resolution: "outside-root" };
+  if (side.files.has(target)) return { target, resolution: "literal" };
+  if (side.unavailable.has(target)) return { resolution: "excluded" };
+  const suffix = posix.extname(target);
+  const options = suffix
+    ? (substitutes[suffix] ?? []).map(ext => target.slice(0, -suffix.length) + ext)
+    : extensions.flatMap(ext => [target + ext, posix.join(target, "index" + ext)]);
+  const hits = options.filter(p => side.files.has(p) || side.unavailable.has(p));
+  if (hits.length > 1) return { resolution: "ambiguous" };
+  if (!hits.length) return { resolution: "unresolved" };
+  if (!side.files.has(hits[0])) return { resolution: "excluded" };
+  return { target: hits[0], resolution: "candidate" };
+}
+
+function summarize(side) {
+  return { commit: side.commit, included: side.files.size, omitted: side.counts };
+}
+
+function changeKind(path, before, after) {
+  if (before.unavailable.has(path) || after.unavailable.has(path)) return "unavailable";
+  if (!before.files.has(path)) return "added";
+  if (!after.files.has(path)) return "removed";
+  return before.files.get(path).oid === after.files.get(path).oid ? "unchanged" : "modified";
+}
+
+function pairMoves(files, units) {
+  const byHash = new Map();
+  for (const f of files) {
+    if (f.change !== "added" && f.change !== "removed") continue;
+    const hash = units[f.base ?? f.head].sha256;
+    if (!byHash.has(hash)) byHash.set(hash, []);
+    byHash.get(hash).push(f);
+  }
+  for (const group of byHash.values()) {
+    if (group.length !== 2 || group[0].change === group[1].change) continue;
+    group[0].possibleMove = group[1].path;
+    group[1].possibleMove = group[0].path;
+  }
+}
+
+// File paths identify modules. A unit is the parsed content *and* the local
+// resolution for one path in one tree. Adding a second candidate can change an
+// unchanged import. Always resolve both sides before sharing a unit.
+export function analyzeCodebase(options = {}) {
+  const input = snapshots(options);
+  const { before, after, blobs } = input;
+  const parsed = parseSnapshots(input);
+  const units = [];
+  function read(path, side, reuse) {
+    const file = side.files.get(path);
+    if (!file) return null;
+    const { symbols, diagnostics, refs } = parsed.get(parseKey(path, file));
+    const references = refs.map(({ spec, ...other }) => ({ ...other, ...resolveTarget(path, spec, side) }));
+    if (reuse != null && units[reuse].oid === file.oid &&
+        JSON.stringify(units[reuse].references) === JSON.stringify(references)) return reuse;
+    const unit = {
+      oid: file.oid, sha256: blobs.get(file.oid).sha256, bytes: file.size,
+      lines: 1 + (blobs.get(file.oid).text.match(/\r\n|[\r\n\u2028\u2029]/g)?.length ?? 0),
+      symbols, references, diagnostics,
+    };
+    return units.push(unit) - 1;
+  }
+  const paths = new Set([...before.files.keys(), ...after.files.keys()]);
+  const files = [...paths].sort().map(path => {
+    const base = read(path, before);
+    const head = read(path, after, base);
+    const change = changeKind(path, before, after);
+    return {
+      path, base, head, change,
+      test: /(?:^|\/)(?:__tests__|tests?|spec)\//i.test(path) || /[._-](?:test|spec)\.[^.]+$/i.test(path),
+      ...(change === "unchanged" && base !== head ? { resolutionChanged: true } : {}),
+    };
+  });
+  pairMoves(files, units);
+  const data = {
+    schema: "visualize.codebase/1", parser: { name: "typescript", version: parserVersion },
+    scope: options.scope || "", worktree: "excluded", limits,
+    base: summarize(before), head: summarize(after), files, units,
+  };
+  const json = JSON.stringify(data);
+  if (Buffer.byteLength(json) > 32 * 1024 * 1024) throw new Error("Graph exceeds 32 MiB. Narrow the comparison with --scope.");
+  return { ...data, sha256: sha256(json) };
+}
