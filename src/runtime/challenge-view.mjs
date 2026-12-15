@@ -57,6 +57,9 @@ export function installCompactChallenge(studio) {
   if (media.matches) fit();
   else sync();
 
+  // A real click can deliver the hidden-attribute observer between event
+  // listeners. Release a previous dismissal before the Director toggles it.
+  trigger.addEventListener("click", () => { dismissed = null; }, true);
   // The Director has already selected the next challenge, if necessary.
   trigger.addEventListener("click", () => {
     if (!media.matches) {

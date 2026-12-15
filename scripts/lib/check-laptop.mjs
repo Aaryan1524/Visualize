@@ -102,9 +102,55 @@ export async function inspectLaptop() {
   return { issues: [...issues], advisories: [...advisories] };
 }
 
+function cameraSnapshot() {
+  const canvas = document.getElementById("studio-canvas");
+  const camera = canvas.__studioStage?.camera;
+  const diagram = document.querySelector("svg.ec-svg")?.__studioNavigation;
+  if (!diagram && !camera) return;
+  window.__studio.settle(48);
+  const { step, params, variant } = window.__studio.state();
+  return {
+    focusable: canvas.tabIndex === 0 && Boolean(canvas.getAttribute("aria-label")),
+    experiment: JSON.stringify({ step, params, variant }),
+    pose: camera ? [...camera.position.toArray(), camera.zoom].map(n => n.toFixed(3)).join(",")
+      : document.querySelector(".ec-world")?.getAttribute("transform"),
+  };
+}
+
 export async function checkLaptop(page, viewport) {
   await page.setViewport(viewport);
   const { issues, advisories } = await page.evaluate(inspectLaptop);
+  // Native clicks can deliver mutation observers between listeners. A
+  // synthetic click from page.evaluate would miss a permanently closed card.
+  const button = "#sd-challenge-btn";
+  if (await page.evaluate(() => Boolean(STUDIO_CONFIG.steps.at(-1).tryOut))) {
+    for (const expected of [false, true]) {
+      await page.click(button);
+      const ok = await page.evaluate(want =>
+        document.getElementById("sd-challenge-btn")?.getAttribute("aria-pressed") === String(want) &&
+        !document.getElementById("sd-challenge").hidden === want, expected);
+      if (!ok) issues.push("Challenge did not " + (expected ? "reopen" : "close"));
+    }
+  }
+  const initial = await page.evaluate(cameraSnapshot);
+  if (initial) {
+    if (!initial.focusable) issues.push("Camera not keyboard accessible");
+    else {
+      await page.focus("#studio-canvas");
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.up("Shift");
+      const moved = await page.evaluate(cameraSnapshot);
+      await page.keyboard.press("=");
+      const zoomed = await page.evaluate(cameraSnapshot);
+      if (initial.pose === moved.pose || moved.pose === zoomed.pose) issues.push("Keyboard move or zoom had no effect");
+      if (initial.experiment !== moved.experiment || moved.experiment !== zoomed.experiment) {
+        issues.push("Camera shortcut changed the experiment");
+      }
+      await page.keyboard.press("r");
+      await page.evaluate(() => { document.activeElement.blur(); window.__studio.settle(32); });
+    }
+  }
   const tag = issue => "[" + viewport.width + "x" + viewport.height + "] " + issue;
   return { failures: issues.map(tag), warnings: advisories.map(tag) };
 }

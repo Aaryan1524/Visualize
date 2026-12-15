@@ -1,3 +1,4 @@
+import { enableDiagramNavigation } from "../engines/diagram/navigation.ts";
 import { shortKeyLayout } from "../engines/diagram/short-keys.ts";
 import type { EditorialStage, CameraPreset } from "./engine-c.ts";
 
@@ -15,6 +16,7 @@ export function withShortKeys(stage: EditorialStage, presets: Record<string, Cam
   labels: KeyLabels = { heading: "", direction: "" }): KeyStage {
   const { logicalSize, svg } = stage;
   svg.classList.add("ec-short-keys");
+  enableDiagramNavigation(stage);
   const captions = document.getElementById("sd-subtitle");
   let previousStep: KeyStep | undefined;
   let layout: ReturnType<typeof shortKeyLayout> = null;

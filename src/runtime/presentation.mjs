@@ -46,6 +46,7 @@ export function installPresentation(config, studio, controlPatch) {
       event.stopImmediatePropagation();
       return;
     }
+    if (event.shiftKey && event.target === canvas && canvas.tabIndex === 0 && event.key.startsWith("Arrow")) return;
     if ((event.key === "ArrowLeft" && state().step === 0) ||
         (event.key === "ArrowRight" && state().step === config.steps.length - 1)) {
       // Re-seeking a clamped index would discard this experiment.

@@ -7,6 +7,7 @@
 import { normalizeStudioConfig } from "../contracts/studio.mjs";
 import { controlPatch } from "../contracts/presentation.mjs";
 import { installPresentation, pauseForSilentLink } from "../runtime/presentation.mjs";
+import { installNavigation } from "../runtime/navigation.mjs";
 import { installCompactChallenge } from "../runtime/challenge-view.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
@@ -139,6 +140,7 @@ export function studioPage(o = {}) {
   const extensions = [
     config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
     config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
+    config.mode && `\n(${installNavigation.toString()})();`,
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
   ].filter(Boolean).join("");
 

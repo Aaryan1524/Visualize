@@ -196,7 +196,7 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
 /* A nonzero transition on viewport dimensions makes the resize handler read
    the previous orientation. Keep the drawing buffer and CSS size in sync. */
 @media (prefers-reduced-motion: reduce) {
-  .sd-stage, #studio-canvas, .sd-top, .sd-top *, .sd-tune, .sd-tune *,
+  .sd-stage, #studio-canvas, .ec-svg, .ec-svg *, .sd-top, .sd-top *, .sd-tune, .sd-tune *,
   .sd-subtitle-wrap, .sd-subtitle-wrap *, .sd-dock, .sd-dock *, .sd-challenge {
     transition: none !important;
   }
@@ -274,5 +274,25 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
   .sd-variant-btn:focus-visible, .sd-continue-btn:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
+  }
+}
+
+.sd-camera-help { display: none; }
+#studio-canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+@media (min-width: 960px) and (min-height: 501px) {
+  #studio-canvas:focus-visible + .sd-camera-help {
+    display: block;
+    position: fixed;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    padding: 8px 14px;
+    border: 1px solid var(--hair);
+    border-radius: 30px;
+    background: var(--glass-strong);
+    font: 500 12px/1.25 var(--sans);
+    white-space: pre;
+    pointer-events: none;
   }
 }

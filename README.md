@@ -138,6 +138,8 @@ If more than one installed skill is named `visualize`, check which file the agen
 
 Switch views without losing your inputs, step, preset or camera. **Play** enters Studio. **Interactive** pauses narration. Both use the same renderer and **Evidence** drawer. No connection or model call is needed to switch.
 
+In new dual-view lessons, press **Tab** to focus a 3D model or a supported diagram. **Shift + arrows** orbits or pans, **+** and **−** zoom, and **R** resets the view. Plain left and right arrows change steps. A slider keeps its native keyboard controls.
+
 On phones, tap **Challenge** for the exercise and **Back to model** to try it. Reopen the challenge to see whether your settings solved it.
 
 To check for an existing lesson, run `node scripts/inspect-lesson.mjs --topic "How does a jet engine work?"`. You'll see which terms matched, what evidence is available and whether the exact file has a current review. An agent can use the same [read-only lookup](docs/MCP.md) before deciding to build.
