@@ -119,6 +119,11 @@ export function snapshots({ repo = ".", base, head, scope = "" }) {
   if (typeof scope !== "string" || (scope && (invisible.test(scope) || scope.includes("\\") ||
       scope.split("/").some(p => !p || p.startsWith("."))))) throw new Error("Use a relative directory for --scope.");
   const run = runner(repo);
+  // Git walks up parent directories by default. An explicit child folder must
+  // never expand silently to its entire enclosing repository.
+  if (run(["rev-parse", "--show-prefix"]).toString() !== "\n") {
+    throw new Error("Use the repository root for --repo and an optional relative directory for --scope.");
+  }
   const before = tree(run, revision(run, base), scope);
   const after = tree(run, revision(run, head), scope);
   const needed = new Map();

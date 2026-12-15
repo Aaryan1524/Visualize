@@ -91,6 +91,8 @@ export function indexGraph(graph, side) {
 
 // One shortest chain of syntactic call sites per file. Calls nested inside a
 // function need not run. No barrel, alias flow, callback or dispatch guessing.
+export const directCallers = (index, path, name) => index.callers.get(id(path, name)) ?? [];
+
 export function pathsToSymbol(index, path, name) {
   const key = id(path, name);
   const queue = [key];

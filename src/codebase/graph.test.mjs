@@ -1,32 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { writeFileSync, symlinkSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { history } from "../../test/fixtures/codebase.mjs";
 import { analyzeCodebase } from "./graph.mjs";
 import { indexGraph, unit, possibleImpact, pathsToSymbol, symbolChanges, dependencyChanges, cycleFor } from "./browse.mjs";
-
-function history(t, original, edits) {
-  const repo = mkdtempSync(join(tmpdir(), "visualize-tree-"));
-  t.after(() => rmSync(repo, { recursive: true, force: true }));
-  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=Fixture",
-    "-c", "user.email=offline@example.invalid", "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", ...args],
-  { encoding: "utf8" }).trim();
-  git("init", "-q");
-  function update(files) {
-    for (const [path, contents] of Object.entries(files)) {
-      mkdirSync(dirname(join(repo, path)), { recursive: true });
-      if (contents == null) rmSync(join(repo, path));
-      else if (typeof contents === "function") contents(join(repo, path));
-      else writeFileSync(join(repo, path), contents);
-    }
-    git("add", "-Af");
-    git("commit", "-qm", "fixture", "--allow-empty");
-    return git("rev-parse", "HEAD");
-  }
-  return { repo, base: update(original), head: update(edits) };
-}
 
 const get = (g, p) => g.files.find(f => f.path === p);
 const data = (g, path, side = "head") => unit(g, get(g, path), side);
