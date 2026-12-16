@@ -1,0 +1,48 @@
+{
+  "reviewer": "independent",
+  "round": 3,
+  "sceneId": "internet",
+  "htmlSha256": "71907a5089b7475cb0714fb148129f972a2f958101482629e1d3966d1ce87c19",
+  "modelSha256": "dff28159d9acda460b4d79d31755de349a605710f6008fa4c6d8663e2bdded99",
+  "shotSha256s": {
+    "step0-light.png": "030061b0a4d2633422f889ae7ffee5ad22d23981cb915563aa4921a41f75457b",
+    "step0-dark.png": "49197e4e5f6078232a89746028f1ee9d4493b50c266d576588cb95f2b2ef0531",
+    "mid-focus.png": "3c42ad47efd76ca3d27a3fb71ae76e7e882e2ce5e59ffba92531fcfac15c2ddd",
+    "final-step.png": "6e71a97ce3e4064ec2ff9a018fe1246e84eade5a7548cba6b4491669be71aca9"
+  },
+  "conceptual": {
+    "status": "pass",
+    "summary": "Re-audited independently: all previously flagged defects are fixed — the IP header strip shows only SRC/DST/TTL/PROTO (no port) and narration speaks of a protocol number; step 1 describes the server's 6,840 B reply split into five segments with correct 0/1460/2920/4380/5840 offsets; the warm variant touches only the DNS cache (hops 9, PATH RTT 17.7 ms in both); the hop challenge turns true only at ≤5 hops and is reachable at every TTL detent; and PATH RTT excludes DNS while LOAD adds it plus three RTTs. Model tests (8/8) pass, arithmetic and telemetry agree, and no factual or math blocker was found.",
+    "verifiedFacts": [
+      "Ethernet MTU 1,500 B − 20 B IPv4 header − 20 B TCP header gives MSS 1,460 B; 6,840 B = 4×1,460 + 1,000 ⇒ five segments with TCP payload offsets 0/1460/2920/4380/5840.",
+      "The minimum 20-byte IPv4 header carries source address, destination address, TTL and protocol (TCP = 6); ports live in the TCP header, not the IP header.",
+      "Each forwarding router decrements TTL by exactly 1, so TTL left = initial TTL − hop count.",
+      "A cold DNS resolution walks root → TLD → authoritative (3 queries); a cached record costs 0 queries and must not change the network path.",
+      "TCP opens with SYN → SYN-ACK → ACK (one round trip) before data, and a TLS 1.3 handshake costs one round trip, so page load ≈ DNS + 3×path RTT + server time."
+    ],
+    "blockers": [],
+    "nits": [
+      "Step 0 PNG shows a latched Verified success copy while Cold Start is active (verifiedSteps persists by director design).",
+      "In phases 3–4 all lanes animate at the same rate, so strict round-trip ordering exists only in labels and narration, not in motion.",
+      "The IP header strip renders four equal-width cells for fields totalling 10 of the 20 bytes; a representative-fields hint would remove ambiguity.",
+      "scene.mjs hardcodes 5 slots, 1,460/1,000 B and wire order instead of consuming sim.packets / sim.tailBytes / sim.arrival.",
+      "The step 5 callout reads Sorted by sequence number even on the scrambled wire-order frame.",
+      "93.184.216.34 is example.com's historic A record; acceptable as an illustrative address.",
+      "Step 2 success copy is loose at the 32 detent (27/32 ≈ 84%)."
+    ]
+  },
+  "visual": {
+    "status": "pass",
+    "summary": "All four renders hold up as a tactile Engine C instrument, not a dashboard: ceramic tiles on trays, a physical route bead-path for DNS, three punched lanes for the handshake, and a reassembly tray with swappable segments. Geometry is coherent in every step — no disconnected assemblies, no clipping behind the caption bar, dock, or Verified card, and no label/leader/thread collisions in either theme. Each step carries exactly one callout, sat on the container edge of its target. Light and dark both keep figure-ground separation.",
+    "blockers": [],
+    "nits": [
+      "Step 01: the empty CACHE slot label is effectively unreadable (~1.3:1 light).",
+      "Step 01: the DNS bead path has no directional cue in the still frame.",
+      "Step 04: the SYN-ACK label sits about 12px from its lane.",
+      "Step 06: inner text in the active tile sits ~4px from the blue border.",
+      "Step 06: the tiny swap arrows between segment tiles are very light.",
+      "Steps 04 and 06 leave a large empty upper third.",
+      "Light mode: side annotations REASSEMBLY / ARRIVED and → ORDER land around 3:1."
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "internet",
+  "title": "How the Internet Works",
+  "summary": "How a name becomes an address, how a 6,840-byte reply splits into five segments, and how TCP and TLS carry it home.",
+  "prompt": "explain how the internet works",
+  "wing": "computing",
+  "shelf": "networks",
+  "stage": "3d",
+  "variants": [
+    "Cold Start",
+    "Cached (DNS hit)"
+  ],
+  "voiced": true,
+  "author": {
+    "name": "FrozenIc",
+    "github": "FrozenIc"
+  },
+  "added": "2026-12-12",
+  "builtFrom": null
+}
