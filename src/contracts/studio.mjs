@@ -135,7 +135,7 @@ export function normalizeStudioConfig(o = {}) {
     title,
     about,
     sceneId,
-    ...(o.mode !== undefined ? { mode: requireMode(o.mode), controlLinkVersion: 1, muted: o.muted ?? false } : {}),
+    ...(o.mode !== undefined ? { mode: requireMode(o.mode), controlLinkVersion: 1, sessionVersion: 1, muted: o.muted ?? false } : {}),
     ...(o.engine ? { engine: o.engine } : {}),
     themeDefault,
     variants,

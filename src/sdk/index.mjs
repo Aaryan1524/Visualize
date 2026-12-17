@@ -15,3 +15,7 @@ export { readLessonManifest } from "./lesson.mjs";
 export { createCatalog } from "./catalog.mjs";
 export { reviewStatus } from "../review/status.mjs";
 export { prepareCodeReview, reviewOutline } from "../codebase/report.mjs";
+export {
+  createSession, bindSession, editSession, undoSession,
+  inspectSessionImpact, resolveSessionLink, catalogForArtifact,
+} from "./session.mjs";

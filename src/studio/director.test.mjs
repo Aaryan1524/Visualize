@@ -648,7 +648,7 @@ test("presentation is opt-in and shares one scene with the legacy player", async
   const { inspectArtifact } = await import("../sdk/lesson.mjs");
   const build = (mode) => studioPage({ ...sampleSpec(), engine: "A", mode });
   const original = build(undefined);
-  assert.doesNotMatch(original, /sd-modes|installPresentation|installCompactChallenge|controlLinkVersion|audioEl\.muted/);
+  assert.doesNotMatch(original, /sd-modes|installPresentation|installCompactChallenge|controlLinkVersion|sessionVersion|installSessionView|audioEl\.muted/);
   assert.equal(inspectArtifact(Buffer.from(original)).manifest.mode, null);
   assert.equal(inspectArtifact(Buffer.from(original)).manifest.muted, null);
   assert.throws(() => studioPage({ ...sampleSpec(), muted: true }), /presentation mode/);
@@ -664,8 +664,9 @@ test("presentation is opt-in and shares one scene with the legacy player", async
     assert.equal(html.match(/const STUDIO_CONFIG =/g).length, 1);
     assert.match(html, /class="sd-modes"/);
     assert.match(html, /installPresentation/);
-    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode, controlLinkVersion: 1, muted: false });
+    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode, controlLinkVersion: 1, sessionVersion: 1, muted: false });
     assert.equal(manifest.controlLinkVersion, 1);
+    assert.equal(manifest.sessionVersion, 1);
     assert.match(html, /function controlPatch/);
     assert.match(html, /function installCompactChallenge/);
     const noChallenge = studioPage({ ...sampleSpec(), mode, steps: [{ title: "Intro" }] });
