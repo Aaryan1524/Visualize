@@ -34,6 +34,8 @@
     "inspect": "node scripts/inspect-lesson.mjs",
     "codebase": "node scripts/codebase.mjs",
     "check:codebase": "node scripts/check-codebase.mjs",
+    "session": "node scripts/session.mjs",
+    "check:session": "node scripts/check-session.mjs",
     "verify": "node scripts/verify.mjs",
     "shoot": "node scripts/shoot.mjs",
     "verify:controls": "node scripts/verify.mjs --controls --quick",

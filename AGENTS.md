@@ -37,6 +37,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 | Integrate an agent or change imports | [Node API and compatibility](docs/FOUNDATION.md) | `node --test scripts/foundation.test.mjs scripts/engine-boundaries.test.mjs` |
 | Inspect lessons or add an agent tool | [MCP contract](docs/MCP.md), `src/mcp/`, `src/sdk/catalog.mjs`, `src/review/status.mjs` | `node --test src/mcp/server.test.mjs src/sdk/catalog.test.mjs scripts/evidence.test.mjs scripts/engine-boundaries.test.mjs` |
 | Resume an experiment | [Link contract](docs/MCP.md#resume-an-experiment), `src/sdk/links.mjs`, `src/contracts/presentation.mjs`, `src/runtime/presentation.mjs` | `node --test src/sdk/links.test.mjs scripts/inspect-lesson.test.mjs`, then `pnpm check:studio` |
+| Follow-up sessions, baseline compare & scoped edits | `src/contracts/session.mjs`, `src/sdk/session.mjs`, `src/runtime/session-view.mjs`, `scripts/session.mjs` | `node --test src/contracts/session.test.mjs src/sdk/session.test.mjs scripts/session.test.mjs`, then `pnpm check:session` |
 | Change the gallery | `scripts/build-site.mjs`, `gallery/assets/` | `node scripts/build-site.mjs --check` |
 | Maintain older projects | `scripts/legacy/`, [examples](examples/legacy/README.md) | `pnpm verify`, `pnpm check:drawing` |
 

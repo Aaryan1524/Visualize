@@ -50,6 +50,10 @@ The ID resolves to `dist/lru-studio.html`. Only an accompanying `dist/lru-studio
 | `inspect_evidence` | `lessonId` and optional `claimId`, zero-based `step`, `kind`, `query`, pagination | Matching claims, their source references, lesson limits and review. An empty result may mean a filter missed. Check `evidenceStatus` and `totalClaims`. |
 | `route_topic` | `prompt` and optional `engine` (A or C), `mode` (auto, interactive or studio) and `scanOffset` | Recommended `action`, reason, renderer, opening view and up to three lesson candidates. |
 | `open_lesson` | `lessonId` and optional `mode`, `muted`, zero-based `step`, `variant` and numeric `controls` | Workspace-relative `filePath`, `href` including the checked fragment, review and `launched: false`. Opening a trusted file is a separate user action. |
+| `create_session` | `lessonId` and optional `expectedSha256`, `step`, `variant`, `mode`, `muted`, `theme`, `controls`, `baseline`, `focusEntity` | Bound `visualize.session/1` JSON (<= 48 KiB), capability-aware resume `href`, `linkSupport` (`full`, `controls-only`, `step-only`), `impact` and review. |
+| `edit_session` | Bound `session`, `edit` (`baseRevision`, `op`, payload) and optional `dryRun` | Validated next `session` (or preview), `diff`, evidence `impact` (`reviewInvalidated`, `affectedClaims`, `audioInvalidatedSteps`, `baselineParamDeltas`) and resume `href`. Rejects stale `baseRevision` or changed HTML bytes. |
+| `undo_session` | Bound `session`, `baseRevision` and optional `direction` (`undo` or `redo`) | Restored `session` with monotonic `revision`, `diff`, `impact` and resume `href`. |
+| `inspect_session_impact` | Bound `session` | Evidence `impact`, baseline parameter deltas, `linkSupport` and resume `href` without mutating the session. |
 
 ### Decide whether to reuse a lesson
 

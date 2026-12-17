@@ -552,6 +552,6 @@ function installSessionView(config, studio) {
   };
 }
 
-if (typeof globalThis.STUDIO_CONFIG === "object" && globalThis.__studio) {
-  installSessionView(globalThis.STUDIO_CONFIG, globalThis.__studio);
+if (typeof STUDIO_CONFIG === "object" && globalThis.__studio) {
+  installSessionView(STUDIO_CONFIG, globalThis.__studio);
 }
