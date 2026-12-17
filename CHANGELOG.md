@@ -2,7 +2,9 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
-## Unreleased
+## [4.1.0] (2026-12-17) — Laptop-First Dual-View Player, Offline Expert Packets & Local Code Review
+
+- TypeScript function overloads and merged type declarations could hide a single callable implementation from local and multi-hop call paths in the code comparison graph. Call indexing now excludes non-callable declarations when resolving definitions.
 
 - Muting a playing Studio lesson after leaving the page idle could skip a step. Dual-view builds now keep the clip running silently and resume narration at the current position when sound is enabled.
 
