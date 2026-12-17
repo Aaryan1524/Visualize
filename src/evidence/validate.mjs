@@ -173,6 +173,13 @@ function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
     if (c.checks || c.kind === "simulated") check(e.cases.some(t => t.claim === c.id &&
       (!c.variant || t.variant === c.variant) && (!c.checks || t.checks.some(r => c.checks.some(rule => rule.field === r.field)))),
       c.id + " needs a reference case for the relevant variant and result");
+    // A guard on a control already has an input in each case. Every other
+    // claimed result needs its own comparison on the relevant preset.
+    for (const { field } of c.checks ?? []) {
+      if (keys.includes(field)) continue;
+      check(e.cases.some(t => t.claim === c.id && (!c.variant || t.variant === c.variant) &&
+        t.checks.some(r => r.field === field)), c.id + " needs a reference check for " + field);
+    }
     if (c.when === "success") for (const step of c.steps) {
       for (const accepted of [true, false]) check(e.cases.some(t => t.claim === c.id && t.step === step && t.accepted === accepted),
         c.id + " requires both passing and failing cases for step " + step);
@@ -181,7 +188,12 @@ function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
 }
 
 function numbers(text) {
-  // Preserve units for common measurements. Word numbers and semantic context need review.
-  return String(text).match(/(?<![\p{L}\d])[-−]?\d+(?:\.\d+)?(?:\s*(?:%|°[CF]|(?:[kmMGTP]?W|[kmMGTP]?B(?:\/s)?|k?Hz|mm|cm|km|ms|kg)\b))?/gu)
-    ?.map(s => s.replace("−", "-").replace(/\s/g, "")) ?? [];
+  // Preserve sign, exponent and common units. A textual match is only
+  // a trace to a number, not a check of causality, precision or meaning.
+  const aliases = { second:"s", minute:"min", hour:"h", meter:"m", metre:"m", kilogram:"kg", gram:"g", percent:"%" };
+  const unit = /(?:%|°[CF]?|[kmMGTP]?W|[kmMGTP]?B(?:\/s)?|[kMG]?Hz|[kMG]?Pa|(?:mm|cm|km|m)(?:\/s(?:²|\^2)?|\/h|²|³)?|[µμunm]?s|min|h|[µμumk]?g|(?:second|minute|hour|meter|metre|kilogram|gram)s?|percent)(?![\p{L}\p{N}])/u;
+  const amount = /(?<![\p{L}\d])[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+−-]?\d+)?/u;
+  const pattern = new RegExp("(" + amount.source + ")(?:\\s*(" + unit.source + "))?", "gu");
+  return [...String(text).matchAll(pattern)].map(([, value, suffix = ""]) =>
+    value.replaceAll("−", "-").replaceAll(",", "") + (aliases[suffix.replace(/s$/, "")] ?? suffix));
 }

@@ -1,7 +1,7 @@
 {
   "name": "visualize",
   "description": "An Agent Skill that turns a one-line request into a step-through visual explanation, with a voice, a prediction and practice, checked against a running model of the idea.",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -32,6 +32,8 @@
     "build": "node scripts/build.mjs",
     "mcp": "node scripts/mcp-server.mjs",
     "inspect": "node scripts/inspect-lesson.mjs",
+    "codebase": "node scripts/codebase.mjs",
+    "check:codebase": "node scripts/check-codebase.mjs",
     "verify": "node scripts/verify.mjs",
     "shoot": "node scripts/shoot.mjs",
     "verify:controls": "node scripts/verify.mjs --controls --quick",

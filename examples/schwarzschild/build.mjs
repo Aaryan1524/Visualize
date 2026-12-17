@@ -24,7 +24,9 @@ const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JS
 
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
+const mode = buildMode(process.argv);
 const bundleRes = buildSync({
+  define: { DUAL_VIEW: JSON.stringify(Boolean(mode)) },
   entryPoints: [join(HERE, "scene.mjs")],
   bundle: true,
   write: false,
@@ -62,7 +64,6 @@ steps.at(-1).tryOut={
   checkSrc:"s => s.mass === 20",
   successText:"About 59 km. Double the mass, double the radius.",
 };
-const mode = buildMode(process.argv);
 const html = studioPage({
   ...(mode ? { engine: "A", mode } : {}),
   title:"The edge of a black hole", about:"Schwarzschild model · Illustrative light",

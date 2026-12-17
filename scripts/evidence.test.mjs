@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { reviewPacket, emptyNotes, checkNoteShape, checkPacketNotes, renderPacket } from "../src/review/packet.mjs";
 import { attest } from "../src/review/attestation.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -367,4 +368,97 @@ test("CLI, gallery, catalog and MCP agree on signed, incomplete and stale review
   Object.assign(c.evidence.sources[0], { url: "https://example.org", accessed: "2020-01-01", recheckBy: "2021-01-01" });
   const overdue = studioPage(c);
   check("source_due", { ...record, htmlSha256: sha256(overdue) }, {}, overdue);
+});
+
+test("a repeated number with a changed unit, exponent or thousands group needs its own support", () => {
+  const pairs = [["4 seconds", "4 minutes"], ["4 kg", "4 g"], ["4 m/s", "4 m/s²"],
+    ["4,000", "4"], ["4e3", "4e6"], ["4 h", "4 s"], ["4 kPa", "4 MPa"], ["4 °C", "4 °F"]];
+  for (const [cited, changed] of pairs) {
+    const c = sourcedFixture();
+    c.evidence.claims[0].passages.trace = "Observed " + cited + " during the trial.";
+    c.evidence.claims[0].text = "The reading is " + changed + ".";
+    assert.throws(() => validateEvidence(c), /number missing/, changed);
+    c.evidence.claims[0].text = "The reading is " + cited + ".";
+    validateEvidence(c);
+  }
+});
+
+test("a reference for one result cannot cover an unrelated second result", () => {
+  const c = currentFixture();
+  c.evidence.claims[0].checks.push({ field: "unitsCorrect", eq: true });
+  assert.throws(() => validateEvidence(c), /unitsCorrect/);
+  c.evidence.cases[0].checks.push({ field: "unitsCorrect", eq: true });
+  validateEvidence(c);
+});
+
+test("expert packets bind unsigned notes and never include the private document, model or review body", t => {
+  const dir = mkdtempSync(join(tmpdir(), "packet-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const c = sourcedFixture();
+  const document = "PRIVATE ORIGIN. " + original + " PRIVATE EXCEPTION.";
+  c.evidence.sources[0].sha256 = sourceHash(document);
+  c.evidence.claims[0].basis = "</script><script>window.unwanted = true</script>";
+  const html = Buffer.from(studioPage(c));
+  const reviewBytes = Buffer.from(JSON.stringify({ htmlSha256: "e".repeat(64), note: "PRIVATE COMMENTS" }));
+  const create = () => reviewPacket(html, { reviewBytes, sourcesDir: dir });
+  const input = join(dir, "trace.txt");
+  assert.equal(reviewPacket(html).sources[0].report.status, "unchecked");
+  assert.equal(create().sources[0].report.status, "unavailable");
+  writeFileSync(input, original);
+  assert.equal(create().sources[0].report.status, "changed");
+  writeFileSync(input, document);
+  const packet = create();
+  assert.equal(packet.review.status, "changed");
+  assert.equal(packet.sources[0].report.status, "matched");
+  assert.deepEqual(packet.sources[0].report.claims, ["four"]);
+  assert.ok(packet.sources[0].report.matches[0].offset > 0);
+  const page = renderPacket(packet);
+  assert.doesNotMatch(page, /<script>window.unwanted|PRIVATE|function simModel|<script src=/);
+  assert.match(page, /connect-src 'none'/);
+  assert.ok(!page.includes(dir));
+  const notes = emptyNotes(packet);
+  checkNoteShape(notes, structuredClone(notes));
+  for (const patch of [{ signatures: [] }, { htmlSha256: "a" }, { sceneId: "other" }, { benchmarkDigest: "b" }]) {
+    assert.throws(() => checkNoteShape(notes, { ...notes, ...patch }));
+  }
+  assert.throws(() => checkPacketNotes(html, notes, dir), /claim review/);
+  const concept = notes.conceptual;
+  concept.claimChecks.four = { verdict: "supported", reason: "Checked this exact input in the test fixture",
+    citations: { trace: "The pair is on the first line in the local test." } };
+  concept.stepChecks[0] = "Both integers match the trace from this fixture.";
+  concept.caseChecks = { match: "Two plus two makes four.", miss: "Three plus three makes six." };
+  concept.meaning["four/trace"] = {
+    relation: "supports", scope: "One two-integer test fixture", context: "There is a row for each pair",
+    challenge: "A missing pair would make the test inconclusive",
+  };
+  const result = checkPacketNotes(html, notes, dir);
+  assert.equal(result.matchedPassages, 1);
+  assert.match(result.scope, /Unsigned/);
+  assert.equal(result.authenticated, undefined);
+  assert.throws(() => checkPacketNotes(Buffer.concat([html, Buffer.from(" ")]), notes, dir), /same lesson/);
+  concept.meaning["four/trace"].relation = "insufficient";
+  assert.throws(() => checkPacketNotes(html, notes, dir), /Insufficient/);
+  writeFileSync(input, "Changed document");
+  assert.throws(() => checkPacketNotes(html, notes, dir), /source changed/);
+  c.evidence.claims[0].passages.trace = "Not on this page";
+  writeFileSync(input, document);
+  const missing = reviewPacket(Buffer.from(studioPage(c)), { sourcesDir: dir }).sources[0].report;
+  assert.equal(missing.status, "absent");
+  assert.deepEqual(missing.missing, ["four"]);
+});
+
+test("packet CLI checks inputs as data and never overwrites an existing review", t => {
+  const dir = mkdtempSync(join(tmpdir(), "review-packet-"));
+  t.after(() => rmSync(dir, { recursive:true, force:true }));
+  const command = (...args) => execFileSync(process.execPath, [join(import.meta.dirname, "review-packet.mjs"), ...args],
+    { cwd:dir, encoding:"utf8", stdio:"pipe" });
+  const input = join(dir, "lesson.html");
+  writeFileSync(input, studioPage(fixture()));
+  assert.throws(() => command(input), /Evidence V2/);
+  writeFileSync(input, studioPage(sourcedFixture()));
+  assert.equal(JSON.parse(command(input)).review.status, "missing");
+  command(input, "--out", "packet.html");
+  assert.throws(() => command(input, "--out", "packet.html"), /EEXIST/);
+  assert.throws(() => command(input, "--out", "notes.json"));
+  assert.throws(() => command(input, "--review", "missing.json"));
 });

@@ -40,6 +40,40 @@ export function usageEvents(raw) {
   return events;
 }
 
+// Only remove a pause when the same session records both ends. A slow
+// build with no token events can still be active development time.
+export function activeIntervals(intervals, raw) {
+  const gaps = [];
+  let stopped;
+  for (const line of raw.split("\n")) {
+    if (!/"(?:task_started|task_complete|turn_aborted)"/.test(line)) continue;
+    let event;
+    try { event = JSON.parse(line); } catch { continue; }
+    if (event.type !== "event_msg") continue;
+    const at = Date.parse(event.timestamp);
+    if (!Number.isSafeInteger(at)) continue;
+    const type = event.payload?.type;
+    if (type === "task_complete" || type === "turn_aborted") stopped = at;
+    if (type === "task_started") {
+      if (stopped < at) gaps.push([stopped, at]);
+      stopped = undefined;
+    }
+  }
+  if (!gaps.length) return intervals;
+  const active = [];
+  for (const [start, end] of intervals) {
+    let cursor = start;
+    for (const [from, to] of gaps) {
+      if (from >= end || to <= cursor) continue;
+      if (from > cursor) active.push([cursor, from]);
+      cursor = to;
+    }
+    if (cursor < end) active.push([cursor, end]);
+  }
+  if (!active.length) throw Error("No active development interval in this timer.");
+  return active;
+}
+
 export function receipt(intervals, events, table=rates) {
   let durationMs = 0, last = -1;
   for (const [from,to] of intervals) {
@@ -140,12 +174,13 @@ function main([cmd,folder,...args]) {
   } else if (cmd === "pause") throw Error("Already paused");
   if (["pause","resume"].includes(cmd)) return writeFileSync(clock,JSON.stringify(run));
   const log = sessionFile();
-  const events = arg("--events") ? JSON.parse(readFileSync(arg("--events"),"utf8")) :
-    log && existsSync(log) ? usageEvents(readFileSync(log,"utf8")) : [];
+  const raw = !arg("--events") && log && existsSync(log) ? readFileSync(log, "utf8") : "";
+  const events = arg("--events") ? JSON.parse(readFileSync(arg("--events"),"utf8")) : usageEvents(raw);
+  const ranges = activeIntervals(run.intervals, raw);
   const ids = args.flatMap((k,i)=>k==="--worker" ? [args[i+1]] : []);
   if (new Set(ids).size !== ids.length) throw Error("Duplicate worker");
-  const result = ids.length ? combineRuns(run.intervals,events,ids.map(id=>readWorker(id,run.intervals[0][0],end))) :
-    receipt(run.intervals,events);
+  const result = ids.length ? combineRuns(ranges,events,ids.map(id=>readWorker(id,run.intervals[0][0],end))) :
+    receipt(ranges,events);
   if (arg("--artifact")) result.artifactSha256 = digest(readFileSync(arg("--artifact")));
   if (cmd === "finish") {
     const file = join(folder,"usage.json");

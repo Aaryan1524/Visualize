@@ -1,0 +1,331 @@
+import { changed, cycleFor, dependencyChanges, pathsToSymbol, sides, symbolChanges, unit } from "./browse.mjs";
+import { $, button, cap, code, count, dialog, digest, el, grouped, icon, marker, ref, span, strip, text } from "./ui.mjs";
+
+const unknown = r => !r.target && !["builtin", "package-or-alias"].includes(r.resolution);
+const caption = (graph, side) => cap(side) + " · " + graph[side].commit.slice(0, 7);
+const help = value => el("p", "help", value);
+const lead = (title, action) => el("div", "filterline", el("h3", "", title), action);
+const pathButton = (path, line, open) => button(code(ref(path, line)), open, "plain-row");
+const action = (label, handler) => button(label, handler, "link");
+const recordCount = scenarios => scenarios.reduce((sum, s) => sum + s.entries.reduce((n, entry) =>
+  n + sides.filter(side => entry[side]).length, 0), 0);
+
+async function hash(bytes) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function observation(ctx, scenario, entry, side) {
+  const record = entry[side];
+  const picker = el("input");
+  picker.type = "file";
+  picker.setAttribute("aria-label", "Original log");
+  const result = el("p", "help", "Select a local log to compare its bytes. It stays on this device.");
+  result.setAttribute("role", "status");
+  let generation = 0;
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    const current = ++generation;
+    if (!file || file.size > 2 * 1024 * 1024) { result.textContent = "Choose a log of at most 2 MiB."; return; }
+    result.textContent = "Checking…";
+    try {
+      const value = await hash(await file.arrayBuffer());
+      if (current === generation) result.textContent = value === record.sha256 ? "Log bytes match." : "Different log bytes.";
+    } catch { result.textContent = "Could not compare this file in this browser."; }
+  };
+  dialog(entry.label + " · " + cap(record.outcome),
+    text(scenario.input), code(entry.path), digest(cap(side) + "  " + ctx.report.graph[side].commit),
+    text("The author labeled this outcome. The supplied log matched the recorded digest at export. The log cannot prove which functions ran."),
+    el("h3", "", "Log SHA-256"), digest(record.sha256), picker, result,
+    button("Inspect this entry point", () => ctx.navigate(entry.path, null, side), "primary"));
+}
+
+function checks(ctx) {
+  const { report, state } = ctx;
+  const { scenarios, notes } = report.observations;
+  if (!scenarios.length) {
+    return el("div", "padded stack", el("h3", "", "No recorded checks"),
+      text("These paths come from syntax. The comparison has no observations of the program running."),
+      help("Attach a revision-bound observation manifest and the corresponding local logs to compare outcomes."));
+  }
+  const scenario = scenarios[state.scenario];
+  const select = el("select", "pick");
+  select.id = "scenario";
+  scenarios.forEach((s, i) => select.add(new Option(s.input, i)));
+  select.value = String(state.scenario);
+  select.onchange = () => {
+    state.scenario = select.selectedIndex;
+    state.selected = null;
+    ctx.refresh();
+    $("scenario").focus({ preventScroll: true });
+  };
+  const label = el("label", "", "Input");
+  label.htmlFor = select.id;
+  const table = el("table");
+  table.setAttribute("aria-label", "Author-recorded command outcomes");
+  const headings = el("tr", "", el("th", "", "Entry point"));
+  for (const side of sides) {
+    const cell = el("th", "", cap(side));
+    cell.title = caption(report.graph, side);
+    headings.append(cell);
+  }
+  table.append(el("thead", "", headings));
+  const body = el("tbody");
+  for (const entry of scenario.entries) {
+    const name = el("th", "", entry.label);
+    name.scope = "row";
+    name.title = entry.path;
+    const row = el("tr", "", name);
+    for (const side of sides) {
+      const record = entry[side];
+      if (!record) { row.append(el("td", "missing", "Unobserved")); continue; }
+      const result = button(cap(record.outcome), () => observation(ctx, scenario, entry, side), record.outcome);
+      result.prepend(icon(record.outcome === "pass" ? "ok" : "close", 14));
+      result.setAttribute("aria-label", entry.label + " · " + side + " · " + record.outcome);
+      row.append(el("td", "", result));
+    }
+    body.append(row);
+  }
+  table.append(body);
+  const matrix = el("div", "matrix", el("div", "row", label, select), table,
+    help("Author-recorded outcomes. Select a result to inspect its log hash."));
+  if (!notes.length) return matrix;
+  function renderNote(note) {
+    return button(el("span", "two", note.text, code(cap(note.side) + " · " + ref(note.path, note.line))),
+      () => ctx.navigate(note.path, null, note.side), "note");
+  }
+  const title = el("div", "note-title", icon("info"), "Author interpretation", el("span", "spacer"));
+  if (notes.length > 2) title.append(action("All " + notes.length + " notes", () =>
+    dialog("Author interpretation", text("These are supplied notes. Select a location to explore its file."), ...notes.map(renderNote))));
+  const visible = [...new Set([...sides.map(s => notes.find(n => n.side === s)), ...notes].filter(Boolean))].slice(0, 2);
+  return el("div", "checks", matrix, el("div", "notes", title, ...visible.map(renderNote)));
+}
+
+function changes(ctx) {
+  const { report: { graph }, file, state } = ctx;
+  const defs = symbolChanges(graph, file).filter(changed);
+  const deps = dependencyChanges(graph, file);
+  const host = el("div", "padded");
+  host.append(lead(file.path, action("File evidence", () => ctx.evidenceFor({ path: file.path }))));
+  if (file.possibleMove) host.append(action("Possible move · " + file.possibleMove, () => ctx.navigate(file.possibleMove)));
+  if (!deps) {
+    host.append(text("This file could not be compared completely. Check omissions and syntax diagnostics."));
+    return host;
+  }
+  if (!defs.length && !deps.length) {
+    host.append(text(changed(file)
+      ? "The file changed outside the tracked declarations or local dependency bindings."
+      : "No change in file bytes or mapped references."), help("Select an incoming path under Review leads to inspect its context."));
+  }
+  host.append(grouped(defs, item => {
+    const b = button(marker(item.change), () => ctx.navigate(file.path, item.name, item.head.length ? "head" : "base"), "plain-row");
+    const spans = sides.map(s => item[s].map(span).join(", ") || "—");
+    b.append(code(item.name), el("span", "end", "Lines " + spans.join(" → ")));
+    if (item.name === state.focus.symbol) b.append(icon("fork"));
+    return b;
+  }));
+  if (deps.length) {
+    host.append(el("h3", "", "Local import changes"));
+    host.append(grouped(deps, r => {
+      const side = r.change === "added" ? "head" : "base";
+      const b = button(marker(r.change), () => ctx.navigate(r.target, undefined, side), "plain-row");
+      b.append(code(r.target), el("span", "end", cap(side) + " · " + r.form + " at line " + r.line));
+      return b;
+    }));
+  }
+  return host;
+}
+
+function leads(ctx) {
+  const { impact, index, file, state } = ctx;
+  const items = [...impact].sort(([a], [b]) => Number(index.files.get(b).test) - Number(index.files.get(a).test));
+  const tests = items.filter(([p]) => index.files.get(p).test).length;
+  const types = el("input");
+  types.type = "checkbox";
+  types.id = "types";
+  types.checked = state.types;
+  types.onchange = () => { state.types = types.checked; ctx.refresh(); $("types").focus({ preventScroll: true }); };
+  const title = lead(count(tests, "potential test file") + " across " + count(items.length, "upstream file"),
+    el("label", "mini", types, "Include type imports"));
+  const host = el("div", "padded", title, help("Reachable through local imports in " + state.side +
+    ". These files may warrant review. A test filename establishes no coverage."));
+  const cycle = cycleFor(index, file.path, state.types);
+  if (cycle.length) host.append(action("Import cycle · " + count(cycle.length, "file"), () =>
+    dialog("Mutually reachable files", ...cycle.map(p => pathButton(p, null, () => ctx.navigate(p))))));
+  host.append(grouped(items, ([path, hint]) => {
+    const b = button(el("span", "two", code(ref(path, hint.line)), el("small", "", "Imports " + hint.next)),
+      () => ctx.navigate(path), "plain-row");
+    if (index.files.get(path).test) b.append(el("span", "mark", "Test"));
+    b.append(el("span", "end", (hint.candidate ? "Candidate · " : "") + (hint.typeOnly ? "Type · " : "") + count(hint.distance, "hop")));
+    return b;
+  }));
+  return host;
+}
+
+function limits(ctx) {
+  const { graph, side, counts } = ctx.index;
+  const rows = [];
+  for (const file of graph.files) {
+    const data = unit(graph, file, side);
+    if (!data) continue;
+    for (const r of data.references.filter(unknown)) rows.push({ path: file.path, line: r.line, label: r.form + " · " + r.resolution });
+    for (const d of data.diagnostics) rows.push({ path: file.path, line: d.line, label: "Syntax error · TS" + d.code });
+  }
+  const host = el("div", "padded", lead(cap(side) + " · " + count(rows.length, "location") + " to check",
+    action("Scope details", () => showScope(ctx))), help("Across this snapshot. " + counts.external +
+    " built-ins, packages or aliases are outside the resolver. Computed imports have no guessed destination."));
+  host.append(grouped(rows, r => {
+    const b = pathButton(r.path, r.line, () => ctx.navigate(r.path, null));
+    b.append(el("span", "end", r.label));
+    return b;
+  }));
+  return host;
+}
+
+export function renderPanel(ctx) {
+  const { state, index, file, report } = ctx;
+  const defs = symbolChanges(report.graph, file).filter(changed).length;
+  const deps = dependencyChanges(report.graph, file);
+  const attached = report.observations.scenarios.length > 0;
+  const checksTab = ["checks", "Recorded checks", recordCount(report.observations.scenarios)];
+  const tabs = [
+    ["changes", "File changes", deps ? defs + deps.length : null],
+    ["leads", "Review leads", ctx.impact.size],
+    ["limits", "Unknowns", index.counts.unknown + index.counts.errors],
+  ];
+  if (attached) tabs.unshift(checksTab);
+  else tabs.push(checksTab);
+  strip("tabs", tabs, state.panel, key => { state.panel = key; renderPanel(ctx); });
+  $("panel").replaceChildren(({ checks, changes, leads, limits })[state.panel](ctx));
+}
+
+export function showPaths(ctx) {
+  const { diagram, index, state, file, callMode } = ctx;
+  const { path, symbol } = state.focus;
+  const elements = [
+    text(caption(index.graph, state.side) + " · " + (callMode ? symbol : file.path)),
+    help("A source location is a lead. No execution is inferred. Select a path to bring it into the diagram."),
+  ];
+  function select(path) {
+    state.selected = path;
+    state.offset = 0;
+    $("modal").close();
+    ctx.refresh();
+  }
+  if (callMode) {
+    const paths = [...pathsToSymbol(index, path, symbol)].filter(([p]) => p !== path);
+    if (paths.length) elements.push(grouped(paths, ([start, steps]) => {
+      const chain = el("span", "two", code(start));
+      for (const site of steps) chain.append(el("small", "",
+        ref(site.path, site.line) + " → " + site.name + " · " + ref(site.target, site.targetLine) +
+        (site.importLine ? " via import at " + site.importLine : "") +
+        (site.resolution === "candidate" ? " · candidate" : "") + (site.nested ? " · nested" : "")));
+      return button(chain, () => select(start), "plain-row");
+    }));
+    else elements.push(text("No complete external call path was found for this declaration in " + state.side + "."));
+    if (diagram.edges.length) {
+      elements.push(el("h3", "", "Visible call sites"));
+      for (const { site } of diagram.edges) elements.push(
+        pathButton(site.path, site.line, () => ctx.navigate(site.path, site.within ?? null)));
+    }
+  } else {
+    const data = unit(index.graph, file, state.side);
+    const refs = [...(index.incoming.get(path) ?? []), ...(data?.references ?? []).map(r => ({ ...r, path }))];
+    elements.push(grouped(refs.filter(r => r.target && (state.types || !r.typeOnly)), r => {
+      const b = pathButton(r.path, r.line, () => select(r.path === path ? r.target : r.path));
+      b.append(code("→ " + r.target), el("small", "", r.form + " · " + r.resolution + (r.typeOnly ? " · type" : "")));
+      return b;
+    }));
+  }
+  dialog(callMode ? "Static call paths" : "Local import links", ...elements);
+}
+
+export function showScope(ctx) {
+  const { graph } = ctx.report;
+  const verify = button("Verify report digest", async () => {
+    try {
+      const { sha256, ...data } = ctx.report;
+      const actual = await hash(new TextEncoder().encode(JSON.stringify(data)));
+      verify.textContent = actual === sha256 ? "Report digest matches" : "Report has changed";
+    } catch { verify.textContent = "Digest unavailable in this browser"; }
+  }, "secondary");
+  const parts = [
+    text("Local commits only. This report excludes the working tree and never executes project code."),
+    help("TypeScript " + graph.parser.version + " · " + (graph.scope || "Repository root") +
+      " · " + graph.limits.filesPerTree + " code files per tree · 512 KiB per file · 24 MiB combined parser input."),
+  ];
+  for (const side of sides) {
+    const snapshot = graph[side];
+    parts.push(el("h3", "", cap(side) + " · " + count(snapshot.included, "included path")), digest(snapshot.commit));
+    const omitted = Object.entries(snapshot.omitted).map(([reason, n]) =>
+      n + " " + reason.replace(/[A-Z]/g, c => " " + c.toLowerCase()));
+    parts.push(help("Omitted files · " + (omitted.join(" · ") || "none")));
+  }
+  parts.push(el("h3", "", "What a link means"),
+    text("A solid link uses an exact local path or local binding. A dashed link has one candidate under the built-in extension rules. Runtime resolution can differ."),
+    text("The analyzer tracks top-level declarations and direct calls. Re-exports, callbacks, dynamic dispatch, aliases and build configuration can hide paths. Unknowns are incomplete by nature."),
+    el("h3", "", "Report SHA-256"), digest(ctx.report.sha256), verify,
+    help("This checks consistency with the embedded digest. It provides no proof of authorship or correctness."),
+    help("Press / to search, Escape to retrace your choices and Tab to reach controls."));
+  dialog("Scope and limits", ...parts);
+}
+
+export function showExport(ctx) {
+  const { report } = ctx;
+  const download = button("Download JSON", () => {
+    const link = el("a");
+    link.download = "visualize-" + report.graph.head.commit.slice(0, 7) + ".json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(report) + "\n"], { type: "application/json" }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }, "primary");
+  dialog("Export review data",
+    text("The HTML and JSON contain the full comparison, including files outside the current view."),
+    text("Includes repository-relative paths, declaration names, line numbers, commit IDs, hashes and any supplied scenario labels, outcomes and notes."),
+    text("Excludes raw source, private log contents and local checkout paths. Inspect the metadata and your own notes before sharing."),
+    digest(report.sha256), download, help("The download preserves the original starting point. Your navigation stays in this window."));
+}
+
+// Keep inspected code outside the serialized report and discard it on close.
+export function sourcePreview(graph, file, item, activeSide) {
+  const picker = el("input");
+  picker.type = "file";
+  picker.setAttribute("aria-label", "Local source file");
+  const output = el("div", "stack");
+  output.setAttribute("role", "status");
+  let generation = 0;
+  picker.onchange = async () => {
+    const local = picker.files[0];
+    const request = ++generation;
+    const order = [activeSide, ...sides.filter(s => s !== activeSide)];
+    const candidates = order.filter(side => unit(graph, file, side)?.bytes === local?.size);
+    const reject = () => output.replaceChildren(help("File bytes do not match either revision. No source displayed."));
+    if (!local || !candidates.length) return reject();
+    output.replaceChildren(help("Verifying local file…"));
+    try {
+      const bytes = await local.arrayBuffer();
+      const sha = await hash(bytes);
+      if (request !== generation || !output.isConnected) return;
+      const matches = candidates.filter(side => unit(graph, file, side).sha256 === sha);
+      if (!matches.length) return reject();
+      const side = matches[0];
+      const data = unit(graph, file, side);
+      const def = item.name && data.symbols.find(s => s.name === item.name);
+      const start = def?.line || (side === activeSide && item.line) || 1;
+      const end = def?.end || start;
+      const lines = new TextDecoder("utf-8", { fatal: true }).decode(bytes).split(/\r\n|[\r\n\u2028\u2029]/u);
+      const pre = el("pre");
+      pre.tabIndex = 0;
+      const last = Math.min(lines.length, end + 3, start + 79);
+      for (let n = Math.max(1, start - 3); n <= last; n++) {
+        pre.append(el("span", n >= start && n <= end ? "hit" : "", el("b", "", String(n)), lines[n - 1]));
+      }
+      output.replaceChildren(help("Bytes match " + matches.join(" and ") + " · " + ref(file.path, start) +
+        (last < end ? " · preview truncated" : "")), pre);
+    } catch {
+      if (request === generation) output.replaceChildren(help("Cannot verify this source in the current browser."));
+    }
+  };
+  return el("div", "local-source", el("h3", "", "Inspect a local copy"),
+    help("Only matching bytes open here. Source stays in this window and is omitted from exports."), picker, output);
+}

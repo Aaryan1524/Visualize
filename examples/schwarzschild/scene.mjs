@@ -118,6 +118,11 @@ export function mount(canvas) {
   `;
   document.head.append(style);
   const key=document.createElement("div"); key.className="astro-key";
+  // Keep the equation between the outer scale and an expanded caption.
+  if (typeof DUAL_VIEW !== "undefined" && DUAL_VIEW) {
+    key.dataset.studioReadout = "";
+    style.textContent += "@media(min-width:960px) and (min-height:501px){.astro-key{top:calc(49% + min(24vh,26vw))}}";
+  }
   canvas.parentElement.append(key);
   let drag, W,H,dirty=true;
   function resize(){

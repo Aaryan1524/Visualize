@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// Browser smoke test against a disposable history. Never opens caller HTML.
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { comparison } from "../test/fixtures/codebase.mjs";
+import { prepareCodeReview } from "../src/codebase/report.mjs";
+import { renderReview } from "../src/codebase/render.mjs";
+import { launch } from "./lib/browser.mjs";
+
+let browser, clean;
+try {
+  const fixture = comparison({ after: fn => { clean = fn; } });
+  const report = await prepareCodeReview(fixture);
+  const html = join(fixture.repo, "review.html");
+  writeFileSync(html, renderReview(report));
+  browser = await launch();
+  const page = await browser.newPage();
+  const errors = [];
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  const url = pathToFileURL(html).href;
+  page.on("request", r => {
+    if (r.url() !== url && !r.url().startsWith("data:")) errors.push("Unexpected request " + r.url().slice(0, 80));
+  });
+  await page.setOfflineMode(true);
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const [width, height] of [[1440, 900], [1280, 800], [1280, 720], [1100, 760]]) {
+    await page.setViewport({ width, height });
+    const findings = await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      const issues = [];
+      if (document.body.scrollWidth > innerWidth || box(".map-footer").bottom > innerHeight) issues.push("page fit");
+      for (const [item, parent] of [[".search", ".files-head"], ["#filter", ".files-head"], ['[aria-current="true"]', "#tree"]]) {
+        const a = box(item), b = box(parent);
+        if (a.left < b.left - 1 || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1) issues.push(item);
+      }
+      const nodes = [...document.querySelectorAll(".node")].map(n => n.getBoundingClientRect());
+      if (nodes.length !== 5) issues.push("wrong node count");
+      for (const a of nodes) for (const b of nodes) {
+        if (a !== b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) issues.push("overlap");
+      }
+      for (const n of document.querySelectorAll(".tabs,.node span,.node small,.canvas-wrap")) {
+        if (n.scrollWidth > n.clientWidth + 1) issues.push(n.className);
+      }
+      return issues;
+    });
+    assert.deepEqual(findings, [], width + "px " + findings.join(", "));
+  }
+  const count = selector => page.$$eval(selector, nodes => nodes.length);
+  assert.equal(await count("#wires > path"), 4);
+  await page.click("#revision button:first-child");
+  assert.equal(await count("#wires > path"), 3);
+  assert.equal(await count(".node.absent"), 1);
+  await page.click("#revision button:last-child");
+  await page.select("#scenario", "1");
+  assert.equal(await count(".missing"), 1);
+  await page.click(".node.focus");
+  const upload = await page.waitForSelector(".local-source input");
+  await upload.uploadFile(join(fixture.repo, "src/intake.ts"));
+  await page.waitForFunction(() => document.querySelector(".local-source").textContent.includes("do not match"));
+  assert.equal(await count("pre"), 0);
+  await upload.uploadFile(join(fixture.repo, "src/boundary.ts"));
+  await page.waitForSelector("pre .hit");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("pre", { hidden: true });
+  await page.keyboard.press("/");
+  await page.keyboard.type("wrapper.ts");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.$eval("#path", n => n.textContent), "src/wrapper.ts");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.$eval("#symbol", n => n.value), "allowed");
+  assert.deepEqual(errors, []);
+  console.log("codebase: passed · four laptop viewports, exact revision links, outcomes, local evidence and keyboard");
+} finally {
+  try { await browser?.close(); } finally { clean?.(); }
+}

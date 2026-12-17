@@ -5,7 +5,11 @@
 //   writeFileSync(out, studioPage({ ... }));
 //
 import { normalizeStudioConfig } from "../contracts/studio.mjs";
-import { installPresentation } from "../runtime/presentation.mjs";
+import { controlPatch } from "../contracts/presentation.mjs";
+import { installPresentation, pauseForSilentLink } from "../runtime/presentation.mjs";
+import { planFrame, installFraming } from "../runtime/framing.mjs";
+import { installNavigation } from "../runtime/navigation.mjs";
+import { installCompactChallenge } from "../runtime/challenge-view.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
 import { readFileSync } from "node:fs";
@@ -32,6 +36,14 @@ function safeJson(data) {
     .replace(/>/g, "\\u003e")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
+}
+
+// v4 embeds the Director function verbatim. Preserve the historical bytes
+// for authors who omit --mode, including the original sound-button handler.
+function directorSource(mode) {
+  const source = directorRuntime.toString();
+  if (mode) return source;
+  return source.replace(/^ *\/\/ <dual-narration>\r?\n[\s\S]*?^ *\/\/ <\/dual-narration>\r?\n/m, "");
 }
 
 function safeScript(src) {
@@ -76,6 +88,7 @@ const ICONS = {
  * @param {string} [o.about]
  * @param {string} [o.sceneId]
  * @param {"A"|"C"} [o.engine]
+ * @param {boolean} [o.shortKeys] Use the compact diagram strip and rail on phones and tablets.
  * @param {"light"|"dark"} [o.themeDefault="light"]
  * @param {{ name: string, label: string, defaults?: Record<string, number|string|boolean> }[]} [o.variants]
  * @param {{ id: string, label: string, min: number, max: number, step?: number, unit?: string }[]} [o.controls]
@@ -83,6 +96,7 @@ const ICONS = {
  * @param {{ id: string, label: string, formatSrc?: string|Function }[]} [o.telemetry]
  * @param {object|null} [o.voice]
  * @param {"interactive"|"studio"} [o.mode]
+ * @param {boolean} [o.muted]
  * @param {string} [o.modelSrc]
  * @param {string} [o.engineBundle]
  */
@@ -125,6 +139,20 @@ export function studioPage(o = {}) {
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
   const cleanedModel = embeddedModel(o.modelSrc);
   const cleanedBundle = safeScript(o.engineBundle);
+  const shortKeys = config.mode && config.engine === "C" && o.shortKeys === true;
+  // Keep the dock, rendered rows and challenge dialog on the same breakpoint.
+  // Apply only to our own templates, never to authored lesson text or code.
+  const fit = source => shortKeys ? source.replaceAll("(max-width: 700px)", "(max-width: 959px)") : source;
+  const playerCss = config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : "";
+  const diagramCss = shortKeys ? readFileSync(join(HERE, "../engines/diagram/short-keys.css"), "utf8") : "";
+  const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";
+  const extensions = [
+    config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
+    config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
+    config.mode && `\n(${installNavigation.toString()})();`,
+    config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
+    config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
+  ].filter(Boolean).join("");
 
   return `<!doctype html>
 <html lang="en" data-theme="${themeDefault}">
@@ -133,7 +161,7 @@ export function studioPage(o = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
-${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : ""}
+${directorCss()}${fit(playerCss + diagramCss)}
 </style>
 </head>
 <body data-theme="${themeDefault}" data-scene="${esc(sceneId)}" data-controls-open="false">
@@ -212,8 +240,8 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
 ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
-(${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
-${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}${config.mode ? `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio);` : ""}
+${beforeDirector}(${directorSource(config.mode)})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
+${extensions}
 </script>
 </body>
 </html>

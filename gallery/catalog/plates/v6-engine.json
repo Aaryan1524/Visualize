@@ -3,6 +3,7 @@
   "title": "How a V6 engine works",
   "summary": "Six cylinders take turns through intake, compression, power and exhaust to spin one crankshaft, then gears carry that power to the wheels.",
   "prompt": "explain how a V6 engine works",
+  "searchPhrases": ["car engine", "automobile engine", "internal combustion engine", "four stroke engine", "piston engine"],
   "wing": "machines",
   "shelf": "automotive",
   "stage": "3d",

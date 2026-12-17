@@ -333,8 +333,9 @@ globalThis.STUDIO_SCENE = { mount };
 `;
 }
 
-function generateSceneEngineC(kitImport, title) {
+function generateSceneEngineC(kitImport, layoutImport, title) {
   return `import { createEditorialStage } from "${kitImport}";
+import { withShortKeys } from "${layoutImport}";
 
 // Starter Engine C (2D Tactile Conceptual Studio) scene for: ${JSON.stringify(title)}
 const CAMERA_PRESETS = {
@@ -362,13 +363,13 @@ const REGISTERED_IDS = [
 ];
 
 export function mount(canvas, ctx = {}) {
-  const stage = createEditorialStage(canvas, {
+  const stage = withShortKeys(createEditorialStage(canvas, {
     width: 1000,
     height: 600,
     theme: ctx.theme === "dark" ? "dark" : "light",
     cameraPresets: CAMERA_PRESETS,
     initialCamera: "hero",
-  });
+  }), CAMERA_PRESETS, { heading: "ACTIVE", direction: "" });
 
   return {
     engineKind: "C",
@@ -403,7 +404,8 @@ export function mount(canvas, ctx = {}) {
     getCalloutPos(targetId) {
       return stage.projectAnchor(targetId);
     },
-    update(dt, sim = {}) {
+    update(dt, sim = {}, params, step) {
+      stage.setStep(step);
       const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016;
       const boosted = Number(sim.gain ?? 1.0) >= 1.3;
       const activeKey = boosted ? "B" : "A";
@@ -428,6 +430,9 @@ export function mount(canvas, ctx = {}) {
         eyebrow: "ACTIVE RAIL",
         slots: 4,
         evictEdge: true,
+        leftTick: "",
+        rightTick: "",
+        evictLabel: "edge",
         tiles: [
           { id: "tile_A", key: "A", sublabel: String(val), state: activeKey === "A" ? "active" : "idle", accent: "cobalt" },
           { id: "tile_B", key: "B", sublabel: String(Math.round(val * 1.4)), state: activeKey === "B" ? "active" : "idle", accent: "orange" },
@@ -583,7 +588,7 @@ function generateBuildMjs({
   return `#!/usr/bin/env node
 // Standalone HTML Studio builder for "${slug}" (${route.name}).
 //
-//   node build.mjs [--out <page.html>] [--mode interactive|studio]
+//   node build.mjs [--out <page.html>] [--mode interactive|studio] [--voice|--no-voice]
 //
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -600,10 +605,11 @@ const { buildSync } = createRequire(manifest)("esbuild");
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : ${defaultOutExpr};
 
-// Automatically embed offline Kokoro narration when voice.json exists beside build.mjs
+// A silent request must not pick up a previously generated narration file.
 const voicePath = join(HERE, "voice.json");
 const evidence = JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8"));
-const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const muted = process.argv.includes("--no-voice") || (${JSON.stringify(route.muted)} && !process.argv.includes("--voice"));
+const VOICE = !muted && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
@@ -628,8 +634,9 @@ const html = studioPage({
   about: ${JSON.stringify(subtitle)},
   hint: ${JSON.stringify(hint)},
   sceneId: ${JSON.stringify(slug)},
-  engine: ${JSON.stringify(route.engine)},
+  engine: ${JSON.stringify(route.engine)},${route.engine === "C" ? "\n  shortKeys: true," : ""}
   mode: buildMode(process.argv, ${JSON.stringify(route.mode)}),
+  muted,
   themeDefault: "light",
   variants: [
     { name: "baseline", label: "Baseline", defaults: { gain: 1.0, intensity: 60 } },
@@ -693,7 +700,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, mode, dir, force 
   const sceneSrc =
     route.engine === "A"
       ? generateSceneEngineA(kitImport, title)
-      : generateSceneEngineC(kitImport, title);
+      : generateSceneEngineC(kitImport, relImport(realTargetDir, join(ROOT, "src/studio/short-keys.ts")), title);
 
   const defaultOutPath = insideRepoExamples
     ? join(ROOT, "dist", `${slug}.html`)
@@ -761,7 +768,11 @@ function main() {
   console.log("  Next steps (replace the demonstration, complete evidence.json and remove draft):");
   console.log(`    1. node --test ${modelTestPath} && node ${buildPath} --no-voice`);
   console.log(`       node ${join(ROOT, "scripts", "evidence-sources.mjs")} ${htmlPath} --sources ${join(res.targetDir, ".sources")}`);
-  console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
+  if (res.route.muted) {
+    console.log("    2. Play silently with captions. This build omits cached narration unless you explicitly pass --voice.");
+  } else {
+    console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
+  }
   console.log(`    3. node ${checkScript} ${htmlPath} --evidence --shots ${shotsDir}`);
   console.log(`    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);
   console.log("    5. Dispatch both independent reviewers and save their verdicts using the printed schema.");

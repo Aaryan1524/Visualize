@@ -122,6 +122,9 @@ export function normalizeStudioConfig(o = {}) {
     throw new Error("studioPage: engine must be A or C.");
   }
   const sceneId = String(o.sceneId ?? "studio");
+  if (o.muted !== undefined && (typeof o.muted !== "boolean" || o.mode === undefined)) {
+    throw new Error("studioPage: muted must be a boolean and requires a presentation mode.");
+  }
   const themeDefault = o.themeDefault === "dark" ? "dark" : "light";
   const variants = normalizeVariants(o.variants);
   const controls = normalizeControls(o.controls);
@@ -132,7 +135,7 @@ export function normalizeStudioConfig(o = {}) {
     title,
     about,
     sceneId,
-    ...(o.mode !== undefined ? { mode: requireMode(o.mode) } : {}),
+    ...(o.mode !== undefined ? { mode: requireMode(o.mode), controlLinkVersion: 1, muted: o.muted ?? false } : {}),
     ...(o.engine ? { engine: o.engine } : {}),
     themeDefault,
     variants,

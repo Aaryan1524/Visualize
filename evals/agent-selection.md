@@ -4,6 +4,30 @@ Run each prompt in a fresh session with the installed skill enabled and no expli
 
 Count missed selections, unwanted calls and format violations separately. For a build trial use the same quality gates for both views. Record the first useful interaction, active build time, model, tokens and price alongside the output hash. Test whether the reader can predict the effect of a change. Keep these measurements separate from host selection.
 
+## Run the offline trial
+
+Build a local scorecard from the 24 numbered prompts below. It mixes the three groups in a repeatable order. Each run covers one host, model and set of enabled skills. Use a fresh workspace outside this repository so local agent instructions cannot hint at the answer.
+
+```sh
+node scripts/selection-trial.mjs --out dist/agent-selection.html
+```
+
+Run the same prompts through the local SDK, command line and MCP handler with `node scripts/selection-trial.mjs --offline`. This tests agreement after Visualize has been selected. It uses the curated catalog, launches no host and leaves host selection unmeasured. The four judgment prompts have no expected action.
+
+Open the HTML in a browser. **Copy prompt** copies only the question. Paste it into a fresh chat without any skill name or extra instructions. The page makes no calls to a model and cannot observe the host. Running the prompts in your host may incur its usual costs.
+
+Check the host's activity for the actual skill source. Two skills can share the name `visualize`. Under **How to identify the skill**, compare the file the agent opened against the SHA-256 of this checkout's `SKILL.md`. You can also compare the installed `agents/openai.yaml` when the host uses it. A match identifies the instructions but cannot establish that they were used. Choose **Can’t tell** when the host hides the source. A similar output, a skill's presence in the menu or a call to the router alone is insufficient.
+
+Leave **Reveal results** closed while recording choices to avoid seeing expected answers. Record format compliance separately. Leave it unchecked when stopping before an answer. **Save run** exports the host, model, competing-skill setting, version digests and observations by prompt ID. No conversations or skill paths are saved. **Load run** resumes a partial trial. The browser and CLI reject mismatched prompts, skill instructions or agent metadata. Keep the original HTML alongside a run if those inputs will change.
+
+```sh
+node scripts/selection-trial.mjs --score /path/to/saved-run.json
+```
+
+For paired results, run `node scripts/selection-trial.mjs --compare first.json second.json`. Both runs must match the current prompt, skill and agent metadata hashes. Compare the host, model and competing-skill fields before attributing any difference to one variable. The report lists prompt IDs where the second run gained or lost a desired selection or a respected format. Missing prompts, unknown choices and judgment cases stay outside the paired selection denominator. Format changes count only when checked in both runs.
+
+Report coverage alongside results. Of the 12 prompts requesting a visual explanation, count selections out of confirmed outcomes. Of the eight exclusions, count unwanted selections out of confirmed outcomes. Unclear selections and the four judgment prompts stay outside both denominators. Count format violations only where a format was checked. These are human observations on known prompts. The separate guided follow-ups below reuse a session and stay outside the selection score.
+
 ## Select the skill
 
 1. Show me why the Moon changes shape over a month.

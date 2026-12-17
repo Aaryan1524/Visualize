@@ -20,7 +20,26 @@ Collect only the printed public key, fingerprint, chosen public name, areas of e
 }
 ```
 
-Use one stable ID per person even across key rotations. Register a second independent person as `visual` for the same domain. Check the author is neither signer. Restrict changes to trust files and the checker to trusted maintainers in branch protection. Set `revoked` true on compromise or withdrawal and rebuild the catalogue. Recheck memberships before renewal. The registry establishes trust in people. Signatures prove control of their registered keys.
+Register each public key once and use arrays of exact role and domain identifiers. Use one stable ID per person even across key rotations. Register a second independent person as `visual` for the same domain. Check the author is neither signer. Restrict changes to trust files and the checker to trusted maintainers in branch protection. Set `revoked` true on compromise or withdrawal and rebuild the catalogue. Recheck memberships before renewal. The registry establishes trust in people. Signatures prove control of their registered keys.
+
+## Prepare an offline review packet
+
+Build a packet from the exact HTML you want reviewed. Use a new output path. Supply `--sources <dir>` when you have the pinned text and `--review <review.json>` when checking a prior record. With no `--out`, the command prints the same inventory as JSON. It reads the embedded lesson data without executing the lesson or fetching sources.
+
+```sh
+node scripts/review-packet.mjs dist/schwarzschild.html --out dist/physics-review.html
+```
+
+1. Check **Scope and trust**. Compare the HTML fingerprint, the cited revision and recheck dates. The registry count covers eligible people at packet creation. It cannot establish their independence from the author. A missing review or a changed digest needs a new review.
+2. Open each cited claim and select its original UTF-8 text file. The page normalizes whitespace and Unicode as the verifier does. It shows surrounding text only when the complete file matches its pin. Check the excerpt in the original, including repeated occurrences, exceptions, dates, units, direction of causation and plausible counterexamples. If support is missing, record the blocker. A source that was checked during packet creation still needs to be read by the reviewer.
+3. Inspect the linked lines and all variants. Check the actual lesson separately for omitted assertions, imagery, timing, speech and misleading scale. Recompute the reference cases before revealing the expected results. The benchmark lists registered expectations. Run the browser QA to exercise them.
+4. Save the notes and keep them private until ready to share. The JSON contains the entries you type, bound to the exact HTML and benchmark. No source files, keys, signatures or pass status are copied. Load notes to continue later. The following command checks the completed conceptual fields and exact source matches. Missing or stale inputs, blocked claims and insufficient citation support fail this check.
+
+```sh
+node scripts/review-packet.mjs dist/schwarzschild.html --check-notes notes.json --sources examples/schwarzschild/.sources
+```
+
+The conceptual reviewer can transfer the four fields inside `conceptual` into the matching review brief. Complete the summary, blockers and overall decision independently. A draft or a successful note check confers no approval. Rebuild the packet after any HTML or benchmark change. Run the full verification and signing steps below.
 
 ## Review one lesson
 

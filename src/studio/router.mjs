@@ -110,9 +110,10 @@ const SIGNAL_RULES = {
     },
     {
       label: "astronomy & planetary",
-      re: /\bblack holes?\b|\bevent horizons?\b|\bgravitational lensing\b|\baccretion disks?\b|\bearth(?:'s|\s+has|\s+have)?\s+seasons?\b|\baxial tilt\b|\borbital mechanics?\b|\bsolar system\b|\bplanetary orbits?\b|\b(?:lunar|moon) phases?\b|\bphases? of the moon\b|\bmoon changes? shape\b/,
+      re: /\bblack holes?\b|\bevent horizons?\b|\bgravitational lensing\b|\baccretion disks?\b|\bearth(?:'s|\s+has|\s+have)?\s+seasons?\b|\baxial tilt\b|\borbital mechanics?\b|\bsolar system\b|\bplanetary orbits?\b|\b(?:lunar|solar) eclipses?\b|\b(?:lunar|moon) phases?\b|\bphases? of the moon\b|\bmoon changes? shape\b/,
       weight: 6,
     },
+    { label: "ball motion", re: /\b(?:balls?|basketballs?|footballs?)\b.*\b(?:trajector(?:y|ies)|bounc\w*|angles?|how far)\b|\b(?:angles?|how far|throw|bounce|trajectory)\b.*\b(?:balls?|basketballs?|footballs?)\b/, weight: 4 },
     {
       label: "neurotech & medical implants",
       re: /\bneuralink\b|\bbrain[- ]computer\b|\bbrain implants?\b|\bcochlear implants?\b|\bpacemakers?\b|\bstents?\b|\bprostheti(c|cs)\b/,
@@ -120,7 +121,7 @@ const SIGNAL_RULES = {
     },
     {
       label: "everyday mechanisms",
-      re: /\bfishing reels?\b|\bsewing machines?\b|\bwinch(es)?\b|\btypewriters?\b|\bcamera shutters?\b|\bmechanical keyboards?\b|\bballpoint pens?\b/,
+      re: /\bfishing reels?\b|\bsewing machines?\b|\bwinch(es)?\b|\btypewriters?\b|\bcamera shutters?\b|\bmechanical keyboards?\b|\bballpoint pens?\b|\bzippers?\b/,
       weight: 6,
     },
     {
@@ -161,7 +162,7 @@ const SIGNAL_RULES = {
     },
     {
       label: "appliances",
-      re: /\bmicrowaves?\b|\bespresso( machines?)?\b|\bcoffee (machines?|makers?)\b|\btoasters?\b|\bwashing machines?\b/,
+      re: /\bmicrowaves?\b|\bespresso( machines?)?\b|\bcoffee (machines?|makers?)\b|\btoasters?\b|\bwashing machines?\b|\bdishwashers?\b/,
       weight: 6,
     },
     {
@@ -222,8 +223,10 @@ const SIGNAL_RULES = {
       re: /\b(?<!software |system |transformer |neural |network |microservice |microservices |model )architecture\b|\bcathedrals?\b|\b(?<!wheatstone |diode |h-)bridges?\b(?!\s*rectifiers?)|\bsuspension bridge\b|\bdomes?\b|\btruss\b/,
       weight: 3,
     },
+    { label: "aircraft service unit", re: /^(?!.*\b(?:cache|eviction)\b)(?=.*\blru\b).*\b(?:avionics|aircraft|airliner|airplane|737|a320)\b/s, weight: 10 },
     { label: "vehicle", re: /\bvehicles?\b|\baircraft\b|\bhelicopter\b|\bsubmarine\b|\bbicycle\b/, weight: 2 },
-    { label: "watch", re: /\bwatch(es)?\b|\bclockwork\b/, weight: 3 },
+    // "Watch a queue grow" is a viewing instruction. Require a timepiece noun.
+    { label: "watch", re: /\b(?:wrist|stop|pocket[ -]?|smart)watch(?:es)?\b|\b(?:a|the|my|your|this|quartz|digital|analog(?:ue)?) watch\b|\bwatch (?:movement|mechanism|face|hands?)\b|\bwatches (?:tick|work|keep time)\b|\bclockwork\b|^watch(?:es)?[?.!]?$/, weight: 3 },
     {
       label: "fluid device",
       re: /\bfluids?\b|\bstreamlines?\b|\bpressure drop\b|\bviscosity\b|\bbuoyancy\b|\baerodynamics?\b|\blaminar flow\b|\bturbulent flow\b|\bboundary layer\b/,
@@ -238,11 +241,13 @@ const SIGNAL_RULES = {
     // hints, but a mechanism takes precedence over either incidental word.
     { label: "fractions", re: /\bfractions?\b/, weight: 1 },
     { label: "fraction comparison", re: /\b(?:compare|add|subtract|multiply|divide) fractions?\b|\b\d+\/\d+ (?:is |versus |vs\.? ).*\b\d+\/\d+\b/, weight: 5 },
-    { label: "cost comparison", re: /\bbreak[- ]?even\b|\b(?:monthly|weekly) pass\b|\bpay per (?:ride|trip|use)\b/, weight: 5 },
+    { label: "cost comparison", re: /\bbreaks?[- ]?even\b|\b(?:monthly|weekly) pass\b|\bpay per (?:ride|trip|use)\b/, weight: 5 },
     { label: "queues", re: /\bqueues?\b/, weight: 1 },
     { label: "queueing", re: /\bqueue?ing\b|\bqueue (?:length|capacity|depth|backlog|theory)\b/, weight: 5 },
     { label: "cache behavior", re: /\bcache (?:capacity|eviction|hit rate)\b/, weight: 5 },
-    { label: "lru cache", re: /\b(lru|lfu) caches?\b/, weight: 6 },
+    { label: "lru cache", re: /\b(?:lru|lfu)\b/, weight: 6 },
+    { label: "recursion", re: /\brecurs(?:ion|ive|ively)\b|\bcall stacks?\b/, weight: 5 },
+    { label: "statistics", re: /\bsample sizes?\b|\b(?:sampling|normal|binomial|probability|poisson) distributions?\b|\bstandard deviation\b|\bconfidence intervals?\b/, weight: 5 },
     { label: "bloom filter", re: /\bbloom filters?\b/, weight: 6 },
     { label: "b-tree", re: /\bb\+?-?trees?\b|\bred[- ]black trees?\b|\bavl trees?\b|\blsm[- ]trees?\b|\bmerkle trees?\b/, weight: 6 },
     { label: "hash table", re: /\bhash (tables?|maps?)\b|\bconsistent hashing\b/, weight: 6 },
@@ -250,7 +255,7 @@ const SIGNAL_RULES = {
     { label: "raft consensus", re: /\braft( consensus)?\b|\bpaxos\b|\bbyzantine fault\b|\btwo[- ]phase commit\b|\b2pc\b/, weight: 6 },
     {
       label: "self-attention",
-      re: /\btransformer\s+(self[- ]?attention|architecture|model|block|layer|decoder|encoder)\b|\bself[- ]?attention\b|\bmulti[- ]?head attention\b/,
+      re: /\btransformer\s+(self[- ]?attention|architecture|model|block|layer|decoder|encoder)\b|\bself[- ]?attention\b|\bmulti[- ]?head attention\b|\battends? to (?:\w+ ){0,3}tokens?\b/,
       weight: 6,
     },
     { label: "gradient descent", re: /\bgradient descent\b|\bbackpropagation\b|\bneural networks?\b|\bdiffusion models?\b/, weight: 6 },
@@ -276,7 +281,7 @@ const SIGNAL_RULES = {
     { label: "rate limiter", re: /\brate limiters?\b|\btoken bucket\b|\bload balancers?\b|\bcircuit breakers?\b/, weight: 5 },
     { label: "llm internals", re: /\bllms?\b|\bkv cache\b|\bbeam search\b|\brag pipeline\b|\btokeniz(er|ation)\b|\bsoftmax\b/, weight: 5 },
     { label: "math", re: /\b(math(ematical)? )?proofs?\b|\btheorems?\b|\binduction\b|\bby contradiction\b|\bdifferential equations?\b|\blinear algebra\b|\bbayes'? theorem\b|\bfourier transform\b/, weight: 5 },
-    { label: "sorting & graph algorithms", re: /\b(quicksort|mergesort|heapsort|dijkstra|a\*|dynamic programming|topological sort|binary search)\b/, weight: 5 },
+    { label: "sorting & graph algorithms", re: /\b((?:quick|merge|heap|bubble|insertion|selection)[ -]?sort|dijkstra|a\*|dynamic programming|topological sort|binary search)\b/, weight: 5 },
     { label: "pid controller", re: /\bpid controller\b|\bfeedback loop\b/, weight: 5 },
     // Domain terms: CS, algorithms, protocols, ML, software, logic/circuits, economics, finance
     { label: "algorithm", re: /\balgorithms?\b|\bdata structures?\b|\bcomplexity\b|\bbig[- ]o\b/, weight: 4 },
@@ -337,14 +342,32 @@ function buildResult(code, { reason, confidence, matchedSignals }) {
 // A following "but walk me through it" is still a positive request.
 const DECLINED_FORMAT = new RegExp([
   /\b(?:don't|do not|not|no|without|skip|avoid)\s+/.source,
-  /(?:(?:give me|want|need|use|start in|a|an|any|the)\s+){0,4}/.source,
+  /(?:(?:give me|want|need|use|include|add|start in|a|an|any|the)\s+){0,4}/.source,
   "(?:" + [
     /interactive mode|studio mode|walk (?:me|us) through/.source,
     /(?:step[ -]by[ -]step|guided)(?: (?:tour|lesson|tutorial|walk[ -]?through))?/.source,
-    /narration|voice[ -]?over|voice|audio|guide|tour|walk[ -]?through|lesson|tutorial|deep dive/.source,
+    /narrat(?:e|ion)|voice[ -]?over|voice|audio|guide|tour|walk[ -]?through|lesson|tutorial|deep dive/.source,
   ].join("|") + ")",
   /(?: or (?:lesson|tutorial|narration|voice[ -]?over))?\b/.source,
 ].join(""), "g");
+
+// Silence controls playback, independently of the request for a guide. Keep
+// subject descriptions such as "silent film camera" out of this decision.
+function requestsSilence(text) {
+  const intent = text.replace(/\b(?:don't|do not|never|not) mute\b/g, "");
+  // Audio can be the subject. Bare "sound off" and "no audio" must
+  // describe the requested output, or stand on their own as an instruction.
+  const playback = /(?:^|[.,!?:;] | (?:but |and )?(?:with )?please )(?:no (?:audio|voice|sound)|(?:audio|sound) off)(?= please\b|[.,!?:;]|$)/;
+  const presentation = /\b(?:step[ -]by[ -]step|walk (?:me|us) through|walkthrough|guide|guided|lesson|tutorial|tour|playback|animation)\b/;
+  const atEnd = /\b(?:without (?:any |an? )?(?:sound|audio|voice)(?: track)?|(?:with )?no (?:audio|sound|voice)|(?:audio|sound) off)(?: please)?[.?!]*$/;
+  return playback.test(intent)
+    || (atEnd.test(intent) && (presentation.test(intent) || /^(?:show|visuali[sz]e|create|make|build|animate)\b/.test(intent)))
+    || /\b(?:no|without) (?:a |an |the |any )?(?:narration|voice[ -]?over)\b/.test(intent)
+    || /\b(?:skip|avoid|(?:don't|do not) (?:want|use|add|include)) (?:a |an |the |any )?(?:narration|voice(?:[ -]?over)?|audio|sound)\b/.test(intent)
+    || /\b(?:(?:don't|do not) narrate|narration off)\b/.test(intent)
+    || /\b(?:silent|muted) (?:guided )?(?:tour|lesson|tutorial|walk[ -]?through|guide|playback|video|explanation)\b/.test(intent)
+    || /\b(?:mute (?:the )?(?:voice|sound|audio|narration)|start muted|captions?[ -]only)\b/.test(intent);
+}
 
 /**
  * Deterministically route a topic prompt to Engine A (3D Physical CAD Studio)
@@ -354,17 +377,17 @@ const DECLINED_FORMAT = new RegExp([
  * @param {{ mode?: "interactive"|"studio"|"auto", engine?: "A"|"C"|"3D"|"2D"|"physical"|"conceptual"|string }} [opts]
  */
 export function routeTopic(prompt, opts = {}) {
-  const result = routeEngine(prompt, opts);
+  const text = String(prompt ?? "").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ");
+  const result = { ...routeEngine(prompt, opts), muted: requestsSilence(text) };
   if (opts?.mode !== undefined && opts.mode !== "auto") {
     return { ...result, mode: requireMode(opts.mode), modeReason: "Explicit presentation choice." };
   }
   // Remove declined formats, keeping the next independent instruction.
   // "No voice-over, walk me through ..." still opens the silent guide.
-  const intent = String(prompt ?? "").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ")
-    .replace(DECLINED_FORMAT, "");
+  const intent = text.replace(DECLINED_FORMAT, "");
   const named = [...intent.matchAll(/\b(interactive|studio) mode\b/g)].at(-1);
   if (named) return { ...result, mode: named[1], modeReason: "Presentation named in the request." };
-  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|deep dive)\b/.test(intent)
+  const guided = /\b(?:guided|walk[ -]?through|walk (?:me|us) through|step[ -]by[ -]step|narrat(?:e|ed|ion)|voice[ -]?over|deep dive|captions?[ -]only|(?:silent|muted) (?:tour|guide))\b/.test(intent)
     || (/\b(?:lesson|tutorial)\b/.test(intent) && !/\binteractive\b/.test(intent));
   return {
     ...result,
