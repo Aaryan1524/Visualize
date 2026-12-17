@@ -92,6 +92,10 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
   const getVariantObj = (name) =>
     VARIANTS.find((v) => v.name === name) || VARIANTS[0] || { name: "default", label: "Default", defaults: {} };
+  // <dual-session>
+  let sessionOverlays = null;
+  let sessionFocusEntity = null;
+  // </dual-session>
 
   const initialVariant = VARIANTS[0]?.name || "default";
   const state = {
@@ -312,6 +316,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
       subtitleBtn.setAttribute("aria-pressed", String(!state.captionsCollapsed));
       subtitleBtn.style.display = text ? "" : "none";
     }
+    // <dual-session>
+    const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
+    const overlayText = copyPatch?.narrationByVariant?.[state.variant] || copyPatch?.narration || copyPatch?.title;
+    if (overlayText) {
+      if (subtitleTextEl) subtitleTextEl.textContent = overlayText;
+      if (subtitleBtn) subtitleBtn.style.display = "";
+    }
+    // </dual-session>
   }
 
   function evaluateChallenge(throttlePerStep = false) {
@@ -383,6 +395,10 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
     const step = STEPS[state.step];
     const list = (step?.callouts || []).slice(0, 2);
+    // <dual-session>
+    const overlayCallouts = sessionOverlays?.stepCopy?.[String(state.step)]?.callouts;
+    if (Array.isArray(overlayCallouts)) list.splice(0, list.length, ...overlayCallouts.slice(0, 2));
+    // </dual-session>
     const NS = "http://www.w3.org/2000/svg";
 
     for (const item of list) {
@@ -617,6 +633,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
     if (!state.playing) return;
 
     const clip = getVoiceClip(state.step, state.variant);
+    // <dual-session>
+    const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
+    if (copyPatch && (copyPatch.narration !== undefined || copyPatch.narrationByVariant !== undefined)) {
+      silentDuration = Number(clip?.duration) || 5.5;
+      silentTimerStart = performance.now();
+      return;
+    }
+    // </dual-session>
     if (state.soundOn && clip && clip.audio) {
       const src = String(clip.audio).startsWith("data:")
         ? clip.audio
@@ -1150,5 +1174,32 @@ export function directorRuntime(CONFIG, externalSimModel) {
         prompt: STEPS[state.step]?.tryOut?.prompt ?? null,
       },
     }),
+    // <dual-session>
+    evalSim: (params, variant, t = 0) => {
+      const sim = runSim({ ...params }, variant, t, true);
+      const telemetry = TELEMETRY.map((item, i) => {
+        let value = "";
+        try {
+          const res = telemetryFns[i](sim, params, variant);
+          value = res == null ? "" : String(res);
+        } catch {}
+        return { id: item.id, label: item.label, value };
+      });
+      return { sim, telemetry };
+    },
+    setSessionOverlays: (overlays) => {
+      sessionOverlays = overlays || null;
+      updateSubtitle();
+      rebuildCalloutDom();
+      layoutCallouts();
+    },
+    setFocusEntity: (entityId) => {
+      sessionFocusEntity = entityId || null;
+      const step = STEPS[state.step];
+      try {
+        controller?.setFocus?.(sessionFocusEntity ? [sessionFocusEntity] : step?.focus ?? null, step?.accents || null);
+      } catch {}
+    },
+    // </dual-session>
   };
 }

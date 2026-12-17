@@ -305,3 +305,56 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
     pointer-events: none;
   }
 }
+
+/* Compare & Session dialog (sessionVersion: 1). Keep compact phones uncrowded. */
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  .sd-session-trigger { display: none; }
+}
+#sd-session-btn[data-draft="true"] { border-color: var(--accent); color: var(--accent); }
+#sd-session-btn[data-comparing="true"]:not([data-draft="true"]) { border-color: var(--ink); }
+#sd-session {
+  max-width: min(680px, 94vw);
+  width: 680px;
+  max-height: 84dvh;
+  margin: auto;
+  padding: 20px 22px;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 13.5px/1.5 var(--sans);
+  overflow-y: auto;
+}
+#sd-session::backdrop { background: rgb(0 0 0 / 38%); }
+#sd-session form { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+#sd-session h2 { font-size: 18px; margin: 0; }
+#sd-session h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); margin: 0 0 8px; }
+.sd-sess-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.sd-sess-pill { font: 500 11px/1.3 var(--mono); padding: 3px 8px; border-radius: 99px; border: 1px solid var(--hair); color: var(--ink-2); }
+.sd-sess-warn { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.sd-sess-status { display: block; margin: 8px 0; padding: 7px 10px; border-radius: 8px; background: var(--glass); font-size: 12.5px; color: var(--ink); }
+.sd-sess-banner { padding: 10px 12px; margin: 10px 0; border-radius: 10px; border: 1px solid var(--accent); background: var(--glass); font-size: 12.5px; }
+.sd-sess-banner strong { display: block; color: var(--accent); margin-bottom: 4px; }
+.sd-sess-banner p { margin: 4px 0 8px; color: var(--ink-2); }
+.sd-sess-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+.sd-sess-section { border-top: 1px solid var(--hair); padding-top: 12px; margin-top: 14px; }
+.sd-sess-hint { color: var(--ink-2); font-size: 12.5px; margin: 6px 0; }
+.sd-sess-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 12.5px; }
+.sd-sess-table th, .sd-sess-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--hair); }
+.sd-sess-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.sd-sess-table td:not(:first-child) { font-family: var(--mono); font-size: 12px; }
+.sd-sess-changed td:last-child { color: var(--accent); font-weight: 600; }
+.sd-sess-select, .sd-sess-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.sd-sess-note { padding: 8px 10px; border: 1px solid var(--hair); border-radius: 8px; margin: 6px 0; }
+.sd-sess-note small { display: block; font: 500 11px/1.3 var(--mono); color: var(--ink-2); text-transform: uppercase; }
+.sd-sess-note p { margin: 4px 0 6px; }
+.sd-variant-overlay { border-style: dashed; }

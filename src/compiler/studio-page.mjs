@@ -15,6 +15,7 @@ import { installEvidence } from "../runtime/evidence-view.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FONTS = join(HERE, "../render/fonts");
@@ -43,7 +44,20 @@ function safeJson(data) {
 function directorSource(mode) {
   const source = directorRuntime.toString();
   if (mode) return source;
-  return source.replace(/^ *\/\/ <dual-narration>\r?\n[\s\S]*?^ *\/\/ <\/dual-narration>\r?\n/m, "");
+  return source
+    .replace(/^ *\/\/ <dual-narration>\r?\n[\s\S]*?^ *\/\/ <\/dual-narration>\r?\n/gm, "")
+    .replace(/^ *\/\/ <dual-session>\r?\n[\s\S]*?^ *\/\/ <\/dual-session>\r?\n/gm, "");
+}
+
+let cachedSessionBundle = null;
+function sessionViewBundle() {
+  if (cachedSessionBundle !== null) return cachedSessionBundle;
+  cachedSessionBundle = safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/session-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+  return cachedSessionBundle;
 }
 
 function safeScript(src) {
@@ -78,6 +92,7 @@ const ICONS = {
   reset: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.8a5.2 5.2 0 1 1-5 6.5h1.6A3.6 3.6 0 1 0 8 4.4v2.3L4.4 3.6 8 .5z"/></svg>`,
   sound: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5z"/><path class="sd-sound-wave" d="M11 5.3a3.8 3.8 0 0 1 0 5.4M12.9 3.6a6.2 6.2 0 0 1 0 8.8"/></svg>`,
   theme: `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/><path d="M8 1.6v1.4M8 13v1.4M1.6 8H3M13 8h1.4M3.5 3.5l1 1M11.5 11.5l1 1M12.5 3.5l-1 1M4.5 11.5l-1 1"/></svg>`,
+  compare: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h4.5v8H2.5zM9 4h4.5v8H9zM7 8h2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
 };
 
 /**
@@ -152,6 +167,7 @@ export function studioPage(o = {}) {
     config.mode && `\n(${installNavigation.toString()})();`,
     config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
+    config.mode && `\n${sessionViewBundle()}`,
   ].filter(Boolean).join("");
 
   return `<!doctype html>
@@ -188,7 +204,8 @@ ${directorCss()}${fit(playerCss + diagramCss)}
     <div class="sd-right">
       <div class="sd-telemetry" id="sd-telemetry" aria-live="polite"></div>
       <div class="sd-utils">
-        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}
+        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}${config.mode ? `
+        <button type="button" class="sd-util-btn sd-session-trigger" id="sd-session-btn" aria-haspopup="dialog" aria-controls="sd-session" aria-label="Compare and session">${ICONS.compare}<span>Compare</span></button>` : ""}
         <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
         <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
       </div>
@@ -198,6 +215,10 @@ ${directorCss()}${fit(playerCss + diagramCss)}
   ${config.evidence ? `<dialog id="sd-evidence" aria-labelledby="sd-evidence-title">
     <form method="dialog"><h2 id="sd-evidence-title">Evidence</h2><button class="sd-util-btn" autofocus>Close</button></form>
     <div id="sd-evidence-body"></div>
+  </dialog>` : ""}${config.mode ? `
+  <dialog id="sd-session" aria-labelledby="sd-session-title">
+    <form method="dialog"><h2 id="sd-session-title">Compare &amp; Session</h2><button class="sd-util-btn" autofocus>Close</button></form>
+    <div id="sd-session-body"></div>
   </dialog>` : ""}
   <aside class="sd-challenge" id="sd-challenge" data-verified="false" aria-live="polite" hidden>
     <div class="sd-challenge-head">
