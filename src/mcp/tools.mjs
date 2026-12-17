@@ -1,6 +1,7 @@
 import { kinds } from "../evidence/validate.mjs";
 import { CatalogError } from "../sdk/catalog.mjs";
 import { resolveLessonLink } from "../sdk/links.mjs";
+import { createSession, editSession, undoSession, inspectSessionImpact } from "../sdk/session.mjs";
 import { MODES } from "../contracts/presentation.mjs";
 import { listLessonsFiltered, getLessonAnatomy, inspectLessonEvidence, routeTopicWithCatalog } from "./catalog.mjs";
 
@@ -22,6 +23,10 @@ const outputs = {
   inspect_evidence: { lessonId: "string", claims: "array", limits: "array", pagination: "object", review: "object" },
   route_topic: { action: "string", reason: "string", routing: "object", existingMatches: "array", skipped: "integer" },
   open_lesson: { id: "string", filePath: "string", href: "string", launched: "boolean", review: "object" },
+  create_session: { session: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", impact: "object", review: "object" },
+  edit_session: { session: "object", diff: "object", impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", dryRun: "boolean", review: "object" },
+  undo_session: { session: "object", diff: "object", impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", review: "object" },
+  inspect_session_impact: { impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", review: "object" },
 };
 function matchesOutput(schema, data) {
   return schema.required.every(key => {
@@ -61,6 +66,25 @@ export const TOOL_DEFINITIONS = [
       controls: { type: "object", minProperties: 1, maxProperties: 32, additionalProperties: { type: "number" },
         description: "Control ID to numeric value. Requires controlLinkVersion 1. Use values for discrete controls." } },
     ["lessonId"], resolveLessonLink),
+  tool("create_session", "Create a portable visualize.session/1 record bound to a lesson's exact SHA-256 with optional baseline, controls and focus entity. Executes no lesson code.",
+    { lessonId, expectedSha256, step: integer, variant: string, mode: { ...string, enum: MODES },
+      muted: boolean, theme: { ...string, enum: ["light", "dark"] },
+      controls: { type: "object", minProperties: 1, maxProperties: 32, additionalProperties: { type: "number" } },
+      baseline: { type: "object", description: "Optional baseline scenario { label?, variant?, params? } for comparison." },
+      focusEntity: string },
+    ["lessonId"], createSession),
+  tool("edit_session", "Apply a validated scoped edit (set_view, set_baseline, clear_baseline, add_variant, update_step_copy, add_note, remove_note) with baseRevision conflict checking, optional dryRun diff and evidence impact. Pure data; executes no lesson code.",
+    { session: { type: "object", description: "Bound visualize.session/1 object from create_session or edit_session." },
+      edit: { type: "object", description: "Edit payload with baseRevision, op, and op-specific fields." },
+      dryRun: boolean },
+    ["session", "edit"], editSession),
+  tool("undo_session", "Undo or redo the last edit in a bound visualize.session/1 record with baseRevision conflict checking.",
+    { session: { type: "object", description: "Bound visualize.session/1 object." },
+      baseRevision: integer, direction: { ...string, enum: ["undo", "redo"] } },
+    ["session", "baseRevision"], undoSession),
+  tool("inspect_session_impact", "Compute baseline parameter deltas, affected claims/steps, audio invalidation and review status for a bound visualize.session/1 record without modifying it.",
+    { session: { type: "object", description: "Bound visualize.session/1 object." } },
+    ["session"], inspectSessionImpact),
 ];
 
 export const RESOURCE_DEFINITIONS = [

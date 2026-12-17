@@ -19,7 +19,10 @@ const lessonId = "nvidia-rubin-nvl72";
 
 test("only read-only actions are advertised and unexpected arguments fail closed", () => {
   const tools = rpc("tools/list").result.tools;
-  assert.deepEqual(tools.map(t => t.name), ["list_lessons","get_lesson","inspect_evidence","route_topic","open_lesson"]);
+  assert.deepEqual(tools.map(t => t.name), [
+    "list_lessons","get_lesson","inspect_evidence","route_topic","open_lesson",
+    "create_session","edit_session","undo_session","inspect_session_impact",
+  ]);
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.inputSchema.additionalProperties));
   for (const [name, args] of [
     ["open_lesson", { lessonId, launch: true }],
@@ -160,4 +163,56 @@ test("fatal transport failures return an error and a nonzero exit code", () => {
     assert.equal(r.status, 1);
     assert.match(r.stdout, /-32700/);
   }
+});
+
+test("stateless MCP session tools create, edit, inspect impact, undo/redo, and enforce conflicts & digest pins", () => {
+  const created = read("create_session", {
+    lessonId: "turbofan-studio",
+    baseline: { label: "Airliner" },
+    controls: { bypassRatio: 4 },
+  });
+  assert.equal(created.session.revision, 0);
+  assert.equal(created.impact.reviewInvalidated, false);
+  assert.equal(created.impact.baselineParamDeltas.length >= 1, true);
+
+  const dry = read("edit_session", {
+    session: created.session,
+    edit: { baseRevision: 0, op: "add_note", target: { kind: "step", id: "0" }, text: "Compare low bypass exhaust velocity.", author: "agent" },
+    dryRun: true,
+  });
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.session.overlays.notes.length, 1);
+
+  const edited = read("edit_session", {
+    session: created.session,
+    edit: { baseRevision: 0, op: "update_step_copy", step: 0, narration: "Edited narration for follow-up." },
+  });
+  assert.equal(edited.session.revision, 1);
+  assert.equal(edited.impact.reviewInvalidated, true);
+
+  const conflict = call("edit_session", {
+    session: edited.session,
+    edit: { baseRevision: 0, op: "clear_baseline" },
+  });
+  assert.equal(conflict.result.isError, true);
+  assert.match(conflict.result.content[0].text, /revision mismatch/i);
+
+  const unbound = call("inspect_session_impact", { session: { ...edited.session, htmlSha256: null } });
+  assert.equal(unbound.result.isError, true);
+  assert.match(unbound.result.content[0].text, /htmlSha256|Bind/i);
+
+  const stale = call("inspect_session_impact", { session: { ...edited.session, htmlSha256: "0".repeat(64) } });
+  assert.equal(stale.result.isError, true);
+  assert.match(stale.result.content[0].text, /changed/i);
+
+  const inspected = read("inspect_session_impact", { session: edited.session });
+  assert.equal(inspected.impact.reviewInvalidated, true);
+
+  const undone = read("undo_session", { session: edited.session, baseRevision: 1, direction: "undo" });
+  assert.equal(undone.session.revision, 2);
+  assert.equal(undone.impact.reviewInvalidated, false);
+
+  const redone = read("undo_session", { session: undone.session, baseRevision: 2, direction: "redo" });
+  assert.equal(redone.session.revision, 3);
+  assert.equal(redone.impact.reviewInvalidated, true);
 });
