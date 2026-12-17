@@ -54,16 +54,18 @@ export function indexGraph(graph, side) {
     if (!data) continue;
     if (data.diagnostics.length) counts.errors++;
     for (const symbol of data.symbols) {
+      if (symbol.noCallTarget) continue;
       push(definitions, id(file.path, symbol.name), symbol);
-      if (symbol.exported && !symbol.noCallTarget) push(exported, id(file.path, symbol.default ? "default" : symbol.name), symbol);
+      if (symbol.exported) push(exported, id(file.path, symbol.default ? "default" : symbol.name), symbol);
     }
   }
   for (const { path, ...file } of graph.files) {
     const data = unit(graph, file, side);
     if (!data) continue;
     for (const symbol of data.symbols) {
+      if (symbol.noCallTarget) continue;
       const key = id(path, symbol.name);
-      if (definitions.get(key).length !== 1) continue;
+      if (definitions.get(key)?.length !== 1) continue;
       for (const call of symbol.calls) push(callers, key, {
         ...call, path, target: path, name: symbol.name, targetLine: symbol.line, resolution: "local",
       });

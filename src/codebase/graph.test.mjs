@@ -4,7 +4,8 @@ import { writeFileSync, symlinkSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { history } from "../../test/fixtures/codebase.mjs";
 import { analyzeCodebase } from "./graph.mjs";
-import { indexGraph, unit, possibleImpact, pathsToSymbol, symbolChanges, dependencyChanges, cycleFor } from "./browse.mjs";
+import { indexGraph, unit, possibleImpact, pathsToSymbol, directCallers, symbolChanges, dependencyChanges, cycleFor } from "./browse.mjs";
+import { callDiagram } from "./diagram.mjs";
 
 const get = (g, p) => g.files.find(f => f.path === p);
 const data = (g, path, side = "head") => unit(g, get(g, path), side);
@@ -120,4 +121,59 @@ test("a type declaration alone is never presented as an implementation call", t 
     assert.equal(pathsToSymbol(idx, path, name).size, 0, name);
   }
   assert.equal(possibleImpact(idx, "api.ts").has("consumer.ts"), true);
+});
+
+test("overload signatures and merged types do not hide a single implementation or mark type-only targets present", t => {
+  const opts = history(t, {
+    "parse.ts": [
+      "export function parse(input: string): number;",
+      "export function parse(input: number): string;",
+      "export function parse(input: string | number) { return helper(input); }",
+      "function helper(x: unknown) { return String(x); }",
+      "export function localCaller() { return parse('1'); }",
+      "export interface Config { strict: boolean }",
+      "export function Config() { return { strict: true }; }",
+      "export function dup() { return 1; }",
+      "export function dup() { return 2; }",
+      "export function callDup() { return dup(); }",
+      "export function retired() { return 1; }",
+    ].join("\n"),
+    "entry.ts": [
+      'import { parse, Config, retired } from "./parse.ts";',
+      "export function run() { parse('42'); Config(); retired(); }",
+    ].join("\n"),
+  }, {
+    "parse.ts": [
+      "export function parse(input: string): number;",
+      "export function parse(input: number): string;",
+      "export function parse(input: string | number) { return helper(String(input)); }",
+      "function helper(x: unknown) { return String(x).trim(); }",
+      "export function localCaller() { return parse('1'); }",
+      "export interface Config { strict: boolean }",
+      "export function Config() { return { strict: false }; }",
+      "export function dup() { return 1; }",
+      "export function dup() { return 2; }",
+      "export function callDup() { return dup(); }",
+      "export type retired = number;",
+    ].join("\n"),
+  });
+  const graph = analyzeCodebase(opts);
+  const base = indexGraph(graph, "base");
+  const head = indexGraph(graph, "head");
+  // Local caller of overloaded function is preserved.
+  assert.equal(directCallers(head, "parse.ts", "parse").some(c => c.within === "localCaller"), true);
+  // Multi-hop call chain passes through the single overloaded implementation.
+  assert.deepEqual(pathsToSymbol(head, "parse.ts", "helper").get("entry.ts")?.map(s => [s.name, s.targetLine]),
+    [["parse", 3], ["helper", 4]]);
+  // Declaration merging (interface + function) preserves calls to the function.
+  assert.equal(pathsToSymbol(head, "parse.ts", "Config").has("entry.ts"), true);
+  // Invalid duplicate implementations remain excluded.
+  assert.equal(directCallers(head, "parse.ts", "dup").length, 0);
+  // Call diagram points to the implementation line, not the overload signature.
+  const overloadDiagram = callDiagram(head, base, { path: "parse.ts", symbol: "parse" }, []);
+  assert.equal(overloadDiagram.nodes.find(n => n.role === "focus")?.line, 3);
+  // A function replaced by a type-only declaration is absent as a call target in head.
+  const retiredDiagram = callDiagram(head, base, { path: "parse.ts", symbol: "retired" }, []);
+  assert.equal(retiredDiagram.nodes.find(n => n.role === "focus")?.present, false);
+  assert.equal(retiredDiagram.edges.length, 0);
 });
