@@ -4,6 +4,7 @@ import { resolveLessonLink } from "../sdk/links.mjs";
 import { createSession, editSession, undoSession, inspectSessionImpact } from "../sdk/session.mjs";
 import { MODES } from "../contracts/presentation.mjs";
 import { listDomains, inspectDomain } from "../review/domains.mjs";
+import { searchComponentsTool, askLesson, validateSpecReport, authorSpecEdit } from "../sdk/reasoning.mjs";
 import { listLessonsFiltered, getLessonAnatomy, inspectLessonEvidence, routeTopicWithCatalog } from "./catalog.mjs";
 
 const string = { type: "string", minLength: 1, maxLength: 256 };
@@ -29,6 +30,10 @@ const outputs = {
   undo_session: { session: "object", diff: "object", impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", review: "object" },
   inspect_session_impact: { impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", review: "object" },
   list_domains: { domains: "array", count: "integer" },
+  search_components: { components: "array", count: "integer" },
+  ask_lesson: { lessonId: "string", question: "string", intent: "string", answer: "string", matchedClaims: "array", limits: "array", review: "object" },
+  validate_spec: { valid: "boolean", issues: "array" },
+  edit_spec: { spec: "object", diff: "object", dryRun: "boolean" },
 };
 function matchesOutput(schema, data) {
   return schema.required.every(key => {
@@ -106,6 +111,19 @@ export const TOOL_DEFINITIONS = [
       }
       return { domains: items, count: items.length };
     }),
+  tool("search_components", "Discover built-in declarative visual components by family, shape, or keyword.",
+    { family: string, shape: string, query: string }, [], (_catalog, args) => searchComponentsTool(args)),
+  tool("ask_lesson", "Answer a grounded follow-up question about a lesson using its manifest, controls, claims, limits, and optional session state without executing lesson code.",
+    { lessonId, expectedSha256, question: text, session: { type: "object", description: "Optional bound visualize.session/1 record." } },
+    ["lessonId", "question"], askLesson),
+  tool("validate_spec", "Validate a visualize.spec/1 JSON object including schema rules, dimensional/unit compatibility, numerical boundaries, and claim coverage.",
+    { spec: { type: "object", description: "Declarative visualize.spec/1 object." }, checkDimensions: boolean },
+    ["spec"], (_catalog, args) => validateSpecReport(args)),
+  tool("edit_spec", "Apply a validated scoped authoring edit to a visualize.spec/1 object with baseRevision conflict detection, diff output, and optional dryRun.",
+    { spec: { type: "object", description: "Declarative visualize.spec/1 object." },
+      edit: { type: "object", description: "Scoped edit payload with baseRevision and op." },
+      dryRun: boolean, checkDimensions: boolean },
+    ["spec", "edit"], (_catalog, args) => authorSpecEdit(args)),
 ];
 
 export const RESOURCE_DEFINITIONS = [

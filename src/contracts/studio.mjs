@@ -145,6 +145,7 @@ export function normalizeStudioConfig(o = {}) {
     voice: o.voice ?? null,
     ...(o.inferredNote ? { inferredNote: String(o.inferredNote) } : {}),
     ...(o.evidence ? { evidence: o.evidence } : {}),
+    ...(o.spec && typeof o.spec === "object" ? { spec: o.spec } : {}),
   };
 
   for (const step of steps) {

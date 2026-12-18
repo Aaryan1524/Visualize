@@ -22,6 +22,7 @@ test("only read-only actions are advertised and unexpected arguments fail closed
   assert.deepEqual(tools.map(t => t.name), [
     "list_lessons","get_lesson","inspect_evidence","route_topic","open_lesson",
     "create_session","edit_session","undo_session","inspect_session_impact","list_domains",
+    "search_components","ask_lesson","validate_spec","edit_spec",
   ]);
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.inputSchema.additionalProperties));
   for (const [name, args] of [
@@ -233,4 +234,34 @@ test("list_domains exposes registered pilot domain packs without fabricating end
 
   const missing = call("list_domains", { domainId: "../escape" });
   assert.equal(missing.result.isError, true);
+});
+
+test("V5 MCP tools support search_components, ask_lesson, validate_spec, and scoped edit_spec", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { resolve } = await import("node:path");
+  const comps = read("search_components", { family: "systems" });
+  assert.ok(comps.count >= 4);
+
+  const ans = read("ask_lesson", { lessonId, question: "Which claim is disputed?" });
+  assert.equal(ans.lessonId, lessonId);
+  assert.ok(ans.matchedClaims.some(c => c.kind === "disputed"));
+
+  const spec = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../examples/specs/gear-pair.spec.json"), "utf8"));
+  const checked = read("validate_spec", { spec });
+  assert.equal(checked.valid, true);
+  assert.equal(checked.dimensions.ok, true);
+
+  const edited = read("edit_spec", {
+    spec,
+    edit: { baseRevision: 0, op: "set_assumption", text: "Ambient temperature 20 C" },
+  });
+  assert.equal(edited.spec.revision, 1);
+  assert.equal(edited.dryRun, false);
+
+  const stale = call("edit_spec", {
+    spec: edited.spec,
+    edit: { baseRevision: 0, op: "set_assumption", text: "Conflict" },
+  });
+  assert.equal(stale.result.isError, true);
+  assert.match(stale.result.content[0].text, /revision mismatch/i);
 });

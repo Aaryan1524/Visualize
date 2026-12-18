@@ -90,6 +90,19 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     steps,
     modelSrc,
     engineBundle,
+    spec: {
+      schema: valid.schema,
+      schemaVersion: valid.schemaVersion,
+      id: valid.id,
+      title: valid.title,
+      intent: valid.intent,
+      domain: valid.domain,
+      entities: valid.entities,
+      relationships: valid.relationships,
+      parameters: valid.parameters,
+      model: valid.model,
+      claims: valid.claims ?? [],
+    },
     inferredNote: valid.entities.some(e => e.inferred) ? "Dashed components are inferred" : undefined,
   });
 }
