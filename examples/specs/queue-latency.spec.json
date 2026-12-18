@@ -1,0 +1,67 @@
+{
+  "schema": "visualize.spec/1",
+  "schemaVersion": "1.0",
+  "id": "queue-latency",
+  "title": "Request Queue & Backpressure",
+  "about": "Explore how arrival rate and service capacity drive M/M/1 queueing delay.",
+  "intent": "simulate",
+  "domain": "systems",
+  "engine": "C",
+  "mode": "interactive",
+  "requiredCapabilities": ["expressions-v1", "layered-diagram-v1", "session-v1"],
+  "entities": [
+    { "id": "clients", "kind": "service-node", "label": "Incoming Traffic", "description": "Generates independent request arrivals." },
+    { "id": "gate", "kind": "gate", "label": "Admission Gate", "description": "Signals overload once utilization approaches 100%.", "props": { "metric": "rho" }, "claimIds": ["saturation"] },
+    { "id": "queue", "kind": "queue", "label": "FIFO Queue", "description": "Buffers requests waiting for an available worker.", "props": { "metric": "waitMs" }, "claimIds": ["knee"] },
+    { "id": "workers", "kind": "service-node", "label": "Worker Pool", "description": "Completes requests at the configured service capacity.", "props": { "metric": "headroom" } }
+  ],
+  "relationships": [
+    { "from": "clients", "to": "gate", "kind": "flows-to", "label": "arrivals" },
+    { "from": "gate", "to": "queue", "kind": "validates", "label": "admit" },
+    { "from": "queue", "to": "workers", "kind": "flows-to", "label": "dispatch" }
+  ],
+  "parameters": [
+    { "id": "arrival", "label": "Arrival rate", "min": 10, "max": 120, "step": 5, "default": 60, "unit": " req/s" },
+    { "id": "capacity", "label": "Service capacity", "min": 20, "max": 120, "step": 5, "default": 100, "unit": " req/s" }
+  ],
+  "model": {
+    "id": "systems/mm1-queue",
+    "version": "1.0.0",
+    "assumptions": ["Poisson arrivals", "Exponential service times", "Single FIFO queue"],
+    "equations": [
+      { "id": "rho", "label": "Utilization", "unit": "", "expr": "round(arrival / capacity, 2)" },
+      { "id": "headroom", "label": "Headroom", "unit": " req/s", "expr": "max(0, capacity - arrival)" },
+      { "id": "waitMs", "label": "Mean wait", "unit": " ms", "expr": "arrival >= capacity ? 9999 : round((1000 / capacity) * (rho / (1 - rho)), 1)" }
+    ],
+    "limits": ["Steady-state M/M/1 model; finite buffers and burst correlation are excluded."]
+  },
+  "variants": [
+    { "name": "healthy", "label": "Healthy (60%)", "defaults": { "arrival": 60, "capacity": 100 } },
+    { "name": "knee", "label": "Near Knee (90%)", "defaults": { "arrival": 90, "capacity": 100 } }
+  ],
+  "steps": [
+    {
+      "tab": "Steady",
+      "title": "Comfortable headroom keeps wait low",
+      "narration": "At 60 req/s against 100 req/s capacity, utilization is 0.6 and average queue wait stays around 15 ms.",
+      "focus": ["clients", "gate", "queue"],
+      "callouts": [{ "target": "queue", "label": "Modest queue wait" }]
+    },
+    {
+      "tab": "Knee",
+      "title": "Delay explodes near 100% utilization",
+      "narration": "Push arrival rate close to capacity and the 1 / (1 - rho) denominator drives wait time sharply upward.",
+      "focus": ["gate", "queue", "workers"],
+      "callouts": [{ "target": "gate", "label": "Watch utilization rho" }],
+      "tryOut": {
+        "prompt": "Raise arrival rate or lower capacity until utilization rho reaches at least 0.9.",
+        "successText": "At rho >= 0.9, mean wait exceeds 90 ms — the queueing knee.",
+        "expr": "rho >= 0.9"
+      }
+    }
+  ],
+  "claims": [
+    { "id": "knee", "text": "Mean queueing wait scales with rho / (1 - rho) under M/M/1 assumptions.", "basis": "Standard M/M/1 steady-state waiting time formula.", "kind": "simulated", "steps": [0, 1], "entityIds": ["queue"] },
+    { "id": "saturation", "text": "When arrival rate equals or exceeds capacity, steady-state queue length diverges.", "basis": "Stability condition rho < 1.", "kind": "simulated", "steps": [1], "entityIds": ["gate"] }
+  ]
+}

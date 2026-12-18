@@ -1,0 +1,58 @@
+{
+  "schema": "visualize.spec/1",
+  "schemaVersion": "1.0",
+  "id": "orbital-escape",
+  "title": "Gravity Well & Escape Velocity",
+  "about": "Compare planetary mass and launch radius to see how escape velocity changes.",
+  "intent": "simulate",
+  "domain": "astrophysics",
+  "engine": "C",
+  "mode": "interactive",
+  "requiredCapabilities": ["expressions-v1", "layered-diagram-v1", "session-v1"],
+  "entities": [
+    { "id": "body", "kind": "field-source", "label": "Central Mass", "description": "Gravitational source scaled in Earth masses.", "props": { "metric": "surfaceG" }, "claimIds": ["newton"] },
+    { "id": "well", "kind": "boundary", "label": "Escape Threshold", "description": "Minimum kinetic speed needed to escape to infinity.", "props": { "metric": "escapeKmS" }, "claimIds": ["escape-law"] },
+    { "id": "orbit", "kind": "stage", "label": "Circular Orbit", "description": "Speed required to stay in circular orbit at launch radius.", "props": { "metric": "orbitKmS" } }
+  ],
+  "relationships": [
+    { "from": "body", "to": "well", "kind": "drives", "label": "GM / r" },
+    { "from": "well", "to": "orbit", "kind": "transforms", "label": "divide by sqrt(2)" }
+  ],
+  "parameters": [
+    { "id": "massEarth", "label": "Mass (Earth = 1)", "min": 0.1, "max": 20, "step": 0.1, "default": 1, "unit": " M⊕" },
+    { "id": "radiusEarth", "label": "Radius (Earth = 1)", "min": 0.5, "max": 5, "step": 0.1, "default": 1, "unit": " R⊕" }
+  ],
+  "model": {
+    "id": "astrophysics/newtonian-escape",
+    "version": "1.0.0",
+    "assumptions": ["Spherical non-rotating mass", "Newtonian gravity (v << c)", "No atmospheric drag"],
+    "equations": [
+      { "id": "surfaceG", "label": "Surface g", "unit": " m/s²", "expr": "round(9.81 * massEarth / (radiusEarth ^ 2), 2)" },
+      { "id": "escapeKmS", "label": "Escape speed", "unit": " km/s", "expr": "round(11.186 * sqrt(massEarth / radiusEarth), 2)" },
+      { "id": "orbitKmS", "label": "Circular orbit", "unit": " km/s", "expr": "round(escapeKmS / sqrt(2), 2)" }
+    ],
+    "limits": ["Newtonian limit only; relativistic horizons require general relativity."]
+  },
+  "variants": [
+    { "name": "earth", "label": "Earth (1 M⊕)", "defaults": { "massEarth": 1, "radiusEarth": 1 } },
+    { "name": "super-earth", "label": "Super-Earth (5 M⊕)", "defaults": { "massEarth": 5, "radiusEarth": 1.6 } }
+  ],
+  "steps": [
+    {
+      "tab": "Earth",
+      "title": "Earth escape speed is 11.19 km/s",
+      "narration": "At one Earth mass and radius, circular orbital speed is 7.91 km/s and escape speed is sqrt(2) times higher.",
+      "focus": ["body", "well"],
+      "callouts": [{ "target": "well", "label": "v_esc = sqrt(2GM/r)" }],
+      "tryOut": {
+        "prompt": "Find a planet whose escape velocity exceeds 20 km/s.",
+        "successText": "Escape velocity surpassed 20 km/s.",
+        "expr": "escapeKmS >= 20"
+      }
+    }
+  ],
+  "claims": [
+    { "id": "escape-law", "text": "Escape speed equals sqrt(2) times circular orbital speed at the same radius.", "basis": "Conservation of Newtonian mechanical energy.", "kind": "simulated", "steps": [0], "entityIds": ["well", "orbit"] },
+    { "id": "newton", "text": "Surface gravitational acceleration scales as M / R^2.", "basis": "Newton's law of universal gravitation.", "kind": "simulated", "steps": [0], "entityIds": ["body"] }
+  ]
+}

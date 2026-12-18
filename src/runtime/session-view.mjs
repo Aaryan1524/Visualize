@@ -4,6 +4,7 @@ import {
   undoSessionEdit, redoSessionEdit, computeSessionImpact, encodeSessionHash,
   decodeSessionHash, knownCalloutTargets, knownFocusEntities, resolveVariantRecord,
 } from "../contracts/session.mjs";
+import { answerFollowUp } from "../spec/followup.mjs";
 
 function el(tag, cls, ...children) {
   const node = document.createElement(tag);
@@ -53,6 +54,26 @@ function installSessionView(config, studio) {
   const allFocus = [...knownFocusEntities(config)].sort();
   let applying = false;
   let statusMessage = "";
+  let lastFollowUp = null;
+
+  function activeSpec() {
+    if (typeof globalThis.STUDIO_SPEC === "object" && globalThis.STUDIO_SPEC) return globalThis.STUDIO_SPEC;
+    return {
+      id: config.sceneId,
+      title: config.title,
+      intent: "simulate",
+      entities: [...partTargets].map(id => ({ id, kind: "stage", label: id, description: "Visible scene component." })),
+      relationships: [],
+      parameters: (config.controls ?? []).map(c => ({ id: c.id, label: c.label, unit: c.unit || "", default: c.min ?? 0 })),
+      model: {
+        id: config.sceneId,
+        assumptions: ["Interactive offline simulation model."],
+        equations: (config.telemetry ?? []).map(t => ({ id: t.id, label: t.label, unit: "", expr: "0" })),
+        limits: config.evidence?.limits ?? ["See Evidence panel for model scope."],
+      },
+      claims: config.evidence?.claims ?? [],
+    };
+  }
 
   function liveSnapshot() {
     const s = studio.state();
@@ -361,6 +382,55 @@ function installSessionView(config, studio) {
     } else {
       body.append(el("p", "sd-sess-hint", "Pin the current settings as a baseline, then adjust Tune sliders or presets to compare live model outputs and claim targets side by side."));
     }
+
+    // Offline Follow-Up Reasoning panel (grounded strictly in spec/evidence/live model)
+    const askSec = el("section", "sd-sess-section", el("h3", "", "Ask about this visualization"));
+    const askInput = el("input", "sd-sess-input");
+    askInput.id = "sd-followup-input";
+    askInput.type = "text";
+    askInput.maxLength = 240;
+    askInput.placeholder = "Ask what an entity does, what depends on it, assumptions, or why a value changed…";
+    askInput.setAttribute("aria-label", "Follow-up question");
+    const runAsk = query => {
+      const q = String(query ?? askInput.value).trim();
+      if (!q) return;
+      const curRec = resolveVariantRecord(config, session.overlays, session.view.variant);
+      const curSim = studio.evalSim?.(session.view.params, curRec.baseVariant, 0)?.sim ?? studio.state().sim;
+      const baseSim = session.baseline
+        ? studio.evalSim?.(session.baseline.params, resolveVariantRecord(config, session.overlays, session.baseline.variant).baseVariant, 0)?.sim
+        : null;
+      lastFollowUp = { q, ...answerFollowUp(activeSpec(), q, { session, sim: curSim, baselineSim: baseSim }) };
+      if (lastFollowUp.highlightEntities?.length && partTargets.has(lastFollowUp.highlightEntities[0])) {
+        studio.setFocusEntity?.(lastFollowUp.highlightEntities[0]);
+      }
+      renderDialog();
+    };
+    const askBtn = btn("Ask", () => runAsk(askInput.value));
+    askBtn.id = "sd-followup-btn";
+    askInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runAsk(askInput.value); } });
+    const chips = el("div", "sd-sess-actions",
+      btn("Assumptions & limits", () => runAsk("What are the assumptions?")),
+      btn("Claims", () => runAsk("Which claims cover this step?")),
+      session.baseline ? btn("Why did it change?", () => runAsk("Why did it change?")) : null,
+    );
+    askSec.append(el("div", "sd-sess-actions", askInput, askBtn), chips);
+    if (lastFollowUp) {
+      const card = el("div", "sd-sess-note",
+        el("small", "", "Grounded answer · " + lastFollowUp.kind),
+        el("p", "sd-followup-answer", lastFollowUp.answer),
+      );
+      if (lastFollowUp.highlightEntities?.length) {
+        card.append(btn("Highlight " + lastFollowUp.highlightEntities.join(", "), () => {
+          const target = lastFollowUp.highlightEntities[0];
+          if (target && knownFocusEntities(config).has(target)) {
+            runEdit({ baseRevision: session.revision, op: "set_view", focusEntity: target });
+          }
+          dialog.close();
+        }));
+      }
+      askSec.append(card);
+    }
+    body.append(askSec);
 
     // Focus inspector
     const focusSec = el("section", "sd-sess-section", el("h3", "", "Focus entity"));

@@ -21,3 +21,8 @@ export {
   createSession, bindSession, editSession, undoSession,
   inspectSessionImpact, resolveSessionLink, catalogForArtifact,
 } from "./session.mjs";
+export { evaluateExpr, evaluateModelEquations } from "../spec/expr.mjs";
+export { SPEC_SCHEMA, SPEC_VERSION, validateSpec, applySpecEdit } from "../spec/schema.mjs";
+export { createComponentRegistry, registerComponent, getComponent, listComponents } from "../spec/components.mjs";
+export { answerFollowUp } from "../spec/followup.mjs";
+export { compileSpecToStudio } from "../spec/compile.mjs";
