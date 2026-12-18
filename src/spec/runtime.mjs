@@ -64,7 +64,7 @@ function layoutEntities(entities, relationships, width, height) {
 
 function installDeclarativeSpecRuntime(spec) {
   const registry = createComponentRegistry(spec.customComponents ?? []);
-  globalThis.__specEvalModel = params => evaluateModelEquations(spec.model?.equations ?? [], params);
+  globalThis.__specEvalModel = params => evaluateModelEquations(spec.model?.equations ?? [], params, spec.model?.constants ?? []);
   globalThis.__specEvalExpr = (expr, sim) => Boolean(evaluateExpr(expr, sim));
 
   globalThis.STUDIO_SCENE = {

@@ -63,17 +63,24 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     } : {}),
   }));
 
-  const customComponents = valid.entities
-    .map(e => registry.get(e.kind))
-    .filter(Boolean)
-    .map(({ kind, family, shape, accent, summary, defaultProps }) => ({ kind, family, shape, accent, summary, defaultProps }));
+  const builtInKinds = createComponentRegistry().kinds();
+  const seenCustom = new Set();
+  const customComponents = [];
+  for (const e of valid.entities) {
+    if (builtInKinds.has(e.kind) || seenCustom.has(e.kind)) continue;
+    const def = registry.get(e.kind);
+    if (!def) continue;
+    seenCustom.add(e.kind);
+    const { kind, family, shape, accent, summary, defaultProps } = def;
+    customComponents.push({ kind, family, shape, accent, summary, defaultProps });
+  }
 
   const embeddedSpec = { ...valid, customComponents };
   const engineBundle = `globalThis.STUDIO_SPEC = ${safeJson(embeddedSpec)};\n${specRuntimeBundle()}`;
   const modelSrc = `function simModel(params) { return globalThis.__specEvalModel(params); }`;
 
   // Verify default simulation runs cleanly before emitting HTML.
-  evaluateModelEquations(valid.model.equations ?? [], defaults);
+  evaluateModelEquations(valid.model.equations ?? [], defaults, valid.model.constants ?? []);
 
   return studioPage({
     title: valid.title,

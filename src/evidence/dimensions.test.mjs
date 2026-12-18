@@ -77,3 +77,68 @@ test("detectExtrapolation flags inputs outside declared parameter ranges", () =>
   assert.equal(ext.extrapolated, true);
   assert.equal(ext.violations[0].id, "driverTeeth");
 });
+
+test("M2 regression: numeric literals never bypass declared unit checks, unit scales are verified, and variable exponents warn", () => {
+  const mkSpec = (equations, extraParams = [], constants = []) => ({
+    parameters: [
+      { id: "L", unit: "m", min: 1, max: 10, step: 1, default: 2 },
+      { id: "t", unit: "s", min: 1, max: 10, step: 1, default: 2 },
+      ...extraParams,
+    ],
+    model: { constants, equations },
+  });
+
+  // 1. Literal bypasses must ALL fail UNIT_DECLARATION_MISMATCH
+  for (const expr of ["L / t", "L / t * 1", "L * t * 2", "0.5 * 9.81 * (t ^ 2)"]) {
+    const r = checkSpecDimensions(mkSpec([{ id: "bad", unit: "m", expr }]));
+    assert.equal(r.ok, false, `expected failure for ${expr}`);
+    assert.ok(r.issues.some(i => i.code === "UNIT_DECLARATION_MISMATCH"), `expected UNIT_DECLARATION_MISMATCH for ${expr}, got ${JSON.stringify(r.issues)}`);
+  }
+
+  // 2. Typed physical constant makes 0.5 * g * t^2 pass cleanly as meters
+  const withConst = checkSpecDimensions(mkSpec(
+    [{ id: "dist", unit: "m", expr: "0.5 * g * (t ^ 2)" }],
+    [],
+    [{ id: "g", value: 9.81, unit: "m/s^2" }],
+  ));
+  assert.equal(withConst.ok, true, JSON.stringify(withConst.issues));
+
+  // 3. Unit scale mismatches must fail (ms + s, ms declared as s, ms * 1 declared as s)
+  const addScale = checkSpecDimensions(mkSpec(
+    [{ id: "sumT", unit: "s", expr: "tMs + t" }],
+    [{ id: "tMs", unit: "ms", min: 10, max: 1000, step: 10, default: 500 }],
+  ));
+  assert.equal(addScale.ok, false);
+  assert.ok(addScale.issues.some(i => i.code === "UNIT_SCALE_MISMATCH"));
+
+  const declScale = checkSpecDimensions(mkSpec(
+    [{ id: "badSec", unit: "s", expr: "tMs" }],
+    [{ id: "tMs", unit: "ms", min: 10, max: 1000, step: 10, default: 500 }],
+  ));
+  assert.equal(declScale.ok, false);
+  assert.ok(declScale.issues.some(i => i.code === "UNIT_SCALE_MISMATCH"));
+
+  const litOneScale = checkSpecDimensions(mkSpec(
+    [{ id: "badSec1", unit: "s", expr: "tMs * 1" }],
+    [{ id: "tMs", unit: "ms", min: 10, max: 1000, step: 10, default: 500 }],
+  ));
+  assert.equal(litOneScale.ok, false);
+  assert.ok(litOneScale.issues.some(i => i.code === "UNIT_SCALE_MISMATCH"));
+
+  // Explicit conversion tMs / 1000 -> s passes cleanly, as does geometric multiplier 2 * L -> m
+  const goodConv = checkSpecDimensions(mkSpec(
+    [
+      { id: "sec", unit: "s", expr: "tMs / 1000" },
+      { id: "twice", unit: "m", expr: "2 * L" },
+    ],
+    [{ id: "tMs", unit: "ms", min: 10, max: 1000, step: 10, default: 500 }],
+  ));
+  assert.equal(goodConv.ok, true, JSON.stringify(goodConv.issues));
+
+  // 4. Variable exponent pow(L, k) emits explicit UNVERIFIABLE_VARIABLE_EXPONENT warning
+  const varExp = checkSpecDimensions(mkSpec(
+    [{ id: "p", unit: "m", expr: "pow(L, k)" }],
+    [{ id: "k", unit: "1", min: 1, max: 3, step: 1, default: 2 }],
+  ));
+  assert.ok(varExp.warnings.some(w => w.code === "UNVERIFIABLE_VARIABLE_EXPONENT"), JSON.stringify(varExp));
+});

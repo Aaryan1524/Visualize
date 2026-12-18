@@ -4,7 +4,7 @@ Contributors, domain specialists, and agent builders can extend Visualize using 
 
 ## 1. Add a custom visual component
 
-Register a component with `createComponentRegistry` or `registerComponent`, validate a `visualize.spec/1` specification, compile it into a standalone offline HTML page, and verify it through the export gate:
+Register a component with an isolated `createComponentRegistry([...])` instance (built-in kinds cannot be silently overwritten), validate a `visualize.spec/1` specification (declaring any physical constants under `model.constants` so numeric literals never bypass unit checks; note that torque `N*m` and energy `J` share identical SI base dimensions `L^2 M T^-2`), compile it into a standalone offline HTML page, and verify it through the export gate:
 
 ```js
 import {

@@ -1,105 +1,118 @@
-// Pure zero-Node-dependency physical dimensional analysis & numerical boundary checker.
-// Verifies unit compatibility across visualize.spec/1 equations, catches mixed-unit errors,
-// non-finite boundary blowups, and extrapolated inputs outside declared parameter ranges.
+// Pure zero-Node-dependency physical dimensional & unit-scale analysis + numerical boundary checker.
+// Verifies unit dimension AND scale compatibility across visualize.spec/1 equations, catches
+// mixed-unit errors, numeric-literal unit mismatches, non-finite boundary blowups, and extrapolated inputs.
+// Note: Torque (N*m) and energy (J) share identical SI base dimensions (L^2 M T^-2); dimensional algebra
+// cannot distinguish torque from energy by base exponents alone.
 import { parseExpr, evaluateModelEquations } from "../spec/expr.mjs";
 
 // Base dimension vector: [L (length), M (mass), T (time), I (current), K (temp), N (amount), C (currency)]
 export const DIM_NAMES = Object.freeze(["L", "M", "T", "I", "K", "N", "C"]);
 const ZERO = Object.freeze([0, 0, 0, 0, 0, 0, 0]);
+const u = (dims, scale = 1) => Object.freeze({ dims: Object.freeze(dims), scale });
 
 const UNIT_TABLE = Object.freeze({
-  // Dimensionless
-  "1": ZERO,
-  "%": ZERO,
-  percent: ZERO,
-  ratio: ZERO,
-  count: ZERO,
-  items: ZERO,
-  slots: ZERO,
-  req: ZERO,
-  requests: ZERO,
-  deg: ZERO,
-  "°": ZERO,
-  rad: ZERO,
-  x: ZERO,
-  // Length
-  m: [1, 0, 0, 0, 0, 0, 0],
-  meter: [1, 0, 0, 0, 0, 0, 0],
-  meters: [1, 0, 0, 0, 0, 0, 0],
-  metre: [1, 0, 0, 0, 0, 0, 0],
-  metres: [1, 0, 0, 0, 0, 0, 0],
-  km: [1, 0, 0, 0, 0, 0, 0],
-  cm: [1, 0, 0, 0, 0, 0, 0],
-  mm: [1, 0, 0, 0, 0, 0, 0],
-  um: [1, 0, 0, 0, 0, 0, 0],
-  nm: [1, 0, 0, 0, 0, 0, 0],
-  au: [1, 0, 0, 0, 0, 0, 0],
-  "r⊕": [1, 0, 0, 0, 0, 0, 0],
-  r_earth: [1, 0, 0, 0, 0, 0, 0],
-  // Mass
-  kg: [0, 1, 0, 0, 0, 0, 0],
-  g: [0, 1, 0, 0, 0, 0, 0],
-  mg: [0, 1, 0, 0, 0, 0, 0],
-  m_sun: [0, 1, 0, 0, 0, 0, 0],
-  "m⊕": [0, 1, 0, 0, 0, 0, 0],
-  m_earth: [0, 1, 0, 0, 0, 0, 0],
-  // Time
-  s: [0, 0, 1, 0, 0, 0, 0],
-  sec: [0, 0, 1, 0, 0, 0, 0],
-  second: [0, 0, 1, 0, 0, 0, 0],
-  seconds: [0, 0, 1, 0, 0, 0, 0],
-  ms: [0, 0, 1, 0, 0, 0, 0],
-  us: [0, 0, 1, 0, 0, 0, 0],
-  ns: [0, 0, 1, 0, 0, 0, 0],
-  min: [0, 0, 1, 0, 0, 0, 0],
-  h: [0, 0, 1, 0, 0, 0, 0],
-  hr: [0, 0, 1, 0, 0, 0, 0],
-  day: [0, 0, 1, 0, 0, 0, 0],
-  days: [0, 0, 1, 0, 0, 0, 0],
-  yr: [0, 0, 1, 0, 0, 0, 0],
-  year: [0, 0, 1, 0, 0, 0, 0],
-  years: [0, 0, 1, 0, 0, 0, 0],
-  // Frequency / angular rate
-  hz: [0, 0, -1, 0, 0, 0, 0],
-  khz: [0, 0, -1, 0, 0, 0, 0],
-  mhz: [0, 0, -1, 0, 0, 0, 0],
-  ghz: [0, 0, -1, 0, 0, 0, 0],
-  rpm: [0, 0, -1, 0, 0, 0, 0],
-  // Electric current & temp & amount & currency
-  a: [0, 0, 0, 1, 0, 0, 0],
-  ma: [0, 0, 0, 1, 0, 0, 0],
-  k: [0, 0, 0, 0, 1, 0, 0],
-  "°c": [0, 0, 0, 0, 1, 0, 0],
-  "°f": [0, 0, 0, 0, 1, 0, 0],
-  mol: [0, 0, 0, 0, 0, 1, 0],
-  "$": [0, 0, 0, 0, 0, 0, 1],
-  usd: [0, 0, 0, 0, 0, 0, 1],
-  eur: [0, 0, 0, 0, 0, 0, 1],
+  // Dimensionless (with scale for % and deg)
+  "1": u(ZERO, 1),
+  "%": u(ZERO, 0.01),
+  percent: u(ZERO, 0.01),
+  ratio: u(ZERO, 1),
+  count: u(ZERO, 1),
+  items: u(ZERO, 1),
+  slots: u(ZERO, 1),
+  req: u(ZERO, 1),
+  requests: u(ZERO, 1),
+  deg: u(ZERO, Math.PI / 180),
+  "°": u(ZERO, Math.PI / 180),
+  rad: u(ZERO, 1),
+  x: u(ZERO, 1),
+  // Length (SI base: m)
+  m: u([1, 0, 0, 0, 0, 0, 0], 1),
+  meter: u([1, 0, 0, 0, 0, 0, 0], 1),
+  meters: u([1, 0, 0, 0, 0, 0, 0], 1),
+  metre: u([1, 0, 0, 0, 0, 0, 0], 1),
+  metres: u([1, 0, 0, 0, 0, 0, 0], 1),
+  km: u([1, 0, 0, 0, 0, 0, 0], 1000),
+  cm: u([1, 0, 0, 0, 0, 0, 0], 0.01),
+  mm: u([1, 0, 0, 0, 0, 0, 0], 0.001),
+  um: u([1, 0, 0, 0, 0, 0, 0], 1e-6),
+  nm: u([1, 0, 0, 0, 0, 0, 0], 1e-9),
+  au: u([1, 0, 0, 0, 0, 0, 0], 1.495978707e11),
+  "r⊕": u([1, 0, 0, 0, 0, 0, 0], 6.371e6),
+  r_earth: u([1, 0, 0, 0, 0, 0, 0], 6.371e6),
+  // Mass (SI base: kg)
+  kg: u([0, 1, 0, 0, 0, 0, 0], 1),
+  g: u([0, 1, 0, 0, 0, 0, 0], 0.001),
+  mg: u([0, 1, 0, 0, 0, 0, 0], 1e-6),
+  m_sun: u([0, 1, 0, 0, 0, 0, 0], 1.98847e30),
+  "m⊕": u([0, 1, 0, 0, 0, 0, 0], 5.9722e24),
+  m_earth: u([0, 1, 0, 0, 0, 0, 0], 5.9722e24),
+  // Time (SI base: s)
+  s: u([0, 0, 1, 0, 0, 0, 0], 1),
+  sec: u([0, 0, 1, 0, 0, 0, 0], 1),
+  second: u([0, 0, 1, 0, 0, 0, 0], 1),
+  seconds: u([0, 0, 1, 0, 0, 0, 0], 1),
+  ms: u([0, 0, 1, 0, 0, 0, 0], 0.001),
+  us: u([0, 0, 1, 0, 0, 0, 0], 1e-6),
+  ns: u([0, 0, 1, 0, 0, 0, 0], 1e-9),
+  min: u([0, 0, 1, 0, 0, 0, 0], 60),
+  h: u([0, 0, 1, 0, 0, 0, 0], 3600),
+  hr: u([0, 0, 1, 0, 0, 0, 0], 3600),
+  day: u([0, 0, 1, 0, 0, 0, 0], 86400),
+  days: u([0, 0, 1, 0, 0, 0, 0], 86400),
+  yr: u([0, 0, 1, 0, 0, 0, 0], 31557600),
+  year: u([0, 0, 1, 0, 0, 0, 0], 31557600),
+  years: u([0, 0, 1, 0, 0, 0, 0], 31557600),
+  // Frequency / angular rate (SI base: s^-1)
+  hz: u([0, 0, -1, 0, 0, 0, 0], 1),
+  khz: u([0, 0, -1, 0, 0, 0, 0], 1e3),
+  mhz: u([0, 0, -1, 0, 0, 0, 0], 1e6),
+  ghz: u([0, 0, -1, 0, 0, 0, 0], 1e9),
+  rpm: u([0, 0, -1, 0, 0, 0, 0], (2 * Math.PI) / 60),
+  // Electric current, temperature, amount, currency
+  a: u([0, 0, 0, 1, 0, 0, 0], 1),
+  ma: u([0, 0, 0, 1, 0, 0, 0], 0.001),
+  k: u([0, 0, 0, 0, 1, 0, 0], 1),
+  "°c": u([0, 0, 0, 0, 1, 0, 0], 1),
+  "°f": u([0, 0, 0, 0, 1, 0, 0], 5 / 9),
+  mol: u([0, 0, 0, 0, 0, 1, 0], 1),
+  "$": u([0, 0, 0, 0, 0, 0, 1], 1),
+  usd: u([0, 0, 0, 0, 0, 0, 1], 1),
+  eur: u([0, 0, 0, 0, 0, 0, 1], 1),
   // Derived SI mechanics & electromagnetism
-  n: [1, 1, -2, 0, 0, 0, 0],
-  kn: [1, 1, -2, 0, 0, 0, 0],
-  j: [2, 1, -2, 0, 0, 0, 0],
-  kj: [2, 1, -2, 0, 0, 0, 0],
-  mj: [2, 1, -2, 0, 0, 0, 0],
-  w: [2, 1, -3, 0, 0, 0, 0],
-  kw: [2, 1, -3, 0, 0, 0, 0],
-  mw: [2, 1, -3, 0, 0, 0, 0],
-  pa: [-1, 1, -2, 0, 0, 0, 0],
-  kpa: [-1, 1, -2, 0, 0, 0, 0],
-  mpa: [-1, 1, -2, 0, 0, 0, 0],
-  v: [2, 1, -3, -1, 0, 0, 0],
-  ohm: [2, 1, -3, -2, 0, 0, 0],
+  n: u([1, 1, -2, 0, 0, 0, 0], 1),
+  kn: u([1, 1, -2, 0, 0, 0, 0], 1000),
+  j: u([2, 1, -2, 0, 0, 0, 0], 1),
+  kj: u([2, 1, -2, 0, 0, 0, 0], 1000),
+  mj: u([2, 1, -2, 0, 0, 0, 0], 1e6),
+  w: u([2, 1, -3, 0, 0, 0, 0], 1),
+  kw: u([2, 1, -3, 0, 0, 0, 0], 1000),
+  mw: u([2, 1, -3, 0, 0, 0, 0], 1e6),
+  pa: u([-1, 1, -2, 0, 0, 0, 0], 1),
+  kpa: u([-1, 1, -2, 0, 0, 0, 0], 1000),
+  mpa: u([-1, 1, -2, 0, 0, 0, 0], 1e6),
+  v: u([2, 1, -3, -1, 0, 0, 0], 1),
+  ohm: u([2, 1, -3, -2, 0, 0, 0], 1),
   // Data volume
-  b: ZERO,
-  kb: ZERO,
-  mb: ZERO,
-  gb: ZERO,
+  b: u(ZERO, 1),
+  kb: u(ZERO, 1024),
+  mb: u(ZERO, 1024 * 1024),
+  gb: u(ZERO, 1024 * 1024 * 1024),
 });
 
 const addDims = (a, b, sign = 1) => a.map((v, i) => v + sign * b[i]);
 const scaleDims = (a, factor) => a.map(v => v * factor);
 export const isDimensionless = dims => dims.every(v => Math.abs(v) < 1e-9);
 export const sameDimension = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+const sameScale = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) / Math.max(1e-12, Math.abs(a), Math.abs(b)) < 1e-3;
+
+function mergeScaleCandidates(list) {
+  const out = [];
+  for (const s of list) {
+    if (!Number.isFinite(s) || s <= 0) continue;
+    if (!out.some(prev => sameScale(prev, s))) out.push(s);
+  }
+  return out;
+}
 
 export function formatDimension(dims) {
   const parts = [];
@@ -125,162 +138,303 @@ function normalizeUnitString(raw) {
 
 export function parseUnit(raw) {
   const cleaned = normalizeUnitString(raw);
-  if (!cleaned) return { raw: "", canonical: "1", dims: [...ZERO], known: true };
-  // Split numerator and denominator on "/"
+  if (!cleaned) return { raw: "", canonical: "1", dims: [...ZERO], scale: 1, known: true };
   const slashParts = cleaned.split("/");
-  if (slashParts.length > 2) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], known: false };
+  if (slashParts.length > 2) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], scale: 1, known: false };
 
   let dims = [...ZERO];
+  let scale = 1;
   for (let side = 0; side < slashParts.length; side++) {
     const sign = side === 0 ? 1 : -1;
     const tokens = slashParts[side].split("*").map(t => t.trim()).filter(Boolean);
-    if (!tokens.length) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], known: false };
+    if (!tokens.length) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], scale: 1, known: false };
     for (const tok of tokens) {
       const m = /^([^\^]+?)(?:\^([-+]?\d+(?:\.\d+)?))?$/.exec(tok);
-      if (!m) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], known: false };
+      if (!m) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], scale: 1, known: false };
       const key = m[1].trim().toLowerCase();
       const exp = m[2] !== undefined ? Number(m[2]) : 1;
       if (!Number.isFinite(exp) || !Object.hasOwn(UNIT_TABLE, key)) {
-        return { raw: cleaned, canonical: cleaned, dims: [...ZERO], known: false };
+        return { raw: cleaned, canonical: cleaned, dims: [...ZERO], scale: 1, known: false };
       }
-      dims = addDims(dims, scaleDims(UNIT_TABLE[key], exp), sign);
+      const entry = UNIT_TABLE[key];
+      dims = addDims(dims, scaleDims(entry.dims, exp), sign);
+      scale *= Math.pow(entry.scale, sign * exp);
     }
   }
-  return { raw: cleaned, canonical: formatDimension(dims), dims, known: true };
+  return { raw: cleaned, canonical: formatDimension(dims), dims, scale, known: true };
 }
 
-function inferExprDim(ast, env, issues, path) {
-  const flex = { dims: [...ZERO], flexible: true, hasScalarConstant: false };
-  const typed = (dims, hasScalarConstant = false) => ({ dims, flexible: false, hasScalarConstant });
+function evalConstNumber(ast) {
+  if (!ast || typeof ast !== "object") return null;
+  if (ast.kind === "lit" && typeof ast.value === "number") return ast.value;
+  if (ast.kind === "unary" && ast.op === "-") {
+    const v = evalConstNumber(ast.arg);
+    return v == null ? null : -v;
+  }
+  if (ast.kind === "unary" && ast.op === "+") return evalConstNumber(ast.arg);
+  if (ast.kind === "bin") {
+    const l = evalConstNumber(ast.left);
+    const r = evalConstNumber(ast.right);
+    if (l == null || r == null) return null;
+    if (ast.op === "+") return l + r;
+    if (ast.op === "-") return l - r;
+    if (ast.op === "*") return l * r;
+    if (ast.op === "/") return r !== 0 ? l / r : null;
+    if (ast.op === "^") return Math.pow(l, r);
+  }
+  if (ast.kind === "call" && ast.name === "sqrt" && ast.args.length === 1) {
+    const v = evalConstNumber(ast.args[0]);
+    return v != null && v >= 0 ? Math.sqrt(v) : null;
+  }
+  return null;
+}
 
-  if (!ast || typeof ast !== "object") return flex;
-  if (ast.kind === "lit") return flex;
+function inferExprDim(ast, env, issues, warnings, path) {
+  // Numeric/boolean literals are strictly dimensionless (dims = ZERO). They NEVER bypass
+  // dimensional checking on declared output units.
+  const lit = (numValue = null) => ({
+    dims: [...ZERO],
+    scales: [1],
+    isLiteral: true,
+    literalValue: numValue,
+    unverifiable: false,
+  });
+  const typed = (dims, scales = [1], unverifiable = false) => ({
+    dims,
+    scales: mergeScaleCandidates(scales),
+    isLiteral: false,
+    literalValue: null,
+    unverifiable,
+  });
+
+  if (!ast || typeof ast !== "object") return lit();
+  if (ast.kind === "lit") return lit(typeof ast.value === "number" ? ast.value : null);
   if (ast.kind === "id") {
     const entry = env.get(ast.name);
-    if (!entry) return flex;
-    return typed(entry.dims, false);
+    if (!entry) return lit();
+    return typed(entry.dims, [entry.scale]);
   }
   if (ast.kind === "unary") {
-    const inner = inferExprDim(ast.arg, env, issues, path);
-    if (ast.op === "!") return typed([...ZERO], false);
+    const inner = inferExprDim(ast.arg, env, issues, warnings, path);
+    if (ast.op === "!") return typed([...ZERO], [1]);
+    if (inner.isLiteral && typeof inner.literalValue === "number") {
+      return lit(ast.op === "-" ? -inner.literalValue : inner.literalValue);
+    }
     return inner;
   }
   if (ast.kind === "ternary") {
-    inferExprDim(ast.cond, env, issues, path);
-    const a = inferExprDim(ast.thenNode, env, issues, path);
-    const b = inferExprDim(ast.elseNode, env, issues, path);
-    if (!a.flexible && !b.flexible && !sameDimension(a.dims, b.dims)) {
-      issues.push({
-        code: "DIMENSIONAL_MISMATCH",
-        path,
-        message: `Ternary branches have incompatible dimensions (${formatDimension(a.dims)} vs ${formatDimension(b.dims)}).`,
-      });
+    inferExprDim(ast.cond, env, issues, warnings, path);
+    const a = inferExprDim(ast.thenNode, env, issues, warnings, path);
+    const b = inferExprDim(ast.elseNode, env, issues, warnings, path);
+    if (!a.isLiteral && !b.isLiteral) {
+      if (!sameDimension(a.dims, b.dims)) {
+        issues.push({
+          code: "DIMENSIONAL_MISMATCH",
+          path,
+          message: `Ternary branches have incompatible dimensions (${formatDimension(a.dims)} vs ${formatDimension(b.dims)}).`,
+        });
+      } else if (!a.scales.some(sa => b.scales.some(sb => sameScale(sa, sb)))) {
+        issues.push({
+          code: "UNIT_SCALE_MISMATCH",
+          path,
+          message: `Ternary branches have incompatible unit scales for dimension ${formatDimension(a.dims)}.`,
+        });
+      }
+      return typed(a.dims, [...a.scales, ...b.scales], a.unverifiable || b.unverifiable);
     }
-    if (a.flexible) return b;
-    if (b.flexible) return a;
-    return typed(a.dims, a.hasScalarConstant || b.hasScalarConstant);
+    return a.isLiteral ? b : a;
   }
   if (ast.kind === "call") {
-    const args = ast.args.map(arg => inferExprDim(arg, env, issues, path));
+    const args = ast.args.map(arg => inferExprDim(arg, env, issues, warnings, path));
     const fn = ast.name;
-    if (["abs", "round", "floor", "ceil"].includes(fn)) return args[0] ?? flex;
+    if (["abs", "round", "floor", "ceil"].includes(fn)) return args[0] ?? lit();
     if (["min", "max", "clamp"].includes(fn)) {
-      const nonFlex = args.filter(a => !a.flexible);
-      for (let i = 1; i < nonFlex.length; i++) {
-        if (!sameDimension(nonFlex[0].dims, nonFlex[i].dims)) {
+      const nonLit = args.filter(a => !a.isLiteral);
+      for (let i = 1; i < nonLit.length; i++) {
+        if (!sameDimension(nonLit[0].dims, nonLit[i].dims)) {
           issues.push({
             code: "DIMENSIONAL_MISMATCH",
             path,
-            message: `${fn}() arguments have incompatible dimensions (${formatDimension(nonFlex[0].dims)} vs ${formatDimension(nonFlex[i].dims)}).`,
+            message: `${fn}() arguments have incompatible dimensions (${formatDimension(nonLit[0].dims)} vs ${formatDimension(nonLit[i].dims)}).`,
+          });
+        } else if (!nonLit[0].scales.some(sa => nonLit[i].scales.some(sb => sameScale(sa, sb)))) {
+          issues.push({
+            code: "UNIT_SCALE_MISMATCH",
+            path,
+            message: `${fn}() arguments mix incompatible unit scales for dimension ${formatDimension(nonLit[0].dims)}.`,
           });
         }
       }
-      return nonFlex[0] ?? flex;
+      return nonLit[0] ?? lit();
     }
     if (fn === "sqrt") {
-      const a = args[0] ?? flex;
-      if (a.flexible) return flex;
-      return typed(scaleDims(a.dims, 0.5), a.hasScalarConstant);
+      const a = args[0] ?? lit();
+      if (a.isLiteral) return lit(a.literalValue != null && a.literalValue >= 0 ? Math.sqrt(a.literalValue) : null);
+      return typed(scaleDims(a.dims, 0.5), a.scales.map(s => Math.sqrt(s)), a.unverifiable);
     }
     if (fn === "pow") {
-      return inferPow(args[0] ?? flex, args[1] ?? flex, ast.args[1], issues, path);
+      return inferPow(args[0] ?? lit(), args[1] ?? lit(), ast.args[1], issues, warnings, path);
     }
     if (["exp", "log", "log10", "sin", "cos"].includes(fn)) {
-      const a = args[0] ?? flex;
-      if (!a.flexible && !isDimensionless(a.dims)) {
+      const a = args[0] ?? lit();
+      if (!a.isLiteral && !isDimensionless(a.dims)) {
         issues.push({
           code: "TRANSCENDENTAL_NON_DIMENSIONLESS",
           path,
           message: `${fn}() requires a dimensionless argument, got ${formatDimension(a.dims)}.`,
         });
       }
-      return typed([...ZERO], a.hasScalarConstant);
+      return typed([...ZERO], [1], a.unverifiable);
     }
-    return flex;
+    return lit();
   }
   if (ast.kind === "bin") {
-    const l = inferExprDim(ast.left, env, issues, path);
-    const r = inferExprDim(ast.right, env, issues, path);
+    const l = inferExprDim(ast.left, env, issues, warnings, path);
+    const r = inferExprDim(ast.right, env, issues, warnings, path);
     const op = ast.op;
     if (op === "+" || op === "-") {
-      if (!l.flexible && !r.flexible && !sameDimension(l.dims, r.dims)) {
+      if (l.isLiteral && r.isLiteral) {
+        const lv = l.literalValue, rv = r.literalValue;
+        return lit(lv != null && rv != null ? (op === "+" ? lv + rv : lv - rv) : null);
+      }
+      if (!l.isLiteral && !r.isLiteral) {
+        if (!sameDimension(l.dims, r.dims)) {
+          issues.push({
+            code: "DIMENSIONAL_MISMATCH",
+            path,
+            message: `Cannot apply "${op}" to incompatible dimensions (${formatDimension(l.dims)} vs ${formatDimension(r.dims)}).`,
+          });
+        } else if (!l.scales.some(sa => r.scales.some(sb => sameScale(sa, sb)))) {
+          issues.push({
+            code: "UNIT_SCALE_MISMATCH",
+            path,
+            message: `Cannot apply "${op}" to mismatched unit scales for dimension ${formatDimension(l.dims)} (convert units explicitly first).`,
+          });
+        }
+        return typed(l.dims, l.scales.filter(sa => r.scales.some(sb => sameScale(sa, sb))).length
+          ? l.scales.filter(sa => r.scales.some(sb => sameScale(sa, sb)))
+          : l.scales, l.unverifiable || r.unverifiable);
+      }
+      // Literal + typed variable: valid only if typed side is dimensionless (or literal is 0)
+      const typedSide = l.isLiteral ? r : l;
+      const litSide = l.isLiteral ? l : r;
+      if (!isDimensionless(typedSide.dims) && litSide.literalValue !== 0) {
         issues.push({
           code: "DIMENSIONAL_MISMATCH",
           path,
-          message: `Cannot apply "${op}" to incompatible dimensions (${formatDimension(l.dims)} vs ${formatDimension(r.dims)}).`,
+          message: `Cannot apply "${op}" between dimensional quantity (${formatDimension(typedSide.dims)}) and dimensionless literal.`,
         });
       }
-      if (l.flexible) return r;
-      if (r.flexible) return l;
-      return typed(l.dims, l.hasScalarConstant || r.hasScalarConstant);
+      return typedSide;
     }
     if (op === "*") {
-      if (l.flexible && r.flexible) return flex;
-      if (l.flexible) return typed(r.dims, true);
-      if (r.flexible) return typed(l.dims, true);
-      return typed(addDims(l.dims, r.dims, 1), l.hasScalarConstant || r.hasScalarConstant);
+      if (l.isLiteral && r.isLiteral) {
+        return lit(l.literalValue != null && r.literalValue != null ? l.literalValue * r.literalValue : null);
+      }
+      if (l.isLiteral || r.isLiteral) {
+        const typedSide = l.isLiteral ? r : l;
+        const cVal = Math.abs((l.isLiteral ? l : r).literalValue ?? evalConstNumber(l.isLiteral ? ast.left : ast.right) ?? NaN);
+        // Multiplying by literal c !== 1 can either be a geometric factor (keeps scale) or a unit conversion (scale / c).
+        // Multiplying by 1 is never a unit conversion!
+        const nextScales = Number.isFinite(cVal) && cVal > 0 && !sameScale(cVal, 1)
+          ? [...typedSide.scales, ...typedSide.scales.map(s => s / cVal)]
+          : typedSide.scales;
+        return typed(typedSide.dims, nextScales, typedSide.unverifiable);
+      }
+      const prodScales = [];
+      for (const sa of l.scales) for (const sb of r.scales) prodScales.push(sa * sb);
+      return typed(addDims(l.dims, r.dims, 1), prodScales, l.unverifiable || r.unverifiable);
     }
     if (op === "/") {
-      if (l.flexible && r.flexible) return flex;
-      if (l.flexible) return typed(scaleDims(r.dims, -1), true);
-      if (r.flexible) return typed(l.dims, true);
-      return typed(addDims(l.dims, r.dims, -1), l.hasScalarConstant || r.hasScalarConstant);
+      if (l.isLiteral && r.isLiteral) {
+        return lit(l.literalValue != null && r.literalValue != null && r.literalValue !== 0 ? l.literalValue / r.literalValue : null);
+      }
+      if (l.isLiteral) {
+        // c / typed: dims = -typed.dims; scale is 1/typed.scale or 1/(typed.scale * c) when c !== 1 (e.g. 1000 / req/s -> ms)
+        const cVal = Math.abs(l.literalValue ?? evalConstNumber(ast.left) ?? NaN);
+        const invScales = r.scales.map(s => 1 / s);
+        const nextScales = Number.isFinite(cVal) && cVal > 0 && !sameScale(cVal, 1)
+          ? [...invScales, ...invScales.map(s => s / cVal)]
+          : invScales;
+        return typed(scaleDims(r.dims, -1), nextScales, r.unverifiable);
+      }
+      if (r.isLiteral) {
+        // typed / c: dims = typed.dims; scale is typed.scale (geometric) or typed.scale * c (unit conversion like ms / 1000 -> s)
+        const cVal = Math.abs(r.literalValue ?? evalConstNumber(ast.right) ?? NaN);
+        const nextScales = Number.isFinite(cVal) && cVal > 0 && !sameScale(cVal, 1)
+          ? [...l.scales, ...l.scales.map(s => s * cVal)]
+          : l.scales;
+        return typed(l.dims, nextScales, l.unverifiable);
+      }
+      const divScales = [];
+      for (const sa of l.scales) for (const sb of r.scales) divScales.push(sa / sb);
+      return typed(addDims(l.dims, r.dims, -1), divScales, l.unverifiable || r.unverifiable);
     }
     if (op === "^") {
-      return inferPow(l, r, ast.right, issues, path);
+      return inferPow(l, r, ast.right, issues, warnings, path);
     }
     if (["<", "<=", ">", ">=", "==", "!="].includes(op)) {
-      if (!l.flexible && !r.flexible && !sameDimension(l.dims, r.dims)) {
-        issues.push({
-          code: "DIMENSIONAL_MISMATCH",
-          path,
-          message: `Cannot compare incompatible dimensions (${formatDimension(l.dims)} ${op} ${formatDimension(r.dims)}).`,
-        });
+      if (!l.isLiteral && !r.isLiteral) {
+        if (!sameDimension(l.dims, r.dims)) {
+          issues.push({
+            code: "DIMENSIONAL_MISMATCH",
+            path,
+            message: `Cannot compare incompatible dimensions (${formatDimension(l.dims)} ${op} ${formatDimension(r.dims)}).`,
+          });
+        } else if (!l.scales.some(sa => r.scales.some(sb => sameScale(sa, sb)))) {
+          issues.push({
+            code: "UNIT_SCALE_MISMATCH",
+            path,
+            message: `Cannot compare mismatched unit scales for dimension ${formatDimension(l.dims)}.`,
+          });
+        }
       }
-      return typed([...ZERO], false);
+      return typed([...ZERO], [1]);
     }
-    if (op === "&&" || op === "||") return typed([...ZERO], false);
+    if (op === "&&" || op === "||") return typed([...ZERO], [1]);
   }
-  return flex;
+  return lit();
 }
 
-function inferPow(base, exp, expAst, issues, path) {
-  if (base.flexible) return { dims: [...ZERO], flexible: true, hasScalarConstant: false };
+function inferPow(base, exp, expAst, issues, warnings, path) {
+  if (base.isLiteral) {
+    const bv = base.literalValue;
+    const ev = exp.literalValue ?? evalConstNumber(expAst);
+    return {
+      dims: [...ZERO],
+      scales: [1],
+      isLiteral: exp.isLiteral,
+      literalValue: bv != null && ev != null ? Math.pow(bv, ev) : null,
+      unverifiable: false,
+    };
+  }
   if (isDimensionless(base.dims)) {
-    // Dimensionless base (e.g. (1 + r)^t) always remains dimensionless.
-    return { dims: [...ZERO], flexible: false, hasScalarConstant: base.hasScalarConstant };
+    return { dims: [...ZERO], scales: [1], isLiteral: false, literalValue: null, unverifiable: base.unverifiable };
   }
-  if (expAst?.kind === "lit" && typeof expAst.value === "number" && Number.isFinite(expAst.value)) {
-    return { dims: scaleDims(base.dims, expAst.value), flexible: false, hasScalarConstant: base.hasScalarConstant };
+  const constExp = evalConstNumber(expAst);
+  if (constExp !== null && Number.isFinite(constExp)) {
+    return {
+      dims: scaleDims(base.dims, constExp),
+      scales: mergeScaleCandidates(base.scales.map(s => Math.pow(s, constExp))),
+      isLiteral: false,
+      literalValue: null,
+      unverifiable: base.unverifiable,
+    };
   }
-  if (!exp.flexible && !isDimensionless(exp.dims)) {
+  if (!exp.isLiteral && !isDimensionless(exp.dims)) {
     issues.push({
       code: "EXPONENT_NON_DIMENSIONLESS",
       path,
       message: `Dimensional quantity (${formatDimension(base.dims)}) cannot be raised to a dimensional exponent (${formatDimension(exp.dims)}).`,
     });
+  } else {
+    warnings.push({
+      code: "UNVERIFIABLE_VARIABLE_EXPONENT",
+      path,
+      message: `Dimensional quantity (${formatDimension(base.dims)}) raised to a variable exponent cannot be statically dimension-checked.`,
+    });
   }
-  return { dims: base.dims, flexible: false, hasScalarConstant: true };
+  return { dims: base.dims, scales: base.scales, isLiteral: false, literalValue: null, unverifiable: true };
 }
 
 export function detectExtrapolation(parameters = [], values = {}) {
@@ -304,13 +458,13 @@ export function detectExtrapolation(parameters = [], values = {}) {
 export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
   const params = Array.isArray(spec?.parameters) ? spec.parameters : [];
   const equations = Array.isArray(spec?.model?.equations) ? spec.model.equations : [];
+  const constants = Array.isArray(spec?.model?.constants) ? spec.model.constants : [];
   const issues = [];
   const probeSets = [];
 
   if (!params.length) {
     probeSets.push({});
   } else {
-    // Always probe defaults, all-min, all-max, and single-axis extremes
     const defaults = Object.fromEntries(params.map(p => [p.id, p.default]));
     const allMin = Object.fromEntries(params.map(p => [p.id, p.min]));
     const allMax = Object.fromEntries(params.map(p => [p.id, p.max]));
@@ -318,7 +472,6 @@ export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
     for (const p of params) {
       probeSets.push({ ...defaults, [p.id]: p.min }, { ...defaults, [p.id]: p.max });
     }
-    // Full corner hypercube if <= maxCorners
     const cornerCount = 2 ** Math.min(params.length, 8);
     if (params.length <= 8 && cornerCount <= maxCorners) {
       for (let mask = 0; mask < cornerCount; mask++) {
@@ -339,7 +492,7 @@ export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
     seen.add(key);
     evaluated++;
     try {
-      const out = evaluateModelEquations(equations, pt);
+      const out = evaluateModelEquations(equations, pt, constants);
       for (const eq of equations) {
         if (!Number.isFinite(out[eq.id])) {
           issues.push({
@@ -362,8 +515,22 @@ export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
 
 export function checkSpecDimensions(spec) {
   const issues = [];
+  const warnings = [];
   const env = new Map();
   const units = {};
+
+  for (const c of spec?.model?.constants ?? []) {
+    const parsed = parseUnit(c.unit ?? "");
+    if (!parsed.known) {
+      issues.push({
+        code: "UNKNOWN_UNIT",
+        path: `$.model.constants.${c.id}.unit`,
+        message: `Unrecognized unit "${c.unit}" on constant "${c.id}".`,
+      });
+    }
+    env.set(c.id, parsed);
+    units[c.id] = { unit: c.unit ?? "", dimension: parsed.canonical, scale: parsed.scale, known: parsed.known };
+  }
 
   for (const p of spec?.parameters ?? []) {
     const parsed = parseUnit(p.unit ?? "");
@@ -375,7 +542,7 @@ export function checkSpecDimensions(spec) {
       });
     }
     env.set(p.id, parsed);
-    units[p.id] = { unit: p.unit ?? "", dimension: parsed.canonical, known: parsed.known };
+    units[p.id] = { unit: p.unit ?? "", dimension: parsed.canonical, scale: parsed.scale, known: parsed.known };
   }
 
   const equationChecks = [];
@@ -392,26 +559,34 @@ export function checkSpecDimensions(spec) {
     let derived = null;
     try {
       const ast = parseExpr(eq.expr);
-      derived = inferExprDim(ast, env, issues, path);
-      if (!derived.flexible && !derived.hasScalarConstant && declared.known && !sameDimension(derived.dims, declared.dims)) {
-        issues.push({
-          code: "UNIT_DECLARATION_MISMATCH",
-          path,
-          message: `Equation "${eq.id}" derives dimension ${formatDimension(derived.dims)} but declares unit "${eq.unit || "1"}" (${declared.canonical}).`,
-        });
+      derived = inferExprDim(ast, env, issues, warnings, path);
+      if (!derived.unverifiable && declared.known) {
+        if (!sameDimension(derived.dims, declared.dims)) {
+          issues.push({
+            code: "UNIT_DECLARATION_MISMATCH",
+            path,
+            message: `Equation "${eq.id}" derives dimension ${formatDimension(derived.dims)} but declares unit "${eq.unit || "1"}" (${declared.canonical}).`,
+          });
+        } else if (!derived.isLiteral && !derived.scales.some(s => sameScale(s, declared.scale))) {
+          issues.push({
+            code: "UNIT_SCALE_MISMATCH",
+            path,
+            message: `Equation "${eq.id}" has matching dimension ${declared.canonical} but incompatible unit scale for "${eq.unit || "1"}" (expected scale ${declared.scale}, derived ${derived.scales.join(" or ")}).`,
+          });
+        }
       }
     } catch (err) {
       issues.push({ code: "INVALID_EXPR", path, message: err.message });
     }
-    // Downstream equations trust declared unit if valid, else derived
-    const effective = declared.known ? declared : (derived ? { dims: derived.dims, canonical: formatDimension(derived.dims), known: true } : parseUnit(""));
+    const effective = declared.known ? declared : (derived ? { dims: derived.dims, scale: derived.scales[0] ?? 1, canonical: formatDimension(derived.dims), known: true } : parseUnit(""));
     env.set(eq.id, effective);
     equationChecks.push({
       id: eq.id,
       declaredUnit: eq.unit ?? "",
       declaredDimension: declared.canonical,
+      declaredScale: declared.scale,
       derivedDimension: derived ? formatDimension(derived.dims) : null,
-      hasScalarConstant: Boolean(derived?.hasScalarConstant),
+      unverifiable: Boolean(derived?.unverifiable),
     });
   }
 
@@ -423,6 +598,7 @@ export function checkSpecDimensions(spec) {
     units,
     equations: equationChecks,
     boundariesEvaluated: boundaries.evaluated,
+    warnings,
     issues,
   };
 }

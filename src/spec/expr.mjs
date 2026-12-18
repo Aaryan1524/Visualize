@@ -219,6 +219,9 @@ function evalNode(node, scope) {
     }
   }
   if (node.kind === "call") {
+    if (typeof node.name !== "string" || !Object.hasOwn(FUNCS, node.name)) {
+      throw new ExprError("Unknown function: " + String(node.name));
+    }
     const fn = FUNCS[node.name];
     const args = node.args.map(a => Number(evalNode(a, scope)));
     return fn(...args);
@@ -235,8 +238,13 @@ export function evaluateExpr(src, scope = {}) {
   return val;
 }
 
-export function evaluateModelEquations(equations, params = {}) {
+export function evaluateModelEquations(equations, params = {}, constants = []) {
   const scope = Object.create(null);
+  for (const c of constants ?? []) {
+    if (c && typeof c.id === "string" && !FORBIDDEN.has(c.id) && Number.isFinite(c.value)) {
+      scope[c.id] = c.value;
+    }
+  }
   for (const [k, v] of Object.entries(params)) {
     if (!FORBIDDEN.has(k) && (typeof v === "number" || typeof v === "boolean")) scope[k] = v;
   }

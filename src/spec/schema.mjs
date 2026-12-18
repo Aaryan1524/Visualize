@@ -125,6 +125,21 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     if (!Array.isArray(spec.model.limits) || !spec.model.limits.length) {
       fail("MISSING_LIMITS", "$.model.limits", "Declare at least one model limit.");
     }
+    if (spec.model.constants !== undefined) {
+      if (!Array.isArray(spec.model.constants) || spec.model.constants.length > 32) {
+        fail("INVALID_CONSTANTS", "$.model.constants", "constants must be an array of at most 32 items.");
+      } else {
+        spec.model.constants.forEach((c, i) => {
+          const p = `$.model.constants[${i}]`;
+          if (!isObj(c) || typeof c.id !== "string" || !ID_RE.test(c.id) || declaredVars.has(c.id)) {
+            fail("INVALID_CONSTANT", p + ".id", "Constant requires a unique valid identifier.");
+            return;
+          }
+          if (!Number.isFinite(c.value)) fail("INVALID_CONSTANT", p + ".value", "Constant value must be finite.");
+          declaredVars.add(c.id);
+        });
+      }
+    }
     if (Array.isArray(spec.model.equations)) {
       spec.model.equations.forEach((eq, i) => {
         const p = `$.model.equations[${i}]`;
@@ -143,7 +158,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         }
       });
       if (!issues.length) {
-        try { evaluateModelEquations(spec.model.equations, defaultParams); }
+        try { evaluateModelEquations(spec.model.equations, defaultParams, spec.model.constants ?? []); }
         catch (err) { fail("MODEL_EVAL_ERROR", "$.model.equations", "Default parameters failed model evaluation: " + err.message); }
       }
     }
