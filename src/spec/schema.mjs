@@ -1,0 +1,303 @@
+// Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
+// Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
+import { MODES } from "../contracts/presentation.mjs";
+import { collectExprIdentifiers, evaluateModelEquations, parseExpr } from "./expr.mjs";
+
+export const SPEC_SCHEMA = "visualize.spec/1";
+export const SPEC_VERSION = "1.0";
+export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothesize", "design", "imagine"]);
+export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
+export const SUPPORTED_CAPABILITIES = Object.freeze(["expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2"]);
+
+const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
+const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
+
+export class SpecValidationError extends Error {
+  constructor(issues) {
+    super(issues.map(i => `${i.code} at ${i.path}: ${i.message}`).join("; "));
+    this.name = "SpecValidationError";
+    this.code = issues[0]?.code ?? "INVALID_SPEC";
+    this.issues = issues;
+  }
+}
+
+export class SpecError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "SpecError";
+    this.code = code;
+  }
+}
+
+const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v) &&
+  !Object.keys(v).some(k => FORBIDDEN.has(k));
+
+export function validateSpec(spec, { knownKinds = null } = {}) {
+  const issues = [];
+  const fail = (code, path, message, suggestion) => issues.push({ code, path, message, ...(suggestion ? { suggestion } : {}) });
+
+  if (!isObj(spec)) {
+    throw new SpecValidationError([{ code: "INVALID_TYPE", path: "$", message: "Spec must be a plain JSON object." }]);
+  }
+  if (spec.schema !== SPEC_SCHEMA) fail("UNSUPPORTED_SCHEMA", "$.schema", `Expected ${SPEC_SCHEMA}.`, `Set schema to "${SPEC_SCHEMA}".`);
+  if (spec.schemaVersion !== SPEC_VERSION) fail("UNSUPPORTED_VERSION", "$.schemaVersion", `Expected schemaVersion "${SPEC_VERSION}".`);
+  if (typeof spec.id !== "string" || !ID_RE.test(spec.id)) fail("INVALID_ID", "$.id", "Spec id must match /^[a-z][a-z0-9_-]{0,63}$/i.");
+  if (typeof spec.title !== "string" || !spec.title.trim() || spec.title.length > 140) fail("INVALID_TITLE", "$.title", "Title must be 1..140 chars.");
+  if (!INTENTS.includes(spec.intent)) fail("INVALID_INTENT", "$.intent", "Intent must be one of " + INTENTS.join(", ") + ".");
+  if (typeof spec.domain !== "string" || !ID_RE.test(spec.domain)) fail("INVALID_DOMAIN", "$.domain", "Domain must be a valid identifier.");
+  if (spec.engine !== undefined && !["A", "C"].includes(spec.engine)) fail("INVALID_ENGINE", "$.engine", "Engine must be A or C.");
+  if (spec.mode !== undefined && !MODES.includes(spec.mode)) fail("INVALID_MODE", "$.mode", "Mode must be interactive or studio.");
+
+  if (spec.requiredCapabilities !== undefined) {
+    if (!Array.isArray(spec.requiredCapabilities)) {
+      fail("INVALID_CAPABILITIES", "$.requiredCapabilities", "requiredCapabilities must be an array.");
+    } else {
+      for (const cap of spec.requiredCapabilities) {
+        if (!SUPPORTED_CAPABILITIES.includes(cap)) {
+          fail("UNSUPPORTED_CAPABILITY", "$.requiredCapabilities", "Unsupported required capability: " + String(cap),
+            "Remove the capability or upgrade Visualize.");
+        }
+      }
+    }
+  }
+
+  // Entities
+  const entityIds = new Set();
+  if (!Array.isArray(spec.entities) || !spec.entities.length || spec.entities.length > 64) {
+    fail("INVALID_ENTITIES", "$.entities", "Supply 1 to 64 entities.");
+  } else {
+    spec.entities.forEach((e, i) => {
+      const p = `$.entities[${i}]`;
+      if (!isObj(e)) { fail("INVALID_ENTITY", p, "Entity must be an object."); return; }
+      if (typeof e.id !== "string" || !ID_RE.test(e.id)) fail("INVALID_ID", p + ".id", "Invalid entity ID.");
+      else if (entityIds.has(e.id)) fail("DUPLICATE_ID", p + ".id", "Duplicate entity ID: " + e.id);
+      else entityIds.add(e.id);
+      if (typeof e.kind !== "string" || !ID_RE.test(e.kind)) fail("INVALID_KIND", p + ".kind", "Invalid entity kind.");
+      else if (knownKinds && !knownKinds.has(e.kind)) {
+        fail("UNKNOWN_COMPONENT", p + ".kind", "Unknown component kind: " + e.kind, "Register the component or use a built-in kind.");
+      }
+      if (typeof e.label !== "string" || !e.label.trim() || e.label.length > 80) fail("INVALID_LABEL", p + ".label", "Entity label must be 1..80 chars.");
+    });
+  }
+
+  // Relationships
+  if (!Array.isArray(spec.relationships) || spec.relationships.length > 128) {
+    fail("INVALID_RELATIONSHIPS", "$.relationships", "relationships must be an array of at most 128 items.");
+  } else {
+    spec.relationships.forEach((r, i) => {
+      const p = `$.relationships[${i}]`;
+      if (!isObj(r)) { fail("INVALID_RELATIONSHIP", p, "Relationship must be an object."); return; }
+      if (!entityIds.has(r.from)) fail("BROKEN_REF", p + ".from", "Unknown source entity: " + String(r.from));
+      if (!entityIds.has(r.to)) fail("BROKEN_REF", p + ".to", "Unknown target entity: " + String(r.to));
+      if (!RELATION_KINDS.includes(r.kind)) fail("INVALID_RELATION_KIND", p + ".kind", "Kind must be one of " + RELATION_KINDS.join(", "));
+    });
+  }
+
+  // Parameters
+  const paramIds = new Set();
+  const defaultParams = {};
+  if (!Array.isArray(spec.parameters) || spec.parameters.length > 16) {
+    fail("INVALID_PARAMETERS", "$.parameters", "parameters must be an array of at most 16 items.");
+  } else {
+    spec.parameters.forEach((c, i) => {
+      const p = `$.parameters[${i}]`;
+      if (!isObj(c)) { fail("INVALID_PARAMETER", p, "Parameter must be an object."); return; }
+      if (typeof c.id !== "string" || !ID_RE.test(c.id)) fail("INVALID_ID", p + ".id", "Invalid parameter ID.");
+      else if (paramIds.has(c.id)) fail("DUPLICATE_ID", p + ".id", "Duplicate parameter ID: " + c.id);
+      else paramIds.add(c.id);
+      if (typeof c.label !== "string" || !c.label.trim()) fail("INVALID_LABEL", p + ".label", "Parameter label required.");
+      if (![c.min, c.max, c.step, c.default].every(Number.isFinite) || c.step <= 0 || c.min >= c.max || c.default < c.min || c.default > c.max) {
+        fail("INVALID_RANGE", p, "Parameter requires finite min < max, step > 0, and default within [min, max].");
+      } else {
+        defaultParams[c.id] = c.default;
+      }
+    });
+  }
+
+  // Model & constrained equations
+  const declaredVars = new Set(paramIds);
+  if (!isObj(spec.model)) {
+    fail("INVALID_MODEL", "$.model", "Spec requires a model object with assumptions, equations and limits.");
+  } else {
+    if (!Array.isArray(spec.model.assumptions) || !spec.model.assumptions.length) {
+      fail("MISSING_ASSUMPTIONS", "$.model.assumptions", "Declare at least one model assumption.");
+    }
+    if (!Array.isArray(spec.model.limits) || !spec.model.limits.length) {
+      fail("MISSING_LIMITS", "$.model.limits", "Declare at least one model limit.");
+    }
+    if (Array.isArray(spec.model.equations)) {
+      spec.model.equations.forEach((eq, i) => {
+        const p = `$.model.equations[${i}]`;
+        if (!isObj(eq) || typeof eq.id !== "string" || !ID_RE.test(eq.id) || declaredVars.has(eq.id)) {
+          fail("INVALID_EQUATION", p + ".id", "Equation requires a unique valid identifier.");
+          return;
+        }
+        try {
+          const ast = parseExpr(eq.expr);
+          for (const v of collectExprIdentifiers(ast)) {
+            if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".expr", `Variable "${v}" is not declared before equation "${eq.id}".`);
+          }
+          declaredVars.add(eq.id);
+        } catch (err) {
+          fail("INVALID_EXPR", p + ".expr", err.message);
+        }
+      });
+      if (!issues.length) {
+        try { evaluateModelEquations(spec.model.equations, defaultParams); }
+        catch (err) { fail("MODEL_EVAL_ERROR", "$.model.equations", "Default parameters failed model evaluation: " + err.message); }
+      }
+    }
+  }
+
+  // Variants
+  const variantNames = new Set();
+  if (spec.variants !== undefined) {
+    if (!Array.isArray(spec.variants) || !spec.variants.length) {
+      fail("INVALID_VARIANTS", "$.variants", "variants must be a nonempty array when provided.");
+    } else {
+      spec.variants.forEach((v, i) => {
+        const p = `$.variants[${i}]`;
+        if (!isObj(v) || typeof v.name !== "string" || !ID_RE.test(v.name) || variantNames.has(v.name)) {
+          fail("INVALID_VARIANT", p + ".name", "Variant requires a unique valid name.");
+        } else variantNames.add(v.name);
+        if (isObj(v?.defaults)) {
+          for (const [k, val] of Object.entries(v.defaults)) {
+            if (!paramIds.has(k) || !Number.isFinite(val)) fail("INVALID_VARIANT_DEFAULT", p + ".defaults." + k, "Unknown or non-finite variant default.");
+          }
+        }
+      });
+    }
+  }
+
+  // Steps
+  if (!Array.isArray(spec.steps) || !spec.steps.length || spec.steps.length > 16) {
+    fail("INVALID_STEPS", "$.steps", "Supply 1 to 16 steps.");
+  } else {
+    spec.steps.forEach((s, i) => {
+      const p = `$.steps[${i}]`;
+      if (!isObj(s) || typeof s.title !== "string" || !s.title.trim() || typeof s.narration !== "string" || !s.narration.trim()) {
+        fail("INVALID_STEP", p, "Each step requires title and narration.");
+        return;
+      }
+      if (Array.isArray(s.focus)) {
+        for (const id of s.focus) if (!entityIds.has(id)) fail("BROKEN_REF", p + ".focus", "Unknown focus entity: " + id);
+      }
+      if (Array.isArray(s.callouts)) {
+        if (s.callouts.length > 2) fail("CALLOUT_BUDGET", p + ".callouts", "At most 2 callouts per step.");
+        for (const c of s.callouts) {
+          if (!entityIds.has(c?.target)) fail("BROKEN_REF", p + ".callouts", "Unknown callout entity: " + String(c?.target));
+        }
+      }
+      if (s.tryOut) {
+        if (!isObj(s.tryOut) || typeof s.tryOut.prompt !== "string" || typeof s.tryOut.expr !== "string") {
+          fail("INVALID_TRYOUT", p + ".tryOut", "tryOut requires prompt and constrained expr.");
+        } else {
+          try {
+            const ast = parseExpr(s.tryOut.expr);
+            for (const v of collectExprIdentifiers(ast)) {
+              if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".tryOut.expr", `Unknown tryOut variable "${v}".`);
+            }
+          } catch (err) {
+            fail("INVALID_EXPR", p + ".tryOut.expr", err.message);
+          }
+        }
+      }
+    });
+  }
+
+  // Claims
+  const claimIds = new Set();
+  if (Array.isArray(spec.claims)) {
+    spec.claims.forEach((c, i) => {
+      const p = `$.claims[${i}]`;
+      if (!isObj(c) || typeof c.id !== "string" || !ID_RE.test(c.id) || claimIds.has(c.id)) {
+        fail("INVALID_CLAIM", p + ".id", "Claim requires a unique valid id.");
+      } else claimIds.add(c.id);
+      if (Array.isArray(c?.entityIds)) {
+        for (const id of c.entityIds) if (!entityIds.has(id)) fail("BROKEN_REF", p + ".entityIds", "Unknown claim entity: " + id);
+      }
+    });
+  }
+  for (const e of spec.entities ?? []) {
+    for (const cid of e?.claimIds ?? []) {
+      if (!claimIds.has(cid)) fail("BROKEN_REF", `$.entities[${e.id}].claimIds`, "Unknown claim ID: " + cid);
+    }
+  }
+  for (const r of spec.relationships ?? []) {
+    for (const cid of r?.claimIds ?? []) {
+      if (!claimIds.has(cid)) fail("BROKEN_REF", `$.relationships.claimIds`, "Unknown claim ID: " + cid);
+    }
+  }
+
+  if (issues.length) throw new SpecValidationError(issues);
+  return spec;
+}
+
+export function applySpecEdit(spec, edit, { dryRun = false, knownKinds = null } = {}) {
+  validateSpec(spec, { knownKinds });
+  const currentRev = Number.isSafeInteger(spec.revision) ? spec.revision : 0;
+  if (!isObj(edit) || !Number.isSafeInteger(edit.baseRevision) || edit.baseRevision !== currentRev) {
+    throw new SpecError("CONFLICT", `Spec revision mismatch (expected ${currentRev}).`);
+  }
+  const next = structuredClone(spec);
+  let diff;
+
+  if (edit.op === "add_entity") {
+    if (!isObj(edit.entity)) throw new SpecError("INVALID_INPUT", "add_entity requires entity.");
+    next.entities.push(structuredClone(edit.entity));
+    diff = { op: edit.op, addedEntity: edit.entity.id };
+  } else if (edit.op === "remove_entity") {
+    const id = edit.id;
+    if (!next.entities.some(e => e.id === id)) throw new SpecError("NOT_FOUND", "Entity not found: " + String(id));
+    next.entities = next.entities.filter(e => e.id !== id);
+    if (edit.cascade) {
+      next.relationships = next.relationships.filter(r => r.from !== id && r.to !== id);
+      for (const s of next.steps) {
+        if (Array.isArray(s.focus)) s.focus = s.focus.filter(f => f !== id);
+        if (Array.isArray(s.callouts)) s.callouts = s.callouts.filter(c => c.target !== id);
+      }
+      for (const c of next.claims ?? []) {
+        if (Array.isArray(c.entityIds)) c.entityIds = c.entityIds.filter(x => x !== id);
+      }
+    }
+    diff = { op: edit.op, removedEntity: id, cascade: Boolean(edit.cascade) };
+  } else if (edit.op === "connect_entities") {
+    if (!isObj(edit.relationship)) throw new SpecError("INVALID_INPUT", "connect_entities requires relationship.");
+    next.relationships.push(structuredClone(edit.relationship));
+    diff = { op: edit.op, addedRelationship: `${edit.relationship.from}->${edit.relationship.to}` };
+  } else if (edit.op === "disconnect_entities") {
+    const before = next.relationships.length;
+    next.relationships = next.relationships.filter(r => !(r.from === edit.from && r.to === edit.to && (!edit.kind || r.kind === edit.kind)));
+    if (next.relationships.length === before) throw new SpecError("NOT_FOUND", "Relationship not found.");
+    diff = { op: edit.op, removedRelationship: `${edit.from}->${edit.to}` };
+  } else if (edit.op === "update_entity") {
+    const target = next.entities.find(e => e.id === edit.id);
+    if (!target) throw new SpecError("NOT_FOUND", "Entity not found: " + String(edit.id));
+    const prev = structuredClone(target);
+    if (edit.label !== undefined) target.label = edit.label;
+    if (edit.description !== undefined) target.description = edit.description;
+    if (edit.props !== undefined) target.props = { ...(target.props ?? {}), ...edit.props };
+    if (edit.inferred !== undefined) target.inferred = Boolean(edit.inferred);
+    diff = { op: edit.op, id: edit.id, before: prev, after: structuredClone(target) };
+  } else if (edit.op === "set_assumption") {
+    if (typeof edit.text !== "string" || !edit.text.trim()) throw new SpecError("INVALID_INPUT", "set_assumption requires text.");
+    if (Number.isSafeInteger(edit.index) && edit.index >= 0 && edit.index < next.model.assumptions.length) {
+      const before = next.model.assumptions[edit.index];
+      next.model.assumptions[edit.index] = edit.text.trim();
+      diff = { op: edit.op, index: edit.index, before, after: next.model.assumptions[edit.index] };
+    } else {
+      next.model.assumptions.push(edit.text.trim());
+      diff = { op: edit.op, added: edit.text.trim() };
+    }
+  } else if (edit.op === "add_equation") {
+    if (!isObj(edit.equation)) throw new SpecError("INVALID_INPUT", "add_equation requires equation.");
+    next.model.equations = [...(next.model.equations ?? []), structuredClone(edit.equation)];
+    diff = { op: edit.op, addedEquation: edit.equation.id };
+  } else {
+    throw new SpecError("INVALID_INPUT", "Unsupported spec edit op: " + String(edit.op));
+  }
+
+  next.revision = currentRev + 1;
+  validateSpec(next, { knownKinds });
+  return { spec: next, diff, dryRun: Boolean(dryRun) };
+}
