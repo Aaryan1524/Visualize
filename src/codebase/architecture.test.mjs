@@ -40,4 +40,7 @@ test("findCycles identifies multi-node SCCs without false positives on DAGs", ()
     { from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "a" }, { from: "c", to: "d" },
   ]);
   assert.deepEqual(cyc.cycles, [["a", "b", "c"]]);
+  // L5 regression: self-importing node (c -> c) is reported as a cycle
+  const selfLoop = findCycles(["a", "c"], [{ from: "a", to: "c" }, { from: "c", to: "c" }]);
+  assert.deepEqual(selfLoop.cycles, [["c"]]);
 });

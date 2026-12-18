@@ -5,12 +5,17 @@ import { buildClaimGraph, impactOfSource } from "./graph.mjs";
 export const FRESHNESS_SCHEMA = "visualize.freshness/1";
 const DAY_MS = 86_400_000;
 
+const EXACT_DATE_RE = /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))?$/;
+
 function parseDay(dateStr) {
-  if (typeof dateStr !== "string" || !/^\d{4}-\d\d-\d\d/.test(dateStr)) return null;
+  if (typeof dateStr !== "string" || !EXACT_DATE_RE.test(dateStr)) return null;
   const iso = dateStr.slice(0, 10);
-  const ms = Date.parse(iso + "T00:00:00Z");
-  if (!Number.isFinite(ms)) return null;
-  return { iso, ms };
+  const fullMs = Date.parse(dateStr);
+  const dayMs = Date.parse(iso + "T00:00:00Z");
+  if (!Number.isFinite(fullMs) || !Number.isFinite(dayMs)) return null;
+  // Reject rolled-over impossible calendar dates such as 2026-02-30.
+  if (!new Date(dayMs).toISOString().startsWith(iso)) return null;
+  return { iso, ms: dayMs };
 }
 
 export function evaluateSourceFreshness(config, { today = new Date().toISOString().slice(0, 10), windowDays = 30 } = {}) {

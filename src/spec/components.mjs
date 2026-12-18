@@ -19,11 +19,17 @@ const BUILT_INS = [
   { kind: "distribution", family: "math", shape: "rail", accent: "#9333ea", summary: "Probability or value distribution across bins." },
 ];
 
-export function createComponentRegistry(extra = []) {
+const BUILT_IN_KINDS = new Set(BUILT_INS.map(b => b.kind));
+
+export function createComponentRegistry(extra = [], { allowOverrideBuiltIns = false } = {}) {
   const map = new Map();
+  let seeding = true;
   function register(def) {
     if (!def || typeof def !== "object" || typeof def.kind !== "string" || !KIND_RE.test(def.kind)) {
       throw new Error("Component requires a lowercase kind identifier.");
+    }
+    if (!seeding && !allowOverrideBuiltIns && BUILT_IN_KINDS.has(def.kind)) {
+      throw new Error(`Cannot overwrite built-in component kind "${def.kind}".`);
     }
     if (typeof def.family !== "string" || !def.family.trim()) throw new Error("Component requires a family.");
     const shape = def.shape ?? "card";
@@ -49,6 +55,7 @@ export function createComponentRegistry(extra = []) {
   }
 
   for (const item of BUILT_INS) register(item);
+  seeding = false;
   for (const item of extra) register(item);
 
   return {

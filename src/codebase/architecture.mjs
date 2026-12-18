@@ -56,7 +56,7 @@ export function findCycles(nodeIds, edges) {
   for (const id of [...nodeIds].sort()) {
     if (!indices.has(id)) strongConnect(id);
   }
-  const cycles = sccs.filter(c => c.length > 1);
+  const cycles = sccs.filter(c => c.length > 1 || (c.length === 1 && (adj.get(c[0])?.includes(c[0]) ?? false)));
   return { sccs, cycles };
 }
 

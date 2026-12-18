@@ -8,6 +8,24 @@ export const CODEBASE_SESSION_SCHEMA = "visualize.codebase-session/1";
 export const HASH_PREFIX = "#v5s=";
 const MAX_HISTORY = 32;
 const MAX_NOTES = 24;
+const ALLOWED_AUTHORS = new Set(["user", "agent", "shared-link"]);
+
+function validateNoteItem(note, report, { forceAuthor = null } = {}) {
+  if (!note || typeof note !== "object" || Array.isArray(note)) {
+    throw new Error("Invalid session note entry.");
+  }
+  const id = typeof note.id === "string" && /^[a-z0-9_-]{1,32}$/i.test(note.id) ? note.id : null;
+  if (!id) throw new Error("Invalid session note id.");
+  const target = typeof note.target === "string" && report.graph.files.some(f => f.path === note.target) ? note.target : null;
+  if (!target) throw new Error("Session note target does not exist in this report: " + String(note.target));
+  const rawText = typeof note.text === "string" ? note.text.trim() : "";
+  if (!rawText || rawText.length > 280 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(rawText)) {
+    throw new Error("Session note text must be 1..280 clean characters.");
+  }
+  const author = forceAuthor ?? (ALLOWED_AUTHORS.has(note.author) ? note.author : null);
+  if (!author) throw new Error("Invalid session note author: " + String(note.author));
+  return { id, target, text: rawText, author };
+}
 
 function toBase64Url(str) {
   const bytes = new TextEncoder().encode(str);
@@ -175,7 +193,11 @@ export function importCodebaseSession(raw, report) {
   if (raw.faultTarget && !report.graph.files.some(f => f.path === raw.faultTarget)) {
     throw new Error("Session faultTarget path does not exist in this report.");
   }
-  const base = createCodebaseSession(report, raw);
+  if (raw.notes !== undefined && (!Array.isArray(raw.notes) || raw.notes.length > MAX_NOTES)) {
+    throw new Error("Session notes must be an array of at most " + MAX_NOTES + " entries.");
+  }
+  const validNotes = (raw.notes ?? []).map(n => validateNoteItem(n, report));
+  const base = createCodebaseSession(report, { ...raw, notes: validNotes });
   base.revision = Number.isSafeInteger(raw.revision) && raw.revision >= 0 ? raw.revision : 0;
   return base;
 }
@@ -205,20 +227,28 @@ export function decodeCodebaseSessionHash(hash, report) {
     return null;
   }
   if (!compact || compact.s !== report.sha256.slice(0, 16)) return null;
-  return importCodebaseSession({
-    schema: CODEBASE_SESSION_SCHEMA,
-    reportSha256: report.sha256,
-    revision: Number.isSafeInteger(compact.r) ? compact.r : 0,
-    focus: { path: compact.p, symbol: compact.y ?? null },
-    side: compact.d,
-    view: compact.v,
-    selected: compact.l ?? null,
-    types: Boolean(compact.t),
-    faultTarget: compact.f ?? null,
-    notes: Array.isArray(compact.n)
-      ? compact.n.slice(0, MAX_NOTES).map(([id, target, text, author]) => ({ id, target, text, author }))
-      : [],
-  }, report);
+  try {
+    if (compact.n !== undefined && (!Array.isArray(compact.n) || compact.n.length > MAX_NOTES)) return null;
+    // Notes carried in an untrusted URL link cannot claim agent authorship; mark as "shared-link".
+    const linkNotes = (compact.n ?? []).map(tuple => {
+      if (!Array.isArray(tuple) || tuple.length < 3) throw new Error("Malformed link note.");
+      return validateNoteItem({ id: tuple[0], target: tuple[1], text: tuple[2], author: tuple[3] }, report, { forceAuthor: "shared-link" });
+    });
+    return importCodebaseSession({
+      schema: CODEBASE_SESSION_SCHEMA,
+      reportSha256: report.sha256,
+      revision: Number.isSafeInteger(compact.r) ? compact.r : 0,
+      focus: { path: compact.p, symbol: compact.y ?? null },
+      side: compact.d,
+      view: compact.v,
+      selected: compact.l ?? null,
+      types: Boolean(compact.t),
+      faultTarget: compact.f ?? null,
+      notes: linkNotes,
+    }, report);
+  } catch {
+    return null;
+  }
 }
 
 // Explicit rule-based failure simulation stopping cleanly at unknown boundaries.

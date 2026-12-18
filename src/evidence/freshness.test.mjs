@@ -63,3 +63,12 @@ test("evaluateRegistryFreshness and evaluateFreshness surface expired/revoked re
   assert.equal(full.summary.highUrgencyItems, 4); // ref-due, alice expired, carol revoked, review changed
   assert.equal(full.summary.mediumUrgencyItems, 2); // ref-soon, bob expiring_soon
 });
+
+test("L3 regression: freshness rejects impossible calendar dates and trailing junk", () => {
+  assert.throws(() => evaluateSourceFreshness(fixtureConfig, { today: "2026-02-30" }), /Invalid today/);
+  assert.throws(() => evaluateSourceFreshness(fixtureConfig, { today: "2026-12-17junk" }), /Invalid today/);
+  const badRecheck = structuredClone(fixtureConfig);
+  badRecheck.evidence.sources[0].recheckBy = "2026-02-30";
+  const r = evaluateSourceFreshness(badRecheck, { today: "2026-12-17" });
+  assert.equal(r.sources[0].status, "missing_recheck");
+});

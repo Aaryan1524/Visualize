@@ -174,7 +174,8 @@ export function studioPage(o = {}) {
 <html lang="en" data-theme="${themeDefault}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">${config.mode ? `
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">` : ""}
 <title>${esc(title)}</title>
 <style>
 ${directorCss()}${fit(playerCss + diagramCss)}

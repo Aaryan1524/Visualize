@@ -249,3 +249,17 @@ test("extracts Python modules, relative and package imports, call paths, test de
   // Standard library `import os` stays package-or-alias (external).
   assert.equal(data(graph, "pkg/service.py").references[0].resolution, "package-or-alias");
 });
+
+test("L5 regression: Python extractor preserves imported names across backslash line continuations", t => {
+  const opts = history(t, {
+    "pkg/__init__.py": "",
+    "pkg/util.py": "def helper(x):\n    return x\n",
+    "main.py": "from pkg.util import \\\n    helper as run_helper\n\ndef entry():\n    return run_helper(1)\n",
+  }, {});
+  const graph = analyzeCodebase(opts);
+  const ref = data(graph, "main.py").references.find(r => r.target === "pkg/util.py");
+  assert.ok(ref);
+  assert.deepEqual(ref.bindings.map(b => [b.imported, b.local]), [["helper", "run_helper"]]);
+  const idx = indexGraph(graph, "head");
+  assert.equal(pathsToSymbol(idx, "pkg/util.py", "helper").has("main.py"), true);
+});

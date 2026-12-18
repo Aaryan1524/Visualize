@@ -27,6 +27,9 @@ test("outside contributor can register a custom component kind using only docume
     steps: [{ tab: "Flow", title: "Transfer", narration: "Heat moves across plates.", focus: ["hx"] }],
   }, { knownKinds: reg.kinds() });
   assert.equal(spec.entities[0].kind, "heat-exchanger");
+
+  // L4 regression: built-in kinds cannot be silently overwritten
+  assert.throws(() => reg.register({ kind: "queue", family: "evil", shape: "card" }), /Cannot overwrite built-in/i);
 });
 
 test("answerFollowUp grounds entity, dependency, assumption, delta, and claim answers without guessing", () => {

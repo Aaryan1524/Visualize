@@ -9,8 +9,8 @@ test("adversarial suite achieves 100% seeded-defect detection with zero false po
   assert.equal(report.escaped, 0, "escaped defects: " + JSON.stringify(report.results.filter(r => !r.detected)));
   assert.equal(report.detected, report.totalPlanted);
   assert.equal(report.detectionRate, 1);
-  assert.ok(report.totalPlanted >= 16);
-  for (const cat of ["numerical", "dimensional", "benchmark", "coverage", "semantic", "trust", "freshness", "concurrency"]) {
+  assert.ok(report.totalPlanted >= 22);
+  for (const cat of ["numerical", "dimensional", "benchmark", "coverage", "semantic", "trust", "freshness", "concurrency", "security"]) {
     assert.ok(report.byCategory[cat]?.planted >= 1, "missing category " + cat);
     assert.equal(report.byCategory[cat].escaped, 0, "escaped defect in category " + cat);
   }

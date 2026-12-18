@@ -105,7 +105,7 @@ export function extractPython(rawText) {
       }
     }
 
-    // Parse `from <mod> import ...` (single-line or parenthesized multi-line)
+    // Parse `from <mod> import ...` (single-line, parenthesized, or backslash-continued multi-line)
     const fromMatch = /^from\s+(\.+[A-Za-z0-9_.]*|[A-Za-z_][A-Za-z0-9_.]*)\s+import\s+(.*)$/.exec(trimmed);
     if (fromMatch) {
       const spec = fromMatch[1];
@@ -115,6 +115,10 @@ export function extractPython(rawText) {
         while (++j < lines.length) {
           clause += " " + lines[j].trim();
           if (lines[j].includes(")")) break;
+        }
+      } else {
+        while (clause.endsWith("\\") && j + 1 < lines.length) {
+          clause = clause.slice(0, -1).trim() + " " + lines[++j].trim();
         }
       }
       clause = clause.replace(/[()]/g, "").trim();

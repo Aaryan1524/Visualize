@@ -99,6 +99,15 @@ test("codebase session supports actions, conflict checks, undo/redo, export/impo
   // Wrong report digest must fail closed
   assert.throws(() => importCodebaseSession(exported, { ...sampleReport, sha256: "f".repeat(64) }), /digest mismatch/i);
 
+  // L1 regression: notes decoded from #v5s= URL hash cannot spoof agent authorship and invalid note targets fail closed
+  assert.equal(fromHash.notes[0].author, "shared-link");
+  const badHashPayload = Buffer.from(JSON.stringify({
+    s: sampleReport.sha256.slice(0, 16), r: 1, p: "src/app.mjs", y: null, d: "head", v: "calls", l: null, t: 0, f: null,
+    n: [["n1", "src/does-not-exist.mjs", "spoof", "agent"]],
+  })).toString("base64url");
+  assert.equal(decodeCodebaseSessionHash("#v5s=" + badHashPayload, sampleReport), null);
+  assert.throws(() => importCodebaseSession({ ...exported, notes: [{ id: "n1", target: "src/app.mjs", text: "ok", author: "spoofed" }] }, sampleReport), /author/i);
+
   // Undo & redo preserve monotonic revision
   const undone = undoCodebaseSession(s);
   assert.equal(undone.notes.length, 0);

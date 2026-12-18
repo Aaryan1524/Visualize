@@ -1,21 +1,35 @@
 // Validated offline export gate (Milestone 5.0).
-// Inspects standalone HTML artifacts (Studio, Declarative Spec, or Codebase Visualizer)
-// for offline self-containment, privacy/secret hygiene, and embedded digest integrity.
-// Never executes exported HTML.
+// Defense-in-depth static audit of standalone HTML artifacts (Studio, Declarative Spec, or Codebase)
+// for offline self-containment, CSP connect-src 'none', privacy/secret hygiene, and embedded digest integrity.
+// Never executes exported HTML. Static scanning complements browser offline QA and CSP enforcement.
 import { createHash } from "node:crypto";
 import { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
 
 export const EXPORT_RECEIPT_SCHEMA = "visualize.export-receipt/1";
 
-const EXTERNAL_ASSET_RE = /<(?:script|link|img|iframe|audio|video|source)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i;
+const EXTERNAL_ASSET_RE = /<(?:script|link|img|iframe|audio|video|source)\b[^>]*(?:src|href)\s*=\s*["'](?:https?:)?\/\//i;
+const EXTERNAL_CSS_RE = /(?:@import\s+(?:url\s*\(\s*)?["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\/)/i;
+const SCRIPT_BLOCK_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+const SCRIPT_NET_CALL_RE = /(?:\b(?:fetch|sendBeacon)\s*\(\s*["'`](?:https?:)?\/\/|\bnew\s+(?:WebSocket|EventSource)\s*\(\s*["'`](?:wss?|https?):\/\/|\.open\s*\(\s*["'`](?:GET|POST|PUT|DELETE|PATCH|HEAD)["'`]\s*,\s*["'`](?:https?:)?\/\/)/i;
 const PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 const TOKEN_PATTERNS = [
   { name: "github-classic-token", re: /\bghp_[A-Za-z0-9]{20,}\b/ },
   { name: "github-fine-grained-token", re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
   { name: "aws-access-key", re: /\bAKIA[0-9A-Z]{16}\b/ },
-  { name: "api-secret-key", re: /\bsk-(?:live|proj|ant|test)-[A-Za-z0-9_-]{16,}\b/ },
+  { name: "api-secret-key", re: /\bsk-[A-Za-z0-9_-]{24,}\b/ },
 ];
-const LOCAL_PATH_RE = /(?:\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\)/;
+const LOCAL_PATH_RE = /(?:\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+\\{1,2})/;
+
+function hasInlineScriptNetworkCall(html) {
+  SCRIPT_BLOCK_RE.lastIndex = 0;
+  let match;
+  while ((match = SCRIPT_BLOCK_RE.exec(html))) {
+    const attrs = match[1] ?? "";
+    if (/type\s*=\s*["']application\/json["']/i.test(attrs)) continue;
+    if (SCRIPT_NET_CALL_RE.test(match[2] ?? "")) return true;
+  }
+  return false;
+}
 
 function extractCodebaseReport(html) {
   const m = /<script\s+id="data"\s+type="application\/json">([\s\S]*?)<\/script>/i.exec(html);
@@ -38,12 +52,20 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
   const errors = [];
   const warnings = [];
 
-  // 1. Offline self-containment
+  // 1. Offline self-containment (HTML tags, CSS @import/url(), and inline script remote network calls)
   const hasExternalAsset = EXTERNAL_ASSET_RE.test(html);
+  const hasExternalCss = EXTERNAL_CSS_RE.test(html);
+  const hasScriptNet = hasInlineScriptNetworkCall(html);
   if (hasExternalAsset) {
-    errors.push({ code: "EXTERNAL_NETWORK_ASSET", message: "Exported HTML loads an external HTTP(S) asset and is not offline self-contained." });
+    errors.push({ code: "EXTERNAL_NETWORK_ASSET", message: "Exported HTML loads an external HTTP(S) or protocol-relative asset and is not offline self-contained." });
   }
-  const offlineSafe = !hasExternalAsset;
+  if (hasExternalCss) {
+    errors.push({ code: "EXTERNAL_CSS_RESOURCE", message: "Exported HTML CSS references a remote @import or url() resource." });
+  }
+  if (hasScriptNet) {
+    errors.push({ code: "EXTERNAL_SCRIPT_NETWORK_CALL", message: "Exported inline script invokes a remote network API (fetch/XHR/WebSocket/EventSource/sendBeacon)." });
+  }
+  const offlineSafe = !hasExternalAsset && !hasExternalCss && !hasScriptNet;
 
   // 2. Privacy & secret scan
   let privacyClean = true;
