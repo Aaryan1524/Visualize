@@ -242,3 +242,37 @@ test("baseline can compare a different variant even when the active step pins a 
   assert.equal(s.baseline.params.bypassRatio, 8);
   assert.equal(computeSessionImpact(config, s).baselineParamDeltas[0].delta, -7);
 });
+
+test("M1 & L6 regression: crafted history deltas (__proto__ injection, malformed ops) and MAX_SAFE_INTEGER revision are rejected", () => {
+  const config = sampleConfig();
+  const s0 = createSessionState(config, { lessonId: "turbofan-studio", htmlSha256: SHA });
+
+  // M1: __proto__ injection via JSON-parsed history.past[0].before.stepCopy
+  const craftedProto = JSON.parse(JSON.stringify(s0));
+  craftedProto.revision = 1;
+  craftedProto.history.past = [{
+    revision: 0,
+    op: "update_step_copy",
+    summary: "Edit step 1 copy",
+    before: JSON.parse('{"stepCopy":{"__proto__":{"1":{"title":"<img onerror=1>","narration":"INJECTED"}}}}'),
+    after: { stepCopy: { 0: { narration: "Valid narration" } } },
+  }];
+  assert.throws(() => validateSession(config, craftedProto), /forbidden|invalid/i);
+  assert.throws(() => undoSessionEdit(config, craftedProto, { baseRevision: 1 }), /forbidden|invalid/i);
+
+  // M1: mismatched op / forged unvalidated delta payload in history
+  const craftedOp = structuredClone(s0);
+  craftedOp.revision = 1;
+  craftedOp.history.past = [{
+    revision: 0,
+    op: "set_view",
+    summary: "Forged",
+    before: { view: { step: 999, variant: "ghost", mode: "interactive", muted: false, theme: "light", params: {}, focusEntity: null } },
+    after: { view: structuredClone(s0.view) },
+  }];
+  assert.throws(() => validateSession(config, craftedOp), /step|invalid/i);
+
+  // L6: MAX_SAFE_INTEGER revision rejected before overflow
+  const maxRev = { ...structuredClone(s0), revision: Number.MAX_SAFE_INTEGER };
+  assert.throws(() => validateSession(config, maxRev), /revision/i);
+});

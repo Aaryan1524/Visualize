@@ -7,6 +7,7 @@ export const MAX_SESSION_BYTES = 48 * 1024;
 export const MAX_HISTORY = 32;
 export const MAX_OVERLAY_VARIANTS = 6;
 export const MAX_NOTES = 32;
+export const MAX_REVISION = 1_000_000_000;
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const SHA256_RE = /^[a-f0-9]{64}$/;
@@ -27,7 +28,26 @@ export class SessionError extends Error {
 }
 
 const isPlainObject = v => Boolean(v) && typeof v === "object" && !Array.isArray(v) &&
-  !Object.keys(v).some(k => FORBIDDEN_KEYS.has(k));
+  !Object.getOwnPropertyNames(v).some(k => FORBIDDEN_KEYS.has(k));
+
+function assertNoForbiddenKeys(value, depth = 0) {
+  if (depth > 20) throw new SessionError("INVALID_INPUT", "Session nesting depth exceeded.");
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) assertNoForbiddenKeys(item, depth + 1);
+    return;
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    throw new SessionError("INVALID_INPUT", "Forbidden prototype detected in session object.");
+  }
+  for (const key of Object.getOwnPropertyNames(value)) {
+    if (FORBIDDEN_KEYS.has(key)) {
+      throw new SessionError("INVALID_INPUT", "Forbidden key " + key + " in session.");
+    }
+    assertNoForbiddenKeys(value[key], depth + 1);
+  }
+}
 
 function exactKeys(obj, required, optional = []) {
   if (!isPlainObject(obj)) return false;
@@ -237,17 +257,118 @@ function validateBaseline(config, overlays, baseline) {
   return { label, variant: baseline.variant, params };
 }
 
-function validateHistoryList(list) {
+function validateViewObject(config, overlays, v) {
+  if (!exactKeys(v, ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"])) {
+    throw new SessionError("INVALID_INPUT", "Invalid session view.");
+  }
+  if (!Number.isSafeInteger(v.step) || v.step < 0 || v.step >= (config.steps?.length ?? 0)) {
+    throw new SessionError("INVALID_STEP", "Session step out of range.");
+  }
+  checkStepVariantCompatibility(config, overlays, v.step, v.variant);
+  if (config.mode) {
+    if (!MODES.includes(v.mode)) throw new SessionError("INVALID_INPUT", "Mode must be interactive or studio.");
+  } else if (v.mode !== null) {
+    throw new SessionError("INVALID_INPUT", "Legacy no-mode lessons require view.mode to be null.");
+  }
+  if (typeof v.muted !== "boolean") throw new SessionError("INVALID_INPUT", "view.muted must be boolean.");
+  if (!THEMES.includes(v.theme)) throw new SessionError("INVALID_INPUT", "view.theme must be light or dark.");
+  validateControlValues(config, v.params, { allowEmpty: !(config.controls?.length) });
+  if (v.focusEntity !== null && (typeof v.focusEntity !== "string" || !knownFocusEntities(config).has(v.focusEntity))) {
+    throw new SessionError("INVALID_INPUT", "Unknown focusEntity " + String(v.focusEntity) + ".");
+  }
+  return v;
+}
+
+function validateOverlayVariantRecord(config, builtInNames, v) {
+  if (!exactKeys(v, ["name", "label", "baseVariant", "defaults"]) ||
+      typeof v.name !== "string" || !VARIANT_NAME_RE.test(v.name) || builtInNames.has(v.name) ||
+      typeof v.baseVariant !== "string" || !builtInNames.has(v.baseVariant)) {
+    throw new SessionError("INVALID_VARIANT", "Invalid overlay variant.");
+  }
+  cleanText(v.label, 48, "variant.label");
+  validateControlValues(config, v.defaults, { allowEmpty: !(config.controls?.length) });
+  return v;
+}
+
+function validateNoteRecord(config, overlays, note) {
+  if (!exactKeys(note, ["id", "target", "text", "author"]) ||
+      typeof note.id !== "string" || !NOTE_ID_RE.test(note.id) ||
+      !AUTHORS.includes(note.author)) {
+    throw new SessionError("INVALID_INPUT", "Invalid session note.");
+  }
+  validateNoteTarget(config, overlays, note.target);
+  cleanText(note.text, 600, "note.text");
+  return note;
+}
+
+function validateHistoryDelta(config, historyOverlays, builtInNames, allVariantNames, op, side, delta) {
+  if (!isPlainObject(delta)) throw new SessionError("INVALID_INPUT", "Invalid history delta.");
+  if (op === "set_view") {
+    if (!exactKeys(delta, ["view"])) throw new SessionError("INVALID_INPUT", "Invalid set_view history delta.");
+    validateViewObject(config, historyOverlays, delta.view);
+  } else if (op === "set_baseline" || op === "clear_baseline") {
+    if (!exactKeys(delta, ["baseline"])) throw new SessionError("INVALID_INPUT", "Invalid baseline history delta.");
+    validateBaseline(config, historyOverlays, delta.baseline);
+  } else if (op === "add_variant") {
+    if (side === "before") {
+      if (!exactKeys(delta, ["removeVariant"]) || typeof delta.removeVariant !== "string" || !VARIANT_NAME_RE.test(delta.removeVariant)) {
+        throw new SessionError("INVALID_INPUT", "Invalid add_variant before delta.");
+      }
+    } else {
+      if (!exactKeys(delta, ["addVariant"])) throw new SessionError("INVALID_INPUT", "Invalid add_variant after delta.");
+      validateOverlayVariantRecord(config, builtInNames, delta.addVariant);
+    }
+  } else if (op === "update_step_copy") {
+    if (!exactKeys(delta, ["stepCopy"]) || !isPlainObject(delta.stepCopy)) {
+      throw new SessionError("INVALID_INPUT", "Invalid update_step_copy history delta.");
+    }
+    const keys = Object.keys(delta.stepCopy);
+    if (!keys.length || keys.length > (config.steps?.length ?? 0)) {
+      throw new SessionError("INVALID_INPUT", "Invalid stepCopy keys in history delta.");
+    }
+    for (const [k, val] of Object.entries(delta.stepCopy)) {
+      if (!/^(?:0|[1-9]\d*)$/.test(k) || Number(k) >= (config.steps?.length ?? 0)) {
+        throw new SessionError("INVALID_STEP", "Invalid step index in history delta: " + k);
+      }
+      if (val !== null) validateStepCopyEntry(config, k, val, allVariantNames);
+    }
+  } else if (op === "add_note") {
+    if (side === "before") {
+      if (!exactKeys(delta, ["removeNote"]) || typeof delta.removeNote !== "string" || !NOTE_ID_RE.test(delta.removeNote)) {
+        throw new SessionError("INVALID_INPUT", "Invalid add_note before delta.");
+      }
+    } else {
+      if (!exactKeys(delta, ["addNote"])) throw new SessionError("INVALID_INPUT", "Invalid add_note after delta.");
+      validateNoteRecord(config, historyOverlays, delta.addNote);
+    }
+  } else if (op === "remove_note") {
+    if (side === "before") {
+      if (!exactKeys(delta, ["addNote", "index"]) ||
+          !Number.isSafeInteger(delta.index) || delta.index < 0 || delta.index > MAX_NOTES) {
+        throw new SessionError("INVALID_INPUT", "Invalid remove_note before delta.");
+      }
+      validateNoteRecord(config, historyOverlays, delta.addNote);
+    } else {
+      if (!exactKeys(delta, ["removeNote"]) || typeof delta.removeNote !== "string" || !NOTE_ID_RE.test(delta.removeNote)) {
+        throw new SessionError("INVALID_INPUT", "Invalid remove_note after delta.");
+      }
+    }
+  }
+}
+
+function validateHistoryList(config, historyOverlays, builtInNames, allVariantNames, list) {
   if (!Array.isArray(list) || list.length > MAX_HISTORY) {
     throw new SessionError("INVALID_INPUT", "History exceeds " + MAX_HISTORY + " entries.");
   }
   for (const item of list) {
     if (!exactKeys(item, ["revision", "op", "summary", "before", "after"]) ||
-        !Number.isSafeInteger(item.revision) || item.revision < 0 ||
+        !Number.isSafeInteger(item.revision) || item.revision < 0 || item.revision > MAX_REVISION ||
         !OPS.includes(item.op) || typeof item.summary !== "string" || item.summary.length > 160 ||
         !isPlainObject(item.before) || !isPlainObject(item.after)) {
       throw new SessionError("INVALID_INPUT", "Invalid history entry.");
     }
+    validateHistoryDelta(config, historyOverlays, builtInNames, allVariantNames, item.op, "before", item.before);
+    validateHistoryDelta(config, historyOverlays, builtInNames, allVariantNames, item.op, "after", item.after);
   }
 }
 
@@ -260,6 +381,7 @@ function assertByteBudget(session) {
 }
 
 export function validateSession(config, session) {
+  assertNoForbiddenKeys(session);
   if (!exactKeys(session, ["schema", "lessonId", "sceneId", "htmlSha256", "revision", "view", "baseline", "overlays", "history"])) {
     throw new SessionError("INVALID_INPUT", "Session does not match visualize.session/1 fields.");
   }
@@ -273,7 +395,7 @@ export function validateSession(config, session) {
   if (session.htmlSha256 !== null && (typeof session.htmlSha256 !== "string" || !SHA256_RE.test(session.htmlSha256))) {
     throw new SessionError("INVALID_INPUT", "Invalid session htmlSha256.");
   }
-  if (!Number.isSafeInteger(session.revision) || session.revision < 0) {
+  if (!Number.isSafeInteger(session.revision) || session.revision < 0 || session.revision > MAX_REVISION) {
     throw new SessionError("INVALID_INPUT", "Invalid session revision.");
   }
   // Overlays first so overlay variants are known when checking view and baseline.
@@ -315,30 +437,30 @@ export function validateSession(config, session) {
   }
 
   // View
-  const v = session.view;
-  if (!exactKeys(v, ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"])) {
-    throw new SessionError("INVALID_INPUT", "Invalid session view.");
-  }
-  if (!Number.isSafeInteger(v.step) || v.step < 0 || v.step >= (config.steps?.length ?? 0)) {
-    throw new SessionError("INVALID_STEP", "Session step out of range.");
-  }
-  checkStepVariantCompatibility(config, session.overlays, v.step, v.variant);
-  if (config.mode) {
-    if (!MODES.includes(v.mode)) throw new SessionError("INVALID_INPUT", "Mode must be interactive or studio.");
-  } else if (v.mode !== null) {
-    throw new SessionError("INVALID_INPUT", "Legacy no-mode lessons require view.mode to be null.");
-  }
-  if (typeof v.muted !== "boolean") throw new SessionError("INVALID_INPUT", "view.muted must be boolean.");
-  if (!THEMES.includes(v.theme)) throw new SessionError("INVALID_INPUT", "view.theme must be light or dark.");
-  validateControlValues(config, v.params, { allowEmpty: !(config.controls?.length) });
-  if (v.focusEntity !== null && (typeof v.focusEntity !== "string" || !knownFocusEntities(config).has(v.focusEntity))) {
-    throw new SessionError("INVALID_INPUT", "Unknown focusEntity " + String(v.focusEntity) + ".");
-  }
+  validateViewObject(config, session.overlays, session.view);
 
   validateBaseline(config, session.overlays, session.baseline);
   if (!exactKeys(session.history, ["past", "future"])) throw new SessionError("INVALID_INPUT", "Invalid session history.");
-  validateHistoryList(session.history.past);
-  validateHistoryList(session.history.future);
+
+  // Collect overlay variants referenced anywhere in overlays or valid add_variant history entries
+  // so undo/redo chains that added and later removed an overlay variant validate cleanly.
+  const historyVariantMap = new Map(session.overlays.variants.map(v => [v.name, v]));
+  for (const list of [session.history.past, session.history.future]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (item?.op === "add_variant" && isPlainObject(item.after?.addVariant)) {
+        const av = item.after.addVariant;
+        if (typeof av.name === "string" && !historyVariantMap.has(av.name) && !builtInNames.has(av.name)) {
+          validateOverlayVariantRecord(config, builtInNames, av);
+          historyVariantMap.set(av.name, av);
+        }
+      }
+    }
+  }
+  const historyOverlays = { ...session.overlays, variants: [...historyVariantMap.values()] };
+  const allHistoryVariantNames = new Set([...builtInNames, ...historyVariantMap.keys()]);
+  validateHistoryList(config, historyOverlays, builtInNames, allHistoryVariantNames, session.history.past);
+  validateHistoryList(config, historyOverlays, builtInNames, allHistoryVariantNames, session.history.future);
   assertByteBudget(session);
   return session;
 }
@@ -513,10 +635,16 @@ function applyDelta(session, delta) {
     next.overlays.variants = next.overlays.variants.filter(v => v.name !== delta.removeVariant);
   }
   if (delta.stepCopy) {
-    for (const [k, v] of Object.entries(delta.stepCopy)) {
-      if (v === null) delete next.overlays.stepCopy[k];
-      else next.overlays.stepCopy[k] = structuredClone(v);
+    const safeCopy = Object.create(null);
+    for (const [k, v] of Object.entries(next.overlays.stepCopy)) {
+      if (!FORBIDDEN_KEYS.has(k)) safeCopy[k] = v;
     }
+    for (const [k, v] of Object.entries(delta.stepCopy)) {
+      if (FORBIDDEN_KEYS.has(k)) throw new SessionError("INVALID_INPUT", "Forbidden key in stepCopy delta.");
+      if (v === null) delete safeCopy[k];
+      else safeCopy[k] = structuredClone(v);
+    }
+    next.overlays.stepCopy = Object.assign({}, safeCopy);
   }
   if (delta.addNote) {
     const idx = Number.isSafeInteger(delta.index) ? delta.index : next.overlays.notes.length;
