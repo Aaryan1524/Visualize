@@ -203,3 +203,49 @@ test("resolves export lists, default export assignments, barrel re-exports, tsco
   assert.equal(paths.has("src/app.ts"), true);
   assert.equal(idx.counts.alias >= 3, true);
 });
+
+test("extracts Python modules, relative and package imports, call paths, test detection and explicit lexical limits", t => {
+  const opts = history(t, {
+    "pkg/__init__.py": "",
+    "pkg/core.py": [
+      '"""Docstring mentioning fake_call() and import fake."""',
+      "def validate(value):",
+      "    return _helper(value)",
+      "def _helper(v):",
+      "    return bool(v)",
+    ].join("\n"),
+    "pkg/service.py": [
+      "import os",
+      "from .core import validate as check",
+      "def handle(req):",
+      "    # check(req) inside comment must not count",
+      '    msg = "check(req)"',
+      "    return check(req)",
+    ].join("\n"),
+    "app.py": [
+      "import pkg.service as svc",
+      "def main():",
+      "    return svc.handle('ok')",
+    ].join("\n"),
+    "tests/test_service.py": "from pkg.service import handle\ndef test_ok():\n    assert handle('x')\n",
+  }, {
+    "pkg/core.py": [
+      '"""Docstring mentioning fake_call() and import fake."""',
+      "def validate(value):",
+      "    return _helper(str(value).strip())",
+      "def _helper(v):",
+      "    return bool(v)",
+    ].join("\n"),
+  });
+  const graph = analyzeCodebase(opts);
+  assert.ok(graph.parsers.some(p => p.name === "visualize-python-lexical" && p.limits === "lexical-top-level"));
+  assert.equal(get(graph, "tests/test_service.py").test, true);
+  const idx = indexGraph(graph, "head");
+  const paths = pathsToSymbol(idx, "pkg/core.py", "validate");
+  assert.equal(paths.has("app.py"), true);
+  assert.equal(paths.has("tests/test_service.py"), true);
+  // Comment/string calls in service.py must not produce extra call sites (only line 6).
+  assert.deepEqual(paths.get("pkg/service.py").map(s => s.line), [6]);
+  // Standard library `import os` stays package-or-alias (external).
+  assert.equal(data(graph, "pkg/service.py").references[0].resolution, "package-or-alias");
+});

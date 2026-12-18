@@ -175,6 +175,7 @@ export function parseSnapshots({ before, after, blobs }) {
   const files = new Map();
   let bytes = 0;
   for (const side of [before, after]) for (const [path, file] of side.files) {
+    if (/\.py$/i.test(path)) continue;
     const key = parseKey(path, file);
     if (paths.has(key)) continue;
     bytes += file.size;
@@ -183,6 +184,7 @@ export function parseSnapshots({ before, after, blobs }) {
     files.set(virtual, blobs.get(file.oid).text);
     paths.set(key, virtual);
   }
+  if (!paths.size) return new Map();
   const config = "/v/tsconfig.json";
   files.set(config, JSON.stringify({
     files: [...paths.values()].map(p => p.slice(3)),

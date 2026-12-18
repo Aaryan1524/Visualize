@@ -7,8 +7,8 @@ import { TextDecoder } from "node:util";
 export const sha256 = data => createHash("sha256").update(data).digest("hex");
 export const limits = Object.freeze({ fileBytes: 512 * 1024, totalBytes: 24 * 1024 * 1024, filesPerTree: 1800 });
 const oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-const extensions = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
-const skipFolder = /^(?:node_modules|bower_components|vendor|third_party|dist|out|build|coverage|generated|target|__generated__|secrets?|credentials?|keys?)$/i;
+const extensions = /\.(?:[cm]?[jt]s|[jt]sx|py)$/i;
+const skipFolder = /^(?:node_modules|bower_components|vendor|third_party|dist|out|build|coverage|generated|target|__generated__|__pycache__|venv|secrets?|credentials?|keys?)$/i;
 const skipFile = /(?:^|[._-])(?:secrets?|credentials?|passwords?|private[-_]?key|tokens?|env|generated|min|bundle)(?:[._-]|$)/i;
 const invisible = /[\p{Cc}\p{Cf}]/u;
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -161,6 +161,6 @@ export function snapshots({ repo = ".", base, head, scope = "" }) {
       .filter(([, cfg]) => blobs.has(cfg.oid))
       .map(([path, cfg]) => ({ path, text: blobs.get(cfg.oid).text }));
   }
-  if (!before.files.size && !after.files.size) throw new Error("No supported JS/TS files in these trees and scope.");
+  if (!before.files.size && !after.files.size) throw new Error("No supported JS/TS/Python files in these trees and scope.");
   return { before, after, blobs };
 }

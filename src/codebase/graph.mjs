@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 import { buildAliasTable, resolveAliasCandidates } from "./aliases.mjs";
 import { limits, snapshots, sha256 } from "./git.mjs";
+import { extractPython, pythonParserInfo, resolvePythonTarget } from "./python.mjs";
 import { parseKey, parseSnapshots, parserVersion } from "./syntax.mjs";
 
 const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -88,6 +89,8 @@ export function analyzeCodebase(options = {}) {
   const input = snapshots(options);
   const { before, after, blobs } = input;
   const parsed = parseSnapshots(input);
+  const pyCache = new Map();
+  let hasPython = false;
   const aliases = new Map([
     [before, buildAliasTable(before.configTexts)],
     [after, buildAliasTable(after.configTexts)],
@@ -96,14 +99,27 @@ export function analyzeCodebase(options = {}) {
   function read(path, side, reuse) {
     const file = side.files.get(path);
     if (!file) return null;
-    const { symbols, diagnostics, refs } = parsed.get(parseKey(path, file));
+    const isPy = /\.py$/i.test(path);
+    let extracted;
+    if (isPy) {
+      hasPython = true;
+      if (!pyCache.has(file.oid)) pyCache.set(file.oid, extractPython(blobs.get(file.oid).text));
+      extracted = pyCache.get(file.oid);
+    } else {
+      extracted = parsed.get(parseKey(path, file));
+    }
+    const { symbols, diagnostics, refs } = extracted;
     const aliasTable = aliases.get(side);
-    const references = refs.map(({ spec, ...other }) => ({ ...other, ...resolveTarget(path, spec, side, aliasTable) }));
+    const references = refs.map(({ spec, ...other }) => ({
+      ...other,
+      ...(isPy ? resolvePythonTarget(path, spec, other.bindings, side) : resolveTarget(path, spec, side, aliasTable)),
+    }));
     if (reuse != null && units[reuse].oid === file.oid &&
         JSON.stringify(units[reuse].references) === JSON.stringify(references)) return reuse;
     const unit = {
       oid: file.oid, sha256: blobs.get(file.oid).sha256, bytes: file.size,
       lines: 1 + (blobs.get(file.oid).text.match(/\r\n|[\r\n\u2028\u2029]/g)?.length ?? 0),
+      ...(isPy ? { language: "python" } : {}),
       symbols, references, diagnostics,
     };
     return units.push(unit) - 1;
@@ -115,13 +131,14 @@ export function analyzeCodebase(options = {}) {
     const change = changeKind(path, before, after);
     return {
       path, base, head, change,
-      test: /(?:^|\/)(?:__tests__|tests?|spec)\//i.test(path) || /[._-](?:test|spec)\.[^.]+$/i.test(path),
+      test: /(?:^|\/)(?:__tests__|tests?|spec)\//i.test(path) || /[._-](?:test|spec)\.[^.]+$/i.test(path) || /(?:^|\/)test_[^/]+\.py$/i.test(path),
       ...(change === "unchanged" && base !== head ? { resolutionChanged: true } : {}),
     };
   });
   pairMoves(files, units);
   const data = {
     schema: "visualize.codebase/1", parser: { name: "typescript", version: parserVersion },
+    ...(hasPython ? { parsers: [{ name: "typescript", version: parserVersion }, pythonParserInfo] } : {}),
     scope: options.scope || "", worktree: "excluded", limits,
     base: summarize(before), head: summarize(after), files, units,
   };
