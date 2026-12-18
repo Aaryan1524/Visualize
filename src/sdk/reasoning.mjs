@@ -61,10 +61,12 @@ function lessonToSyntheticSpec(lesson) {
     })),
     model: {
       id: manifest.id,
+      readoutsAvailable: false,
       assumptions: [
         `Lesson "${manifest.title}" uses Engine ${manifest.engine} with ${manifest.stepCount} step(s).`,
       ],
-      equations: (config.telemetry ?? []).map(t => ({ id: t.id, label: t.label ?? t.id, unit: "", expr: "0" })),
+      equations: [],
+      telemetryLabels: (config.telemetry ?? []).map(t => ({ id: t.id, label: t.label ?? t.id })),
       limits: config.evidence?.limits ?? ["No explicit model limits are recorded in this lesson."],
     },
     claims: config.evidence?.claims ?? [],

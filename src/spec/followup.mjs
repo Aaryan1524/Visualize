@@ -24,17 +24,41 @@ function findEquation(spec, qNorm) {
 
 function findClaim(spec, qNorm) {
   const words = new Set(qNorm.split(/\s+/));
-  return (spec.claims ?? []).find(c => words.has(c.id.toLowerCase())) ?? null;
+  const exact = (spec.claims ?? []).find(c => words.has(c.id.toLowerCase()));
+  if (exact) return exact;
+  // Keyword overlap match for conceptual "why/how" questions
+  const queryTerms = [...words].filter(w => w.length >= 4 && !["does", "what", "when", "where", "which", "with", "from", "that", "this", "into", "about", "current", "value", "compared", "baseline"].includes(w));
+  if (!queryTerms.length) return null;
+  let best = null, bestScore = 0;
+  for (const c of spec.claims ?? []) {
+    const hay = norm(`${c.id} ${c.text} ${c.basis}`);
+    const score = queryTerms.filter(w => hay.includes(w)).length;
+    if (score >= 2 && score > bestScore) { best = c; bestScore = score; }
+  }
+  return best;
+}
+
+function findParameter(spec, qNorm) {
+  const words = new Set(qNorm.split(/\s+/));
+  return (spec.parameters ?? []).find(p =>
+    words.has(p.id.toLowerCase()) ||
+    (p.label && qNorm.includes(norm(p.label))) ||
+    p.id.toLowerCase().split(/[-_]/).every(part => part.length >= 3 && words.has(part)),
+  ) ?? null;
 }
 
 export function answerFollowUp(spec, question, { session = null, sim = null, baselineSim = null } = {}) {
   const q = String(question ?? "").trim();
   const qNorm = norm(q);
+  const equations = Array.isArray(spec.model?.equations) ? spec.model.equations : [];
+  const hasEquations = equations.length > 0;
+  const readoutsUnavailable = spec.model?.readoutsAvailable === false || (!hasEquations && sim == null);
   const currentParams = session?.view?.params ?? Object.fromEntries((spec.parameters ?? []).map(p => [p.id, p.default]));
-  const liveSim = sim ?? (spec.model?.equations ? evaluateModelEquations(spec.model.equations, currentParams) : currentParams);
-  const baseSim = baselineSim ?? (session?.baseline && spec.model?.equations
-    ? evaluateModelEquations(spec.model.equations, session.baseline.params)
-    : null);
+  const constants = Array.isArray(spec.model?.constants) ? spec.model.constants : [];
+  const liveSim = sim ?? (hasEquations ? evaluateModelEquations(equations, currentParams, constants) : { ...currentParams });
+  const baseSim = baselineSim ?? (session?.baseline && hasEquations
+    ? evaluateModelEquations(equations, session.baseline.params, constants)
+    : (session?.baseline ? { ...session.baseline.params } : null));
 
   // 1. Assumptions & model limits
   if (/\b(?:assumptions?|limits?|limitations?|caveats?|valid|approx)\b/.test(qNorm)) {
@@ -53,24 +77,36 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
 
   // 2. Baseline comparison / "why did X change?"
   const eq = findEquation(spec, qNorm);
-  if (/\b(?:why|change|changed|delta|baseline|compare|diff|higher|lower|spike|drop)\b/.test(qNorm) && (eq || session?.baseline)) {
-    const targetEq = eq ?? spec.model?.equations?.[0];
+  const asksAboutDelta = /\b(?:change|changed|delta|baseline|compare|compared|diff|differ|difference|higher|lower|spike|drop|rose|fell|increas\w*|decreas\w*)\b/.test(qNorm)
+    || /\bwhy\s+did\b/.test(qNorm)
+    || (Boolean(eq) && /\bwhy\b/.test(qNorm));
+  if (asksAboutDelta && (eq || session?.baseline || /\b(?:baseline|compare|compared|delta|changed?)\b/.test(qNorm))) {
+    const targetEq = eq ?? (hasEquations ? equations[0] : null);
     const inputs = targetEq ? [...collectExprIdentifiers(parseExpr(targetEq.expr))] : [];
     const lines = [];
     if (targetEq) {
       lines.push(`${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${liveSim[targetEq.id]}${targetEq.unit || ""}).`);
     }
-    if (session?.baseline && baseSim) {
+    if (session?.baseline) {
       const changedInputs = (spec.parameters ?? [])
         .filter(p => session.baseline.params[p.id] !== currentParams[p.id])
         .map(p => `${p.label}: ${session.baseline.params[p.id]}${p.unit || ""} → ${currentParams[p.id]}${p.unit || ""}`);
-      if (targetEq) {
+      if (targetEq && baseSim) {
         lines.push(`Compared to baseline "${session.baseline.label}": ${baseSim[targetEq.id]}${targetEq.unit || ""} → ${liveSim[targetEq.id]}${targetEq.unit || ""}.`);
+      } else if (!hasEquations && sim && baselineSim && Array.isArray(spec.model?.telemetryLabels)) {
+        const readoutDeltas = spec.model.telemetryLabels
+          .filter(t => Object.hasOwn(sim, t.id) && Object.hasOwn(baselineSim, t.id))
+          .map(t => `${t.label}: ${baselineSim[t.id]} → ${sim[t.id]}`);
+        if (readoutDeltas.length) lines.push(`Observed readouts vs baseline "${session.baseline.label}": ${readoutDeltas.join(", ")}.`);
       }
       lines.push(changedInputs.length
-        ? `Changed inputs: ${changedInputs.join(", ")}.`
-        : "No input parameters differ from the pinned baseline.");
+        ? `Changed inputs vs baseline "${session.baseline.label}": ${changedInputs.join(", ")}.`
+        : `No input parameters differ from the pinned baseline "${session.baseline.label}".`);
+      if (readoutsUnavailable) {
+        lines.push("Computed model readouts are unavailable without executing the lesson.");
+      }
     } else {
+      if (readoutsUnavailable) lines.push("Computed model readouts are unavailable without executing the lesson.");
       lines.push("No baseline is pinned yet. Pin a baseline in Compare to inspect scenario deltas.");
     }
     return {
@@ -80,6 +116,34 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
         ...(targetEq ? [{ type: "equation", id: targetEq.id, expr: targetEq.expr, dependsOn: inputs }] : []),
       ],
       highlightEntities: (spec.entities ?? []).filter(e => e.props?.metric === targetEq?.id).map(e => e.id),
+    };
+  }
+
+  // 2b. Parameter / control state query ("What is the current capacity?")
+  const param = findParameter(spec, qNorm);
+  if (param && (/\b(?:current|value|setting|set|now|what\s+is|range|min|max)\b/.test(qNorm) || !/\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm))) {
+    const curVal = currentParams[param.id] ?? param.default;
+    const unit = param.unit || "";
+    const parts = [`${param.label} (${param.id}) is currently ${curVal}${unit}`];
+    if (Number.isFinite(param.min) && Number.isFinite(param.max)) {
+      parts[0] += ` (range ${param.min}..${param.max}${unit}).`;
+    } else {
+      parts[0] += ".";
+    }
+    if (session?.baseline && Object.hasOwn(session.baseline.params ?? {}, param.id)) {
+      const baseVal = session.baseline.params[param.id];
+      parts.push(baseVal === curVal
+        ? `Matches baseline "${session.baseline.label}" (${baseVal}${unit}).`
+        : `Compared to baseline "${session.baseline.label}": ${baseVal}${unit} → ${curVal}${unit}.`);
+    }
+    if (readoutsUnavailable) {
+      parts.push("Computed model readouts are unavailable without executing the lesson.");
+    }
+    return {
+      kind: "parameter",
+      answer: parts.join(" "),
+      citations: [{ type: "parameter", id: param.id, value: curVal, unit }],
+      highlightEntities: [],
     };
   }
 
@@ -117,7 +181,7 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     ];
     if (incoming.length) parts.push("Receives from: " + incoming.map(r => `${r.from} (${r.kind}${r.label ? ": " + r.label : ""})`).join(", ") + ".");
     if (outgoing.length) parts.push("Feeds/affects: " + outgoing.map(r => `${r.to} (${r.kind}${r.label ? ": " + r.label : ""})`).join(", ") + ".");
-    if (entity.props?.metric && Object.hasOwn(liveSim, entity.props.metric)) {
+    if (!readoutsUnavailable && entity.props?.metric && Object.hasOwn(liveSim, entity.props.metric)) {
       parts.push(`Live readout ${entity.props.metric} = ${liveSim[entity.props.metric]}.`);
     }
     if (linkedClaims.length) parts.push("Linked claims: " + linkedClaims.map(c => c.id).join(", ") + ".");

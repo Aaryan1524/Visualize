@@ -67,8 +67,10 @@ function installSessionView(config, studio) {
       parameters: (config.controls ?? []).map(c => ({ id: c.id, label: c.label, unit: c.unit || "", default: c.min ?? 0 })),
       model: {
         id: config.sceneId,
+        readoutsAvailable: true,
         assumptions: ["Interactive offline simulation model."],
-        equations: (config.telemetry ?? []).map(t => ({ id: t.id, label: t.label, unit: "", expr: "0" })),
+        equations: [],
+        telemetryLabels: (config.telemetry ?? []).map(t => ({ id: t.id, label: t.label ?? t.id })),
         limits: config.evidence?.limits ?? ["See Evidence panel for model scope."],
       },
       claims: config.evidence?.claims ?? [],
@@ -224,7 +226,7 @@ function installSessionView(config, studio) {
       el("span", "sd-sess-pill", "Rev " + session.revision),
       el("span", "sd-sess-pill", "Step " + (session.view.step + 1) + " · " + session.view.variant),
       impact.reviewInvalidated ? el("span", "sd-sess-pill sd-sess-warn", "Unreviewed draft") : null,
-      session.htmlSha256 ? el("span", "sd-sess-pill", "Bound " + session.htmlSha256.slice(0, 8)) : el("span", "sd-sess-pill", "Browser draft"),
+      session.htmlSha256 ? el("span", "sd-sess-pill", "Claimed " + session.htmlSha256.slice(0, 8) + " (unverified offline)") : el("span", "sd-sess-pill", "Browser draft"),
     );
     body.append(meta);
 
