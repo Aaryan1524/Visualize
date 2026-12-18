@@ -27,7 +27,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"src/**/*.test.ts\" \"src/**/*.test.mjs\" \"examples/**/*.test.ts\" \"examples/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
+    "test": "node --test \"src/**/*.test.ts\" \"src/**/*.test.mjs\" \"examples/**/*.test.ts\" \"examples/**/*.test.mjs\" \"scripts/**/*.test.mjs\" \"test/**/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "mcp": "node scripts/mcp-server.mjs",
@@ -40,6 +40,7 @@
     "check:spec": "node scripts/check-spec.mjs",
     "quality": "node scripts/domain-quality.mjs",
     "check:quality": "node scripts/domain-quality.mjs adversarial",
+    "check:export": "node scripts/export-check.mjs gallery/lessons/nvidia-rubin-nvl72.html",
     "verify": "node scripts/verify.mjs",
     "shoot": "node scripts/shoot.mjs",
     "verify:controls": "node scripts/verify.mjs --controls --quick",

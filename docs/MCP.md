@@ -55,6 +55,10 @@ The ID resolves to `dist/lru-studio.html`. Only an accompanying `dist/lru-studio
 | `undo_session` | Bound `session`, `baseRevision` and optional `direction` (`undo` or `redo`) | Restored `session` with monotonic `revision`, `diff`, `impact` and resume `href`. |
 | `inspect_session_impact` | Bound `session` | Evidence `impact`, baseline parameter deltas, `linkSupport` and resume `href` without mutating the session. |
 | `list_domains` | Optional `domainId` or `discipline` | Registered pilot domain packages with scope, units, assumptions, limits, benchmark digest, honest endorsement status and reviewer coverage. |
+| `search_components` | Optional `family`, `shape`, `query` | Built-in `visualize.spec/1` visual components with shapes, families, and summaries. |
+| `ask_lesson` | `lessonId`, `question`, and optional `expectedSha256`, `session` | Deterministic grounded follow-up answer citing matched claim IDs, limits, claim gaps, session impact, and review status without executing lesson code. |
+| `validate_spec` | `spec` (`visualize.spec/1`) and optional `checkDimensions` | Schema validation, SI/compound dimensional & boundary check, claim dependency graph summary, and 7-dimension assessment. |
+| `edit_spec` | `spec`, `edit` (`baseRevision`, `op`, payload), optional `dryRun`, `checkDimensions` | Validated scoped authoring edit with diff, optimistic-concurrency conflict protection, and dimensional re-check. |
 
 ### Decide whether to reuse a lesson
 
