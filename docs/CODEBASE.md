@@ -1,6 +1,6 @@
-# Visualize a local code change
+# Visualize a local codebase or code change
 
-**Experimental · JavaScript and TypeScript · two committed Git trees**
+**JavaScript, TypeScript and Python · committed Git trees · full-repo architecture maps & PR diffs**
 
 Start with a review question such as “Which callers need to handle this new check?” or “Why did the same input give different results?” Use the map to find relevant code and missing evidence. Establish behavior with observations and independent review.
 
@@ -10,6 +10,10 @@ Use the trusted Visualize installation with Node 24+, Git and the dependencies f
 
 ```sh
 repo=/path/to/local/project
+# Full-repository architecture map at a single commit (omit --base):
+node scripts/codebase.mjs --repo "$repo" --head HEAD --out architecture.html
+
+# Two-commit PR comparison:
 base=$(git -C "$repo" merge-base main HEAD)
 head=$(git -C "$repo" rev-parse --verify HEAD)
 node scripts/codebase.mjs --repo "$repo" --base "$base" --head "$head"
@@ -38,7 +42,9 @@ Choose a fresh output path. The CLI refuses to replace existing files. Use `.htm
 ## Read the comparison
 
 - **Base / Head** changes the source snapshot. An absent node can stay in its old position for orientation. Arrows require a site on the selected side. Open **Call paths** for line numbers, including paths omitted from the diagram. The map shows up to three starting files and three hops at once. Select a call path to isolate it, then use **Earlier** and **Later** to follow a longer chain.
-- **Calls** follows direct uses of uniquely bound local functions and imported names, including aliases and namespace calls. A call inside a conditional may never run. Bare type declarations and function signatures provide no implementation to follow. The analyzer stops at nested functions it cannot follow. It does not follow arbitrary dispatch, callbacks, indirect assignment or chains of re-exports. **Imports** works even when a declaration has no known callers.
+- **Map (Architecture)** groups files into observed directory subsystems, detects mutual dependency cycles (Tarjan SCC), and lets you drill into each subsystem's hotspots and files.
+- **Calls** follows direct uses of uniquely bound local functions and imported names, including aliases, namespace calls, `export { foo }` lists, `export default foo`, and cycle-safe barrel re-exports (`export * from`, `export { x } from`). Static `tsconfig.json` `paths`/`baseUrl` and monorepo workspace `package.json` entries resolve as explicit `alias` links without executing target configs. Python (`.py`) modules use a deterministic top-level lexical extractor (`visualize-python-lexical`) whose limits are declared explicitly in Scope details.
+- **Runtime trace (`--trace trace.json`)** overlays an optional revision-bound `visualize.trace/1` file onto the diagram, highlighting observed nodes and edges (green for ok, crimson for errors) separately from unobserved static possibilities and reporting unmatched spans outside the analyzed tree.
 - **File changes** compares top-level declarations by name, syntax digest, kind and direct export flags. Formatting can change a digest. Some edits are outside declarations. A unique added and deleted file with matching bytes is a possible move. A new dependency candidate can change resolution even if the importing file is untouched.
 - **Review leads** follows incoming local imports, including cycles. The shortest path is a lead for inspection. Test names alone establish no coverage. Type imports are optional and excluded by default.
 - **Unknowns** lists computed, unsupported, ambiguous and unresolved local references and syntax errors. Scope details count skipped files. Absence of a discovered path cannot rule out a dependency.

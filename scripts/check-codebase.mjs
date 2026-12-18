@@ -74,8 +74,46 @@ try {
   assert.equal(await page.$eval("#path", n => n.textContent), "src/wrapper.ts");
   await page.keyboard.press("Escape");
   assert.equal(await page.$eval("#symbol", n => n.value), "allowed");
+
+  // Exercise the Architecture Map tab and subsystem drill-down dialog.
+  await page.click("#views button:last-child");
+  await page.waitForSelector(".node[data-subsystem]");
+  await page.click(".node[data-subsystem]");
+  await page.waitForSelector("#modal[open]");
+  await page.keyboard.press("Escape");
+
+  // Second offline page: single-revision Architecture Map + Runtime Trace overlay.
+  const traceReport = await prepareCodeReview({
+    repo: fixture.repo,
+    head: fixture.head,
+    trace: {
+      schema: "visualize.trace/1",
+      commit: fixture.head,
+      scenario: "Intake check runtime trace",
+      redaction: "Inputs redacted",
+      spans: [
+        { file: "src/intake.ts", symbol: "intake", count: 3, status: "ok" },
+        { file: "src/boundary.ts", symbol: "allowed", callerFile: "src/intake.ts", count: 3, status: "error" },
+      ],
+    },
+  });
+  const archHtml = join(fixture.repo, "arch-trace.html");
+  writeFileSync(archHtml, renderReview(traceReport));
+  const archUrl = pathToFileURL(archHtml).href;
+  const page2 = await browser.newPage();
+  page2.setDefaultTimeout(5000);
+  page2.on("pageerror", e => errors.push(e.message));
+  page2.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await page2.setOfflineMode(true);
+  await page2.goto(archUrl);
+  await page2.setViewport({ width: 1280, height: 800 });
+  await page2.waitForSelector(".node[data-subsystem]");
+  assert.ok(await page2.$$eval(".node.trace-err, .node.observed", n => n.length) >= 1, "expected observed/error trace highlight");
+  assert.match(await page2.$eval("#panel", n => n.textContent), /Intake check runtime trace/);
+  await page2.close();
+
   assert.deepEqual(errors, []);
-  console.log("codebase: passed · four laptop viewports, exact revision links, outcomes, local evidence and keyboard");
+  console.log("codebase: passed · four laptop viewports, exact revision links, outcomes, local evidence, architecture map, runtime trace and keyboard");
 } finally {
   try { await browser?.close(); } finally { clean?.(); }
 }
