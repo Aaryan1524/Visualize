@@ -110,10 +110,44 @@ try {
   await page2.waitForSelector(".node[data-subsystem]");
   assert.ok(await page2.$$eval(".node.trace-err, .node.observed", n => n.length) >= 1, "expected observed/error trace highlight");
   assert.match(await page2.$eval("#panel", n => n.textContent), /Intake check runtime trace/);
+
+  // V5 Demo Sequence: ask "Which paths actually ran?" -> simulate unavailable dependency -> undo -> redo -> add note -> resume in second browser tab
+  const ranAns = await page2.evaluate(() => window.__codebase.ask("Which paths actually ran?"));
+  assert.equal(ranAns.intent, "runtime-trace");
+  assert.match(ranAns.answer, /src\/intake\.ts -> src\/boundary\.ts/);
+
+  await page2.evaluate(() => {
+    window.__codebase.simulateFault("src/boundary.ts");
+    window.__codebase.act({ op: "add_note", text: "Verify boundary fallback when unavailable", author: "user" });
+  });
+  await page2.waitForSelector(".node.fault-source");
+  assert.ok(await page2.$$eval(".fault-card", n => n.length) >= 1, "expected failure lab card");
+
+  // Undo note & fault, then redo both
+  await page2.evaluate(() => { window.__codebase.undo(); window.__codebase.undo(); });
+  assert.equal(await page2.$eval("#canvas", () => window.__codebase.state().faultTarget), null);
+  await page2.evaluate(() => { window.__codebase.redo(); window.__codebase.redo(); });
+  const resumeHash = await page2.evaluate(() => window.__codebase.sessionHash());
+  assert.ok(resumeHash.startsWith("#v5s="));
   await page2.close();
 
+  // Second client / tab resumes exact fault simulation + note offline via portable hash
+  const page3 = await browser.newPage();
+  page3.setDefaultTimeout(5000);
+  page3.on("pageerror", e => errors.push(e.message));
+  page3.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await page3.setOfflineMode(true);
+  await page3.goto(archUrl + resumeHash);
+  await page3.setViewport({ width: 1280, height: 800 });
+  await page3.waitForSelector(".node.fault-source");
+  const resumedState = await page3.evaluate(() => window.__codebase.state());
+  assert.equal(resumedState.faultTarget, "src/boundary.ts");
+  assert.equal(resumedState.notes.length, 1);
+  assert.equal(resumedState.notes[0].text, "Verify boundary fallback when unavailable");
+  await page3.close();
+
   assert.deepEqual(errors, []);
-  console.log("codebase: passed · four laptop viewports, exact revision links, outcomes, local evidence, architecture map, runtime trace and keyboard");
+  console.log("codebase: passed · four laptop viewports, exact revision links, outcomes, local evidence, architecture map, runtime trace, V5 Q&A/fault lab, undo/redo and cross-tab session resume");
 } finally {
   try { await browser?.close(); } finally { clean?.(); }
 }

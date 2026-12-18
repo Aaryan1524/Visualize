@@ -1,5 +1,6 @@
 import { changed, cycleFor, dependencyChanges, pathsToSymbol, sides, symbolChanges, unit } from "./browse.mjs";
 import { buildArchitectureMap } from "./architecture.mjs";
+import { encodeCodebaseSessionHash, exportCodebaseSession, importCodebaseSession } from "./reasoning.mjs";
 import { $, button, cap, code, count, dialog, digest, el, grouped, icon, marker, ref, span, strip, text } from "./ui.mjs";
 
 const unknown = r => !r.target && !["builtin", "package-or-alias"].includes(r.resolution);
@@ -265,6 +266,90 @@ export function showSubsystem(ctx, sub) {
   dialog("Subsystem · " + sub.id, ...parts);
 }
 
+function askPanel(ctx) {
+  const { state, session, faultSim } = ctx;
+  const host = el("div", "padded stack ask-panel");
+  const input = el("input");
+  input.type = "search";
+  input.id = "ask-input";
+  input.placeholder = "Ask: Which paths actually ran? What if this fails? Evidence behind edge?";
+  input.setAttribute("aria-label", "Ask a follow-up question about this codebase");
+  const submit = button("Ask", () => {
+    const q = input.value.trim();
+    if (q) ctx.ask(q);
+  }, "primary");
+  submit.id = "ask-btn";
+  input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); submit.click(); } };
+
+  const form = el("div", "ask-row", input, submit);
+  const presets = el("div", "ask-chips",
+    button("Which paths ran?", () => ctx.ask("Which paths actually ran?"), "secondary"),
+    button("Simulate unavailable", () => ctx.dispatchAction({ op: "simulate_fault", path: state.focus.path }), "secondary"),
+    button("Assumptions & limits", () => ctx.ask("What are the assumptions and limits?"), "secondary"),
+    button("Undo", () => ctx.undoSession(), "secondary"),
+    button("Redo", () => ctx.redoSession(), "secondary"),
+  );
+  presets.children[3].disabled = !session.history.length;
+  presets.children[4].disabled = !session.redoStack.length;
+  host.append(form, presets);
+
+  if (faultSim) {
+    const total = faultSim.directlyAffected.length + faultSim.transitivelyAffected.length;
+    host.append(el("div", "ask-card fault-card",
+      el("strong", "", "Failure Lab · " + faultSim.target),
+      text(count(total, "potentially affected file") + " (" + faultSim.directlyAffected.length + " direct, " + faultSim.transitivelyAffected.length + " transitive)."),
+      help(faultSim.rule),
+      help(faultSim.disclaimer),
+      button("Clear fault simulation", () => ctx.dispatchAction({ op: "clear_fault" }), "secondary"),
+    ));
+  }
+
+  if (state.lastAnswer) {
+    const ans = state.lastAnswer;
+    const card = el("div", "ask-card",
+      el("strong", "", "Answer · " + ans.intent),
+      el("p", "ask-answer", ans.answer),
+    );
+    if (ans.unknowns?.length) {
+      for (const u of ans.unknowns.slice(0, 3)) card.append(help("Unknown / limit: " + u));
+    }
+    if (ans.suggestedAction) {
+      const label = ans.suggestedAction.op === "simulate_fault"
+        ? "Apply: Simulate " + ans.suggestedAction.path + " unavailable"
+        : ans.suggestedAction.op === "set_view"
+          ? "Apply: Open " + ans.suggestedAction.view + " view"
+          : "Apply: Focus " + ans.suggestedAction.path;
+      card.append(button(label, () => ctx.dispatchAction(ans.suggestedAction), "secondary"));
+    }
+    host.append(card);
+  } else {
+    host.append(help("Deterministic offline Q&A grounded in syntax analysis and attached runtime traces. Page text never executes actions automatically."));
+  }
+
+  // Session onboarding notes
+  const noteInput = el("input");
+  noteInput.type = "text";
+  noteInput.id = "ask-note-input";
+  noteInput.placeholder = "Add onboarding note for " + state.focus.path;
+  noteInput.setAttribute("aria-label", "Add session note");
+  const addNoteBtn = button("Add note", () => {
+    const val = noteInput.value.trim();
+    if (!val) return;
+    ctx.dispatchAction({ op: "add_note", text: val, target: state.focus.path, author: "user" });
+    noteInput.value = "";
+  }, "secondary");
+  host.append(el("div", "ask-row", noteInput, addNoteBtn));
+  if (session.notes.length) {
+    host.append(grouped(session.notes, n => {
+      const row = el("div", "plain-row",
+        el("span", "two", el("span", "", n.text), code(n.target + " · " + n.author)),
+        button("Remove", () => ctx.dispatchAction({ op: "remove_note", id: n.id }), "link"));
+      return row;
+    }));
+  }
+  return host;
+}
+
 export function renderPanel(ctx) {
   const { state, index, file, report } = ctx;
   const defs = symbolChanges(report.graph, file).filter(changed).length;
@@ -275,6 +360,7 @@ export function renderPanel(ctx) {
     ["changes", "File changes", deps ? defs + deps.length : null],
     ["leads", "Review leads", ctx.impact.size],
     ["limits", "Unknowns", index.counts.unknown + index.counts.errors],
+    ["ask", "Ask", ctx.session.notes.length || null],
   ];
   if (report.mode === "architecture") {
     tabs.unshift(["subsystems", "Subsystems", ctx.arch?.subsystems.length ?? 0]);
@@ -286,7 +372,7 @@ export function renderPanel(ctx) {
   else if (report.mode !== "architecture" && !report.trace) tabs.push(checksTab);
   if (!tabs.some(([k]) => k === state.panel)) state.panel = tabs[0][0];
   strip("tabs", tabs, state.panel, key => { state.panel = key; renderPanel(ctx); });
-  $("panel").replaceChildren(({ checks, changes, leads, limits, subsystems: subsystemsPanel, trace: tracePanel })[state.panel](ctx));
+  $("panel").replaceChildren(({ checks, changes, leads, limits, subsystems: subsystemsPanel, trace: tracePanel, ask: askPanel })[state.panel](ctx));
 }
 
 export function showPaths(ctx) {
@@ -362,19 +448,50 @@ export function showScope(ctx) {
 }
 
 export function showExport(ctx) {
-  const { report } = ctx;
-  const download = button("Download JSON", () => {
+  const { report, session } = ctx;
+  const download = button("Download report JSON", () => {
     const link = el("a");
     link.download = "visualize-" + report.graph.head.commit.slice(0, 7) + ".json";
     link.href = URL.createObjectURL(new Blob([JSON.stringify(report) + "\n"], { type: "application/json" }));
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }, "primary");
-  dialog("Export review data",
+  const downloadSession = button("Export onboarding session", () => {
+    const payload = exportCodebaseSession(session);
+    const link = el("a");
+    link.download = "visualize-session-" + report.graph.head.commit.slice(0, 7) + ".json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }, "secondary");
+  const resumeStatus = el("p", "help", "Load a saved visualize.codebase-session/1 JSON to resume selection, fault lab and notes.");
+  const picker = el("input");
+  picker.type = "file";
+  picker.accept = ".json";
+  picker.setAttribute("aria-label", "Import onboarding session JSON");
+  picker.onchange = async () => {
+    const f = picker.files[0];
+    if (!f || f.size > 256 * 1024) { resumeStatus.textContent = "Choose a session file up to 256 KiB."; return; }
+    try {
+      const parsed = JSON.parse(await f.text());
+      ctx.syncFromSession(importCodebaseSession(parsed, report), true);
+      $("modal").close();
+    } catch (err) {
+      resumeStatus.textContent = err.message;
+    }
+  };
+  const hashVal = encodeCodebaseSessionHash(session);
+  dialog("Export review & session data",
     text("The HTML and JSON contain the full comparison, including files outside the current view."),
     text("Includes repository-relative paths, declaration names, line numbers, commit IDs, hashes and any supplied scenario labels, outcomes and notes."),
     text("Excludes raw source, private log contents and local checkout paths. Inspect the metadata and your own notes before sharing."),
-    digest(report.sha256), download, help("The download preserves the original starting point. Your navigation stays in this window."));
+    digest(report.sha256),
+    el("div", "ask-chips", download, downloadSession),
+    el("h3", "", "Portable session hash"),
+    digest(hashVal),
+    el("h3", "", "Resume a saved session"),
+    picker,
+    resumeStatus);
 }
 
 // Keep inspected code outside the serialized report and discard it on close.

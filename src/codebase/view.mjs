@@ -4,6 +4,11 @@ import { changed, indexGraph, possibleImpact, sides, symbolChanges, unit } from 
 import { callDiagram, importDiagram, positionNodes } from "./diagram.mjs";
 import { $, button, cap, code, count, dialog, digest, el, folder, icon, leaf, marker, ref, span, strip, svg, text } from "./ui.mjs";
 import { renderPanel, showPaths, showScope, showExport, showSubsystem, sourcePreview } from "./evidence.mjs";
+import {
+  answerCodebaseQuestion, applyCodebaseAction, createCodebaseSession, decodeCodebaseSessionHash,
+  encodeCodebaseSessionHash, exportCodebaseSession, importCodebaseSession, redoCodebaseSession,
+  simulateUnavailable, undoCodebaseSession,
+} from "./reasoning.mjs";
 
 const report = JSON.parse($("data").textContent);
 const { graph, observations } = report;
@@ -12,9 +17,11 @@ const indices = Object.fromEntries(sides.map(s => [s, indexGraph(graph, s)]));
 const files = indices.head.files;
 const changes = graph.files.filter(changed);
 const initialPanel = report.trace ? "trace" : observations.scenarios.length ? "checks" : isArch ? "subsystems" : "changes";
+let session = decodeCodebaseSessionHash(location.hash, report) ?? createCodebaseSession(report, { panel: initialPanel });
 const state = {
-  focus: report.focus, side: "head", view: isArch ? "architecture" : "calls", panel: initialPanel, scenario: 0,
-  filter: !isArch && changes.length ? "changed" : "all", types: false, selected: null, offset: 0,
+  focus: { ...session.focus }, side: session.side, view: session.view, panel: session.panel, scenario: 0,
+  filter: !isArch && changes.length ? "changed" : "all", types: session.types, selected: session.selected, offset: 0,
+  faultTarget: session.faultTarget, notes: session.notes, lastAnswer: null,
 };
 const current = () => indices[state.side];
 const other = () => indices[state.side === "head" ? "base" : "head"];
@@ -30,8 +37,46 @@ searchIndex.sort((a, b) => Number(b.file.path === report.focus.path) - Number(a.
 const activeFile = () => files.get(state.focus.path);
 let diagram;
 let archMap;
+let faultSim = null;
 let callMode;
 let history = [];
+
+function syncFromSession(next, reveal = false) {
+  session = next;
+  state.focus = { ...session.focus };
+  state.side = session.side;
+  state.view = session.view;
+  state.selected = session.selected;
+  state.types = session.types;
+  state.faultTarget = session.faultTarget;
+  state.notes = session.notes;
+  try {
+    if (session.revision > 0 || session.faultTarget || session.notes.length) {
+      globalThis.history?.replaceState(null, "", encodeCodebaseSessionHash(session));
+    } else if (location.hash.startsWith("#v5s=")) {
+      globalThis.history?.replaceState(null, "", location.pathname + location.search);
+    }
+  } catch { /* ignore restricted history environments */ }
+  refresh(reveal);
+}
+
+function dispatchAction(action) {
+  const next = applyCodebaseAction(session, report, action);
+  syncFromSession(next, action.op === "set_focus");
+  return next;
+}
+
+function undoSession() {
+  if (!session.history.length) return false;
+  syncFromSession(undoCodebaseSession(session), true);
+  return true;
+}
+
+function redoSession() {
+  if (!session.redoStack.length) return false;
+  syncFromSession(redoCodebaseSession(session), true);
+  return true;
+}
 
 function activeTrace() {
   return report.trace && report.trace.side === state.side ? report.trace : null;
@@ -73,15 +118,31 @@ function traceEdgeStatus(edge, tr) {
   return tr.observedEdges.find(e => e.from === fromPath && e.to === toPath) ?? null;
 }
 
+function faultNodeStatus(item) {
+  if (!faultSim) return null;
+  if (item.subsystem && archMap) {
+    const sub = archMap.subsystems.find(s => s.id === item.subsystem);
+    if (sub?.files.includes(faultSim.target)) return "source";
+    if (sub?.files.some(f => faultSim.affectedPaths.has(f))) return "impact";
+    return null;
+  }
+  if (item.path === faultSim.target) return "source";
+  if (faultSim.affectedPaths.has(item.path)) return "impact";
+  return null;
+}
+
 function navigate(path, symbol, side, save = true) {
   if (save) history.push({ ...state });
-  state.focus = { path, symbol: symbol === undefined ? nameOf(files.get(path)) : symbol };
+  const targetSide = side || (files.get(path)[state.side] != null ? state.side : other().side);
+  const targetSym = symbol === undefined ? nameOf(files.get(path)) : symbol;
+  state.focus = { path, symbol: targetSym };
   state.view = "calls";
   state.selected = null;
   state.offset = 0;
-  state.side = side || (files.get(path)[state.side] != null ? state.side : other().side);
+  state.side = targetSide;
   state.panel = "changes";
   if (!changed(files.get(path))) state.filter = "all";
+  session = applyCodebaseAction(session, report, { op: "set_focus", path, symbol: targetSym, side: targetSide, view: "calls" });
   $("search").value = "";
   $("modal").close();
   refresh(true);
@@ -170,19 +231,22 @@ function draw() {
   const nodes = diagram.nodes.map((item, i) => {
     const { x, y, w, h } = boxes.get(item.key);
     const obs = traceNodeStatus(item, tr);
+    const fault = faultNodeStatus(item);
     const role = { entry: "Call site", symbol: "Declaration", focus: "Focus",
       dependency: "Dependency", importer: "Importer", truncated: "Partial path" }[item.role];
     const title = item.title;
     const obsTag = obs ? (obs.errors ? " · Err " + obs.errors + "x" : " · Run " + obs.count + "x") : "";
-    const sub = item.subLabel ? item.subLabel + obsTag
+    const faultTag = fault === "source" ? " · Simulated down" : fault === "impact" ? " · Impacted" : "";
+    const sub = item.subLabel ? item.subLabel + obsTag + faultTag
       : (!item.present ? "Absent in " + state.side : item.name || title !== leaf(item.path)
-        ? ref(leaf(item.path), item.line) : folder(item.path) + (item.line ? " · L" + item.line : "")) + obsTag;
+        ? ref(leaf(item.path), item.line) : folder(item.path) + (item.line ? " · L" + item.line : "")) + obsTag + faultTag;
     const onClick = item.subsystem
       ? () => showSubsystem(context(), archMap.subsystems.find(s => s.id === item.subsystem))
       : () => evidenceFor(item);
     const traceCls = obs ? (obs.errors ? " trace-err" : " observed") : "";
+    const faultCls = fault === "source" ? " fault-source" : fault === "impact" ? " fault-impact" : "";
     const node = button(el("span", "node-name ellipsis", title), onClick,
-      "node " + (item.present ? item.role : "absent") + traceCls);
+      "node " + (item.present ? item.role : "absent") + traceCls + faultCls);
     node.append(el("small", "ellipsis", sub));
     node.dataset.node = String(i);
     node.dataset.path = item.path;
@@ -197,14 +261,34 @@ function draw() {
 }
 
 const context = () => ({
-  report, state, index: current(), file: activeFile(), arch: archMap, navigate, refresh, evidenceFor, diagram, callMode,
+  report, state, session, index: current(), file: activeFile(), arch: archMap, faultSim,
+  navigate, refresh, evidenceFor, diagram, callMode,
+  dispatchAction, undoSession, redoSession, syncFromSession,
+  ask: q => {
+    state.lastAnswer = answerCodebaseQuestion(report, current(), state, q);
+    state.panel = "ask";
+    renderPanel(context());
+    return state.lastAnswer;
+  },
   impact: possibleImpact(current(), state.focus.path, state.types),
 });
 
 function traceBar(page) {
   const bar = $("trace");
-  bar.hidden = !page;
+  const showFault = Boolean(faultSim && !page);
+  bar.hidden = !page && !showFault;
   bar.replaceChildren();
+  if (showFault) {
+    const total = faultSim.directlyAffected.length + faultSim.transitivelyAffected.length;
+    bar.append(
+      el("span", "mark removed", "Simulated fault"),
+      el("code", "ellipsis", faultSim.target),
+      el("span", "", count(total, "potentially affected file") + (faultSim.unknownBoundary.length ? " · stops at " + count(faultSim.unknownBoundary.length, "unknown boundary") : "")),
+      button("Undo", () => undoSession(), "secondary"),
+      button("Clear", () => dispatchAction({ op: "clear_fault" }), "link"),
+    );
+    return;
+  }
   if (!page) return;
   const path = el("code", "ellipsis", page.path);
   path.title = page.path;
@@ -237,6 +321,7 @@ function refresh(reveal = false) {
   const options = symbols(file);
   const entries = observations.scenarios[state.scenario]?.entries ?? [];
   archMap = buildArchitectureMap(current(), { includeTypes: state.types });
+  faultSim = state.faultTarget ? simulateUnavailable(current(), state.faultTarget, { includeTypes: state.types }) : null;
   const calls = callDiagram(current(), other(), state.focus, entries, state.selected, state.offset);
   const archMode = state.view === "architecture";
   callMode = !archMode && !!calls && state.view === "calls";
@@ -256,15 +341,13 @@ function refresh(reveal = false) {
   $("symbol").title = state.focus.symbol ?? "Select a top-level declaration";
   strip("views", [["calls", "Calls"], ["imports", "Imports"], ["architecture", "Map"]],
     archMode ? "architecture" : callMode ? "calls" : "imports", view => {
-    state.view = view;
-    state.selected = null;
-    refresh();
+    dispatchAction({ op: "set_view", view });
   });
   if (!calls) {
     $("views").firstChild.disabled = true;
     $("views").firstChild.title = "Select a declaration with a caller in another file.";
   }
-  strip("revision", [["base", "Base"], ["head", "Head"]], state.side, side => { state.side = side; refresh(); });
+  strip("revision", [["base", "Base"], ["head", "Head"]], state.side, side => { dispatchAction({ op: "set_side", side }); });
   traceBar(diagram.page);
   $("canvas").dataset.rows = diagram.rows;
   $("canvas").dataset.cols = diagram.columns;
@@ -307,8 +390,11 @@ $("coverage").replaceChildren("Scope and limits", icon("arrow", 14));
 $("export").onclick = () => showExport(context());
 $("reset").onclick = () => {
   history = [];
-  Object.assign(state, { focus: report.focus, side: "head", view: isArch ? "architecture" : "calls", selected: null, offset: 0,
-    panel: initialPanel, scenario: 0, filter: !isArch && changes.length ? "changed" : "all", types: false });
+  session = createCodebaseSession(report, { panel: initialPanel });
+  Object.assign(state, { focus: { ...session.focus }, side: "head", view: isArch ? "architecture" : "calls", selected: null, offset: 0,
+    panel: initialPanel, scenario: 0, filter: !isArch && changes.length ? "changed" : "all", types: false,
+    faultTarget: null, notes: [], lastAnswer: null });
+  try { globalThis.history?.replaceState(null, "", location.pathname + location.search); } catch { /* ignore */ }
   $("search").value = "";
   refresh(true);
 };
@@ -340,3 +426,16 @@ document.addEventListener("keydown", event => {
 });
 refresh(true);
 new ResizeObserver(draw).observe($("canvas"));
+
+globalThis.__codebase = {
+  state: () => ({ ...state, revision: session.revision, canUndo: session.history.length > 0, canRedo: session.redoStack.length > 0 }),
+  ask: q => context().ask(q),
+  act: action => dispatchAction(action),
+  simulateFault: path => dispatchAction({ op: "simulate_fault", path: path || state.focus.path }),
+  clearFault: () => dispatchAction({ op: "clear_fault" }),
+  undo: () => undoSession(),
+  redo: () => redoSession(),
+  exportSession: () => exportCodebaseSession(session),
+  importSession: raw => { syncFromSession(importCodebaseSession(raw, report), true); return exportCodebaseSession(session); },
+  sessionHash: () => encodeCodebaseSessionHash(session),
+};
