@@ -48,7 +48,8 @@ export function indexGraph(graph, side) {
   const callers = new Map();
   const definitions = new Map();
   const exported = new Map();
-  const counts = { literal: 0, candidate: 0, unknown: 0, external: 0, errors: 0 };
+  const reexports = new Map();
+  const counts = { literal: 0, candidate: 0, alias: 0, unknown: 0, external: 0, errors: 0 };
   for (const file of graph.files) {
     const data = unit(graph, file, side);
     if (!data) continue;
@@ -56,8 +57,40 @@ export function indexGraph(graph, side) {
     for (const symbol of data.symbols) {
       if (symbol.noCallTarget) continue;
       push(definitions, id(file.path, symbol.name), symbol);
-      if (symbol.exported) push(exported, id(file.path, symbol.default ? "default" : symbol.name), symbol);
+      if (symbol.exported) {
+        const names = new Set([symbol.default ? "default" : symbol.name, ...(symbol.exportedNames ?? [])]);
+        if (symbol.default && symbol.name !== "default") names.add(symbol.name);
+        for (const exportName of names) push(exported, id(file.path, exportName), { path: file.path, symbol });
+      }
     }
+    for (const ref of data.references) {
+      if (ref.form === "re-export" && ref.target && !ref.typeOnly) {
+        push(reexports, file.path, ref);
+      }
+    }
+  }
+  function resolveExport(filePath, exportName, depth = 0, visited = new Set()) {
+    const key = id(filePath, exportName);
+    if (depth > 6 || visited.has(key)) return null;
+    visited.add(key);
+    const direct = exported.get(key);
+    if (direct?.length === 1) return { ...direct[0], viaBarrel: depth > 0 ? filePath : null };
+    if (direct?.length > 1) return null;
+    const hits = [];
+    for (const ref of reexports.get(filePath) ?? []) {
+      for (const b of ref.bindings ?? []) {
+        if (b.typeOnly) continue;
+        if (b.local === exportName && b.imported) {
+          const hit = resolveExport(ref.target, b.imported, depth + 1, new Set(visited));
+          if (hit) hits.push({ ...hit, viaBarrel: filePath });
+        } else if (b.imported === "*" && exportName !== "default") {
+          const hit = resolveExport(ref.target, exportName, depth + 1, new Set(visited));
+          if (hit) hits.push({ ...hit, viaBarrel: filePath });
+        }
+      }
+    }
+    const unique = new Map(hits.map(h => [id(h.path, h.symbol.name), h]));
+    return unique.size === 1 ? [...unique.values()][0] : null;
   }
   for (const { path, ...file } of graph.files) {
     const data = unit(graph, file, side);
@@ -75,15 +108,16 @@ export function indexGraph(graph, side) {
         counts[["builtin", "package-or-alias"].includes(ref.resolution) ? "external" : "unknown"]++;
         continue;
       }
-      counts[ref.resolution]++;
+      counts[ref.resolution] = (counts[ref.resolution] ?? 0) + 1;
       push(incoming, ref.target, { ...ref, path });
       for (const call of ref.calls) {
-        const matches = exported.get(id(ref.target, call.imported));
-        if (matches?.length !== 1) continue;
-        const symbol = matches[0];
-        push(callers, id(ref.target, symbol.name), {
-          ...call, path, target: ref.target, name: symbol.name, targetLine: symbol.line,
+        const hit = resolveExport(ref.target, call.imported);
+        if (!hit) continue;
+        const { path: targetPath, symbol, viaBarrel } = hit;
+        push(callers, id(targetPath, symbol.name), {
+          ...call, path, target: targetPath, name: symbol.name, targetLine: symbol.line,
           importLine: ref.line, resolution: ref.resolution,
+          ...(viaBarrel ? { viaBarrel } : {}),
         });
       }
     }

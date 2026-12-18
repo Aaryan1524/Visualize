@@ -77,11 +77,37 @@ function extract(src, checker) {
     }
     if (n.kind === K.ExportDeclaration && n.moduleSpecifier) {
       const ref = reference(n, n.moduleSpecifier, "re-export", !!n.isTypeOnly);
-      for (const el of n.exportClause?.elements ?? []) {
-        ref.bindings.push({ local: identifier(el.name), imported: identifier(el.propertyName ?? el.name),
-          typeOnly: !!(n.isTypeOnly || el.isTypeOnly) });
+      if (!n.exportClause) {
+        ref.bindings.push({ local: "*", imported: "*", typeOnly: !!n.isTypeOnly });
+      } else {
+        for (const el of n.exportClause?.elements ?? []) {
+          ref.bindings.push({ local: identifier(el.name), imported: identifier(el.propertyName ?? el.name),
+            typeOnly: !!(n.isTypeOnly || el.isTypeOnly) });
+        }
+        if (ref.bindings.length && ref.bindings.every(b => b.typeOnly)) ref.typeOnly = true;
       }
-      if (ref.bindings.length && ref.bindings.every(b => b.typeOnly)) ref.typeOnly = true;
+    }
+    if (n.kind === K.ExportDeclaration && !n.moduleSpecifier && !n.isTypeOnly && n.exportClause?.elements) {
+      for (const el of n.exportClause.elements) {
+        if (el.isTypeOnly) continue;
+        const local = identifier(el.propertyName ?? el.name);
+        const exportedName = identifier(el.name);
+        const owner = local && named.get(local);
+        if (owner?.symbol && exportedName) {
+          owner.symbol.exported = true;
+          if (exportedName !== owner.symbol.name) {
+            owner.symbol.exportedNames = [...new Set([...(owner.symbol.exportedNames ?? []), exportedName])];
+          }
+        }
+      }
+    }
+    if (n.kind === K.ExportAssignment && !n.isExportEquals) {
+      const local = identifier(n.expression);
+      const owner = local && named.get(local);
+      if (owner?.symbol) {
+        owner.symbol.exported = true;
+        owner.symbol.default = true;
+      }
     }
     if (n.kind === K.ImportEqualsDeclaration && n.moduleReference?.kind === K.ExternalModuleReference) {
       const ref = reference(n, n.moduleReference.expression, "import-equals", !!n.isTypeOnly);

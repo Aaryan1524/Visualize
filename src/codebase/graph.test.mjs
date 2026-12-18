@@ -177,3 +177,29 @@ test("overload signatures and merged types do not hide a single implementation o
   assert.equal(retiredDiagram.nodes.find(n => n.role === "focus")?.present, false);
   assert.equal(retiredDiagram.edges.length, 0);
 });
+
+test("resolves export lists, default export assignments, barrel re-exports, tsconfig paths and workspace packages", t => {
+  const opts = history(t, {
+    "tsconfig.json": '{\n  // comment preserved safely\n  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } }\n}',
+    "packages/core/package.json": JSON.stringify({ name: "@acme/core", module: "./src/index.ts" }),
+    "packages/core/src/impl.ts": "function compute(n: number) { return n * 2; }\nexport { compute as double };\nexport default compute;",
+    "packages/core/src/index.ts": 'export * from "./impl.ts";',
+    "src/barrel.ts": 'export { double as runDouble } from "@acme/core";',
+    "src/app.ts": 'import { runDouble } from "@/barrel";\nimport defFn from "@acme/core/src/impl";\nexport function start() { return runDouble(2) + defFn(3); }',
+  }, {
+    "packages/core/src/impl.ts": "function compute(n: number) { return n * 3; }\nexport { compute as double };\nexport default compute;",
+  });
+  const graph = analyzeCodebase(opts);
+  const idx = indexGraph(graph, "head");
+  const appRefs = data(graph, "src/app.ts").references;
+  assert.equal(appRefs[0].resolution, "alias");
+  assert.equal(appRefs[0].target, "src/barrel.ts");
+  assert.equal(appRefs[0].aliasSource, "tsconfig.json");
+  assert.equal(appRefs[1].resolution, "alias");
+  assert.equal(appRefs[1].target, "packages/core/src/impl.ts");
+  assert.equal(appRefs[1].aliasSource, "packages/core/package.json");
+  // Call from src/app.ts -> @/barrel -> @acme/core -> impl.ts:compute resolves through both barrels and aliases!
+  const paths = pathsToSymbol(idx, "packages/core/src/impl.ts", "compute");
+  assert.equal(paths.has("src/app.ts"), true);
+  assert.equal(idx.counts.alias >= 3, true);
+});

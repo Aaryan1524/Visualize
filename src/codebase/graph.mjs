@@ -1,28 +1,58 @@
 import { posix } from "node:path";
+import { buildAliasTable, resolveAliasCandidates } from "./aliases.mjs";
 import { limits, snapshots, sha256 } from "./git.mjs";
 import { parseKey, parseSnapshots, parserVersion } from "./syntax.mjs";
 
 const extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 const substitutes = { ".js": [".ts", ".tsx"], ".jsx": [".tsx"], ".mjs": [".mts"], ".cjs": [".cts"] };
 
-function resolveTarget(path, spec, side) {
-  if (spec === null) return { resolution: "computed" };
-  if (spec.startsWith("node:")) return { resolution: "builtin" };
-  if (!/^\.{1,2}\//.test(spec)) return { resolution: "package-or-alias" };
-  if (/[?#\\\p{Cc}\p{Cf}%]/u.test(spec)) return { resolution: "unsupported" };
-  const target = posix.join(posix.dirname(path), spec);
-  if (target === ".." || target.startsWith("../")) return { resolution: "outside-root" };
-  if (side.files.has(target)) return { target, resolution: "literal" };
-  if (side.unavailable.has(target)) return { resolution: "excluded" };
+function matchInTree(target, side) {
+  if (side.files.has(target)) return { target, exact: true };
+  if (side.unavailable.has(target)) return { excluded: true };
   const suffix = posix.extname(target);
   const options = suffix
     ? (substitutes[suffix] ?? []).map(ext => target.slice(0, -suffix.length) + ext)
     : extensions.flatMap(ext => [target + ext, posix.join(target, "index" + ext)]);
   const hits = options.filter(p => side.files.has(p) || side.unavailable.has(p));
-  if (hits.length > 1) return { resolution: "ambiguous" };
-  if (!hits.length) return { resolution: "unresolved" };
-  if (!side.files.has(hits[0])) return { resolution: "excluded" };
-  return { target: hits[0], resolution: "candidate" };
+  if (hits.length > 1) return { ambiguous: true };
+  if (!hits.length) return null;
+  if (!side.files.has(hits[0])) return { excluded: true };
+  return { target: hits[0], exact: false };
+}
+
+function resolveTarget(path, spec, side, aliasTable) {
+  if (spec === null) return { resolution: "computed" };
+  if (spec.startsWith("node:")) return { resolution: "builtin" };
+  if (!/^\.{1,2}\//.test(spec)) {
+    const candidates = resolveAliasCandidates(spec, aliasTable);
+    if (candidates.length) {
+      const matched = new Map();
+      let sawAmbiguous = false;
+      let sawExcluded = false;
+      for (const { candidate, source } of candidates) {
+        const hit = matchInTree(candidate, side);
+        if (!hit) continue;
+        if (hit.ambiguous) sawAmbiguous = true;
+        else if (hit.excluded) sawExcluded = true;
+        else if (!matched.has(hit.target)) matched.set(hit.target, source);
+      }
+      if (matched.size > 1 || sawAmbiguous) return { resolution: "ambiguous" };
+      if (matched.size === 1) {
+        const [[target, aliasSource]] = matched.entries();
+        return { target, resolution: "alias", aliasSource };
+      }
+      if (sawExcluded) return { resolution: "excluded" };
+    }
+    return { resolution: "package-or-alias" };
+  }
+  if (/[?#\\\p{Cc}\p{Cf}%]/u.test(spec)) return { resolution: "unsupported" };
+  const target = posix.join(posix.dirname(path), spec);
+  if (target === ".." || target.startsWith("../")) return { resolution: "outside-root" };
+  const hit = matchInTree(target, side);
+  if (!hit) return { resolution: "unresolved" };
+  if (hit.ambiguous) return { resolution: "ambiguous" };
+  if (hit.excluded) return { resolution: "excluded" };
+  return { target: hit.target, resolution: hit.exact ? "literal" : "candidate" };
 }
 
 function summarize(side) {
@@ -58,12 +88,17 @@ export function analyzeCodebase(options = {}) {
   const input = snapshots(options);
   const { before, after, blobs } = input;
   const parsed = parseSnapshots(input);
+  const aliases = new Map([
+    [before, buildAliasTable(before.configTexts)],
+    [after, buildAliasTable(after.configTexts)],
+  ]);
   const units = [];
   function read(path, side, reuse) {
     const file = side.files.get(path);
     if (!file) return null;
     const { symbols, diagnostics, refs } = parsed.get(parseKey(path, file));
-    const references = refs.map(({ spec, ...other }) => ({ ...other, ...resolveTarget(path, spec, side) }));
+    const aliasTable = aliases.get(side);
+    const references = refs.map(({ spec, ...other }) => ({ ...other, ...resolveTarget(path, spec, side, aliasTable) }));
     if (reuse != null && units[reuse].oid === file.oid &&
         JSON.stringify(units[reuse].references) === JSON.stringify(references)) return reuse;
     const unit = {

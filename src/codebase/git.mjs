@@ -59,9 +59,23 @@ function exclusion(path, mode, size, scope) {
   if (size > limits.fileBytes) return "oversize";
 }
 
+const configName = /^(?:tsconfig|jsconfig|package)\.json$/i;
+const MAX_CONFIG_FILES = 64;
+const MAX_CONFIG_BYTES = 64 * 1024;
+
+function isConfigManifest(path, mode, size) {
+  if (!/^100(?:644|755)$/.test(mode) || !size || size > MAX_CONFIG_BYTES) return false;
+  if (path.length > 512 || invisible.test(path) || path.includes("\\")) return false;
+  const parts = path.split("/");
+  const file = parts.pop();
+  if (!configName.test(file)) return false;
+  return !parts.some(p => p.startsWith(".") || skipFolder.test(p));
+}
+
 function tree(run, commit, scope) {
   const counts = {};
   const files = new Map();
+  const configs = new Map();
   const unavailable = new Set();
   const omit = reason => { counts[reason] = (counts[reason] || 0) + 1; };
   // mode/type/object id/size then TAB and the unquoted raw filename.
@@ -78,6 +92,9 @@ function tree(run, commit, scope) {
     start = end + 1;
     if (!path) continue;
     const size = Number(length);
+    if (configs.size < MAX_CONFIG_FILES && isConfigManifest(path, mode, size) && oidPattern.test(oid)) {
+      configs.set(path, { oid, size });
+    }
     const reason = exclusion(path, mode, size, scope);
     if (reason) {
       omit(reason);
@@ -88,7 +105,7 @@ function tree(run, commit, scope) {
     files.set(path, { oid, size });
     if (files.size > limits.filesPerTree) throw new Error("Too many code files. Narrow the comparison with --scope.");
   }
-  return { commit, files, counts, omit, unavailable };
+  return { commit, files, configs, counts, omit, unavailable };
 }
 
 function readBlobs(run, wanted) {
@@ -129,6 +146,7 @@ export function snapshots({ repo = ".", base, head, scope = "" }) {
   const needed = new Map();
   for (const side of [before, after]) {
     for (const { oid, size } of side.files.values()) needed.set(oid, size);
+    for (const { oid, size } of side.configs.values()) needed.set(oid, size);
   }
   const blobs = readBlobs(run, needed);
   for (const side of [before, after]) {
@@ -139,6 +157,9 @@ export function snapshots({ repo = ".", base, head, scope = "" }) {
         side.omit("binaryOrPointer");
       }
     }
+    side.configTexts = [...side.configs.entries()]
+      .filter(([, cfg]) => blobs.has(cfg.oid))
+      .map(([path, cfg]) => ({ path, text: blobs.get(cfg.oid).text }));
   }
   if (!before.files.size && !after.files.size) throw new Error("No supported JS/TS files in these trees and scope.");
   return { before, after, blobs };
