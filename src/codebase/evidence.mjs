@@ -1,4 +1,5 @@
 import { changed, cycleFor, dependencyChanges, pathsToSymbol, sides, symbolChanges, unit } from "./browse.mjs";
+import { buildArchitectureMap } from "./architecture.mjs";
 import { $, button, cap, code, count, dialog, digest, el, grouped, icon, marker, ref, span, strip, text } from "./ui.mjs";
 
 const unknown = r => !r.target && !["builtin", "package-or-alias"].includes(r.resolution);
@@ -182,6 +183,88 @@ function limits(ctx) {
   return host;
 }
 
+function subsystemsPanel(ctx) {
+  const arch = ctx.arch ?? buildArchitectureMap(ctx.index, { includeTypes: ctx.state.types });
+  const host = el("div", "padded",
+    lead(count(arch.subsystems.length, "observed directory subsystem") + " · " + count(arch.cycles.length, "cycle"),
+      action("Scope details", () => showScope(ctx))),
+    help("Directory-grouped (observed). Click a subsystem to inspect its entry points and files."));
+  host.append(grouped(arch.subsystems, s => {
+    const b = button(el("span", "two", code(s.id),
+      el("small", "", count(s.files.length, "file") + " · " + s.symbols + " symbols" +
+        (s.entryFiles.length ? " · " + count(s.entryFiles.length, "entry") : ""))),
+      () => showSubsystem(ctx, s), "plain-row");
+    if (s.inCycle) b.append(el("span", "mark removed", "Cycle"));
+    b.append(el("span", "end", "in " + s.incomingCount + " · out " + s.outgoingCount));
+    return b;
+  }));
+  return host;
+}
+
+function tracePanel(ctx) {
+  const tr = ctx.report.trace;
+  const host = el("div", "padded stack");
+  if (!tr) {
+    host.append(el("h3", "", "No runtime trace attached"),
+      text("Static imports and calls establish possibilities only. Attach a revision-bound visualize.trace/1 file with --trace to highlight observed paths."));
+    return host;
+  }
+  const picker = el("input");
+  picker.type = "file";
+  picker.accept = ".json";
+  picker.setAttribute("aria-label", "Verify local trace JSON");
+  const verifyStatus = el("p", "help", "Select the original trace JSON to verify its SHA-256 locally.");
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    if (!file || file.size > 2 * 1024 * 1024) { verifyStatus.textContent = "Choose a trace file up to 2 MiB."; return; }
+    try {
+      const actual = await hash(await file.arrayBuffer());
+      verifyStatus.textContent = actual === tr.sha256 ? "Trace bytes match." : "Different trace bytes.";
+    } catch { verifyStatus.textContent = "Could not hash file in this browser."; }
+  };
+  host.append(
+    lead(tr.scenario + " · " + cap(tr.side), action("Verify trace hash", () =>
+      dialog("Runtime trace evidence",
+        text("Observed only for this scenario on " + tr.side + " (" + tr.commit.slice(0, 10) + "). Unobserved static paths remain unknown."),
+        tr.observedAt ? help("Observed at " + tr.observedAt) : el("span"),
+        tr.redaction ? help("Redaction: " + tr.redaction) : el("span"),
+        el("h3", "", "Trace SHA-256"), digest(tr.sha256), picker, verifyStatus))),
+    help(count(tr.matchedSpans, "matched span") + " · " + count(tr.unmatchedSpans, "unmatched span") +
+      " · Observed only for this trace scenario; unobserved paths remain unknown."),
+  );
+  if (tr.observedEdges.length) {
+    host.append(grouped(tr.observedEdges, e => {
+      const b = button(el("span", "two", code(e.from + " → " + e.to)),
+        () => ctx.navigate(e.to, undefined, tr.side), "plain-row");
+      b.append(el("span", "end", e.count + "x" + (e.errors ? " · " + e.errors + " error" : " · ok")));
+      return b;
+    }));
+  }
+  if (tr.unmatchedFiles.length) {
+    host.append(help("Unmatched trace files outside analyzed tree: " + tr.unmatchedFiles.join(", ")));
+  }
+  return host;
+}
+
+export function showSubsystem(ctx, sub) {
+  const parts = [
+    text("Observed directory grouping (" + cap(ctx.state.side) + ") · " + count(sub.files.length, "file") +
+      " · " + sub.incomingCount + " incoming · " + sub.outgoingCount + " outgoing links."),
+  ];
+  if (sub.inCycle) parts.push(text("This subsystem participates in a mutual dependency cycle."));
+  if (sub.hotspots.length) {
+    parts.push(el("h3", "", "Most imported files"));
+    for (const h of sub.hotspots) {
+      const b = pathButton(h.path, null, () => ctx.navigate(h.path));
+      b.append(el("span", "end", count(h.incoming, "importer")));
+      parts.push(b);
+    }
+  }
+  parts.push(el("h3", "", "Files in " + sub.id),
+    grouped(sub.files, p => pathButton(p, null, () => ctx.navigate(p))));
+  dialog("Subsystem · " + sub.id, ...parts);
+}
+
 export function renderPanel(ctx) {
   const { state, index, file, report } = ctx;
   const defs = symbolChanges(report.graph, file).filter(changed).length;
@@ -193,10 +276,17 @@ export function renderPanel(ctx) {
     ["leads", "Review leads", ctx.impact.size],
     ["limits", "Unknowns", index.counts.unknown + index.counts.errors],
   ];
+  if (report.mode === "architecture") {
+    tabs.unshift(["subsystems", "Subsystems", ctx.arch?.subsystems.length ?? 0]);
+  }
+  if (report.trace) {
+    tabs.unshift(["trace", "Trace", report.trace.matchedSpans]);
+  }
   if (attached) tabs.unshift(checksTab);
-  else tabs.push(checksTab);
+  else if (report.mode !== "architecture" && !report.trace) tabs.push(checksTab);
+  if (!tabs.some(([k]) => k === state.panel)) state.panel = tabs[0][0];
   strip("tabs", tabs, state.panel, key => { state.panel = key; renderPanel(ctx); });
-  $("panel").replaceChildren(({ checks, changes, leads, limits })[state.panel](ctx));
+  $("panel").replaceChildren(({ checks, changes, leads, limits, subsystems: subsystemsPanel, trace: tracePanel })[state.panel](ctx));
 }
 
 export function showPaths(ctx) {
@@ -249,9 +339,10 @@ export function showScope(ctx) {
       verify.textContent = actual === sha256 ? "Report digest matches" : "Report has changed";
     } catch { verify.textContent = "Digest unavailable in this browser"; }
   }, "secondary");
+  const parsers = (graph.parsers ?? [graph.parser]).map(p => p.name + " " + p.version + (p.limits ? " (" + p.limits + ")" : "")).join(" · ");
   const parts = [
     text("Local commits only. This report excludes the working tree and never executes project code."),
-    help("TypeScript " + graph.parser.version + " · " + (graph.scope || "Repository root") +
+    help(parsers + " · " + (graph.scope || "Repository root") +
       " · " + graph.limits.filesPerTree + " code files per tree · 512 KiB per file · 24 MiB combined parser input."),
   ];
   for (const side of sides) {

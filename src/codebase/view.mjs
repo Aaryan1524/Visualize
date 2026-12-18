@@ -1,18 +1,20 @@
 import { routeOrthogonal } from "../engines/diagram/routing.ts";
+import { architectureDiagram, buildArchitectureMap, subsystemOf } from "./architecture.mjs";
 import { changed, indexGraph, possibleImpact, sides, symbolChanges, unit } from "./browse.mjs";
 import { callDiagram, importDiagram, positionNodes } from "./diagram.mjs";
 import { $, button, cap, code, count, dialog, digest, el, folder, icon, leaf, marker, ref, span, strip, svg, text } from "./ui.mjs";
-import { renderPanel, showPaths, showScope, showExport, sourcePreview } from "./evidence.mjs";
+import { renderPanel, showPaths, showScope, showExport, showSubsystem, sourcePreview } from "./evidence.mjs";
 
 const report = JSON.parse($("data").textContent);
 const { graph, observations } = report;
+const isArch = report.mode === "architecture";
 const indices = Object.fromEntries(sides.map(s => [s, indexGraph(graph, s)]));
 const files = indices.head.files;
 const changes = graph.files.filter(changed);
-const initialPanel = observations.scenarios.length ? "checks" : "changes";
+const initialPanel = report.trace ? "trace" : observations.scenarios.length ? "checks" : isArch ? "subsystems" : "changes";
 const state = {
-  focus: report.focus, side: "head", view: "calls", panel: initialPanel, scenario: 0,
-  filter: changes.length ? "changed" : "all", types: false, selected: null, offset: 0,
+  focus: report.focus, side: "head", view: isArch ? "architecture" : "calls", panel: initialPanel, scenario: 0,
+  filter: !isArch && changes.length ? "changed" : "all", types: false, selected: null, offset: 0,
 };
 const current = () => indices[state.side];
 const other = () => indices[state.side === "head" ? "base" : "head"];
@@ -27,8 +29,49 @@ const searchIndex = graph.files.map(file => ({ file, names: symbols(file).map(s 
 searchIndex.sort((a, b) => Number(b.file.path === report.focus.path) - Number(a.file.path === report.focus.path));
 const activeFile = () => files.get(state.focus.path);
 let diagram;
+let archMap;
 let callMode;
 let history = [];
+
+function activeTrace() {
+  return report.trace && report.trace.side === state.side ? report.trace : null;
+}
+
+function traceNodeStatus(item, tr) {
+  if (!tr) return null;
+  if (item.subsystem && archMap) {
+    const sub = archMap.subsystems.find(s => s.id === item.subsystem);
+    let countSum = 0, errs = 0;
+    for (const f of sub?.files ?? []) {
+      const hit = tr.observedFiles[f];
+      if (hit) { countSum += hit.count; errs += hit.errors; }
+    }
+    return countSum ? { count: countSum, errors: errs } : null;
+  }
+  const symHit = item.name && tr.observedSymbols[item.path + "::" + item.name];
+  if (symHit) return symHit;
+  return tr.observedFiles[item.path] ?? null;
+}
+
+function traceEdgeStatus(edge, tr) {
+  if (!tr || !edge.site) return null;
+  const fromPath = edge.site.path;
+  const toPath = edge.site.target;
+  if (!fromPath || !toPath) return null;
+  if (diagram.kind === "architecture") {
+    const fromSub = subsystemOf(fromPath);
+    const toSub = subsystemOf(toPath);
+    let countSum = 0, errs = 0;
+    for (const e of tr.observedEdges) {
+      if (subsystemOf(e.from) === fromSub && subsystemOf(e.to) === toSub) {
+        countSum += e.count;
+        errs += e.errors;
+      }
+    }
+    return countSum ? { count: countSum, errors: errs } : null;
+  }
+  return tr.observedEdges.find(e => e.from === fromPath && e.to === toPath) ?? null;
+}
 
 function navigate(path, symbol, side, save = true) {
   if (save) history.push({ ...state });
@@ -100,36 +143,51 @@ function renderTree(reveal = false) {
 
 function draw() {
   if (!diagram) return;
+  const tr = activeTrace();
   const area = $("canvas");
   const boxes = positionNodes(diagram, area.clientWidth, area.clientHeight);
   const wires = $("wires");
   const defs = svg("defs", {});
-  const arrow = svg("marker", { id: "tip", markerWidth: 6, markerHeight: 7, refX: 5, refY: 3.5, orient: "auto" });
-  arrow.append(svg("path", { d: "M0 0L5.7 3.5L0 7Z", fill: "#7769ce" }));
-  defs.append(arrow);
+  const makeTip = (id, fill) => {
+    const m = svg("marker", { id, markerWidth: 6, markerHeight: 7, refX: 5, refY: 3.5, orient: "auto" });
+    m.append(svg("path", { d: "M0 0L5.7 3.5L0 7Z", fill }));
+    return m;
+  };
+  defs.append(makeTip("tip", "#7769ce"), makeTip("tip-obs", "#0f8a5f"), makeTip("tip-err", "#c8372d"));
   wires.replaceChildren(defs);
   for (const edge of diagram.edges) {
+    const obs = traceEdgeStatus(edge, tr);
     const route = routeOrthogonal(boxes.get(edge.from), boxes.get(edge.to), [...boxes.values()],
       { fromSide: "right", toSide: "left", radius: 8, padding: 5, stub: 10 });
+    const stroke = obs ? (obs.errors ? "#c8372d" : "#0f8a5f") : "#8474d4";
+    const markerId = obs ? (obs.errors ? "url(#tip-err)" : "url(#tip-obs)") : "url(#tip)";
     wires.append(svg("path", {
-      d: route.path, fill: "none", stroke: "#8474d4", "stroke-width": "1.8", "marker-end": "url(#tip)",
+      d: route.path, fill: "none", stroke, "stroke-width": obs ? "2.4" : "1.8", "marker-end": markerId,
       "stroke-dasharray": edge.candidate ? "5 4" : edge.typeOnly ? "2 4" : "none",
     }));
   }
   const previous = document.activeElement?.dataset?.node;
   const nodes = diagram.nodes.map((item, i) => {
     const { x, y, w, h } = boxes.get(item.key);
+    const obs = traceNodeStatus(item, tr);
     const role = { entry: "Call site", symbol: "Declaration", focus: "Focus",
       dependency: "Dependency", importer: "Importer", truncated: "Partial path" }[item.role];
     const title = item.title;
-    const sub = !item.present ? "Absent in " + state.side : item.name || title !== leaf(item.path)
-      ? ref(leaf(item.path), item.line) : folder(item.path) + (item.line ? " · L" + item.line : "");
-    const node = button(el("span", "node-name ellipsis", title), () => evidenceFor(item),
-      "node " + (item.present ? item.role : "absent"));
+    const obsTag = obs ? (obs.errors ? " · Err " + obs.errors + "x" : " · Run " + obs.count + "x") : "";
+    const sub = item.subLabel ? item.subLabel + obsTag
+      : (!item.present ? "Absent in " + state.side : item.name || title !== leaf(item.path)
+        ? ref(leaf(item.path), item.line) : folder(item.path) + (item.line ? " · L" + item.line : "")) + obsTag;
+    const onClick = item.subsystem
+      ? () => showSubsystem(context(), archMap.subsystems.find(s => s.id === item.subsystem))
+      : () => evidenceFor(item);
+    const traceCls = obs ? (obs.errors ? " trace-err" : " observed") : "";
+    const node = button(el("span", "node-name ellipsis", title), onClick,
+      "node " + (item.present ? item.role : "absent") + traceCls);
     node.append(el("small", "ellipsis", sub));
     node.dataset.node = String(i);
     node.dataset.path = item.path;
-    node.title = role + " · " + ref(item.path, item.line) + (item.name ? " · " + item.name : "");
+    if (item.subsystem) node.dataset.subsystem = item.subsystem;
+    node.title = (item.subsystem ? "Subsystem · " + item.subsystem : role + " · " + ref(item.path, item.line) + (item.name ? " · " + item.name : "")) + obsTag;
     node.setAttribute("aria-label", title + " · " + node.title + (item.present ? "" : " · absent in " + state.side));
     Object.assign(node.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     return node;
@@ -139,7 +197,7 @@ function draw() {
 }
 
 const context = () => ({
-  report, state, index: current(), file: activeFile(), navigate, refresh, evidenceFor, diagram, callMode,
+  report, state, index: current(), file: activeFile(), arch: archMap, navigate, refresh, evidenceFor, diagram, callMode,
   impact: possibleImpact(current(), state.focus.path, state.types),
 });
 
@@ -178,9 +236,12 @@ function refresh(reveal = false) {
   const file = activeFile();
   const options = symbols(file);
   const entries = observations.scenarios[state.scenario]?.entries ?? [];
+  archMap = buildArchitectureMap(current(), { includeTypes: state.types });
   const calls = callDiagram(current(), other(), state.focus, entries, state.selected, state.offset);
-  callMode = !!calls && state.view === "calls";
-  diagram = callMode ? calls : importDiagram(current(), file.path, state.types, state.selected);
+  const archMode = state.view === "architecture";
+  callMode = !archMode && !!calls && state.view === "calls";
+  diagram = archMode ? architectureDiagram(archMap, subsystemOf(file.path))
+    : callMode ? calls : importDiagram(current(), file.path, state.types, state.selected);
   strip("filter", [["changed", "Changed", changes.length], ["all", "All", graph.files.length]], state.filter, key => {
     state.filter = key;
     $("search").value = "";
@@ -193,7 +254,8 @@ function refresh(reveal = false) {
   $("symbol").replaceChildren(new Option("Whole file", ""), ...options.map(s => new Option(s.name, s.name)));
   $("symbol").value = state.focus.symbol ?? "";
   $("symbol").title = state.focus.symbol ?? "Select a top-level declaration";
-  strip("views", [["calls", "Calls"], ["imports", "Imports"]], callMode ? "calls" : "imports", view => {
+  strip("views", [["calls", "Calls"], ["imports", "Imports"], ["architecture", "Map"]],
+    archMode ? "architecture" : callMode ? "calls" : "imports", view => {
     state.view = view;
     state.selected = null;
     refresh();
@@ -208,17 +270,25 @@ function refresh(reveal = false) {
   $("canvas").dataset.cols = diagram.columns;
   draw();
   const hasAbsent = diagram.nodes.some(n => !n.present);
-  const suffix = (diagram.edges.some(e => e.candidate) ? " · Dashed = candidate" : "") +
+  const tr = activeTrace();
+  const suffix = (tr ? " · Green = observed in trace" : "") +
+    (diagram.edges.some(e => e.candidate) ? " · Dashed = candidate" : "") +
     (diagram.edges.some(e => e.typeOnly) ? " · Dotted = type" : "") +
-    (diagram.clipped ? " · Long paths shortened" : "");
-  const description = hasAbsent ? "Absent nodes show context from " + other().side :
-    callMode ? "Static call sites · execution unverified" : "File imports · potential dependencies";
+    (diagram.clipped ? (archMode ? " · " + diagram.clipped + " more subsystems" : " · Long paths shortened") : "");
+  const description = archMode ? "Directory subsystems (observed) · " + count(archMap.cycles.length, "cycle")
+    : hasAbsent ? "Absent nodes show context from " + other().side
+      : callMode ? "Static call sites · " + (tr ? "unhighlighted paths unobserved" : "execution unverified")
+        : "File imports · potential dependencies";
   $("legend").replaceChildren(icon("fork"), description + suffix);
-  const detailLabel = callMode && !diagram.total
-    ? "No complete path · " + count(diagram.edges.length, "visible call")
-    : (callMode ? "Call paths" : "Import links") + " · " + diagram.shown + " of " + diagram.total;
+  const detailLabel = archMode
+    ? "Subsystems · " + diagram.shown + " of " + diagram.total
+    : callMode && !diagram.total
+      ? "No complete path · " + count(diagram.edges.length, "visible call")
+      : (callMode ? "Call paths" : "Import links") + " · " + diagram.shown + " of " + diagram.total;
   $("details").replaceChildren(detailLabel, icon("arrow"));
-  $("details").onclick = () => showPaths(context());
+  $("details").onclick = archMode
+    ? () => { state.panel = "subsystems"; renderPanel(context()); }
+    : () => showPaths(context());
   renderPanel(context());
   $("status").textContent = state.side + " · " + file.path + " · " + (state.focus.symbol ?? "whole file");
 }
@@ -226,16 +296,19 @@ function refresh(reveal = false) {
 for (const tag of document.querySelectorAll("[data-icon]")) tag.replaceWith(icon(tag.dataset.icon));
 document.title = report.question + " · Visualize";
 $("question").textContent = report.question;
-$("brief").textContent = count(changes.length, "changed code path") + "  ·  " + count(graph.files.length, "file") +
-  " across two commits  ·  Working tree excluded";
-$("meta").replaceChildren(icon("commit"), graph.base.commit.slice(0, 7), icon("arrow"), graph.head.commit.slice(0, 7));
+$("brief").textContent = isArch
+  ? count(graph.files.length, "file") + " at " + graph.head.commit.slice(0, 7) + "  ·  Working tree excluded"
+  : count(changes.length, "changed code path") + "  ·  " + count(graph.files.length, "file") +
+    " across two commits  ·  Working tree excluded";
+$("meta").replaceChildren(icon("commit"),
+  ...(isArch ? [graph.head.commit.slice(0, 7)] : [graph.base.commit.slice(0, 7), icon("arrow"), graph.head.commit.slice(0, 7)]));
 $("meta").onclick = $("coverage").onclick = () => showScope(context());
 $("coverage").replaceChildren("Scope and limits", icon("arrow", 14));
 $("export").onclick = () => showExport(context());
 $("reset").onclick = () => {
   history = [];
-  Object.assign(state, { focus: report.focus, side: "head", view: "calls", selected: null, offset: 0,
-    panel: initialPanel, scenario: 0, filter: changes.length ? "changed" : "all", types: false });
+  Object.assign(state, { focus: report.focus, side: "head", view: isArch ? "architecture" : "calls", selected: null, offset: 0,
+    panel: initialPanel, scenario: 0, filter: !isArch && changes.length ? "changed" : "all", types: false });
   $("search").value = "";
   refresh(true);
 };
