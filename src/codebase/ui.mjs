@@ -59,7 +59,7 @@ export const folder = path => path.split("/").slice(0, -1).join("/") || "root";
 export const cap = text => text[0].toUpperCase() + text.slice(1);
 export const ref = (path, line) => path + (line ? ":" + line : "");
 export const span = symbol => symbol.line + (symbol.end === symbol.line ? "" : "–" + symbol.end);
-export const count = (n, label, plural = label + "s") => n + " " + (n === 1 ? label : plural);
+export const count = (n, label, plural = /[^aeiou]y$/i.test(label) ? label.slice(0, -1) + "ies" : label + "s") => n + " " + (n === 1 ? label : plural);
 export const text = value => el("p", "", value);
 export const code = value => el("code", "", value);
 export const digest = value => el("code", "digest", value);

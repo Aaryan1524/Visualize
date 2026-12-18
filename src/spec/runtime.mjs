@@ -38,15 +38,15 @@ function layoutEntities(entities, relationships, width, height) {
   const padY = Math.max(110, height * 0.17);
   const usableW = Math.max(320, width - padX * 2);
   const usableH = Math.max(240, height - padY - 190);
-  const gapX = numCols > 1 ? Math.min(84, usableW * 0.08) : 0;
-  const cardW = Math.min(220, Math.max(132, Math.floor((usableW - gapX * (numCols - 1)) / numCols)));
+  const gapX = numCols > 1 ? Math.max(88, Math.min(120, usableW * 0.11)) : 0;
+  const cardW = Math.min(220, Math.max(140, Math.floor((usableW - gapX * (numCols - 1)) / numCols)));
   const totalW = cardW * numCols + gapX * (numCols - 1);
   const startX = (width - totalW) / 2;
 
   const boxes = new Map();
   for (const [col, list] of groups) {
     const rows = list.length;
-    const cardH = Math.min(92, Math.max(62, Math.floor((usableH - (rows - 1) * 24) / Math.max(1, rows))));
+    const cardH = Math.min(96, Math.max(72, Math.floor((usableH - (rows - 1) * 24) / Math.max(1, rows))));
     const totalH = cardH * rows + Math.max(0, rows - 1) * 24;
     const startY = padY + (usableH - totalH) / 2;
     list.forEach((entity, r) => {
@@ -124,14 +124,28 @@ function installDeclarativeSpecRuntime(spec) {
             opacity: highlighted ? 1 : 0.45,
           }));
           if (rel.label && route.points?.length >= 2) {
-            const mid = route.points[Math.floor(route.points.length / 2)];
+            const p0 = route.points[0];
+            const p1 = route.points[route.points.length - 1];
+            const mid = route.points.length === 2
+              ? { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+              : route.points[Math.floor(route.points.length / 2)];
+            const shortEdge = rel.label.length > 16 ? rel.label.slice(0, 15) + "…" : rel.label;
+            const pillW = Math.min(Math.max(44, shortEdge.length * 6.4 + 12), Math.max(48, Math.abs(p1.x - p0.x) - 10));
+            edgeLayer.append(svgEl("rect", {
+              x: mid.x - pillW / 2, y: mid.y - 22, width: pillW, height: 17, rx: 5,
+              fill: cardFill, opacity: 0.92,
+            }));
             edgeLayer.append(svgEl("text", {
-              x: mid.x, y: mid.y - 6, "text-anchor": "middle",
-              fill: subInk, "font-size": 11, "font-family": "var(--sans)",
-            }, rel.label));
+              x: mid.x, y: mid.y - 10, "text-anchor": "middle",
+              fill: subInk, "font-size": 10.5, "font-weight": 500, "font-family": "var(--sans)",
+            }, shortEdge));
           }
         }
 
+        const trimText = (str, maxChars) => {
+          const s = String(str ?? "");
+          return s.length > maxChars ? s.slice(0, Math.max(1, maxChars - 1)) + "…" : s;
+        };
         nodeLayer.replaceChildren();
         for (const entity of spec.entities) {
           const box = boxes.get(entity.id);
@@ -155,20 +169,34 @@ function installDeclarativeSpecRuntime(spec) {
           g.append(svgEl("rect", {
             x: box.x + 10, y: box.y + 10, width: 4, height: box.h - 20, rx: 2, fill: comp.accent,
           }));
+          const maxLabelChars = Math.max(12, Math.floor((box.w - 32) / 7.8));
           g.append(svgEl("text", {
             x: box.x + 22, y: box.y + 28, fill: textInk,
             "font-size": 13.5, "font-weight": 700, "font-family": "var(--sans)",
-          }, entity.label));
+          }, trimText(entity.label, maxLabelChars)));
 
           const metricKey = entity.props?.metric;
           const eq = metricKey ? (spec.model?.equations ?? []).find(e => e.id === metricKey) : null;
-          const liveVal = metricKey && latestSim && Object.hasOwn(latestSim, metricKey)
-            ? `${eq?.label || metricKey}: ${latestSim[metricKey]}${eq?.unit || ""}`
-            : entity.kind;
-          g.append(svgEl("text", {
-            x: box.x + 22, y: box.y + 50, fill: metricKey ? comp.accent : subInk,
-            "font-size": 12, "font-weight": metricKey ? 650 : 500, "font-family": "var(--mono)",
-          }, liveVal));
+          const hasLive = Boolean(metricKey && latestSim && Object.hasOwn(latestSim, metricKey));
+          const maxMonoChars = Math.max(12, Math.floor((box.w - 32) / 7.4));
+          if (hasLive) {
+            const rawUnit = eq?.unit ?? "";
+            const unitTxt = rawUnit && !/^\s/.test(rawUnit) && rawUnit !== "%" && rawUnit !== "x" ? " " + rawUnit : rawUnit;
+            const valLine = `${latestSim[metricKey]}${unitTxt}`;
+            g.append(svgEl("text", {
+              x: box.x + 22, y: box.y + 52, fill: comp.accent,
+              "font-size": 13, "font-weight": 700, "font-family": "var(--mono)",
+            }, trimText(valLine, maxMonoChars)));
+            g.append(svgEl("text", {
+              x: box.x + 22, y: box.y + 72, fill: subInk,
+              "font-size": 11, "font-weight": 500, "font-family": "var(--sans)",
+            }, trimText(eq?.label || metricKey, maxLabelChars + 4)));
+          } else {
+            g.append(svgEl("text", {
+              x: box.x + 22, y: box.y + 52, fill: subInk,
+              "font-size": 12, "font-weight": 500, "font-family": "var(--mono)",
+            }, trimText(entity.kind, maxMonoChars)));
+          }
 
           g.addEventListener("click", () => {
             const sess = globalThis.__studio?.session;

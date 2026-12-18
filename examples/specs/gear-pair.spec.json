@@ -21,10 +21,10 @@
     { "from": "driven", "to": "load", "kind": "drives", "label": "output torque", "claimIds": ["torque-multiplication"] }
   ],
   "parameters": [
-    { "id": "driverTeeth", "label": "Driver Teeth (N1)", "unit": "count", "min": 12, "max": 24, "step": 4, "default": 16 },
-    { "id": "drivenTeeth", "label": "Driven Teeth (N2)", "unit": "count", "min": 24, "max": 48, "step": 12, "default": 36 },
-    { "id": "inputRpm", "label": "Input Speed", "unit": "rpm", "min": 600, "max": 1200, "step": 600, "default": 600 },
-    { "id": "inputTorqueNm", "label": "Input Torque", "unit": "N*m", "min": 10, "max": 25, "step": 5, "default": 10 }
+    { "id": "driverTeeth", "label": "Driver Teeth (N1)", "unit": "", "min": 12, "max": 24, "step": 4, "default": 16 },
+    { "id": "drivenTeeth", "label": "Driven Teeth (N2)", "unit": "", "min": 24, "max": 48, "step": 12, "default": 36 },
+    { "id": "inputRpm", "label": "Input Speed", "unit": " rpm", "min": 600, "max": 1200, "step": 600, "default": 600 },
+    { "id": "inputTorqueNm", "label": "Input Torque", "unit": " N*m", "min": 10, "max": 25, "step": 5, "default": 10 }
   ],
   "model": {
     "id": "mechanics/external-gear-pair",
@@ -34,11 +34,11 @@
       "Lossless steady-state power transfer (100% mechanical efficiency)"
     ],
     "equations": [
-      { "id": "gearRatio", "label": "Gear Ratio (N2/N1)", "unit": "ratio", "expr": "round(drivenTeeth / driverTeeth, 4)" },
-      { "id": "outputRpm", "label": "Output Speed", "unit": "rpm", "expr": "round(-inputRpm * driverTeeth / drivenTeeth, 2)" },
-      { "id": "outputTorqueNm", "label": "Output Torque", "unit": "N*m", "expr": "round(inputTorqueNm * drivenTeeth / driverTeeth, 2)" },
-      { "id": "inputOmegaRadS", "label": "Input Angular Velocity", "unit": "rad/s", "expr": "round(inputRpm * 0.104719755, 3)" },
-      { "id": "mechanicalPowerW", "label": "Mechanical Power", "unit": "W", "expr": "round(inputTorqueNm * inputOmegaRadS, 2)" }
+      { "id": "gearRatio", "label": "Gear Ratio (N2/N1)", "unit": "x", "expr": "round(drivenTeeth / driverTeeth, 4)" },
+      { "id": "outputRpm", "label": "Output Speed", "unit": " rpm", "expr": "round(-inputRpm * driverTeeth / drivenTeeth, 2)" },
+      { "id": "outputTorqueNm", "label": "Output Torque", "unit": " N*m", "expr": "round(inputTorqueNm * drivenTeeth / driverTeeth, 2)" },
+      { "id": "inputOmegaRadS", "label": "Input Angular Velocity", "unit": " rad/s", "expr": "round(inputRpm * 0.104719755, 3)" },
+      { "id": "mechanicalPowerW", "label": "Mechanical Power", "unit": " W", "expr": "round(inputTorqueNm * inputOmegaRadS, 2)" }
     ],
     "limits": [
       "Does not model gear tooth bending stress, mesh friction, or transient angular acceleration",

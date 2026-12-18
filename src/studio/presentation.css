@@ -320,8 +320,9 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
   padding: 20px 22px;
   border: 1px solid var(--hair);
   border-radius: 16px;
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--ink);
+  box-shadow: var(--shadow-soft);
   font: 400 13.5px/1.5 var(--sans);
   overflow-y: auto;
 }
@@ -350,7 +351,7 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
   padding: 6px 10px;
   border: 1px solid var(--hair);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--ink);
   font: inherit;
 }
