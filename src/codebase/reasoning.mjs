@@ -190,6 +190,17 @@ export function importCodebaseSession(raw, report) {
   if (!raw.focus?.path || !report.graph.files.some(f => f.path === raw.focus.path)) {
     throw new Error("Session focus path does not exist in this report.");
   }
+  if (raw.focus.symbol !== undefined && raw.focus.symbol !== null) {
+    if (typeof raw.focus.symbol !== "string" || !raw.focus.symbol.trim() || raw.focus.symbol.length > 128 ||
+        /[<>]|[\u0000-\u001f\u007f]/.test(raw.focus.symbol)) {
+      throw new Error("Session focus symbol is invalid.");
+    }
+  }
+  if (raw.selected !== undefined && raw.selected !== null) {
+    if (typeof raw.selected !== "string" || !report.graph.files.some(f => f.path === raw.selected)) {
+      throw new Error("Session selected path does not exist in this report.");
+    }
+  }
   if (raw.faultTarget && !report.graph.files.some(f => f.path === raw.faultTarget)) {
     throw new Error("Session faultTarget path does not exist in this report.");
   }

@@ -105,20 +105,19 @@ export function extractPython(rawText) {
       }
     }
 
-    // Parse `from <mod> import ...` (single-line, parenthesized, or backslash-continued multi-line)
+    // Parse `from <mod> import ...` (single-line, backslash-continued, and/or parenthesized multi-line)
     const fromMatch = /^from\s+(\.+[A-Za-z0-9_.]*|[A-Za-z_][A-Za-z0-9_.]*)\s+import\s+(.*)$/.exec(trimmed);
     if (fromMatch) {
       const spec = fromMatch[1];
       let clause = fromMatch[2].trim();
       let j = i;
+      while (clause.endsWith("\\") && j + 1 < lines.length) {
+        clause = clause.slice(0, -1).trim() + " " + lines[++j].trim();
+      }
       if (clause.includes("(") && !clause.includes(")")) {
         while (++j < lines.length) {
           clause += " " + lines[j].trim();
           if (lines[j].includes(")")) break;
-        }
-      } else {
-        while (clause.endsWith("\\") && j + 1 < lines.length) {
-          clause = clause.slice(0, -1).trim() + " " + lines[++j].trim();
         }
       }
       clause = clause.replace(/[()]/g, "").trim();
@@ -141,10 +140,15 @@ export function extractPython(rawText) {
       continue;
     }
 
-    // Parse `import a, b as c`
+    // Parse `import a, b as c` (including backslash line continuations)
     const impMatch = /^import\s+(.+)$/.exec(trimmed);
     if (impMatch) {
-      for (const part of impMatch[1].split(",")) {
+      let clause = impMatch[1].trim();
+      let j = i;
+      while (clause.endsWith("\\") && j + 1 < lines.length) {
+        clause = clause.slice(0, -1).trim() + " " + lines[++j].trim();
+      }
+      for (const part of clause.split(",")) {
         const item = /^([A-Za-z_][A-Za-z0-9_.]*)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?$/.exec(part.trim());
         if (!item) continue;
         const spec = item[1];
@@ -154,6 +158,7 @@ export function extractPython(rawText) {
         refs.push(ref);
         if (indent === 0) bind(local, { ref, item: b });
       }
+      i = j;
     }
   }
 

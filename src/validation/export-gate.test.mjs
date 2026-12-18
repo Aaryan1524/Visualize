@@ -104,4 +104,22 @@ test("M3 regression: catches protocol-relative URLs, CSS @import/url(), inline s
   const escapedWinPath = validateExportArtifact(baseHtml.replace("</body>", '<!-- "C:\\\\Users\\\\alice\\\\repo\\\\secret.ts" --></body>'));
   assert.equal(escapedWinPath.ok, false);
   assert.ok(escapedWinPath.errors.some(e => e.code === "LOCAL_PATH_LEAK"));
+
+  // Stripping CSP from a spec/dual-view Studio build fails with MISSING_CSP_CONNECT_NONE
+  const noCsp = validateExportArtifact(baseHtml.replace(/<meta[^>]*Content-Security-Policy[^>]*>/i, ""));
+  assert.equal(noCsp.ok, false);
+  assert.ok(noCsp.errors.some(e => e.code === "MISSING_CSP_CONNECT_NONE"));
+
+  // Additional static vectors: object/embed/srcset/unquoted SRC/meta refresh/root path/Slack token
+  for (const snippet of [
+    '<object data="https://evil.example/a"></object>',
+    '<img srcset="https://evil.example/a.png 2x">',
+    '<img SRC=//evil.example/u.png>',
+    '<meta http-equiv="refresh" content="0;url=https://evil.example">',
+  ]) {
+    const r = validateExportArtifact(baseHtml.replace("</body>", snippet + "</body>"));
+    assert.equal(r.ok, false, "expected block for " + snippet);
+  }
+  assert.equal(validateExportArtifact(baseHtml.replace("</body>", "<!-- /root/secrets/k --></body>")).ok, false);
+  assert.equal(validateExportArtifact(baseHtml.replace("</body>", "<!-- xoxb-1234567890-abcdefghij --></body>")).ok, false);
 });

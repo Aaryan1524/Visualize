@@ -16,6 +16,9 @@ import { listDomains, inspectDomain } from "../src/review/domains.mjs";
 import { registry } from "../src/review/attestation.mjs";
 import { reviewStatus } from "../src/review/status.mjs";
 import { runAdversarialSuite } from "../src/validation/adversarial.mjs";
+import { simModel as lruModel } from "../examples/lru-studio/model.mjs";
+import { simModel as schwarzschildModel } from "../examples/schwarzschild/model.mjs";
+import { simulateEngine as turbofanSimulate, VARIANTS as TURBOFAN_VARIANTS } from "../examples/turbofan/model.mjs";
 
 function loadSubject(filePath) {
   const abs = resolve(filePath);
@@ -128,7 +131,13 @@ export function runCli(argv = process.argv.slice(2)) {
   }
 
   if (cmd === "adversarial") {
-    const report = runAdversarialSuite();
+    const report = runAdversarialSuite({
+      models: {
+        lru: lruModel,
+        schwarzschild: schwarzschildModel,
+        turbofan: p => turbofanSimulate(TURBOFAN_VARIANTS.airliner, p.throttlePct, p.bypassRatio),
+      },
+    });
     console.log(JSON.stringify(report, null, 2));
     return report.falsePositives === 0 && report.escaped === 0 ? 0 : 1;
   }

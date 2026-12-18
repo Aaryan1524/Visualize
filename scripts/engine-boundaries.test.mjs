@@ -63,3 +63,18 @@ test("inspection CLIs have no cycles, renderers, compiler, lesson imports or pro
   entryPoints.forEach(visit);
   assert.ok(visited.has("src/review/review-record.mjs"));
 });
+
+test("public Node SDK never imports lesson code under examples/", () => {
+  const { inputs } = buildSync({
+    absWorkingDir: root,
+    entryPoints: ["src/sdk/index.mjs"],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    packages: "external",
+    metafile: true,
+  }).metafile;
+  const leaked = Object.keys(inputs).filter(p => p.startsWith("examples/"));
+  assert.deepEqual(leaked, [], "src/sdk/index.mjs must not import lesson code: " + leaked.join(", "));
+});

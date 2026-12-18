@@ -7,7 +7,8 @@ import { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
 
 export const EXPORT_RECEIPT_SCHEMA = "visualize.export-receipt/1";
 
-const EXTERNAL_ASSET_RE = /<(?:script|link|img|iframe|audio|video|source)\b[^>]*(?:src|href)\s*=\s*["'](?:https?:)?\/\//i;
+const EXTERNAL_ASSET_RE = /<(?:script|link|img|iframe|audio|video|source|object|embed|image)\b[^>]*(?:src|href|data|srcset)\s*=\s*(?:["']\s*[^"']*(?:https?:)?\/\/|(?:https?:)?\/\/)/i;
+const META_REFRESH_RE = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*(?:https?:)?\/\//i;
 const EXTERNAL_CSS_RE = /(?:@import\s+(?:url\s*\(\s*)?["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\/)/i;
 const SCRIPT_BLOCK_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 const SCRIPT_NET_CALL_RE = /(?:\b(?:fetch|sendBeacon)\s*\(\s*["'`](?:https?:)?\/\/|\bnew\s+(?:WebSocket|EventSource)\s*\(\s*["'`](?:wss?|https?):\/\/|\.open\s*\(\s*["'`](?:GET|POST|PUT|DELETE|PATCH|HEAD)["'`]\s*,\s*["'`](?:https?:)?\/\/)/i;
@@ -16,9 +17,10 @@ const TOKEN_PATTERNS = [
   { name: "github-classic-token", re: /\bghp_[A-Za-z0-9]{20,}\b/ },
   { name: "github-fine-grained-token", re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
   { name: "aws-access-key", re: /\bAKIA[0-9A-Z]{16}\b/ },
+  { name: "slack-bot-token", re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
   { name: "api-secret-key", re: /\bsk-[A-Za-z0-9_-]{24,}\b/ },
 ];
-const LOCAL_PATH_RE = /(?:\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+\\{1,2})/;
+const LOCAL_PATH_RE = /(?:\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|\/root\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+\\{1,2})/;
 
 function hasInlineScriptNetworkCall(html) {
   SCRIPT_BLOCK_RE.lastIndex = 0;
@@ -52,8 +54,8 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
   const errors = [];
   const warnings = [];
 
-  // 1. Offline self-containment (HTML tags, CSS @import/url(), and inline script remote network calls)
-  const hasExternalAsset = EXTERNAL_ASSET_RE.test(html);
+  // 1. Offline self-containment (HTML tags, meta refresh, CSS @import/url(), and inline script remote network calls)
+  const hasExternalAsset = EXTERNAL_ASSET_RE.test(html) || META_REFRESH_RE.test(html);
   const hasExternalCss = EXTERNAL_CSS_RE.test(html);
   const hasScriptNet = hasInlineScriptNetworkCall(html);
   if (hasExternalAsset) {
@@ -65,7 +67,8 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
   if (hasScriptNet) {
     errors.push({ code: "EXTERNAL_SCRIPT_NETWORK_CALL", message: "Exported inline script invokes a remote network API (fetch/XHR/WebSocket/EventSource/sendBeacon)." });
   }
-  const offlineSafe = !hasExternalAsset && !hasExternalCss && !hasScriptNet;
+  const hasStrictCsp = /<meta\b[^>]*http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*connect-src\s+'none'/i.test(html);
+  let offlineSafe = !hasExternalAsset && !hasExternalCss && !hasScriptNet;
 
   // 2. Privacy & secret scan
   let privacyClean = true;
@@ -102,8 +105,9 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
       } else {
         digestVerified = true;
       }
-      if (!/connect-src\s+'none'/i.test(html)) {
-        warnings.push({ code: "MISSING_CSP_CONNECT_NONE", message: "Codebase export lacks connect-src 'none' CSP directive." });
+      if (!hasStrictCsp) {
+        offlineSafe = false;
+        errors.push({ code: "MISSING_CSP_CONNECT_NONE", message: "Codebase export lacks a Content-Security-Policy meta tag with connect-src 'none'." });
       }
       const hasRawSource = Object.values(codebase.graph?.units ?? {}).some(u => u && (typeof u.source === "string" || typeof u.code === "string"));
       if (hasRawSource) {
@@ -127,6 +131,12 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
         errors.push({ code: "INVALID_STUDIO_CONFIG", message: "Embedded STUDIO_CONFIG lacks sceneId or steps." });
       } else {
         digestVerified = true;
+      }
+      if ((kind === "spec-studio" || config.mode) && !hasStrictCsp) {
+        offlineSafe = false;
+        errors.push({ code: "MISSING_CSP_CONNECT_NONE", message: "Dual-view and spec Studio exports require a Content-Security-Policy meta tag with connect-src 'none'." });
+      } else if (!hasStrictCsp) {
+        warnings.push({ code: "MISSING_CSP_CONNECT_NONE", message: "Legacy Studio export predates CSP connect-src 'none'." });
       }
       if (!config.evidence) {
         warnings.push({ code: "MISSING_EVIDENCE", message: "Lesson HTML does not embed an evidence block." });

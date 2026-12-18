@@ -12,6 +12,7 @@ test("constrained expression evaluator supports arithmetic, math helpers, compar
   assert.throws(() => evaluateExpr("constructor"), ExprError);
   assert.throws(() => evaluateExpr("eval(1)"), ExprError);
   assert.throws(() => evaluateExpr({ kind: "call", name: "constructor", args: [] }), ExprError);
+  assert.throws(() => evaluateExpr({ kind: "call", name: "min" }), ExprError);
   assert.throws(() => evaluateExpr("1 / 0"), ExprError);
   assert.throws(() => evaluateExpr("unknownVar + 1", {}), ExprError);
 });

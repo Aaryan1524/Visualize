@@ -219,8 +219,8 @@ function evalNode(node, scope) {
     }
   }
   if (node.kind === "call") {
-    if (typeof node.name !== "string" || !Object.hasOwn(FUNCS, node.name)) {
-      throw new ExprError("Unknown function: " + String(node.name));
+    if (typeof node.name !== "string" || !Object.hasOwn(FUNCS, node.name) || !Array.isArray(node.args)) {
+      throw new ExprError("Unknown function or malformed call: " + String(node.name));
     }
     const fn = FUNCS[node.name];
     const args = node.args.map(a => Number(evalNode(a, scope)));

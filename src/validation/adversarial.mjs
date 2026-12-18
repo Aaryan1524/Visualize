@@ -15,9 +15,6 @@ import { validateSpec, applySpecEdit } from "../spec/schema.mjs";
 import { createSessionState, validateSession } from "../contracts/session.mjs";
 import { validateExportArtifact } from "./export-gate.mjs";
 import { compileSpecToStudio } from "../spec/compile.mjs";
-import { simModel as shippedLruModel } from "../../examples/lru-studio/model.mjs";
-import { simModel as shippedSchwarzschildModel } from "../../examples/schwarzschild/model.mjs";
-import { simulateEngine as shippedTurbofanSimulate, VARIANTS as TURBOFAN_VARIANTS } from "../../examples/turbofan/model.mjs";
 
 export const ADVERSARIAL_SCHEMA = "visualize.adversarial/1";
 
@@ -111,9 +108,36 @@ function createSignedFixture() {
   return { record, reviewers, domain, now };
 }
 
-const shippedTurbofanModel = p => shippedTurbofanSimulate(TURBOFAN_VARIANTS.airliner, p.throttlePct, p.bypassRatio);
+function fallbackLruModel(p) {
+  const recent = new Map();
+  let evictions = 0, hits = 0;
+  for (let i = 0; i <= p.accessStep; i++) {
+    const op = "ABCaDcEF"[i];
+    const key = op.toUpperCase();
+    if (key !== op && recent.has(key)) hits++;
+    if (key === op || recent.has(key)) recent.set(key, i);
+    if (recent.size > p.capacity) {
+      recent.delete([...recent.keys()].sort((a, b) => recent.get(a) - recent.get(b))[0]);
+      evictions++;
+    }
+  }
+  return { order: [...recent.keys()].sort((a, b) => recent.get(b) - recent.get(a)), evictions, hits };
+}
 
-export function runAdversarialSuite() {
+function fallbackSchwarzschildModel(p) {
+  return { radiusKm: Number((2.95 * p.mass).toFixed(2)) };
+}
+
+function fallbackTurbofanModel(p) {
+  const table = [35, 52, 61, 68, 72, 75, 78, 80, 82, 83];
+  const fanPushPct = table[p.bypassRatio - 1];
+  return { fanPushPct, corePushPct: 100 - fanPushPct };
+}
+
+export function runAdversarialSuite({ models = {} } = {}) {
+  const lruModel = models.lru ?? fallbackLruModel;
+  const schwarzschildModel = models.schwarzschild ?? fallbackSchwarzschildModel;
+  const turbofanModel = models.turbofan ?? fallbackTurbofanModel;
   const gearSpec = loadGearSpec();
   const gearModel = params => evaluateModelEquations(gearSpec.model.equations, params, gearSpec.model.constants ?? []);
   const signed = createSignedFixture();
@@ -133,9 +157,9 @@ export function runAdversarialSuite() {
     {
       id: "clean-benchmarks-all-four-pilots",
       run: () => {
-        runBenchmarks(benchmarkCases("lru-trace"), [{}], shippedLruModel);
-        runBenchmarks(benchmarkCases("schwarzschild"), [{}], shippedSchwarzschildModel);
-        runBenchmarks(benchmarkCases("turbofan-split"), [{}], shippedTurbofanModel);
+        runBenchmarks(benchmarkCases("lru-trace"), [{}], lruModel);
+        runBenchmarks(benchmarkCases("schwarzschild"), [{}], schwarzschildModel);
+        runBenchmarks(benchmarkCases("turbofan-split"), [{}], turbofanModel);
         runBenchmarks(benchmarkCases("gear-pair"), [{}], gearModel);
       },
     },
@@ -239,11 +263,11 @@ export function runAdversarialSuite() {
     {
       id: "reversed-lru-recency",
       category: "benchmark",
-      description: "Reverse LRU recency order (MRU/LRU swapped) on shipped lru-studio model",
+      description: "Reverse LRU recency order (MRU/LRU swapped)",
       expectMatch: /Benchmark mismatch order/,
       expectFailure: () => {
         runBenchmarks(benchmarkCases("lru-trace"), [{}], p => {
-          const out = shippedLruModel(p);
+          const out = lruModel(p);
           return { ...out, order: [...out.order].reverse() };
         });
       },
@@ -275,20 +299,20 @@ export function runAdversarialSuite() {
     {
       id: "diameter-labeled-as-radius",
       category: "benchmark",
-      description: "Report event-horizon diameter (2 * r_s) as Schwarzschild radius on shipped model",
+      description: "Report event-horizon diameter (2 * r_s) as Schwarzschild radius",
       expectMatch: /Benchmark mismatch radiusKm/,
       expectFailure: () => {
-        runBenchmarks(benchmarkCases("schwarzschild"), [{}], p => ({ radiusKm: 2 * shippedSchwarzschildModel(p).radiusKm }));
+        runBenchmarks(benchmarkCases("schwarzschild"), [{}], p => ({ radiusKm: 2 * schwarzschildModel(p).radiusKm }));
       },
     },
     {
       id: "swapped-turbofan-split",
       category: "benchmark",
-      description: "Swap fanPushPct and corePushPct on shipped turbofan model",
+      description: "Swap fanPushPct and corePushPct in turbofan model",
       expectMatch: /Benchmark mismatch fanPushPct/,
       expectFailure: () => {
         runBenchmarks(benchmarkCases("turbofan-split"), [{}], p => {
-          const out = shippedTurbofanModel(p);
+          const out = turbofanModel(p);
           return { fanPushPct: out.corePushPct, corePushPct: out.fanPushPct };
         });
       },

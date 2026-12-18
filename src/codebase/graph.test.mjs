@@ -253,13 +253,26 @@ test("extracts Python modules, relative and package imports, call paths, test de
 test("L5 regression: Python extractor preserves imported names across backslash line continuations", t => {
   const opts = history(t, {
     "pkg/__init__.py": "",
-    "pkg/util.py": "def helper(x):\n    return x\n",
-    "main.py": "from pkg.util import \\\n    helper as run_helper\n\ndef entry():\n    return run_helper(1)\n",
+    "pkg/util.py": "def helper(x):\n    return x\ndef other(y):\n    return y\n",
+    "pkg/a.py": "def fa():\n    return 1\n",
+    "pkg/b.py": "def fb():\n    return 2\n",
+    "main.py": [
+      "from pkg.util import \\",
+      "    (helper as run_helper,",
+      "     other)",
+      "import pkg.a, \\",
+      "    pkg.b",
+      "",
+      "def entry():",
+      "    return run_helper(1)",
+    ].join("\n"),
   }, {});
   const graph = analyzeCodebase(opts);
   const ref = data(graph, "main.py").references.find(r => r.target === "pkg/util.py");
   assert.ok(ref);
-  assert.deepEqual(ref.bindings.map(b => [b.imported, b.local]), [["helper", "run_helper"]]);
+  assert.deepEqual(ref.bindings.map(b => [b.imported, b.local]), [["helper", "run_helper"], ["other", "other"]]);
+  assert.ok(data(graph, "main.py").references.some(r => r.target === "pkg/a.py"));
+  assert.ok(data(graph, "main.py").references.some(r => r.target === "pkg/b.py"));
   const idx = indexGraph(graph, "head");
   assert.equal(pathsToSymbol(idx, "pkg/util.py", "helper").has("main.py"), true);
 });

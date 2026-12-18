@@ -107,6 +107,8 @@ test("codebase session supports actions, conflict checks, undo/redo, export/impo
   })).toString("base64url");
   assert.equal(decodeCodebaseSessionHash("#v5s=" + badHashPayload, sampleReport), null);
   assert.throws(() => importCodebaseSession({ ...exported, notes: [{ id: "n1", target: "src/app.mjs", text: "ok", author: "spoofed" }] }, sampleReport), /author/i);
+  assert.throws(() => importCodebaseSession({ ...exported, selected: "src/nonexistent.mjs" }, sampleReport), /selected/i);
+  assert.throws(() => importCodebaseSession({ ...exported, focus: { path: "src/app.mjs", symbol: "<img onerror=1>" } }, sampleReport), /symbol/i);
 
   // Undo & redo preserve monotonic revision
   const undone = undoCodebaseSession(s);
