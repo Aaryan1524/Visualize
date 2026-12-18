@@ -1,6 +1,8 @@
 import { sha256 } from "./git.mjs";
+import { buildArchitectureMap } from "./architecture.mjs";
 import { changed, defaultFocus, dependencyChanges, indexGraph, pathsToSymbol, possibleImpact,
   sides, symbolChanges, unit } from "./browse.mjs";
+import { normalizeTrace } from "./traces.mjs";
 
 function label(value, limit) {
   if (typeof value !== "string" || !value.trim() || value.length > limit || /[\p{Cc}\p{Cf}]/u.test(value)) {
@@ -79,10 +81,15 @@ function observationsFor(graph, manifest, logs) {
 }
 
 export async function prepareCodeReview({ repo, base, head, scope, focus, symbol,
-  question = "Which paths might this change affect?", observations, logs = [] } = {}) {
+  question, observations, logs = [], trace = null, traceBytes = null } = {}) {
   // Lazy by design. Conventional lessons and the gallery never need the parser.
   const { analyzeCodebase } = await import("./graph.mjs");
-  const graph = analyzeCodebase({ repo, base, head, scope });
+  const singleRevision = base === undefined;
+  const graph = analyzeCodebase({ repo, base: singleRevision ? head : base, head, scope });
+  const mode = singleRevision || graph.base.commit === graph.head.commit ? "architecture" : "diff";
+  const resolvedQuestion = question ?? (mode === "architecture"
+    ? "How are the subsystems and modules structured?"
+    : "Which paths might this change affect?");
   if (symbol !== undefined && !focus) throw new Error("Specify --focus with --symbol.");
   const selection = focus === undefined ? defaultFocus(graph) : { path: focus, symbol: symbol ?? null };
   const file = graph.files.find(f => f.path === selection.path);
@@ -90,9 +97,15 @@ export async function prepareCodeReview({ repo, base, head, scope, focus, symbol
   if (selection.symbol !== null && !symbolChanges(graph, file).some(s => s.name === selection.symbol)) {
     throw new Error("No top-level declaration with that name in the focused file.");
   }
+  const normalizedTrace = normalizeTrace(graph, trace, traceBytes);
   const review = {
-    schema: "visualize.code-review/1", graph, question: label(question, 140), focus: selection,
+    schema: "visualize.code-review/1",
+    ...(mode === "architecture" ? { mode } : {}),
+    graph,
+    question: label(resolvedQuestion, 140),
+    focus: selection,
     observations: observationsFor(graph, observations, logs),
+    ...(normalizedTrace ? { trace: normalizedTrace } : {}),
   };
   return { ...review, sha256: sha256(JSON.stringify(review)) };
 }
@@ -120,11 +133,11 @@ export function reviewOutline(report) {
   }
   for (const side of sides) {
     const idx = indexGraph(graph, side);
-    const { literal, candidate, unknown, external, errors } = idx.counts;
+    const { literal, candidate, alias = 0, unknown, external, errors } = idx.counts;
     const impact = possibleImpact(idx, file.path);
     const tests = [...impact.keys()].filter(p => idx.files.get(p).test);
     lines.push("", side.toUpperCase() + "   " + literal + " literal links · " + candidate + " candidates · " +
-      unknown + " unresolved · " + external + " external or alias · " + errors + " parse failures",
+      (alias ? alias + " aliases · " : "") + unknown + " unresolved · " + external + " external or alias · " + errors + " parse failures",
     "  Omitted files " + JSON.stringify(graph[side].omitted));
     if (!unit(graph, file, side)) { lines.push("  Focus absent or excluded."); continue; }
     lines.push("  Possible upstream files " + impact.size + " · potential test files " + tests.length);
@@ -147,6 +160,19 @@ export function reviewOutline(report) {
     }
   }
   for (const note of observations.notes) lines.push("Author note · " + note.side + " " + location(note) + "   " + note.text);
+  const arch = buildArchitectureMap(indexGraph(graph, "head"));
+  lines.push("", "SUBSYSTEMS (directory-grouped · " + arch.subsystems.length + " groups · " + arch.cycles.length + " cycle(s))");
+  for (const s of arch.subsystems.slice(0, 12)) {
+    lines.push("  " + s.id + " · " + s.files.length + " files · in " + s.incomingCount + " · out " + s.outgoingCount + (s.inCycle ? " · cycle" : ""));
+  }
+  if (report.trace) {
+    const tr = report.trace;
+    lines.push("", "RUNTIME TRACE   " + tr.scenario + " · " + tr.side + " · SHA-256 " + tr.sha256);
+    lines.push("  Matched spans " + tr.matchedSpans + " · unmatched " + tr.unmatchedSpans + " · Observed only for this scenario; unobserved paths remain unknown.");
+    for (const e of tr.observedEdges.slice(0, 12)) {
+      lines.push("  " + e.from + " → " + e.to + " · " + e.count + "x" + (e.errors ? " (" + e.errors + " error)" : ""));
+    }
+  }
   lines.push("", "CHANGED PATHS");
   for (const f of changes) lines.push("  " + (f.resolutionChanged ? "resolution changed" : f.change) + "  " + f.path);
   lines.push("", "Exports include relative paths, symbol names, lines, hashes and any supplied labels and notes.",

@@ -6,10 +6,10 @@ import { parseArgs } from "node:util";
 import { prepareCodeReview, reviewOutline } from "../src/codebase/report.mjs";
 
 const usage = [
-  "node scripts/codebase.mjs --repo DIR --base REF --head REF [--scope DIR]",
+  "node scripts/codebase.mjs --repo DIR [--base REF] --head REF [--scope DIR]",
   "  [--focus relative/file.ts [--symbol NAME]] [--question TEXT]",
-  "  [--observations FILE.json --log FILE ...] [--out NEW.html|NEW.json|NEW.md|NEW.txt]",
-  "Reads two local commit trees without executing their code. Without --out prints a preview.",
+  "  [--observations FILE.json --log FILE ...] [--trace TRACE.json] [--out NEW.html|NEW.json|NEW.md|NEW.txt]",
+  "Reads one or two local commit trees without executing their code. Omit --base for a full-repo architecture map.",
 ].join("\n");
 
 function read(path, limit) {
@@ -34,7 +34,7 @@ async function main() {
   const string = { type: "string" };
   const { values, tokens } = parseArgs({ tokens: true, options: {
     repo: string, base: string, head: string, scope: string, focus: string, symbol: string,
-    question: string, observations: string, log: { ...string, multiple: true }, out: string,
+    question: string, observations: string, log: { ...string, multiple: true }, trace: string, out: string,
     help: { type: "boolean", short: "h" },
   } });
   if (values.help) return console.log(usage);
@@ -43,8 +43,8 @@ async function main() {
     if (name !== "log" && seen.has(name)) throw new Error("Duplicate option --" + name);
     seen.add(name);
   }
-  const { observations, log = [], out, ...options } = values;
-  if (!options.repo || !options.base || !options.head) throw new Error(usage);
+  const { observations, log = [], trace, out, ...options } = values;
+  if (!options.repo || !options.head) throw new Error(usage);
   if (log.length > 64 || (log.length && !observations)) throw new Error("Supply --observations and at most 64 logs.");
   const ext = out === undefined ? null : extname(out);
   if (ext !== null && ![".html", ".json", ".md", ".txt"].includes(ext)) throw new Error(usage);
@@ -55,8 +55,16 @@ async function main() {
     catch { throw new Error("Expected a UTF-8 JSON observation manifest."); }
     if (!manifest) throw new Error("Empty observation manifest.");
   }
+  let traceObj = null;
+  let traceBytes = null;
+  if (trace !== undefined) {
+    traceBytes = read(trace, 2 * 1024 * 1024);
+    try { traceObj = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(traceBytes)); }
+    catch { throw new Error("Expected a UTF-8 JSON trace manifest."); }
+  }
   const report = await prepareCodeReview({
     ...options, observations: manifest, logs: log.map(path => read(path, 2 * 1024 * 1024)),
+    trace: traceObj, traceBytes,
   });
   if (!out) return process.stdout.write(reviewOutline(report));
   let content;
