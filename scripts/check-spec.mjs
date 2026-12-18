@@ -13,6 +13,7 @@ const CASES = [
   { name: "queue-latency", param: { arrival: 95 }, ask: "What does queue do?", expectText: /Buffers requests/i },
   { name: "orbital-escape", param: { massEarth: 5 }, ask: "What are the assumptions?", expectText: /Newtonian gravity/i },
   { name: "compound-growth", param: { returnPct: 10, years: 30 }, ask: "Why did real change?", expectText: /baseline/i },
+  { name: "gear-pair", param: { driverTeeth: 12, drivenTeeth: 48 }, ask: "What does driven do?", expectText: /opposite/i },
 ];
 
 let browser;
@@ -64,7 +65,7 @@ try {
     assert.deepEqual(errors, [], c.name + " errors: " + errors.join("; "));
     await page.close();
   }
-  console.log("spec: passed · 3 declarative specs compiled, live expression models, Compare deltas, Follow-Up Q&A and undo verified offline");
+  console.log(`spec: passed · ${CASES.length} declarative specs compiled, live expression models, Compare deltas, Follow-Up Q&A and undo verified offline`);
 } finally {
   try { await browser?.close(); } finally { rmSync(tmp, { recursive: true, force: true }); }
 }

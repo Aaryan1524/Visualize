@@ -8,9 +8,20 @@ export { studioPage, embeddedModel } from "../compiler/studio-page.mjs";
 export { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
 export { validateEvidence } from "../evidence/validate.mjs";
 export { verifySources, requireCurrent } from "../evidence/source-proof.mjs";
+export {
+  buildClaimGraph, impactOfSource, impactOfField, impactOfClaim, traceOutput, assessEvidenceDimensions,
+} from "../evidence/graph.mjs";
+export {
+  parseUnit, sameDimension, checkSpecDimensions, checkNumericalBoundaries, detectExtrapolation,
+} from "../evidence/dimensions.mjs";
+export {
+  evaluateSourceFreshness, evaluateRegistryFreshness, evaluateFreshness,
+} from "../evidence/freshness.mjs";
 export { checkLesson } from "../validation/evidence-check.mjs";
+export { runAdversarialSuite } from "../validation/adversarial.mjs";
 export { checkReviewRecord } from "../review/review-record.mjs";
 export { benchmarkCases, packRecord, runBenchmarks } from "../review/benchmarks.mjs";
+export { listDomains, inspectDomain, validateDomainManifest } from "../review/domains.mjs";
 export { readLessonManifest } from "./lesson.mjs";
 export { createCatalog } from "./catalog.mjs";
 export { reviewStatus } from "../review/status.mjs";

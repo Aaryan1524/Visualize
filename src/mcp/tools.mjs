@@ -3,6 +3,7 @@ import { CatalogError } from "../sdk/catalog.mjs";
 import { resolveLessonLink } from "../sdk/links.mjs";
 import { createSession, editSession, undoSession, inspectSessionImpact } from "../sdk/session.mjs";
 import { MODES } from "../contracts/presentation.mjs";
+import { listDomains, inspectDomain } from "../review/domains.mjs";
 import { listLessonsFiltered, getLessonAnatomy, inspectLessonEvidence, routeTopicWithCatalog } from "./catalog.mjs";
 
 const string = { type: "string", minLength: 1, maxLength: 256 };
@@ -27,6 +28,7 @@ const outputs = {
   edit_session: { session: "object", diff: "object", impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", dryRun: "boolean", review: "object" },
   undo_session: { session: "object", diff: "object", impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", review: "object" },
   inspect_session_impact: { impact: "object", href: "string", linkSupport: "string", requiresSessionFile: "boolean", review: "object" },
+  list_domains: { domains: "array", count: "integer" },
 };
 function matchesOutput(schema, data) {
   return schema.required.every(key => {
@@ -85,6 +87,25 @@ export const TOOL_DEFINITIONS = [
   tool("inspect_session_impact", "Compute baseline parameter deltas, affected claims/steps, audio invalidation and review status for a bound visualize.session/1 record without modifying it.",
     { session: { type: "object", description: "Bound visualize.session/1 object." } },
     ["session"], inspectSessionImpact),
+  tool("list_domains", "List registered pilot domain packages with scope, units, assumptions, limits, benchmark digests, endorsement status and reviewer coverage. Executes no model code.",
+    { domainId: { ...string, description: "Optional exact domain identifier (e.g. gear-pair, schwarzschild)." },
+      discipline: { ...string, description: "Optional discipline filter (e.g. software, astrophysics, mechanics, aerospace)." } },
+    [], (_catalog, args) => {
+      if (args.domainId) {
+        try {
+          const item = inspectDomain(args.domainId);
+          return { domains: [item], count: 1 };
+        } catch (err) {
+          throw new CatalogError("NOT_FOUND", err.message);
+        }
+      }
+      let items = listDomains();
+      if (args.discipline) {
+        const want = args.discipline.trim().toLowerCase();
+        items = items.filter(d => d.discipline.toLowerCase() === want);
+      }
+      return { domains: items, count: items.length };
+    }),
 ];
 
 export const RESOURCE_DEFINITIONS = [

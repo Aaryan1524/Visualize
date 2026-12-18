@@ -21,7 +21,7 @@ test("only read-only actions are advertised and unexpected arguments fail closed
   const tools = rpc("tools/list").result.tools;
   assert.deepEqual(tools.map(t => t.name), [
     "list_lessons","get_lesson","inspect_evidence","route_topic","open_lesson",
-    "create_session","edit_session","undo_session","inspect_session_impact",
+    "create_session","edit_session","undo_session","inspect_session_impact","list_domains",
   ]);
   assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.inputSchema.additionalProperties));
   for (const [name, args] of [
@@ -215,4 +215,22 @@ test("stateless MCP session tools create, edit, inspect impact, undo/redo, and e
   const redone = read("undo_session", { session: undone.session, baseRevision: 2, direction: "redo" });
   assert.equal(redone.session.revision, 3);
   assert.equal(redone.impact.reviewInvalidated, true);
+});
+
+test("list_domains exposes registered pilot domain packs without fabricating endorsements", () => {
+  const all = read("list_domains", {});
+  assert.equal(all.count, 4);
+  assert.deepEqual(all.domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair"]);
+  assert.ok(all.domains.every(d => d.benchmark.endorsed === false));
+
+  const mech = read("list_domains", { discipline: "mechanics" });
+  assert.equal(mech.count, 1);
+  assert.equal(mech.domains[0].id, "gear-pair");
+
+  const one = read("list_domains", { domainId: "gear-pair" });
+  assert.equal(one.count, 1);
+  assert.equal(one.domains[0].caseCount, 24);
+
+  const missing = call("list_domains", { domainId: "../escape" });
+  assert.equal(missing.result.isError, true);
 });

@@ -54,6 +54,7 @@ The ID resolves to `dist/lru-studio.html`. Only an accompanying `dist/lru-studio
 | `edit_session` | Bound `session`, `edit` (`baseRevision`, `op`, payload) and optional `dryRun` | Validated next `session` (or preview), `diff`, evidence `impact` (`reviewInvalidated`, `affectedClaims`, `audioInvalidatedSteps`, `baselineParamDeltas`) and resume `href`. Rejects stale `baseRevision` or changed HTML bytes. |
 | `undo_session` | Bound `session`, `baseRevision` and optional `direction` (`undo` or `redo`) | Restored `session` with monotonic `revision`, `diff`, `impact` and resume `href`. |
 | `inspect_session_impact` | Bound `session` | Evidence `impact`, baseline parameter deltas, `linkSupport` and resume `href` without mutating the session. |
+| `list_domains` | Optional `domainId` or `discipline` | Registered pilot domain packages with scope, units, assumptions, limits, benchmark digest, honest endorsement status and reviewer coverage. |
 
 ### Decide whether to reuse a lesson
 
