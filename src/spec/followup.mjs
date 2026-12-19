@@ -78,6 +78,22 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     };
   }
 
+  // 1b. Learning loop guidance (predict / discover / transfer / experiment)
+  if (spec.learningLoop && /\b(?:predict|prediction|transfer|apply|new situation|experiment|discover|learning)\b/.test(qNorm)) {
+    const loop = spec.learningLoop;
+    const requested = /\b(?:transfer|apply|new situation)\b/.test(qNorm) && loop.transfer
+      ? [["Transfer", loop.transfer]]
+      : /\b(?:predict|prediction)\b/.test(qNorm) && loop.predict
+        ? [["Predict", loop.predict], ...(loop.manipulate ? [["Manipulate", loop.manipulate]] : [])]
+        : Object.entries(loop).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v]);
+    return {
+      kind: "learning-loop",
+      answer: requested.map(([k, v]) => `${k}: ${v}`).join(" "),
+      citations: requested.map(([stage, text]) => ({ type: "learning-loop", stage: stage.toLowerCase(), text })),
+      highlightEntities: [],
+    };
+  }
+
   // 2. Baseline comparison / "why did X change?"
   const eq = findEquation(spec, qNorm);
   const asksAboutDelta = /\b(?:change|changed|delta|baseline|compare|compared|diff|differ|difference|higher|lower|spike|drop|rose|fell|increas\w*|decreas\w*)\b/.test(qNorm)

@@ -15,7 +15,7 @@ const runtimes = new Map();
 // Only trusted, statically registered modules enter the browser bundle.
 function specRuntimeBundle(view) {
   if (runtimes.has(view)) return runtimes.get(view);
-  if (!["topology","mesh","flow","orbit","curve"].includes(view)) throw Error("Unknown visual plan");
+  if (!["topology","mesh","flow","orbit","curve","weights","feedback"].includes(view)) throw Error("Unknown visual plan");
   const contents = view === "topology" ? 'import "./runtime.mjs";' : `
     import {mount} from "./views/${view}.mjs";
     import {installModel} from "./model.mjs";
@@ -131,6 +131,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       intent: valid.intent,
       domain: valid.domain,
       ...(valid.visual ? { visual:valid.visual, visualPlan:plan } : {}),
+      ...(valid.learningLoop ? { learningLoop: valid.learningLoop } : {}),
+      ...(valid.concept ? { concept: valid.concept } : {}),
       entities: valid.entities,
       relationships: valid.relationships,
       parameters: valid.parameters,

@@ -14,6 +14,8 @@ const CASES = [
   { name: "orbital-escape", param: { massEarth: 5 }, ask: "What are the assumptions?", expectText: /Newtonian gravity/i },
   { name: "compound-growth", param: { returnPct: 10, years: 30 }, ask: "Why did real change?", expectText: /baseline/i },
   { name: "gear-pair", param: { driverTeeth: 12, drivenTeeth: 48 }, ask: "What does driven do?", expectText: /opposite/i },
+  { name: "transformer-attention", param: { temperature: 0.25 }, ask: "What should I predict?", expectText: /Temperature/i },
+  { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /thermostat/i },
 ];
 
 let browser;
@@ -81,6 +83,13 @@ try {
       assert.ok(Math.abs(v.escapeKmS - Math.SQRT2 * v.orbitKmS) < 0.008);
       assert.ok(v.escapeKmS > start.visual.escapeKmS);
       assert.ok(Math.abs(Math.hypot(...v.circular) - 1) < 1e-8);
+    } else if (c.name === "transformer-attention") {
+      assert.ok(v.peakWeight > start.visual.peakWeight);
+      assert.ok(v.entropy < start.visual.entropy);
+      assert.ok(Math.abs(v.weights.reduce((a, b) => a + b, 0) - 1) <= 0.03);
+    } else if (c.name === "pid-control") {
+      assert.ok(v.overshootPct > start.visual.overshootPct);
+      assert.equal(changed.sim.settlingS, null);
     } else {
       assert.equal(v.selected.x, 30);
       assert.equal(v.selected.y, changed.sim.nominal);

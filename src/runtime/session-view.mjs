@@ -616,7 +616,9 @@ function installSessionView(config, studio) {
   });
   dialog.addEventListener("close", () => {
     syncInspectorLayout();
-    trigger.focus();
+    if (!document.activeElement || document.activeElement === document.body || dialog.contains(document.activeElement)) {
+      trigger.focus();
+    }
   });
   dialog.addEventListener("keydown", e => {
     if (e.key === "Escape" && dialog.open) {

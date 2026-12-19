@@ -4,6 +4,8 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { planVisualWork } from "../src/spec/orchestration.mjs";
+import { exploreRepresentations } from "../src/spec/concept.mjs";
+import { evaluateVisualQuality } from "../src/validation/visual-quality.mjs";
 import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { knownComponentKinds } from "../src/spec/components.mjs";
 import { answerFollowUp } from "../src/spec/followup.mjs";
@@ -13,6 +15,8 @@ const USAGE = [
   "node scripts/spec.mjs validate <spec.json>",
   "node scripts/spec.mjs edit <spec.json> --op <op> --json <patch> [--dry-run] [--out new.spec.json]",
   "node scripts/spec.mjs ask <spec.json> --question <text> [--session session.json]",
+  "node scripts/spec.mjs explore <concept-or-spec.json>",
+  "node scripts/spec.mjs quality <spec.json>",
   "node scripts/spec.mjs plan <spec.json>",
   "node scripts/spec.mjs build <spec.json> [--strict-visual] --out <new.html>",
 ].join("\n");
@@ -32,6 +36,18 @@ function main() {
   if (values.help || positionals.length < 2) return console.log(USAGE);
   const [cmd, file] = positionals;
   const spec = readJson(file);
+
+  if (cmd === "explore") {
+    console.log(JSON.stringify(exploreRepresentations(spec), null, 2));
+    return;
+  }
+
+  if (cmd === "quality") {
+    const report = evaluateVisualQuality(spec);
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
 
   if (cmd === "plan") {
     console.log(JSON.stringify(planVisualWork(spec), null, 2));

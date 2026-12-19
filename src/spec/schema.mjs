@@ -264,6 +264,22 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     }
   }
 
+  // Optional Brilliant-style learning loop (observe -> predict -> manipulate -> discover -> explain -> test -> transfer)
+  if (spec.learningLoop !== undefined) {
+    if (!isObj(spec.learningLoop)) {
+      fail("INVALID_LEARNING_LOOP", "$.learningLoop", "learningLoop must be a plain object.");
+    } else {
+      const allowedStages = new Set(["observe", "predict", "manipulate", "discover", "explain", "test", "transfer"]);
+      for (const [k, val] of Object.entries(spec.learningLoop)) {
+        if (!allowedStages.has(k)) {
+          fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Unknown learningLoop stage: " + k);
+        } else if (typeof val !== "string" || !val.trim() || val.length > 320) {
+          fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Learning loop stage must be 1..320 chars.");
+        }
+      }
+    }
+  }
+
   if (!issues.length && (spec.visual !== undefined || spec.requiredCapabilities?.includes("visual-plan-v1"))) {
     const plan = assessVisualFeasibility(spec);
     if (plan.status !== "ready") fail("INVALID_VISUAL", "$.visual", plan.reason, plan.next);

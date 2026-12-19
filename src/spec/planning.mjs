@@ -14,13 +14,37 @@ const catalog = {
     ],
   },
   flow: {
-    engine:"A", strategy:"behavioral", primitives:["arrival events","single service point","waiting line","response curve"],
+    engine:"A", hybrid:true, strategy:"behavioral", primitives:["arrival events","single service point","waiting line","response curve"],
     entities:["clients","gate","queue","workers"], controls:["arrival","capacity"], readings:["rho","waitMs"],
     hint:"Drag to orbit · Select a station",
     channels:[
       ["sample arrivals and completions","arrival capacity","simulated"],
       ["steady-state curve","rho waitMs","computed"],
       ["lane positions","clients gate queue workers","illustrative"],
+    ],
+  },
+  weights: {
+    engine:"A", hybrid:true, strategy:"structural", primitives:["source nodes","weighted arcs","normalized matrix","output vector"],
+    entities:["query","keys","softmax","output"], controls:["focus","temperature","affinity"],
+    readings:["w0","w1","w2","w3","peakWeight","entropy","outputVal"],
+    hint:"Drag to orbit · Synthetic illustrative weights",
+    channels:[
+      ["arc thickness and matrix bars","w0 w1 w2 w3","computed"],
+      ["focus sharpness and spread","peakWeight entropy","computed"],
+      ["weighted output vector","outputVal","computed"],
+      ["token bank arrangement","query keys softmax output","illustrative"],
+    ],
+  },
+  feedback: {
+    engine:"A", hybrid:true, strategy:"behavioral", primitives:["spatial actuator","setpoint marker","time-response curve","control components"],
+    entities:["setpoint","controller","actuator","sensor"], controls:["kp","ki","kd","target"],
+    readings:["damping","overshootPct","steadyError","settlingS"],
+    hint:"Drag to orbit · Watch closed-loop tracking",
+    channels:[
+      ["carriage motion and response curve","kp ki kd target","simulated"],
+      ["damping and overshoot","damping overshootPct","computed"],
+      ["steady-state offset and settling","steadyError settlingS","computed"],
+      ["rail and actuator housing","setpoint controller actuator sensor","illustrative"],
     ],
   },
   orbit: {
@@ -123,7 +147,15 @@ export function assessVisualFeasibility(spec) {
     const p=param(k);
     return p.min<12||p.max>96||![p.min,p.max,p.step,p.default].every(Number.isInteger);
   })) return blocked("Mesh requires integer tooth counts from 12 to 96.");
-  if(c.engine==="A" && c.controls.some(k=>param(k).min<=0))return blocked("Spatial inputs must be positive.");
+  if(v.view==="weights"){
+    if(param("temperature").min<=0)return blocked("Temperature scaling must stay strictly positive.");
+    if(param("focus").min<0||param("focus").max>3)return blocked("Query focus must stay within token indices 0..3.");
+  } else if(v.view==="feedback"){
+    if(param("kp").min<=0||param("target").min<=0)return blocked("Proportional gain and setpoint must be positive.");
+    if(param("ki").min<0||param("kd").min<0)return blocked("Integral and derivative gains must be non-negative.");
+  } else if(c.engine==="A" && c.controls.some(k=>param(k).min<=0)){
+    return blocked("Spatial inputs must be positive.");
+  }
   if(v.view==="flow" && c.controls.some(k=>param(k).min<1||param(k).max>120))return blocked("Flow rates must be within 1–120 requests per second.");
   if(v.view==="curve" && ((eq("y").unit??"").trim()!==(eq("z").unit??"").trim() ||
       !(param("x").step > 0) || Math.round((param("x").max-param("x").min)/param("x").step)<1 ||
@@ -182,8 +214,25 @@ export function assertVisualState(v, s) {
     throw Error("A visual control input is missing or non-finite.");
   }
   const saturated=v.view==="flow" && read(s,"arrival")>=read(s,"capacity");
-  if (c.readings.some(k=>k==="waitMs" && saturated ? read(s,k)!==null : !Number.isFinite(read(s,k))))
-    throw Error("A visual readout is missing, non-finite or defined beyond saturation.");
+  const underdamped=v.view==="feedback" && read(s,"damping")<0.2;
+  if (c.readings.some(k=>{
+    if (k==="waitMs" && saturated) return read(s,k)!==null;
+    if (k==="settlingS" && underdamped) return read(s,k)!==null;
+    return !Number.isFinite(read(s,k));
+  }))
+    throw Error("A visual readout is missing, non-finite or defined beyond saturation or stability bounds.");
+  if(v.view==="weights"){
+    const ws=[read(s,"w0"),read(s,"w1"),read(s,"w2"),read(s,"w3")];
+    const sum=ws.reduce((a,b)=>a+b,0);
+    if(ws.some(w=>!(w>=0 && w<=1)) || !(Math.abs(sum-1)<=0.03) ||
+       !(Math.abs(read(s,"peakWeight")-Math.max(...ws))<=0.015) || !(read(s,"entropy")>=-0.001))
+      throw Error("Attention weights must form a valid normalized probability distribution.");
+  }
+  if(v.view==="feedback"){
+    if(!(read(s,"kp")>0) || !(read(s,"ki")>=0) || !(read(s,"kd")>=0) ||
+       !(read(s,"damping")>0) || !(read(s,"overshootPct")>=0) || !(read(s,"steadyError")>=0))
+      throw Error("Feedback control state violates stability or non-negativity bounds.");
+  }
   if(v.view==="mesh"){
     const ratio=read(s,"driverTeeth")/read(s,"drivenTeeth");
     if(!(Math.abs(read(s,"outputRpm")+read(s,"inputRpm")*ratio)<=0.00501) ||

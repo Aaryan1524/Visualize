@@ -50,3 +50,10 @@ export { answerFollowUp } from "../spec/followup.mjs";
 export { compileSpecToStudio } from "../spec/compile.mjs";
 export { visualCapabilities, assessVisualFeasibility } from "../spec/planning.mjs";
 export { planVisualWork, joinVisualWork, orchestrateVisualWork } from "../spec/orchestration.mjs";
+export {
+  CONCEPT_SCHEMA, BEHAVIOR_FAMILIES, KNOWN_BEHAVIORS,
+  validateConcept, decomposeConcept, exploreRepresentations,
+} from "../spec/concept.mjs";
+export {
+  QUALITY_SCHEMA, HUMAN_QUALITY_RUBRIC, createBlankHumanRubric, evaluateVisualQuality,
+} from "../validation/visual-quality.mjs";
