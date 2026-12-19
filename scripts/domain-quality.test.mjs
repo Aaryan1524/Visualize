@@ -10,11 +10,11 @@ function run(...args) {
   return spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: "utf8" });
 }
 
-test("domain-quality CLI lists all four pilot domains with honest endorsement", () => {
+test("domain-quality CLI lists all five pilot domains with honest endorsement", () => {
   const res = run("domains", "--as-of", "2026-12-17");
   assert.equal(res.status, 0, res.stderr);
   const data = JSON.parse(res.stdout);
-  assert.deepEqual(data.domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair"]);
+  assert.deepEqual(data.domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair", "pid-control"]);
   assert.ok(data.domains.every(d => d.benchmark.endorsed === false));
 });
 

@@ -9,9 +9,9 @@ import { validateSpec } from "../spec/schema.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 
-test("all four pilot domain packages validate and report honest endorsement and reviewer coverage", () => {
+test("all five pilot domain packages validate and report honest endorsement and reviewer coverage", () => {
   const domains = listDomains({ now: "2026-12-17T00:00:00Z" });
-  assert.deepEqual(domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair"]);
+  assert.deepEqual(domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair", "pid-control"]);
   for (const d of domains) {
     assert.equal(d.schema, DOMAIN_SCHEMA);
     assert.ok(d.caseCount >= 10, `${d.id} has at least 10 independent cases`);

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileSpecToStudio } from "../src/spec/compile.mjs";
+import { evaluateVisualQuality } from "../src/validation/visual-quality.mjs";
 import { launch } from "./lib/browser.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -90,6 +91,8 @@ try {
     } else if (c.name === "pid-control") {
       assert.ok(v.overshootPct > start.visual.overshootPct);
       assert.equal(changed.sim.settlingS, null);
+      assert.equal(v.overshootPct, changed.sim.overshootPct);
+      assert.equal(v.steadyError, changed.sim.steadyError);
     } else {
       assert.equal(v.selected.x, 30);
       assert.equal(v.selected.y, changed.sim.nominal);
@@ -144,6 +147,16 @@ try {
       await page.mouse.click(x, y);
       assert.deepEqual((await inspect()).visual.selected, hover.preview);
     }
+    // Post-build quality gate grounded in actual live browser observations (never fabricates human grades)
+    const postQuality = evaluateVisualQuality(spec, {
+      runtimeIssues: [...start.runtimeIssues, ...changed.runtimeIssues, ...preset.runtimeIssues],
+      registeredIds: start.registeredIds,
+      experimentObservedChange: minimum.sim[observe] !== maximum.sim[observe],
+      overlapsDetected: 0,
+    });
+    assert.equal(postQuality.ok, true, c.name + " post-build quality blockers: " + JSON.stringify(postQuality.blockers));
+    assert.equal(postQuality.humanReviewComplete, false);
+    assert.equal(postQuality.humanRubric.totalScore, null);
     assert.deepEqual(errors, [], c.name + " errors: " + errors.join("; "));
     await page.close();
   }

@@ -26,11 +26,31 @@
   "learningLoop": {
     "observe": "At temperature 1.0 and focus 1.0, token 'cat' receives the largest attention weight while neighboring tokens still share probability mass.",
     "predict": "Before dragging Temperature from 1.0 down to 0.25, predict whether total weight sum changes or only how sharply weight concentrates on 'cat'.",
+    "predictChoice": {
+      "prompt": "If Temperature drops from 1.0 to 0.25, what happens to the attention weights?",
+      "options": [
+        "All weights spread evenly toward 25% each",
+        "Weights stay summing to 1, while mass concentrates sharply onto 'cat'",
+        "Total weight sum grows above 1.0 as scores are amplified"
+      ],
+      "correctIndex": 1,
+      "explanation": "Softmax always normalizes probabilities to sum to 1. Dividing logits by a smaller temperature magnifies gaps before exp(), concentrating mass on the top token."
+    },
     "manipulate": "Lower Temperature toward 0.25, then raise it toward 3.0 while watching the 3D arcs, matrix bars, and entropy readout.",
     "discover": "Total weight always sums to 1.00, but lower temperature exponentially amplifies score gaps, driving peak weight near 100% and entropy toward 0 bits.",
     "explain": "Dividing similarity logits by a smaller temperature magnifies differences before exponentiation inside softmax.",
     "test": "Tune Temperature and Affinity until the peak attention weight reaches at least 85% and entropy drops below 0.9 bits.",
-    "transfer": "In scaled dot-product attention (Q·K^T / sqrt(d_k)), why does omitting the sqrt(d_k) factor push high-dimensional heads into near-one-hot saturation?"
+    "transfer": "In scaled dot-product attention (Q·K^T / sqrt(d_k)), why does omitting the sqrt(d_k) factor push high-dimensional heads into near-one-hot saturation?",
+    "transferChoice": {
+      "prompt": "Why does omitting 1 / sqrt(d_k) in high-dimensional dot-product attention cause saturation?",
+      "options": [
+        "Dot-product variance grows with d_k, acting like a very low temperature inside softmax",
+        "Removing sqrt(d_k) prevents softmax outputs from summing to 1",
+        "Higher dimensions force every similarity score to become equal"
+      ],
+      "correctIndex": 0,
+      "explanation": "When query/key coordinates scale with dimension d_k, dot-product spread widens by sqrt(d_k) — mathematically equivalent to dividing logits by a tiny temperature."
+    }
   },
   "visual": {
     "shortTitle": "Attention weights",

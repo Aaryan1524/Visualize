@@ -3,44 +3,64 @@
   "schemaVersion": "1.0",
   "id": "pid-control",
   "title": "How PID Feedback Stabilizes Motion",
-  "about": "Tune proportional, integral, and derivative gains to balance fast response, overshoot damping, and steady-state error under constant load.",
+  "about": "Tune proportional, integral, and derivative gains using one authoritative closed-loop RK4 ODE simulation under constant load disturbance.",
   "intent": "simulate",
-  "domain": "systems",
+  "domain": "pid-control",
   "engine": "A",
   "mode": "interactive",
-  "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "conditional-readouts-v1", "session-v1"],
+  "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "session-v1"],
   "concept": {
     "schema": "visualize.concept/1",
-    "question": "Why does raising proportional gain alone cause ringing, and how do derivative and integral terms fix it?",
-    "learningObjective": "Predict how Kp, Kd, and Ki independently shape damping ratio, overshoot, settling time, and steady-state offset.",
+    "question": "Why does raising proportional or integral gain too aggressively cause ringing or instability, and how does derivative damping stabilize tracking?",
+    "learningObjective": "Predict how Kp, Ki, and Kd jointly govern closed-loop overshoot, steady-state error, Routh-Hurwitz stability, and settling time.",
     "entities": ["Setpoint Ring", "PID Controller", "Actuator Carriage", "Position Sensor"],
     "behaviors": ["feedback", "accumulation-depletion"],
-    "relationships": ["Setpoint minus Sensor yields Error", "Controller computes P + I + D effort", "Actuator moves plant against load disturbance"],
-    "state": ["Damping ratio", "Overshoot %", "Steady-state error", "Settling time"],
-    "transformations": ["u(t) = Kp*e + Ki*integral(e) + Kd*de/dt"],
-    "constraints": ["Linear unit-mass plant with viscous drag b=0.4 and constant load disturbance", "No actuator saturation"],
-    "controls": ["Proportional Kp", "Integral Ki", "Derivative Kd", "Setpoint"],
+    "relationships": ["Setpoint minus Sensor yields Error", "Controller computes P + I + D force", "Actuator moves unit-mass plant against constant load disturbance"],
+    "state": ["Simulated overshoot %", "Final error at 6 s", "2% settling time", "PD reference damping"],
+    "transformations": ["u(t) = Kp*e(t) + Ki*integral(e) - Kd*y'(t)", "y''(t) = u(t) - 0.4*y'(t) - 0.15*target"],
+    "constraints": ["Routh-Hurwitz stability requires (0.4 + Kd) * Kp > Ki", "Linear unit-mass plant over 6 s RK4 horizon"],
+    "controls": ["Proportional (Kp)", "Integral (Ki)", "Derivative (Kd)", "Setpoint"],
     "observables": ["damping", "overshootPct", "steadyError", "settlingS"]
   },
   "learningLoop": {
-    "observe": "With Kp=4, Ki=0, Kd=1.5, the carriage settles smoothly near the green setpoint ring but stops slightly short because of the constant load disturbance.",
-    "predict": "Before dropping Kd to 0 and raising Kp to 10, predict whether the carriage will reach the ring faster with less error or overshoot and ring repeatedly.",
-    "manipulate": "Try the Ringing preset, then add Derivative damping (Kd) to suppress oscillation and Integral gain (Ki) to eliminate steady-state offset.",
-    "discover": "Derivative gain adds virtual friction that damps overshoot, while integral gain accumulates persistent error to cancel constant load bias.",
-    "explain": "Damping ratio scales as (0.4 + Kd) / (2 * sqrt(Kp)); raising Kp alone shrinks damping and triggers ringing, while Ki > 0 forces zero steady error.",
-    "test": "Tune Kp, Ki, and Kd until Overshoot is at most 5%, Steady error is 0, and Settling time is at most 3.5 s.",
-    "transfer": "In a heated room with cold outdoor air leaking in constantly, why does a proportional-only thermostat always settle slightly below the target temperature?"
+    "observe": "At Kp=4, Ki=0, Kd=1.5, the carriage tracks near the green setpoint ring with 13.9% overshoot and stops 0.035 units short because of the constant load disturbance.",
+    "predict": "If you drop Kd to 0 and raise Kp to 10 (P-Only Ringing), what happens to the carriage and response curve?",
+    "predictChoice": {
+      "prompt": "Before switching to P-Only Ringing (Kp=10, Kd=0), predict how the carriage behaves:",
+      "options": [
+        "It locks directly onto the setpoint with zero overshoot",
+        "It overshoots past the setpoint ring and oscillates without settling in 6 s",
+        "It moves slower and never reaches half the setpoint"
+      ],
+      "correctIndex": 1,
+      "explanation": "High proportional gain without derivative damping accelerates the carriage aggressively into the target, carrying momentum past the setpoint and ringing."
+    },
+    "manipulate": "Try P-Only Ringing, then raise Derivative damping (Kd >= 4) and add gentle Integral gain (Ki = 0.5) while watching the P/I/D force bars and error bar.",
+    "discover": "Derivative action brakes velocity to cut overshoot, gentle integral action trims load offset, and excessive integral gain (e.g. Kp=1, Ki=4, Kd=1) violates Routh stability and diverges!",
+    "explain": "All telemetry, the 3D carriage, and the step-response plot share the exact same 6 s RK4 closed-loop simulation: stability requires (0.4 + Kd) * Kp > Ki.",
+    "test": "Tune Kp, Ki, and Kd until simulated Overshoot is <= 5%, Steady err <= 0.02, and Settling time <= 5 s.",
+    "transfer": "When integral gain is raised too high relative to Kp and Kd (e.g. Kp=1, Ki=4, Kd=1), why does the carriage diverge instead of settling?",
+    "transferChoice": {
+      "prompt": "Why does Kp=1, Ki=4, Kd=1 become unstable and overshoot past 200%?",
+      "options": [
+        "Integral action lags error and violates the Routh-Hurwitz bound (0.4 + Kd)*Kp > Ki",
+        "Proportional gain is too large for the viscous drag",
+        "Derivative gain pushes the carriage in the wrong direction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Here (0.4 + 1)*1 = 1.4 < 4 = Ki, placing closed-loop poles in the right half-plane so accumulated integral error drives growing oscillations."
+    }
   },
   "visual": {
     "shortTitle": "PID feedback",
-    "question": "Why does raising proportional gain alone cause ringing, and how do derivative and integral terms fix it?",
+    "question": "Why does raising proportional or integral gain too aggressively cause ringing or instability?",
     "view": "feedback",
     "strategy": "behavioral",
-    "why": "Watching the 3D actuator carriage chase and overshoot the physical setpoint ring makes ringing and offset immediate, paired with the exact closed-loop step-response curve.",
+    "why": "Watching the 3D actuator carriage, live error bar, and P/I/D force bars chase the setpoint ring makes overshoot, offset, and instability directly visible alongside the exact RK4 response curve.",
     "alternatives": [
       {
         "strategy": "mathematical",
-        "reason": "A response plot alone hides the physical sense of momentum, braking force, and spatial offset against the target."
+        "reason": "A response plot alone hides the physical sense of momentum, error distance, and competing P/I/D braking forces."
       }
     ],
     "bindings": {
@@ -64,13 +84,13 @@
   },
   "entities": [
     { "id": "setpoint", "kind": "boundary", "label": "Setpoint Ring", "description": "Target equilibrium position along the guide rail." },
-    { "id": "controller", "kind": "transform", "label": "PID Controller", "description": "Combines proportional, integral, and derivative feedback terms.", "props": { "metric": "damping" }, "claimIds": ["damping-law"] },
-    { "id": "actuator", "kind": "stage", "label": "Actuator Carriage", "description": "Unit-mass sliding carriage responding to net control force minus load disturbance.", "props": { "metric": "overshootPct" }, "claimIds": ["overshoot-law"] },
-    { "id": "sensor", "kind": "metric-card", "label": "Position Sensor", "description": "Measures live carriage displacement to close the feedback loop.", "props": { "metric": "steadyError" }, "claimIds": ["integral-offset"] }
+    { "id": "controller", "kind": "transform", "label": "PID Controller", "description": "Computes P, I, and D control forces using derivative-on-measurement.", "props": { "metric": "damping" }, "claimIds": ["routh-stability"] },
+    { "id": "actuator", "kind": "stage", "label": "Actuator Carriage", "description": "Unit-mass sliding carriage integrated via 4th-order Runge-Kutta against constant 0.15*target load disturbance.", "props": { "metric": "overshootPct" }, "claimIds": ["overshoot-damping"] },
+    { "id": "sensor", "kind": "metric-card", "label": "Position Sensor", "description": "Measures live carriage displacement and error bar to close the loop.", "props": { "metric": "steadyError" }, "claimIds": ["integral-tradeoff"] }
   ],
   "relationships": [
     { "from": "setpoint", "to": "controller", "kind": "drives", "label": "target reference" },
-    { "from": "controller", "to": "actuator", "kind": "drives", "label": "P + I + D effort" },
+    { "from": "controller", "to": "actuator", "kind": "drives", "label": "P + I + D force" },
     { "from": "actuator", "to": "sensor", "kind": "flows-to", "label": "position y(t)" },
     { "from": "sensor", "to": "controller", "kind": "validates", "label": "error e(t)" }
   ],
@@ -81,21 +101,25 @@
     { "id": "target", "label": "Setpoint", "min": 0.5, "max": 1.5, "step": 0.25, "default": 1, "unit": "" }
   ],
   "model": {
-    "id": "control/second-order-pid",
-    "version": "1.0.0",
+    "id": "control/rk4-pid-plant",
+    "version": "2.0.0",
+    "integrator": "pid-second-order-v1",
+    "constants": [
+      { "id": "timeScale", "value": 1, "unit": "s", "label": "Normalized simulation time unit" }
+    ],
     "assumptions": [
-      "Linear unit-mass plant with natural viscous drag b = 0.4 and constant load disturbance 0.15 * target",
-      "Analytical second-order damping/overshoot indicators paired with discrete-time 0.01 s closed-loop trajectory"
+      "Single authoritative 4th-order Runge-Kutta (dt = 0.01 s, 0–6 s) simulation shared by 3D carriage, plot, telemetry, challenge, and follow-up answers",
+      "Linear unit-mass plant with viscous drag b = 0.4, constant load disturbance 0.15 * target, and derivative-on-measurement u = Kp*e + Ki*integral(e) - Kd*y'"
     ],
     "equations": [
-      { "id": "damping", "label": "Damping ζ", "unit": "", "expr": "round((0.4 + kd) / (2 * sqrt(kp)), 2)" },
+      { "id": "damping", "label": "PD ζ ref", "unit": "", "expr": "round((0.4 + kd) / (2 * sqrt(kp)), 2)" },
       { "id": "overshootPct", "label": "Overshoot", "unit": "%", "expr": "damping < 1 ? round(100 * exp(-PI * damping / sqrt(1 - damping * damping)), 1) : 0" },
-      { "id": "steadyError", "label": "Steady err", "unit": "", "expr": "ki > 0 ? 0 : round(0.15 * target / kp, 3)" },
-      { "id": "settlingS", "label": "Settling", "unit": "", "expr": "round(4 / (damping * sqrt(kp)), 2)", "definedWhen": "damping >= 0.2", "unavailable": "Oscillatory" }
+      { "id": "steadyError", "label": "Err (6 s)", "unit": "", "expr": "ki > 0 ? 0 : round(0.15 * target / kp, 3)" },
+      { "id": "settlingS", "label": "Settling", "unit": "s", "expr": "round(4 * timeScale / (damping * sqrt(kp)), 2)", "definedWhen": "damping >= 0.2", "unavailable": "Unsettled" }
     ],
     "limits": [
-      "Ideal linear actuator without force saturation, sensor noise, or transport delay.",
-      "Analytical overshoot and settling indicators approximate dominant second-order dynamics; high Ki introduces third-order lag shown in the live response curve."
+      "Settling time is reported only when the closed loop is Routh-Hurwitz stable and stays inside ±2% of target for the final 0.5 s of the 6 s window.",
+      "PD ζ ref is the Ki=0 second-order damping reference only; actual overshoot, final error, and settling come directly from the full 3rd-order RK4 simulation."
     ]
   },
   "variants": [
@@ -106,26 +130,26 @@
     {
       "tab": "Damping",
       "title": "Derivative gain tames proportional ringing",
-      "narration": "Switch to P-Only Ringing to see aggressive proportional gain overshoot and oscillate. Adding Derivative damping restores calm tracking.",
+      "narration": "Switch to P-Only Ringing (Kp=10, Kd=0) to watch aggressive proportional gain overshoot 79% and oscillate. Raise Derivative damping (Kd) to brake momentum.",
       "focus": ["controller", "actuator"],
       "callouts": [{ "target": "actuator", "label": "Actuator carriage" }]
     },
     {
-      "tab": "Offset",
-      "title": "Integral action cancels constant load bias",
-      "narration": "Notice how PD control stops slightly short of the green setpoint ring under load. Raising Integral gain (Ki) drives steady-state error to zero.",
+      "tab": "Tune",
+      "title": "Balance overshoot, offset, and stability",
+      "narration": "Gentle integral gain reduces steady load error, while too much integral gain (e.g. Kp=1, Ki=4, Kd=1) destabilizes the loop. Tune all three gains for settled, low-overshoot tracking.",
       "focus": ["setpoint", "sensor"],
       "callouts": [{ "target": "setpoint", "label": "Target setpoint" }],
       "tryOut": {
-        "prompt": "Tune Kp, Ki, and Kd so Overshoot is <= 5%, Steady err is 0, and Damping ζ >= 0.7.",
-        "successText": "Smooth, accurate tracking achieved: low overshoot and zero steady-state offset.",
-        "expr": "overshootPct <= 5 && steadyError == 0 && damping >= 0.7"
+        "prompt": "Tune Kp, Ki, and Kd so simulated Overshoot <= 5%, Err (6 s) <= 0.02, and Settling <= 5 s.",
+        "successText": "Verified against the RK4 simulation: low overshoot, accurate tracking, and settled within 5 s.",
+        "expr": "overshootPct <= 5 && steadyError <= 0.02 && settlingS <= 5"
       }
     }
   ],
   "claims": [
-    { "id": "damping-law", "kind": "derived", "text": "Effective damping ratio increases linearly with derivative gain Kd and inversely with sqrt(Kp).", "basis": "Characteristic equation s^2 + (b + Kd)s + Kp = 0 for a unit-mass plant.", "steps": [0, 1], "entityIds": ["controller"] },
-    { "id": "overshoot-law", "kind": "derived", "text": "Peak percent overshoot drops exponentially as damping ratio approaches 1 (critical damping).", "basis": "Standard underdamped second-order step response formula exp(-pi*zeta/sqrt(1-zeta^2)).", "steps": [0], "entityIds": ["actuator"] },
-    { "id": "integral-offset", "kind": "derived", "text": "Non-zero integral gain eliminates steady-state position offset under a constant load disturbance.", "basis": "Final value theorem with a type-1 closed-loop integrator.", "steps": [1], "entityIds": ["sensor", "setpoint"] }
+    { "id": "routh-stability", "kind": "derived", "text": "Closed-loop stability of the 3rd-order PID plant requires (0.4 + Kd) * Kp > Ki (Routh-Hurwitz criterion).", "basis": "Characteristic polynomial s^3 + (0.4 + Kd)s^2 + Kp*s + Ki = 0.", "steps": [0, 1], "entityIds": ["controller"] },
+    { "id": "overshoot-damping", "kind": "simulated", "text": "Increasing derivative gain Kd brakes carriage velocity and reduces simulated peak overshoot.", "basis": "RK4 numerical integration of unit-mass closed-loop plant with derivative-on-measurement.", "steps": [0], "entityIds": ["actuator"] },
+    { "id": "integral-tradeoff", "kind": "simulated", "text": "Moderate integral gain trims constant load offset, whereas excessive Ki relative to (0.4 + Kd)*Kp causes growing oscillations.", "basis": "RK4 integration across stable and Routh-unstable regimes (e.g., Kp=1, Ki=4, Kd=1 produces >200% overshoot).", "steps": [1], "entityIds": ["sensor", "setpoint"] }
   ]
 }

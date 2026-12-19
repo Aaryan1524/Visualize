@@ -3,9 +3,10 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 import { checkSpecDimensions } from "../evidence/dimensions.mjs";
+import { evaluateVisualQuality } from "../validation/visual-quality.mjs";
 import { studioPage } from "../compiler/studio-page.mjs";
 import { createComponentRegistry } from "./components.mjs";
-import { evaluateModelEquations } from "./expr.mjs";
+import { evaluateSpecModel } from "./integrators.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { validateSpec } from "./schema.mjs";
 
@@ -52,6 +53,10 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   if (strictVisual) {
     const audit = checkSpecDimensions(valid);
     if (!audit.ok) throw Error("Visual model audit failed. " + audit.issues[0].message);
+    const quality = evaluateVisualQuality(valid);
+    if (!quality.ok) {
+      throw Error("Visual quality gate failed. " + quality.blockers.map(b => `${b.code}: ${b.message}`).join("; "));
+    }
   }
   const defaults = Object.fromEntries(valid.parameters.map(p => [p.id, p.default]));
   const variants = valid.variants?.length
@@ -105,7 +110,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   const modelSrc = `function simModel(params) { return globalThis.__specEvalModel(params); }`;
 
   // Verify default simulation runs cleanly before emitting HTML.
-  evaluateModelEquations(valid.model.equations ?? [], defaults, valid.model.constants ?? []);
+  evaluateSpecModel(valid, defaults);
 
   return studioPage({
     title: valid.title,

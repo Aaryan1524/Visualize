@@ -1,6 +1,7 @@
 // Trusted renderer contracts. A spec supplies data, never a module or code.
 // Selection depends on the proposed representation and bindings, not a topic name.
 import { evaluateModelEquations } from "./expr.mjs";
+import { simulatePidResponse } from "./integrators.mjs";
 
 const catalog = {
   mesh: {
@@ -194,7 +195,20 @@ export function assessVisualFeasibility(spec) {
     }
   }
   try {
-    const results=probes.map(p=>evaluateModelEquations(equations,p,spec.model.constants));
+    const evalOne = p => {
+      if (spec.model.integrator === "pid-second-order-v1") {
+        const sim = simulatePidResponse(p[b.kp], p[b.ki], p[b.kd], p[b.target]);
+        return {
+          ...p,
+          [b.damping]: sim.damping,
+          [b.overshootPct]: sim.overshootPct,
+          [b.steadyError]: sim.steadyError,
+          [b.settlingS]: sim.settlingS,
+        };
+      }
+      return evaluateModelEquations(equations, p, spec.model.constants);
+    };
+    const results=probes.map(evalOne);
     for(const s of results) assertVisualState(v, s);
     const changes=results.some((s,i)=>probes[i][exp.control]!==defaults[exp.control] &&
       Object.keys(defaults).every(k=>k===exp.control || probes[i][k]===defaults[k]) && s[exp.observe]!==results[0][exp.observe]);
@@ -214,10 +228,11 @@ export function assertVisualState(v, s) {
     throw Error("A visual control input is missing or non-finite.");
   }
   const saturated=v.view==="flow" && read(s,"arrival")>=read(s,"capacity");
-  const underdamped=v.view==="feedback" && read(s,"damping")<0.2;
+  const pidRef = v.view==="feedback" ? simulatePidResponse(read(s,"kp"), read(s,"ki"), read(s,"kd"), read(s,"target")) : null;
+  const unsettled = v.view==="feedback" && pidRef.settlingS === null;
   if (c.readings.some(k=>{
     if (k==="waitMs" && saturated) return read(s,k)!==null;
-    if (k==="settlingS" && underdamped) return read(s,k)!==null;
+    if (k==="settlingS" && unsettled) return read(s,k)!==null;
     return !Number.isFinite(read(s,k));
   }))
     throw Error("A visual readout is missing, non-finite or defined beyond saturation or stability bounds.");
@@ -232,6 +247,11 @@ export function assertVisualState(v, s) {
     if(!(read(s,"kp")>0) || !(read(s,"ki")>=0) || !(read(s,"kd")>=0) ||
        !(read(s,"damping")>0) || !(read(s,"overshootPct")>=0) || !(read(s,"steadyError")>=0))
       throw Error("Feedback control state violates stability or non-negativity bounds.");
+    // Enforce exact agreement between authoritative RK4 simulation and reported telemetry/challenge readouts!
+    if(!(Math.abs(read(s,"overshootPct") - pidRef.overshootPct) <= 0.15) ||
+       !(Math.abs(read(s,"steadyError") - pidRef.steadyError) <= 0.01) ||
+       (pidRef.settlingS !== null && !(Math.abs(read(s,"settlingS") - pidRef.settlingS) <= 0.05)))
+      throw Error("Feedback telemetry disagrees with the simulated closed-loop PID trajectory.");
   }
   if(v.view==="mesh"){
     const ratio=read(s,"driverTeeth")/read(s,"drivenTeeth");

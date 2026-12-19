@@ -1,6 +1,7 @@
 // Deterministic, offline Follow-Up Reasoning engine over visualize.spec/1 + visualize.session/1.
 // Grounded strictly in declared entities, relationships, equations, assumptions, claims, and live deltas.
-import { collectExprIdentifiers, evaluateModelEquations, parseExpr } from "./expr.mjs";
+import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
+import { evaluateSpecModel } from "./integrators.mjs";
 
 function norm(s) {
   return String(s ?? "").toLowerCase().replace(/[^a-z0-9_-]+/g, " ").trim();
@@ -58,9 +59,9 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const reading = (s, eq) => s[eq.id] == null
     ? eq.unavailable || "unavailable"
     : String(s[eq.id]) + (eq.unit || "");
-  const liveSim = sim ?? (hasEquations ? evaluateModelEquations(equations, currentParams, constants) : { ...currentParams });
+  const liveSim = sim ?? (hasEquations ? evaluateSpecModel(spec, currentParams) : { ...currentParams });
   const baseSim = baselineSim ?? (session?.baseline && hasEquations
-    ? evaluateModelEquations(equations, session.baseline.params, constants)
+    ? evaluateSpecModel(spec, session.baseline.params)
     : (session?.baseline ? { ...session.baseline.params } : null));
 
   // 1. Assumptions & model limits
@@ -85,7 +86,7 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
       ? [["Transfer", loop.transfer]]
       : /\b(?:predict|prediction)\b/.test(qNorm) && loop.predict
         ? [["Predict", loop.predict], ...(loop.manipulate ? [["Manipulate", loop.manipulate]] : [])]
-        : Object.entries(loop).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v]);
+        : Object.entries(loop).filter(([, v]) => typeof v === "string").map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v]);
     return {
       kind: "learning-loop",
       answer: requested.map(([k, v]) => `${k}: ${v}`).join(" "),
@@ -107,7 +108,9 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     ])] : [];
     const lines = [];
     if (targetEq) {
-      lines.push(`${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${reading(liveSim, targetEq)}).`);
+      lines.push(spec.model?.integrator
+        ? `${targetEq.label || targetEq.id} via ${spec.model.integrator} (currently ${reading(liveSim, targetEq)}).`
+        : `${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${reading(liveSim, targetEq)}).`);
     }
     if (session?.baseline) {
       const changedInputs = (spec.parameters ?? [])

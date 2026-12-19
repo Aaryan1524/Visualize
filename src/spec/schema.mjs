@@ -8,7 +8,10 @@ export const SPEC_SCHEMA = "visualize.spec/1";
 export const SPEC_VERSION = "1.0";
 export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothesize", "design", "imagine"]);
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
-export const SUPPORTED_CAPABILITIES = Object.freeze(["expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2", "visual-plan-v1", "conditional-readouts-v1"]);
+export const SUPPORTED_CAPABILITIES = Object.freeze([
+  "expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2",
+  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1",
+]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
 const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
@@ -142,6 +145,12 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         });
       }
     }
+    if (spec.model.integrator !== undefined) {
+      if (!Array.isArray(spec.requiredCapabilities) || !spec.requiredCapabilities.includes("numerical-integrator-v1") ||
+          !["pid-second-order-v1"].includes(spec.model.integrator)) {
+        fail("INVALID_INTEGRATOR", "$.model.integrator", "model.integrator requires numerical-integrator-v1 and a trusted integrator ID.");
+      }
+    }
     if (Array.isArray(spec.model.equations)) {
       spec.model.equations.forEach((eq, i) => {
         const p = `$.model.equations[${i}]`;
@@ -270,8 +279,27 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
       fail("INVALID_LEARNING_LOOP", "$.learningLoop", "learningLoop must be a plain object.");
     } else {
       const allowedStages = new Set(["observe", "predict", "manipulate", "discover", "explain", "test", "transfer"]);
+      const choiceStages = new Set(["predictChoice", "transferChoice"]);
       for (const [k, val] of Object.entries(spec.learningLoop)) {
-        if (!allowedStages.has(k)) {
+        if (choiceStages.has(k)) {
+          const p = "$.learningLoop." + k;
+          if (!isObj(val)) {
+            fail("INVALID_LEARNING_LOOP", p, `${k} must be a plain object.`);
+          } else {
+            if (typeof val.prompt !== "string" || !val.prompt.trim() || val.prompt.length > 260) {
+              fail("INVALID_LEARNING_LOOP", p + ".prompt", `${k}.prompt must be 1..260 chars.`);
+            }
+            if (!Array.isArray(val.options) || val.options.length < 2 || val.options.length > 5 || val.options.some(opt => typeof opt !== "string" || !opt.trim() || opt.length > 200)) {
+              fail("INVALID_LEARNING_LOOP", p + ".options", `${k}.options must be 2..5 non-empty strings (<=200 chars).`);
+            }
+            if (!Number.isInteger(val.correctIndex) || !Array.isArray(val.options) || val.correctIndex < 0 || val.correctIndex >= val.options.length) {
+              fail("INVALID_LEARNING_LOOP", p + ".correctIndex", `${k}.correctIndex must be an integer indexing options.`);
+            }
+            if (typeof val.explanation !== "string" || !val.explanation.trim() || val.explanation.length > 360) {
+              fail("INVALID_LEARNING_LOOP", p + ".explanation", `${k}.explanation must be 1..360 chars.`);
+            }
+          }
+        } else if (!allowedStages.has(k)) {
           fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Unknown learningLoop stage: " + k);
         } else if (typeof val !== "string" || !val.trim() || val.length > 320) {
           fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Learning loop stage must be 1..320 chars.");

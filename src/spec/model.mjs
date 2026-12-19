@@ -1,9 +1,13 @@
+// Browser model installer backed by the single authoritative evaluator in src/spec/integrators.mjs.
 import { assertVisualState } from "./planning.mjs";
-import { ExprError, evaluateExpr, evaluateModelEquations } from "./expr.mjs";
+import { ExprError, evaluateExpr } from "./expr.mjs";
+import { evaluateSpecModel } from "./integrators.mjs";
+
+export { evaluateSpecModel };
 
 export function installModel(spec) {
   globalThis.__specEvalModel = params => {
-    const state = evaluateModelEquations(spec.model.equations ?? [], params, spec.model.constants ?? []);
+    const state = evaluateSpecModel(spec, params);
     assertVisualState(spec.visual, state);
     return state;
   };
