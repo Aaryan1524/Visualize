@@ -8,6 +8,7 @@ import { normalizeStudioConfig } from "../contracts/studio.mjs";
 import { installPresentation } from "../runtime/presentation.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
+import { localizeSource, uiStrings } from "./ui-strings.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,10 +86,13 @@ const ICONS = {
  * @param {"interactive"|"studio"} [o.mode]
  * @param {string} [o.modelSrc]
  * @param {string} [o.engineBundle]
+ * @param {string} [o.lang="en"] Language of the player chrome: "en" or a key of UI_STRINGS, such as "pt-BR".
  */
 export function studioPage(o = {}) {
   const config = normalizeStudioConfig(o);
-  const hint = o.hint === undefined ? "Drag to orbit · Scroll to zoom" : String(o.hint ?? "");
+  const lang = o.lang ?? "en";
+  const t = uiStrings(lang);
+  const hint = o.hint === undefined ? t("Drag to orbit · Scroll to zoom") : String(o.hint ?? "");
   const { title, about, sceneId, themeDefault, variants, controls, steps } = config;
   const hasAnyChallenge = steps.some((s) => Boolean(s.tryOut));
   const stepPillsHtml = steps
@@ -99,7 +103,7 @@ export function studioPage(o = {}) {
     .join("");
 
   const variantsHtml = variants.length
-    ? `<div class="sd-divider" aria-hidden="true"></div><div class="sd-variants" role="group" aria-label="What-if presets">${variants
+    ? `<div class="sd-divider" aria-hidden="true"></div><div class="sd-variants" role="group" aria-label="${t("What-if presets")}">${variants
         .map(
           (v, i) =>
             `<button type="button" class="sd-variant-btn" data-variant="${esc(v.name)}" aria-pressed="${i === 0}">${esc(v.label)}</button>`,
@@ -115,11 +119,11 @@ export function studioPage(o = {}) {
     .join("");
 
   const tuneToggleHtml = controls.length
-    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-tune-btn" aria-pressed="false" aria-controls="sd-tune">${ICONS.tune}<span>Tune</span></button>`
+    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-tune-btn" aria-pressed="false" aria-controls="sd-tune">${ICONS.tune}<span>${t("Tune")}</span></button>`
     : "";
 
   const challengeToggleHtml = hasAnyChallenge
-    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-challenge-btn" aria-pressed="false" aria-controls="sd-challenge"><span>Challenge</span></button>`
+    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-challenge-btn" aria-pressed="false" aria-controls="sd-challenge"><span>${t("Challenge")}</span></button>`
     : "";
 
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
@@ -127,7 +131,7 @@ export function studioPage(o = {}) {
   const cleanedBundle = safeScript(o.engineBundle);
 
   return `<!doctype html>
-<html lang="en" data-theme="${themeDefault}">
+<html lang="${esc(lang)}" data-theme="${themeDefault}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,7 +141,7 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
 </style>
 </head>
 <body data-theme="${themeDefault}" data-scene="${esc(sceneId)}" data-controls-open="false">
-  <main class="sd-stage" aria-label="${esc(title)} interactive stage">
+  <main class="sd-stage" aria-label="${t("{title} interactive stage").replace("{title}", () => esc(title))}">
     <canvas id="studio-canvas"></canvas>
   </main>
 
@@ -150,61 +154,61 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
       <h1 class="sd-title">${esc(title)}</h1>
       ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
-      <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
-      <div class="sd-modes" role="group" aria-label="Presentation">
-        <button type="button" data-mode="interactive" title="Explore the model">Interactive</button>
-        <button type="button" data-mode="studio" title="Follow the guided steps">Studio</button>
+      <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="${t("Some internal structures are conceptual reconstructions")}"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">${t("Translucent parts inferred")}</span></button>${config.mode ? `
+      <div class="sd-modes" role="group" aria-label="${t("Presentation")}">
+        <button type="button" data-mode="interactive" title="${t("Explore the model")}">${t("Interactive")}</button>
+        <button type="button" data-mode="studio" title="${t("Follow the guided steps")}">${t("Studio")}</button>
       </div>` : ""}
     </div>
-    <nav class="sd-steps" id="sd-steps" aria-label="Story steps">${stepPillsHtml}</nav>
+    <nav class="sd-steps" id="sd-steps" aria-label="${t("Story steps")}">${stepPillsHtml}</nav>
     <div class="sd-right">
       <div class="sd-telemetry" id="sd-telemetry" aria-live="polite"></div>
       <div class="sd-utils">
-        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}
-        <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
-        <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
+        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">${t("Evidence")}</button>` : ""}
+        <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="${t("Toggle color theme")}">${ICONS.theme}<span>${themeDefault === "dark" ? t("Light") : t("Dark")}</span></button>
+        <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="${t("Toggle narration sound")}">${ICONS.sound}<span>${t("Sound")}</span></button>
       </div>
     </div>
   </header>
 
   ${config.evidence ? `<dialog id="sd-evidence" aria-labelledby="sd-evidence-title">
-    <form method="dialog"><h2 id="sd-evidence-title">Evidence</h2><button class="sd-util-btn" autofocus>Close</button></form>
+    <form method="dialog"><h2 id="sd-evidence-title">${t("Evidence")}</h2><button class="sd-util-btn" autofocus>${t("Close")}</button></form>
     <div id="sd-evidence-body"></div>
   </dialog>` : ""}
   <aside class="sd-challenge" id="sd-challenge" data-verified="false" aria-live="polite" hidden>
     <div class="sd-challenge-head">
-      <span class="sd-challenge-kicker">Now you try</span>
-      <span class="sd-challenge-badge">✓ Verified</span>
+      <span class="sd-challenge-kicker">${t("Now you try")}</span>
+      <span class="sd-challenge-badge">${t("✓ Verified")}</span>
     </div>
     <p class="sd-challenge-prompt" id="sd-challenge-prompt"></p>
     <p class="sd-challenge-status" id="sd-challenge-status"></p>
     <div class="sd-challenge-actions">
-      <button type="button" class="sd-continue-btn" id="sd-continue-btn">Continue →</button>
+      <button type="button" class="sd-continue-btn" id="sd-continue-btn">${t("Continue →")}</button>
     </div>
   </aside>
 
   <div class="sd-subtitle-wrap">
-    <button type="button" class="sd-subtitle" id="sd-subtitle" data-collapsed="true" aria-pressed="false" title="Captions (C)">
+    <button type="button" class="sd-subtitle" id="sd-subtitle" data-collapsed="true" aria-pressed="false" title="${t("Captions (C)")}">
       <span class="sd-subtitle-text" id="sd-subtitle-text"></span>
       <span class="sd-subtitle-cc">CC</span>
       <span class="sd-sub-progress" aria-hidden="true"><i id="sd-sub-progress-fill"></i></span>
     </button>
   </div>
 
-  <section class="sd-tune" id="sd-tune" aria-label="Live simulation controls" hidden>${controlsHtml}</section>
+  <section class="sd-tune" id="sd-tune" aria-label="${t("Live simulation controls")}" hidden>${controlsHtml}</section>
 
-  <footer class="sd-dock" role="toolbar" aria-label="Playback and controls">
+  <footer class="sd-dock" role="toolbar" aria-label="${t("Playback and controls")}">
     <div class="sd-dock-group">
-      <button type="button" class="sd-btn sd-btn-icon" id="sd-prev" aria-label="Previous step">${ICONS.prev}</button>
-      <button type="button" class="sd-btn sd-btn-play" id="sd-play" data-playing="false" aria-label="Play narration">${ICONS.play}${ICONS.pause}<span class="sd-play-label">Play</span></button>
-      <button type="button" class="sd-btn sd-btn-icon" id="sd-next" aria-label="Next step">${ICONS.next}</button>
+      <button type="button" class="sd-btn sd-btn-icon" id="sd-prev" aria-label="${t("Previous step")}">${ICONS.prev}</button>
+      <button type="button" class="sd-btn sd-btn-play" id="sd-play" data-playing="false" aria-label="${t("Play narration")}">${ICONS.play}${ICONS.pause}<span class="sd-play-label">${t("Play")}</span></button>
+      <button type="button" class="sd-btn sd-btn-icon" id="sd-next" aria-label="${t("Next step")}">${ICONS.next}</button>
     </div>
     ${variantsHtml}
     ${extrasDivider}
     <div class="sd-dock-group">
       ${tuneToggleHtml}
       ${challengeToggleHtml}
-      <button type="button" class="sd-btn sd-btn-icon" id="sd-reset-btn" aria-label="Reset camera view" title="Reset view">${ICONS.reset}</button>
+      <button type="button" class="sd-btn sd-btn-icon" id="sd-reset-btn" aria-label="${t("Reset camera view")}" title="${t("Reset view")}">${ICONS.reset}</button>
     </div>
   </footer>
 
@@ -212,8 +216,8 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
 ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
-(${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
-${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}${config.mode ? `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio);` : ""}
+(${localizeSource(directorRuntime.toString(), lang)})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
+${config.evidence ? `(${localizeSource(installEvidence.toString(), lang)})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}${config.mode ? `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio);` : ""}
 </script>
 </body>
 </html>

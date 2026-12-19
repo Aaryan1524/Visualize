@@ -13,6 +13,7 @@ const html = studioPage({
   engine: "A",                              // A for spatial, C for diagrams. Older builds may omit it.
   sceneId: "turbofan-studio",                // Required slug
   themeDefault: "light",                     // "light" | "dark"
+  lang: "en",                                // Player chrome language: "en" (default) or "pt-BR". Lesson text is not translated.
   variants: [                                // Use 'name' (NOT 'id'); never override variant keys in step.sim!
     { name: "airliner", label: "Airliner (8:1)", defaults: { bypassRatio: 8, throttlePct: 85 } },
     { name: "fighter",  label: "Fighter (1:1)",  defaults: { bypassRatio: 1, throttlePct: 85 } },
