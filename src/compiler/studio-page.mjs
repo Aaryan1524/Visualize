@@ -60,6 +60,17 @@ function sessionViewBundle() {
   return cachedSessionBundle;
 }
 
+let cachedLearningBundle = null;
+function learningViewBundle() {
+  if (cachedLearningBundle !== null) return cachedLearningBundle;
+  cachedLearningBundle = safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/learning-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+  return cachedLearningBundle;
+}
+
 function safeScript(src) {
   return String(src ?? "").replace(/<\/(script)/gi, "<\\/$1");
 }
@@ -192,6 +203,7 @@ export function studioPage(o = {}) {
     config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
     config.mode && `\n${sessionViewBundle()}`,
+    config.mode && o.spec?.learningLoop && `\n${learningViewBundle()}`,
   ].filter(Boolean).join("");
 
   return `<!doctype html>

@@ -16,7 +16,7 @@ const CASES = [
   { name: "compound-growth", param: { returnPct: 10, years: 30 }, ask: "Why did real change?", expectText: /baseline/i },
   { name: "gear-pair", param: { driverTeeth: 12, drivenTeeth: 48 }, ask: "What does driven do?", expectText: /opposite/i },
   { name: "transformer-attention", param: { temperature: 0.25 }, ask: "What should I predict?", expectText: /Temperature/i },
-  { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /thermostat/i },
+  { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /integral|diverge/i },
 ];
 
 let browser;
@@ -147,12 +147,54 @@ try {
       await page.mouse.click(x, y);
       assert.deepEqual((await inspect()).visual.selected, hover.preview);
     }
+    // Verify Studio active learning loop when learningLoop is authored, and measure real UI overlaps
+    let overlapsDetected = 0;
+    if (spec.learningLoop) {
+      const learnStart = await page.evaluate(() => window.__studio.learning?.state());
+      assert.equal(learnStart?.visible, true, c.name + " learning loop should be visible in Studio mode");
+      if (spec.learningLoop.predictChoice) {
+        await page.evaluate(() => window.__studio.learning.goTo(1));
+        await page.waitForSelector('#sd-learn-card[data-stage="predict"]');
+        await page.click(`#sd-learn-card .sd-learn-opt[data-option="${spec.learningLoop.predictChoice.correctIndex}"]`);
+        const outcome = await page.$eval("#sd-learn-card .sd-learn-feedback", n => n.dataset.outcome);
+        assert.equal(outcome, "correct", c.name + " predict choice feedback failed");
+      }
+      await page.evaluate(() => window.__studio.learning.goTo(2));
+      await page.waitForSelector('#sd-learn-card[data-stage="manipulate"]');
+      const guidedInput = await page.$('input[data-control="' + control + '"]');
+      await guidedInput.focus();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowLeft");
+      const afterManip = await page.evaluate(() => window.__studio.learning.state());
+      assert.equal(afterManip.manipulated, true, c.name + " learning loop did not observe live manipulation");
+      if (spec.learningLoop.transferChoice) {
+        await page.evaluate(() => window.__studio.learning.goTo(5));
+        await page.waitForSelector('#sd-learn-card[data-stage="transfer"]');
+        await page.click(`#sd-learn-card .sd-learn-opt[data-option="${spec.learningLoop.transferChoice.correctIndex}"]`);
+        const tOut = await page.$eval("#sd-learn-card .sd-learn-feedback", n => n.dataset.outcome);
+        assert.equal(tOut, "correct", c.name + " transfer choice feedback failed");
+      }
+      overlapsDetected = await page.evaluate(() => {
+        const card = document.getElementById("sd-learn-card");
+        if (!card) return 0;
+        const cr = card.getBoundingClientRect();
+        const hits = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+        const peers = [...document.querySelectorAll(".sd-brand,.sd-steps,.sd-right,.sd-challenge,.sd-tune,.sd-dock,[data-weights-plot],[data-feedback-plot]")];
+        let n = 0;
+        for (const p of peers) {
+          if (!p.getClientRects().length || !p.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          if (hits(cr, p.getBoundingClientRect())) n++;
+        }
+        return n;
+      });
+    }
+
     // Post-build quality gate grounded in actual live browser observations (never fabricates human grades)
     const postQuality = evaluateVisualQuality(spec, {
       runtimeIssues: [...start.runtimeIssues, ...changed.runtimeIssues, ...preset.runtimeIssues],
       registeredIds: start.registeredIds,
       experimentObservedChange: minimum.sim[observe] !== maximum.sim[observe],
-      overlapsDetected: 0,
+      overlapsDetected,
     });
     assert.equal(postQuality.ok, true, c.name + " post-build quality blockers: " + JSON.stringify(postQuality.blockers));
     assert.equal(postQuality.humanReviewComplete, false);

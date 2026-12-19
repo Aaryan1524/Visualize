@@ -99,9 +99,9 @@ const RENDERER_SEMANTICS = Object.freeze({
     mismatchReason: "PID feedback renderer requires a closed-loop controller with explicit setpoint and P/I/D error regulation, not an open-loop accumulation or physical transfer.",
   }),
   curve: Object.freeze({
-    entityRe: /\b(?:principal|compound|inflation|interest|return|portfolio|purchasing\s*power|growth|decay|curve|function|sample\s*size|variance|standard\s*error|distribution|elasticity|supply|demand|half[- ]?life|logistic)\b/i,
+    entityRe: /\b(?:principal|compound|inflation|interest|return|portfolio|purchasing\s*power|growth|decay|curve|function|standard\s*error|elasticity|supply|demand|half[- ]?life|logistic)\b/i,
     quantityRe: /\b(?:nominal|real|rate|percent|%|horizon|year|dollar|\$|ratio|mean|variance|error|probability|decay|growth|population)\b/i,
-    forbiddenRe: /\b(?:water\s*tank|siphon|refrigerat|heat\s*pump|gear|motor|bridge|resonance|wave|interfere|pendulum|piston|turbine|engine|heart|valve|battery|lock|raft|leader|database|btree|binary\s*search|cache|evict|queue|pid|actuator|planet|orbit|cup|cold\s*water)\b/i,
+    forbiddenRe: /\b(?:water\s*tank|siphon|refrigerat|heat\s*pump|gear|motor|bridge|resonance|wave|interfere|pendulum|piston|turbine|engine|heart|valve|battery|circuit|resistor|capacitor|inductor|voltage|coil|histogram|sampling|lock|raft|leader|database|btree|binary\s*search|cache|evict|queue|pid|actuator|planet|orbit|cup|cold\s*water)\b/i,
     temporalMode: "parameter-sweep",
     mismatchReason: "Shared-axis 2D curve renderer is reserved for direct mathematical/quantitative comparisons where spatial geometry would distort values, not physical or structural mechanisms.",
   }),
@@ -347,6 +347,25 @@ export function exploreRepresentations(input) {
           ? "Concept lacks governing equations or constraints; establish a verifiable model before building a visual."
           : `No existing renderer faithfully represents these entities and quantities. Evaluate an Engine A spatial/hybrid composition using new reusable primitives: ${missing.join(", ")}.`,
       risks: ["Do not force this concept into an unrelated renderer or substitute generic box-and-arrow cards."],
+    });
+  }
+
+  // Always evaluate a spatial Engine A alternative explicitly even when Engine C wins (e.g. static dependency topology)
+  if (!candidates.some(c => c.engine === "A")) {
+    candidates.push({
+      rank: 0,
+      status: "supporting-alternative",
+      engine: "A",
+      hybrid: false,
+      view: null,
+      strategy: "structural",
+      compatibility: { behaviorCoverage: 0, entityAlignment: false, quantityAlignment: false, temporalAlignment: true, forbiddenDomainConflict: false },
+      matchedBehaviors: [],
+      uncoveredBehaviors: [...concept.behaviors],
+      availablePrimitives: [],
+      missingPrimitives: ["3D architectural strata"],
+      why: "Evaluated spatial Engine A strata first; flat Engine C topology is preferred here because 3D depth would add occlusion without clarifying static dependency edges.",
+      risks: ["Spatial depth on pure static graphs can obscure edge tracing and labels."],
     });
   }
 

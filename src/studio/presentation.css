@@ -853,3 +853,204 @@ body[data-controls-open="true"] .sd-subtitle-wrap {
 .sd-sess-note small { display: block; font: 500 10.5px/1.3 var(--mono); color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; }
 .sd-sess-note p { margin: 4px 0 8px; font-size: 13px; line-height: 1.55; color: var(--ink); }
 .sd-variant-overlay { border-style: dashed; }
+
+/* Active Guided Learning Loop (Studio mode only; Interactive stays unobstructed) */
+body:not([data-mode="studio"]) .sd-learn-wrap,
+body[data-inspector] .sd-learn-wrap { display: none; }
+.sd-learn-wrap {
+  position: fixed;
+  right: 24px;
+  top: calc(var(--sd-top-height, 130px) + 12px);
+  z-index: 22;
+  width: min(292px, calc(100vw - 48px));
+  pointer-events: auto;
+}
+.sd-learn-wrap[data-collapsed="true"] { width: auto; }
+.sd-learn-pill {
+  cursor: pointer;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--ios-border);
+  box-shadow: var(--ios-rim), var(--ios-shadow);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  color: var(--ink);
+  font: 500 12px/1 var(--sans);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.sd-learn-pill:hover { background: var(--glass-strong); border-color: var(--hair-strong); }
+.sd-learn-card {
+  background: var(--glass);
+  border: 1px solid var(--ios-border);
+  border-radius: 18px;
+  padding: 13px 14px 12px;
+  box-shadow: var(--ios-rim), var(--ios-shadow);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  max-height: min(440px, calc(60vh - var(--sd-top-height, 130px) - 24px));
+  overflow-y: auto;
+  color: var(--ink);
+}
+.sd-learn-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.sd-learn-kicker {
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.sd-learn-dots {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.sd-learn-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: var(--hair-strong);
+  cursor: pointer;
+}
+.sd-learn-dot[aria-current="step"] { background: var(--accent); transform: scale(1.18); }
+.sd-learn-dot[data-done="true"] { background: var(--ink); opacity: 0.55; }
+.sd-learn-hide {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  font: 500 11px/1 var(--sans);
+  color: var(--ink-3);
+}
+.sd-learn-hide:hover { color: var(--ink); }
+.sd-learn-title {
+  margin: 0 0 6px;
+  font: 600 13.5px/1.3 var(--sans);
+  color: var(--ink);
+}
+.sd-learn-body, .sd-learn-prompt {
+  margin: 0 0 8px;
+  font: 450 12.2px/1.48 var(--sans);
+  color: var(--ink-2);
+}
+.sd-learn-extra {
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--ios-track);
+  font: 500 11.5px/1.4 var(--sans);
+  color: var(--ink-2);
+}
+.sd-learn-opts { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.sd-learn-opt {
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--ios-border);
+  background: var(--glass-strong);
+  color: var(--ink);
+  font: 450 11.8px/1.35 var(--sans);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.sd-learn-opt:hover { border-color: var(--hair-strong); }
+.sd-learn-opt-key {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ios-track);
+  font: 600 10px/1 var(--mono);
+  color: var(--ink-2);
+}
+.sd-learn-opt[data-outcome="correct"] { border-color: #157a59; background: rgba(21, 122, 89, 0.1); }
+.sd-learn-opt[data-outcome="correct"] .sd-learn-opt-key { background: #157a59; color: #fff; }
+.sd-learn-opt[data-outcome="wrong"] { border-color: var(--accent); background: rgba(184, 59, 40, 0.09); }
+.sd-learn-opt[data-outcome="wrong"] .sd-learn-opt-key { background: var(--accent); color: #fff; }
+.sd-learn-feedback {
+  margin: 0 0 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border-left: 2.5px solid #157a59;
+  background: rgba(21, 122, 89, 0.08);
+  font: 450 11.5px/1.42 var(--sans);
+  color: var(--ink-2);
+}
+.sd-learn-feedback[data-outcome="wrong"] { border-left-color: var(--accent); background: rgba(184, 59, 40, 0.08); }
+.sd-learn-feedback strong { display: block; font-size: 11.5px; color: var(--ink); margin-bottom: 2px; }
+.sd-learn-feedback p { margin: 0; }
+.sd-learn-status {
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--ios-border);
+  background: var(--ios-track);
+  font: 500 11.3px/1.35 var(--sans);
+  color: var(--ink-2);
+}
+.sd-learn-status[data-done="true"] {
+  border-color: rgba(21, 122, 89, 0.35);
+  background: rgba(21, 122, 89, 0.1);
+  color: #157a59;
+}
+.sd-learn-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.sd-learn-metric {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--ios-track);
+  font: 500 10.5px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.sd-learn-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ios-border);
+}
+.sd-learn-nav {
+  cursor: pointer;
+  height: 27px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ios-border);
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 11.5px/1 var(--sans);
+}
+.sd-learn-nav:hover:not(:disabled) { color: var(--ink); border-color: var(--hair-strong); }
+.sd-learn-nav:disabled { opacity: 0.38; cursor: default; }
+.sd-learn-next {
+  background: var(--pill-active);
+  color: var(--pill-active-ink);
+  border-color: var(--pill-active);
+}
+.sd-learn-next:hover { opacity: 0.92; color: var(--pill-active-ink); }
+.sd-control-guided {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(184, 59, 40, 0.12);
+  box-shadow: 0 0 0 1.5px rgba(184, 59, 40, 0.45);
+}
+@media (max-width: 700px) {
+  .sd-learn-wrap { display: none; }
+}

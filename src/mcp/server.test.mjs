@@ -220,8 +220,8 @@ test("stateless MCP session tools create, edit, inspect impact, undo/redo, and e
 
 test("list_domains exposes registered pilot domain packs without fabricating endorsements", () => {
   const all = read("list_domains", {});
-  assert.equal(all.count, 4);
-  assert.deepEqual(all.domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair"]);
+  assert.equal(all.count, 5);
+  assert.deepEqual(all.domains.map(d => d.id), ["schwarzschild", "lru-trace", "turbofan-split", "gear-pair", "pid-control"]);
   assert.ok(all.domains.every(d => d.benchmark.endorsed === false));
 
   const mech = read("list_domains", { discipline: "mechanics" });

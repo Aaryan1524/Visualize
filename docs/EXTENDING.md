@@ -98,8 +98,14 @@ Use `visualCapabilities()` in the Node SDK to inspect trusted views. A component
 | `mesh` | Engine A external gears | Signed speed and ideal torque, integer tooth counts |
 | `flow` | Engine A single-server FIFO and SVG wait curve | Requests per second, conservation of jobs, saturation |
 | `orbit` | Engine A normalized orbit and escape paths | Earth multiples, common launch point and clock, km/s |
+| `weights` | Engine A weighted arcs and synchronized softmax matrix | Normalized probabilities summing to 1, entropy, synthetic disclosure |
+| `feedback` | Engine A 3D actuator carriage, error vector bar, P/I/D force bars and RK4 step-response curve | Single authoritative `pid-second-order-v1` RK4 integrator shared across 3D, plot, telemetry, challenge and follow-up |
 | `curve` | Engine C two readouts on a shared axis | Equal units, at most 201 samples, hover previews and click commits |
 | `topology` | Engine C directed links | Static containment or dependencies only |
+
+Before choosing a renderer, run `exploreRepresentations(concept)` (`src/spec/concept.mjs`). It evaluates Engine A first, requires entity, quantity, temporal, and domain compatibility before returning `ready`, rejects generic box-and-arrow diagrams for dynamic mechanisms, and reports `composable`, `needs-primitive`, `needs-design`, or `needs-evidence` when no existing renderer fits. Measure false-ready and honest-gap rates across the 34-topic suite with `node scripts/eval-generalization.mjs`.
+
+Strict compilation (`compileSpecToStudio(spec, { strictVisual: true })`) enforces both `assessVisualFeasibility(spec)` and `evaluateVisualQuality(spec)` (including synthetic-data disclosure and dimensional soundness), while post-build verification (`scripts/check-spec.mjs`) feeds actual browser observations (runtime issues, registered entities, live control deltas, and UI overlaps) into `evaluateVisualQuality` while keeping human rubric scores (`humanRubric`) ungraded (`null`). Specs that declare `learningLoop` (including optional interactive `predictChoice` and `transferChoice`) mount an optional Guided Learning Loop inside Studio mode while keeping Interactive mode freely explorable.
 
 Declare `visual-plan-v1`, a `visual.question`, `view`, `strategy`, `why` and at least one distinct alternative. Explain the spatial alternative for an Engine C choice. Bind each dynamic view role to a distinct entity, parameter or equation ID. Give an `experiment` with a `control` and an `observe` field. Use `step.variant` for preset values. Use `step.sim` only for independent inputs. For a readout with a limited domain, require `conditional-readouts-v1`, a boolean `definedWhen` expression and an `unavailable` label. Outside its domain the result is null and cannot be used as a numeric input.
 
