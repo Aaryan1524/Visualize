@@ -138,18 +138,33 @@ function readWorker(id,start,end) {
   const meta=JSON.parse(lines[0]).payload.source?.subagent?.thread_spawn;
   if (!meta || !process.env.CODEX_THREAD_ID || meta.parent_thread_id!==process.env.CODEX_THREAD_ID)
     throw Error("Expected a direct worker of this session");
-  const times=lines.filter(line=>line.includes('"task_started"') || line.includes('"task_complete"'))
-    .map(line=>JSON.parse(line)).filter(e=>e.type==="event_msg" && ["task_started","task_complete"].includes(e.payload.type));
+  return {name:meta.agent_path,ranges:workerRanges(lines,start,end),usage:usageEvents(raw)};
+}
+
+export function workerRanges(lines,start,end) {
+  const times=lines.filter(line=>/"(?:task_started|task_complete|turn_aborted)"/.test(line))
+    .map(line=>JSON.parse(line)).filter(e=>e.type==="event_msg" && ["task_started","task_complete","turn_aborted"].includes(e.payload.type));
   const ranges=[];
+  // A fork replays the parent's history up through turn_aborted. Drop
+  // only an inherited prefix that contains no recorded model calls.
+  const split = times.findLastIndex(e => e.payload.type === "turn_aborted");
+  if (split >= 0) {
+    const until = Date.parse(times[split].timestamp);
+    if (split === times.length-1 || usageEvents(lines.join("\n")).some(e => e.at <= until))
+      throw Error("Expected completed worker turns within the current run");
+    times.splice(0,split+1);
+  }
   for (let i=0; i<times.length; i+=2) {
     const a=times[i], b=times[i+1];
-    if (a.payload.type!=="task_started" || b?.payload.type!=="task_complete" ||
-        Date.parse(a.timestamp)<start || Date.parse(b.timestamp)>end)
+    const from=Date.parse(a.timestamp), to=Date.parse(b?.timestamp);
+    if (a.payload.type!=="task_started" || !Number.isFinite(from) || !Number.isFinite(to) ||
+        from<start || to>end || to<from)
       throw Error("Expected completed worker turns within the current run");
-    ranges.push([Date.parse(a.timestamp),Date.parse(b.timestamp)]);
+    if (b.payload.type!=="task_complete") throw Error("Expected completed worker turns within the current run");
+    if (to>from) ranges.push([from,to]);
   }
   if (!ranges.length) throw Error("Missing worker timing");
-  return {name:meta.agent_path,ranges,usage:usageEvents(raw)};
+  return ranges;
 }
 
 export function startUsage(folder, since=now()) {

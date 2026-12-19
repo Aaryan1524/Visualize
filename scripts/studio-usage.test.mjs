@@ -48,3 +48,13 @@ test("a real CLI receipt ignores inter-turn idle time and out-of-range usage", t
   assert.equal(preview.intervals.length, 2);
   assert.deepEqual(JSON.parse(run("finish")), preview);
 });
+
+test("an inherited aborted turn does not hide a completed worker or count as development", async () => {
+  const { workerRanges } = await import("./studio-usage.mjs");
+  const trace = [entry(9,"task_complete"),entry(10,"task_started"), entry(10,"task_complete"),
+    entry(10,"task_started"),entry(11,"turn_aborted"),entry(20,"task_started"),entry(60,"task_complete")];
+  assert.deepEqual(workerRanges(trace, 5, 65), [[20,60]]);
+  assert.throws(() => workerRanges(trace.slice(0,-1), 5,65));
+  assert.throws(() => workerRanges(trace, 5,59));
+  assert.throws(() => workerRanges([...trace,entry(61,"task_started"),entry(62,"turn_aborted")],5,65));
+});
