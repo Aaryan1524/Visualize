@@ -142,15 +142,21 @@ function readWorker(id,start,end) {
 }
 
 export function workerRanges(lines,start,end) {
-  const times=lines.filter(line=>/"(?:task_started|task_complete|turn_aborted)"/.test(line))
-    .map(line=>JSON.parse(line)).filter(e=>e.type==="event_msg" && ["task_started","task_complete","turn_aborted"].includes(e.payload.type));
+  const times=[];
+  for (const line of lines) {
+    if (!/"(?:task_started|task_complete|turn_aborted)"/.test(line)) continue;
+    try {
+      const e=JSON.parse(line);
+      if (e?.type==="event_msg" && ["task_started","task_complete","turn_aborted"].includes(e.payload?.type)) times.push(e);
+    } catch {}
+  }
   const ranges=[];
   // A fork replays the parent's history up through turn_aborted. Drop
   // only an inherited prefix that contains no recorded model calls.
   const split = times.findLastIndex(e => e.payload.type === "turn_aborted");
   if (split >= 0) {
     const until = Date.parse(times[split].timestamp);
-    if (split === times.length-1 || usageEvents(lines.join("\n")).some(e => e.at <= until))
+    if (!Number.isFinite(until) || split === times.length-1 || usageEvents(lines.join("\n")).some(e => e.at <= until))
       throw Error("Expected completed worker turns within the current run");
     times.splice(0,split+1);
   }

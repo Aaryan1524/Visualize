@@ -71,3 +71,28 @@ test("missing renderers and conflicting presets require design, malformed equati
   spec.model.equations[0].expr = "missing";
   assert.throws(() => planVisualWork(spec), /variable/i);
 });
+
+test("audit regression: planVisualWork and orchestrateVisualWork accept custom component registries", async () => {
+  const { createComponentRegistry } = await import("./components.mjs");
+  const registry = createComponentRegistry([
+    { kind: "pid-actuator", family: "control", shape: "ring", accent: "#181816", summary: "Closed-loop actuator" },
+  ]);
+  const spec = load();
+  spec.entities[0].kind = "pid-actuator";
+  assert.throws(() => planVisualWork(spec), /Unknown component kind/);
+  const work = planVisualWork(spec, { registry });
+  assert.equal(work.plan.status, "ready");
+  assert.equal(work.jobs.length, 3);
+  const res = await orchestrateVisualWork(spec, async job => ({
+    digest: job.digest, slot: job.slot, proposal: "ok:" + job.slot,
+  }), { concurrency: 2, registry });
+  assert.equal(res.proposals.length, 3);
+
+  // Invalid proposal fails fast and stops serial queue before calling remaining slots
+  let calls = 0;
+  await assert.rejects(orchestrateVisualWork(spec, async job => {
+    calls++;
+    return { digest: job.digest, slot: job.slot, proposal: "" };
+  }, { concurrency: 1, registry }), /proposal/i);
+  assert.equal(calls, 1);
+});

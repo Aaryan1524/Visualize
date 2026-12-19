@@ -101,7 +101,7 @@ function strand(threads, i) {
     dot.visible = active && pulse > 0 && pulse < 1;
     if (!unit) return;
     const { x, y } = unit.position;
-    if (x !== path.v3.x || y !== path.v3.y || active !== last) {
+    if (x !== path.v3.x || y + 0.42 !== path.v3.y || active !== last) {
       path.v2.x = x;
       path.v3.set(x, y + 0.42, FRONT - 0.65);
       path.v2.y = y + 0.45;
@@ -230,7 +230,7 @@ function mount(canvas, opts) {
     resetCamera: stage.resetCamera, resize: stage.resize, setTheme: stage.setTheme,
     setCamera: (preset, zoom) => stage.goToCamera(preset || "overview", zoom),
     setFocus: stage.setFocus,
-    setReveal: ids => stage.setReveal(ids && [...ids, ...Object.keys(anchors)]),
+    setReveal: ids => stage.setReveal(ids ? [...ids, ...Object.keys(anchors)] : null),
     getCalloutPos: stage.projectAnchor,
     inspectVisual: () => last && ({
       capacity: last.capacity, accessStep: last.accessStep, order: [...last.order], values: { ...last.values },

@@ -15,7 +15,9 @@ export function enableInspection(canvas, stage) {
     const session = globalThis.__studio?.session;
     if (!session || !start || Math.hypot(e.clientX-start[0],e.clientY-start[1]) > 4) return;
     const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     const ray = new THREE.Raycaster();
+    ray.params.Line.threshold = 0.08;
     ray.setFromCamera(new THREE.Vector2(
       2*(e.clientX-bounds.left)/bounds.width-1, 1-2*(e.clientY-bounds.top)/bounds.height
     ), stage.camera);

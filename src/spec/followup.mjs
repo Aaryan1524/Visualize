@@ -85,7 +85,10 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     || (Boolean(eq) && /\bwhy\b/.test(qNorm));
   if (asksAboutDelta && (eq || session?.baseline || /\b(?:baseline|compare|compared|delta|changed?)\b/.test(qNorm))) {
     const targetEq = eq ?? (hasEquations ? equations[0] : null);
-    const inputs = targetEq ? [...collectExprIdentifiers(parseExpr(targetEq.expr))] : [];
+    const inputs = targetEq ? [...new Set([
+      ...collectExprIdentifiers(parseExpr(targetEq.expr)),
+      ...(targetEq.definedWhen ? collectExprIdentifiers(parseExpr(targetEq.definedWhen)) : []),
+    ])] : [];
     const lines = [];
     if (targetEq) {
       lines.push(`${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${reading(liveSim, targetEq)}).`);

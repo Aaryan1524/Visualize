@@ -12,6 +12,7 @@ export const SUPPORTED_CAPABILITIES = Object.freeze(["expressions-v1", "layered-
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
 const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
+const validId = s => typeof s === "string" && ID_RE.test(s) && !FORBIDDEN.has(s);
 
 export class SpecValidationError extends Error {
   constructor(issues) {
@@ -70,7 +71,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     spec.entities.forEach((e, i) => {
       const p = `$.entities[${i}]`;
       if (!isObj(e)) { fail("INVALID_ENTITY", p, "Entity must be an object."); return; }
-      if (typeof e.id !== "string" || !ID_RE.test(e.id)) fail("INVALID_ID", p + ".id", "Invalid entity ID.");
+      if (!validId(e.id)) fail("INVALID_ID", p + ".id", "Invalid or forbidden entity ID.");
       else if (entityIds.has(e.id)) fail("DUPLICATE_ID", p + ".id", "Duplicate entity ID: " + e.id);
       else entityIds.add(e.id);
       if (typeof e.kind !== "string" || !ID_RE.test(e.kind)) fail("INVALID_KIND", p + ".kind", "Invalid entity kind.");
@@ -103,7 +104,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     spec.parameters.forEach((c, i) => {
       const p = `$.parameters[${i}]`;
       if (!isObj(c)) { fail("INVALID_PARAMETER", p, "Parameter must be an object."); return; }
-      if (typeof c.id !== "string" || !ID_RE.test(c.id)) fail("INVALID_ID", p + ".id", "Invalid parameter ID.");
+      if (!validId(c.id)) fail("INVALID_ID", p + ".id", "Invalid or forbidden parameter ID.");
       else if (paramIds.has(c.id)) fail("DUPLICATE_ID", p + ".id", "Duplicate parameter ID: " + c.id);
       else paramIds.add(c.id);
       if (typeof c.label !== "string" || !c.label.trim()) fail("INVALID_LABEL", p + ".label", "Parameter label required.");
@@ -132,7 +133,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
       } else {
         spec.model.constants.forEach((c, i) => {
           const p = `$.model.constants[${i}]`;
-          if (!isObj(c) || typeof c.id !== "string" || !ID_RE.test(c.id) || declaredVars.has(c.id)) {
+          if (!isObj(c) || !validId(c.id) || declaredVars.has(c.id)) {
             fail("INVALID_CONSTANT", p + ".id", "Constant requires a unique valid identifier.");
             return;
           }
@@ -144,7 +145,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     if (Array.isArray(spec.model.equations)) {
       spec.model.equations.forEach((eq, i) => {
         const p = `$.model.equations[${i}]`;
-        if (!isObj(eq) || typeof eq.id !== "string" || !ID_RE.test(eq.id) || declaredVars.has(eq.id)) {
+        if (!isObj(eq) || !validId(eq.id) || declaredVars.has(eq.id)) {
           fail("INVALID_EQUATION", p + ".id", "Equation requires a unique valid identifier.");
           return;
         }
@@ -153,18 +154,24 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
           for (const v of collectExprIdentifiers(ast)) {
             if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".expr", `Variable "${v}" is not declared before equation "${eq.id}".`);
           }
-          if (eq.definedWhen !== undefined) {
-            if (!Array.isArray(spec.requiredCapabilities) || !spec.requiredCapabilities.includes("conditional-readouts-v1") || typeof eq.definedWhen !== "string" ||
-                typeof eq.unavailable !== "string" || !eq.unavailable.trim() || eq.unavailable.length > 48) {
-              fail("INVALID_DOMAIN", p, "A guarded equation needs conditional-readouts-v1, definedWhen and a short unavailable label.");
-            } else for (const v of collectExprIdentifiers(parseExpr(eq.definedWhen))) {
-              if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".definedWhen", "Unknown variable " + v);
-            }
-          }
-          declaredVars.add(eq.id);
         } catch (err) {
           fail("INVALID_EXPR", p + ".expr", err.message);
         }
+        if (eq.definedWhen !== undefined) {
+          if (!Array.isArray(spec.requiredCapabilities) || !spec.requiredCapabilities.includes("conditional-readouts-v1") || typeof eq.definedWhen !== "string" ||
+              typeof eq.unavailable !== "string" || !eq.unavailable.trim() || eq.unavailable.length > 48) {
+            fail("INVALID_DOMAIN", p, "A guarded equation needs conditional-readouts-v1, definedWhen and a short unavailable label.");
+          } else {
+            try {
+              for (const v of collectExprIdentifiers(parseExpr(eq.definedWhen))) {
+                if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".definedWhen", "Unknown variable " + v);
+              }
+            } catch (err) {
+              fail("INVALID_EXPR", p + ".definedWhen", err.message);
+            }
+          }
+        }
+        declaredVars.add(eq.id);
       });
       if (!issues.length) {
         try { evaluateModelEquations(spec.model.equations, defaultParams, spec.model.constants ?? []); }
@@ -184,9 +191,13 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         if (!isObj(v) || typeof v.name !== "string" || !ID_RE.test(v.name) || variantNames.has(v.name)) {
           fail("INVALID_VARIANT", p + ".name", "Variant requires a unique valid name.");
         } else variantNames.add(v.name);
-        if (isObj(v?.defaults)) {
-          for (const [k, val] of Object.entries(v.defaults)) {
-            if (!paramIds.has(k) || !Number.isFinite(val)) fail("INVALID_VARIANT_DEFAULT", p + ".defaults." + k, "Unknown or non-finite variant default.");
+        if (v?.defaults !== undefined) {
+          if (!isObj(v.defaults)) {
+            fail("INVALID_VARIANT_DEFAULT", p + ".defaults", "Variant defaults must be a plain object without forbidden keys.");
+          } else {
+            for (const [k, val] of Object.entries(v.defaults)) {
+              if (!paramIds.has(k) || !Number.isFinite(val)) fail("INVALID_VARIANT_DEFAULT", p + ".defaults." + k, "Unknown or non-finite variant default.");
+            }
           }
         }
       });

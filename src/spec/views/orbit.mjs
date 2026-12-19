@@ -24,7 +24,9 @@ function planet() {
     colors.push(color.r,color.g,color.b);
   }
   sphere.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  const globe=new THREE.Mesh(sphere,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.78}));
+  const globeMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.78});
+  globeMat.userData.lockColor=true;
+  const globe=new THREE.Mesh(sphere,globeMat);
   globe.rotation.z=0.35;
   globe.rotation.x=0.45;
   return globe;
@@ -46,6 +48,7 @@ function pathGroup(key,color,albedo){
     new THREE.LineDashedMaterial({color:albedo,dashSize:0.065,gapSize:0.045,
       depthFunc:THREE.GreaterDepth,depthWrite:false,transparent:true,opacity:0.75}));
   back.computeLineDistances();
+  back.raycast=()=>{};
   group.add(line,marker,arrow,back);
   return {group,marker};
 }
@@ -77,7 +80,8 @@ export function mount(canvas,opts,spec){
     update(dt,sim,params){
       // At 6371 km per Earth radius and a 600x time scale.
       const radiusKm=params[b.radiusEarth]*6371;
-      if(!reduced.matches)angle=(angle+Math.max(0,Math.min(dt,0.1))*600*sim[b.orbitKmS]/radiusKm)%(Math.PI*2);
+      const safeDt=Number.isFinite(dt)?Math.max(0,Math.min(dt,0.1)):0;
+      if(!reduced.matches)angle=(angle+safeDt*600*sim[b.orbitKmS]/radiusKm)%(Math.PI*2);
       const points=paths(angle);
       circle.marker.position.set(...points.circular,0);
       escape.marker.position.set(...points.escape,0);

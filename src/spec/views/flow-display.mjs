@@ -7,7 +7,7 @@ export function mountPlot(canvas, slots, slowdown) {
   svg.setAttribute("viewBox", "0 0 680 108");
   svg.setAttribute("role", "img");
   svg.setAttribute("data-flow-plot", "");
-  svg.style.cssText = "position:absolute;left:50%;top:59.5%;transform:translateX(-50%);width:min(82vw,90vh,720px);pointer-events:none;font:13px var(--sans);color:var(--ink);overflow:visible";
+  svg.style.cssText = "position:absolute;left:50%;top:59.5%;transform:translateX(-50%);width:min(82%,90vh,720px);pointer-events:none;font:13px var(--sans);color:var(--ink);overflow:visible";
   function mark(tag, attrs, label) {
     const node = document.createElementNS(svg.namespaceURI,tag);
     for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);

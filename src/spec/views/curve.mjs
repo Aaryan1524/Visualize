@@ -19,8 +19,15 @@ export function mount(canvas,opts,spec){
   const axis=spec.parameters.find(p=>p.id===b.x);
   const series=["y","z"].map(k=>spec.model.equations.find(e=>e.id===b[k]));
   const unit=(series[0].unit??"").trim();
-  const fmt=n=>(unit==="$"?"$":"")+n.toLocaleString("en-US",{maximumFractionDigits:3})+(unit==="$"?"":" "+unit);
-  const svg=svgEl("svg",{class:"ec-svg","data-visual":"curve",role:"group","aria-label":spec.visual.question});
+  const fmt=n=>{
+    const sign=n<0?"-":"";
+    const num=Math.abs(n).toLocaleString("en-US",{maximumFractionDigits:3});
+    if(unit==="$")return sign+"$"+num;
+    if(!unit)return sign+num;
+    if(unit==="%"||unit==="x")return sign+num+unit;
+    return sign+num+" "+unit;
+  };
+  const svg=svgEl("svg",{class:"ec-svg","data-visual":"curve",role:"group",tabindex:"0","aria-label":spec.visual.question});
   svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;font:500 13px var(--sans);";
   canvas.style.pointerEvents="none";
   canvas.parentElement.append(svg);
@@ -37,13 +44,15 @@ export function mount(canvas,opts,spec){
   function draw(){
     if(!rows.length)return;
     const w=svg.clientWidth,h=svg.clientHeight;
+    if(!w || !h)return;
     if(canvas.width!==w || canvas.height!==h) {
       canvas.width=w;
       canvas.height=h;
     }
     const small=w<900;
-    const left=small?Math.min(86,w*.21):Math.max(310,w*.25);
-    const right=w-(small?30:Math.max(64,w*.08));
+    const challengeOnLeft=window.innerWidth>=960 && window.innerHeight>500;
+    const left=challengeOnLeft?Math.max(296,Math.min(340,w*.32)):(small?Math.min(86,w*.21):Math.max(310,w*.25));
+    const right=Math.max(left+120,w-(small?30:Math.max(64,w*.08)));
     const top=small?Math.max(160,h*.28):Math.max(155,h*.22);
     const bottom=Math.max(top+75,h-(small?225:Math.max(208,h*.28)));
     const dark=theme==="dark";
@@ -72,7 +81,7 @@ export function mount(canvas,opts,spec){
     mark("polygon",{points:[...paths[0],...paths[1].slice().reverse()].join(" "),fill:colors[0],opacity:.09});
     if(preview!=null && preview!==selected){
       line(x(selected),top,x(selected),bottom,{opacity:.35});
-      labels(right,top-25,"Preview · "+rows[i].x+(axis.unit??""),{"text-anchor":"end","font-weight":700,fill:ink});
+      labels(right,top-48,"Preview · "+rows[i].x+(axis.unit??""),{"text-anchor":"end","font-weight":600,"font-size":small?11:12,fill:ink});
     }
     line(x(i),top-8,x(i),bottom,{opacity:.55,"stroke-dasharray":"4 3"});
     for(const [n,key] of ["y","z"].entries()){
@@ -99,9 +108,11 @@ export function mount(canvas,opts,spec){
   }
   function index(e) {
     if(!points)return null;
+    const rect=svg.getBoundingClientRect();
+    const cx=e.clientX-rect.left, cy=e.clientY-rect.top;
     const {left,right,top,bottom}=points;
-    if(e.clientX<left-12||e.clientX>right+12||e.clientY<top-10||e.clientY>bottom+33)return null;
-    return Math.min(rows.length-1,Math.max(0,Math.round((e.clientX-left)/(right-left)*(rows.length-1))));
+    if(cx<left-12||cx>right+12||cy<top-10||cy>bottom+33)return null;
+    return Math.min(rows.length-1,Math.max(0,Math.round((cx-left)/(right-left)*(rows.length-1))));
   }
   function hover(i){if(preview!==i){preview=i;draw();}}
   svg.addEventListener("pointermove",e=>hover(index(e)));
@@ -109,7 +120,26 @@ export function mount(canvas,opts,spec){
   svg.addEventListener("click",e=>{
     const i=index(e);if(i==null)return;
     preview=null;
-    globalThis.__studio.session.edit({op:"set_view",params:{[b.x]:rows[i].x}});
+    globalThis.__studio?.session?.edit({op:"set_view",params:{[b.x]:rows[i].x}});
+  });
+  svg.addEventListener("keydown",e=>{
+    if(!rows.length)return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      e.preventDefault();
+      e.stopPropagation();
+      const base=preview??selected;
+      const next=Math.min(rows.length-1,Math.max(0,base+(e.key==="ArrowRight"?1:-1)));
+      hover(next);
+    } else if((e.key==="Enter"||e.key===" ") && preview!=null){
+      e.preventDefault();
+      e.stopPropagation();
+      const next=preview;
+      preview=null;
+      globalThis.__studio?.session?.edit({op:"set_view",params:{[b.x]:rows[next].x}});
+    } else if(e.key==="Escape" && preview!=null){
+      e.preventDefault();
+      hover(null);
+    }
   });
   return {
     engineKind:"C",getRegisteredIds:()=>[b.origin,b.primary,b.secondary],
@@ -122,7 +152,7 @@ export function mount(canvas,opts,spec){
       if(signature===key)return;
       signature=key;params=next;preview=null;
       rows=sweep(spec,params);
-      selected=Math.round((params[b.x]-axis.min)/axis.step);
+      selected=Math.min(rows.length-1,Math.max(0,Math.round((params[b.x]-axis.min)/axis.step)));
       draw();
     },
   };

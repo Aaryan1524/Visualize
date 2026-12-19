@@ -51,8 +51,10 @@ export function visualCapabilities(){
   return structuredClone(catalog);
 }
 
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const text = value => typeof value === "string" && value.trim().length > 0 && value.length <= 400;
-const record = value => value && typeof value === "object" && !Array.isArray(value);
+const record = value => Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+  !Object.keys(value).some(k => FORBIDDEN_KEYS.has(k));
 const strategies = new Set(["literal","structural","behavioral","mathematical","analogical"]);
 
 // A deterministic preflight can reject bad bindings and counterexamples.
@@ -124,11 +126,12 @@ export function assessVisualFeasibility(spec) {
   if(c.engine==="A" && c.controls.some(k=>param(k).min<=0))return blocked("Spatial inputs must be positive.");
   if(v.view==="flow" && c.controls.some(k=>param(k).min<1||param(k).max>120))return blocked("Flow rates must be within 1–120 requests per second.");
   if(v.view==="curve" && ((eq("y").unit??"").trim()!==(eq("z").unit??"").trim() ||
-      (param("x").max-param("x").min)/param("x").step>200))return blocked("Use equal units and at most 201 curve samples.");
+      !(param("x").step > 0) || Math.round((param("x").max-param("x").min)/param("x").step)<1 ||
+      (param("x").max-param("x").min)/param("x").step>200))return blocked("Use equal units and 2 to 201 curve samples.");
   const defaults=Object.fromEntries(spec.parameters.map(p=>[p.id,p.default]));
   const presets=spec.variants ?? [];
-  const varying=new Set(spec.parameters.filter(p=>new Set(presets.map(
-    v=>v.defaults?.[p.id]??p.default)).size>1).map(p=>p.id));
+  const varying=new Set(spec.parameters.filter(p=>new Set([p.default, ...presets.map(
+    v=>v.defaults?.[p.id]??p.default)]).size>1).map(p=>p.id));
   for (const step of spec.steps) {
     if (step.variant!==undefined && !presets.some(v=>v.name===step.variant))
       return blocked("The step requests an unknown preset.");
@@ -136,8 +139,15 @@ export function assessVisualFeasibility(spec) {
       key=>!Object.hasOwn(defaults,key)||varying.has(key))))
       return blocked("Use step.variant for preset values and step.sim only for independent controls.");
   }
-  const probes=[defaults,...(spec.variants??[]).map(v=>({...defaults,...v.defaults})),...spec.steps.map(s=>({...defaults,...s.sim}))];
+  const presetMap=new Map(presets.map(v=>[v.name, v.defaults ?? {}]));
+  const probes=[
+    defaults,
+    ...presets.map(v=>({...defaults,...v.defaults})),
+    ...spec.steps.map(s=>({...defaults,...(s.variant?presetMap.get(s.variant):{}),...s.sim})),
+  ];
   for (const p of spec.parameters) {
+    if (!Number.isFinite(p.step) || p.step <= 0 || !Number.isFinite(p.min) || !Number.isFinite(p.max) || p.min >= p.max)
+      return blocked("Invalid parameter range for "+p.id+".");
     for (const value of [p.min,p.max])probes.push({...defaults,[p.id]:value});
     // Sweep each input independently on modest grids. Include the complete
     // plotted axis, so even one invalid interior point prevents rendering.
@@ -166,23 +176,27 @@ export function assessVisualFeasibility(spec) {
 export function assertVisualState(v, s) {
   if (!v || v.view === "topology") return;
   const c = catalog[v.view];
+  if (!c) return;
   const read = (state, key) => state[v.bindings[key]];
+  if (c.controls.some(k => !Number.isFinite(read(s, k)))) {
+    throw Error("A visual control input is missing or non-finite.");
+  }
   const saturated=v.view==="flow" && read(s,"arrival")>=read(s,"capacity");
   if (c.readings.some(k=>k==="waitMs" && saturated ? read(s,k)!==null : !Number.isFinite(read(s,k))))
     throw Error("A visual readout is missing, non-finite or defined beyond saturation.");
   if(v.view==="mesh"){
     const ratio=read(s,"driverTeeth")/read(s,"drivenTeeth");
-    if(Math.abs(read(s,"outputRpm")+read(s,"inputRpm")*ratio)>0.00501 ||
-       Math.abs(read(s,"outputTorqueNm")-read(s,"inputTorqueNm")/ratio)>0.00501)
+    if(!(Math.abs(read(s,"outputRpm")+read(s,"inputRpm")*ratio)<=0.00501) ||
+       !(Math.abs(read(s,"outputTorqueNm")-read(s,"inputTorqueNm")/ratio)<=0.00501))
       throw Error("Mesh motion disagrees with signed speed or lossless torque.");
   }
   if(v.view==="flow"){
     const a=read(s,"arrival"),m=read(s,"capacity");
-    if(Math.abs(read(s,"rho")-a/m)>.00501 || (!saturated && Math.abs(read(s,"waitMs")-1000*a/(m*(m-a)))>.05001))
+    if(!(Math.abs(read(s,"rho")-a/m)<=.00501) || (!saturated && !(Math.abs(read(s,"waitMs")-1000*a/(m*(m-a)))<=.05001)))
       throw Error("The flow readout disagrees with the single-server curve.");
   }
-  if(v.view==="orbit" && (read(s,"orbitKmS")<=0 ||
-    Math.abs(read(s,"escapeKmS")-11.186*Math.sqrt(read(s,"massEarth")/read(s,"radiusEarth")))>.006 ||
-    Math.abs(read(s,"escapeKmS")-Math.SQRT2*read(s,"orbitKmS"))>.008))
+  if(v.view==="orbit" && (!(read(s,"massEarth")>0) || !(read(s,"radiusEarth")>0) || !(read(s,"orbitKmS")>0) ||
+    !(Math.abs(read(s,"escapeKmS")-11.186*Math.sqrt(read(s,"massEarth")/read(s,"radiusEarth")))<=.006) ||
+    !(Math.abs(read(s,"escapeKmS")-Math.SQRT2*read(s,"orbitKmS"))<=.013)))
     throw Error("The velocity ratio does not support a circular and parabolic path.");
 }

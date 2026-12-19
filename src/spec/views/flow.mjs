@@ -160,7 +160,7 @@ export function mount(canvas,opts,spec) {
     getCameraPresets:stage.getCameraPresets,getCalloutPos:stage.projectAnchor,
     setFocus:stage.setFocus,setReveal:ids=>stage.setReveal(ids??null),setCamera:stage.goToCamera,
     resetCamera:stage.resetCamera,resize:stage.resize,
-    setTheme(theme){dark=theme==="dark";stage.setTheme(theme);},
+    setTheme(theme){dark=theme==="dark";stage.setTheme(theme);if(snapshot)plot(snapshot,dark);},
     inspectVisual(){
       const {nextArrival,lastArrival,lastDeparture,...status}=snapshot??{};
       return status;

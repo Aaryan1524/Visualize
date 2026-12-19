@@ -292,20 +292,21 @@ export function buildClaimGraph(input) {
 
 export function impactOfClaim(graph, claimId) {
   const r = graph.reverseIndex;
+  const own = (map, k) => (map && Object.hasOwn(map, k) ? map[k] : []);
   return {
     claimId,
-    sources: r.claimToSources[claimId] ?? [],
-    fields: r.claimToFields[claimId] ?? [],
-    cases: r.claimToCases[claimId] ?? [],
-    steps: r.claimToSteps[claimId] ?? [],
-    copyFields: r.claimToCopyFields[claimId] ?? [],
-    entities: r.claimToEntities[claimId] ?? [],
-    relationships: r.claimToRelationships[claimId] ?? [],
+    sources: own(r.claimToSources, claimId),
+    fields: own(r.claimToFields, claimId),
+    cases: own(r.claimToCases, claimId),
+    steps: own(r.claimToSteps, claimId),
+    copyFields: own(r.claimToCopyFields, claimId),
+    entities: own(r.claimToEntities, claimId),
+    relationships: own(r.claimToRelationships, claimId),
   };
 }
 
 export function impactOfSource(graph, sourceId) {
-  const claims = graph.reverseIndex.sourceToClaims[sourceId] ?? [];
+  const claims = Object.hasOwn(graph.reverseIndex.sourceToClaims, sourceId) ? graph.reverseIndex.sourceToClaims[sourceId] : [];
   const cases = new Set();
   const steps = new Set();
   const copyFields = new Set();
@@ -336,7 +337,8 @@ export function impactOfField(graph, fieldName) {
   const queue = [fieldName];
   while (queue.length) {
     const cur = queue.shift();
-    for (const eq of graph.reverseIndex.fieldToEquations[cur] ?? []) {
+    const deps = Object.hasOwn(graph.reverseIndex.fieldToEquations, cur) ? graph.reverseIndex.fieldToEquations[cur] : [];
+    for (const eq of deps) {
       if (!impactedFields.has(eq)) {
         impactedFields.add(eq);
         queue.push(eq);
@@ -350,7 +352,8 @@ export function impactOfField(graph, fieldName) {
   const copyFields = new Set();
   const entities = new Set();
   for (const f of impactedFields) {
-    for (const cid of graph.reverseIndex.fieldToClaims[f] ?? []) {
+    const cids = Object.hasOwn(graph.reverseIndex.fieldToClaims, f) ? graph.reverseIndex.fieldToClaims[f] : [];
+    for (const cid of cids) {
       claims.add(cid);
       const imp = impactOfClaim(graph, cid);
       imp.cases.forEach(x => cases.add(x));
@@ -378,7 +381,7 @@ export function traceOutput(graph, target) {
     const id = target.slice("claim:".length);
     if (claimMap.has(id)) claimIds = [id];
   } else {
-    claimIds = graph.reverseIndex.outputToClaims[target] ?? [];
+    claimIds = Object.hasOwn(graph.reverseIndex.outputToClaims, target) ? graph.reverseIndex.outputToClaims[target] : [];
   }
   const chain = claimIds.map(cid => {
     const c = claimMap.get(cid);

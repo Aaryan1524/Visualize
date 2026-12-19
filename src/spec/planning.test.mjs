@@ -78,3 +78,35 @@ test("the visual contract rejects wrong units, hidden actors and misleading inte
     assert.throws(()=>validateSpec(s),/visual|equation|unit|velocity|flow/i,String(edit));
   }
 });
+
+test("audit regression: forbidden prototype keys in visual bindings and domain-boundary tryOut expressions", async () => {
+  const polluted = JSON.parse('{"__proto__":{"polluted":true}}');
+  const s = load("queue-latency");
+  s.visual.bindings = Object.assign(polluted, s.visual.bindings);
+  assert.equal(assessVisualFeasibility(s).status, "needs-design");
+
+  const { installModel } = await import("./model.mjs");
+  const q = load("queue-latency");
+  installModel(q);
+  const overloaded = globalThis.__specEvalModel({ arrival: 110, capacity: 100 });
+  assert.equal(overloaded.waitMs, null);
+  assert.equal(globalThis.__specEvalExpr("waitMs > 50", overloaded), false);
+
+  // NaN / Infinity must never silently collapse to booleans or pass assertVisualState
+  const { evaluateExpr } = await import("./expr.mjs");
+  const { assertVisualState } = await import("./planning.mjs");
+  assert.throws(() => evaluateExpr("(1 / 0) > 5"), /Division by zero|non-finite/i);
+  assert.throws(() => evaluateExpr("sqrt(-1) < 10"), /non-finite/i);
+  assert.throws(() => evaluateModelEquations(q.model.equations, { arrival: Number.NaN, capacity: 100 }), /finite/i);
+  const orb = load("orbital-escape");
+  assert.throws(() => assertVisualState(orb.visual, { massEarth: -1, radiusEarth: 1, escapeKmS: 10, orbitKmS: 7.07 }));
+  assert.throws(() => assertVisualState(q.visual, { arrival: Number.NaN, capacity: 100, rho: 0.5, waitMs: 10 }));
+
+  // Forbidden IDs and graph reverseIndex lookups
+  const bad = load("gear-pair");
+  bad.parameters[0].id = "constructor";
+  assert.throws(() => validateSpec(bad), /INVALID_ID/);
+  const { buildClaimGraph, impactOfField } = await import("../evidence/graph.mjs");
+  const g = buildClaimGraph(load("gear-pair"));
+  assert.deepEqual(impactOfField(g, "constructor").claims, []);
+});

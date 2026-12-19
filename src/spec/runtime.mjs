@@ -196,7 +196,8 @@ function installDeclarativeSpecRuntime(spec) {
           if (hasLive) {
             const rawUnit = eq?.unit ?? "";
             const unitTxt = rawUnit && !/^\s/.test(rawUnit) && rawUnit !== "%" && rawUnit !== "x" ? " " + rawUnit : rawUnit;
-            const valLine = `${latestSim[metricKey]}${unitTxt}`;
+            const rawVal = latestSim[metricKey];
+            const valLine = rawVal == null ? (eq?.unavailable || "unavailable") : `${rawVal}${unitTxt}`;
             g.append(svgEl("text", {
               x: box.x + 15, y: box.y + 66, fill: isExplicitFocus ? accentInk : textInk,
               "font-size": 13, "font-weight": 500, "font-family": "var(--mono)",

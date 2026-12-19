@@ -185,17 +185,25 @@ export function collectExprIdentifiers(ast, out = new Set()) {
   return out;
 }
 
+function finiteNum(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) throw new ExprError("Expression produced a non-finite number.");
+  return n;
+}
+
 function evalNode(node, scope) {
   if (node.kind === "lit") return node.value;
   if (node.kind === "id") {
     if (!Object.hasOwn(scope, node.name)) throw new ExprError("Unknown variable: " + node.name);
     if (scope[node.name] == null) throw new ExprError("Readout is outside its domain: " + node.name);
-    return scope[node.name];
+    const v = scope[node.name];
+    if (typeof v === "number" && !Number.isFinite(v)) throw new ExprError("Non-finite variable value: " + node.name);
+    return v;
   }
   if (node.kind === "unary") {
     const v = evalNode(node.arg, scope);
     if (node.op === "!") return !v;
-    return node.op === "-" ? -Number(v) : Number(v);
+    return node.op === "-" ? -finiteNum(v) : finiteNum(v);
   }
   if (node.kind === "ternary") {
     return evalNode(node.cond, scope) ? evalNode(node.thenNode, scope) : evalNode(node.elseNode, scope);
@@ -206,15 +214,19 @@ function evalNode(node, scope) {
     const l = evalNode(node.left, scope);
     const r = evalNode(node.right, scope);
     switch (node.op) {
-      case "+": return Number(l) + Number(r);
-      case "-": return Number(l) - Number(r);
-      case "*": return Number(l) * Number(r);
-      case "/": return Number(r) === 0 ? NaN : Number(l) / Number(r);
-      case "^": return Math.pow(Number(l), Number(r));
-      case "<": return Number(l) < Number(r);
-      case "<=": return Number(l) <= Number(r);
-      case ">": return Number(l) > Number(r);
-      case ">=": return Number(l) >= Number(r);
+      case "+": return finiteNum(finiteNum(l) + finiteNum(r));
+      case "-": return finiteNum(finiteNum(l) - finiteNum(r));
+      case "*": return finiteNum(finiteNum(l) * finiteNum(r));
+      case "/": {
+        const denom = finiteNum(r);
+        if (denom === 0) throw new ExprError("Division by zero in expression.");
+        return finiteNum(finiteNum(l) / denom);
+      }
+      case "^": return finiteNum(Math.pow(finiteNum(l), finiteNum(r)));
+      case "<": return finiteNum(l) < finiteNum(r);
+      case "<=": return finiteNum(l) <= finiteNum(r);
+      case ">": return finiteNum(l) > finiteNum(r);
+      case ">=": return finiteNum(l) >= finiteNum(r);
       case "==": return l === r;
       case "!=": return l !== r;
     }
@@ -224,8 +236,8 @@ function evalNode(node, scope) {
       throw new ExprError("Unknown function or malformed call: " + String(node.name));
     }
     const fn = FUNCS[node.name];
-    const args = node.args.map(a => Number(evalNode(a, scope)));
-    return fn(...args);
+    const args = node.args.map(a => finiteNum(evalNode(a, scope)));
+    return finiteNum(fn(...args));
   }
   throw new ExprError("Unsupported AST node.");
 }
@@ -247,9 +259,18 @@ export function evaluateModelEquations(equations, params = {}, constants = []) {
     }
   }
   for (const [k, v] of Object.entries(params)) {
-    if (!FORBIDDEN.has(k) && (typeof v === "number" || typeof v === "boolean")) scope[k] = v;
+    if (FORBIDDEN.has(k)) continue;
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) throw new ExprError("Parameter must be a finite number: " + k);
+      scope[k] = v;
+    } else if (typeof v === "boolean") {
+      scope[k] = v;
+    }
   }
   for (const eq of equations ?? []) {
+    if (!eq || typeof eq.id !== "string" || FORBIDDEN.has(eq.id)) {
+      throw new ExprError("Invalid or forbidden equation identifier.");
+    }
     const defined = eq.definedWhen === undefined ? true : evaluateExpr(eq.definedWhen, scope);
     if (typeof defined !== "boolean") throw new ExprError("definedWhen must evaluate to a boolean.");
     scope[eq.id] = defined ? evaluateExpr(eq.expr, scope) : null;

@@ -4,10 +4,11 @@ import { SpecValidationError, validateSpec } from "./schema.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { knownComponentKinds } from "./components.mjs";
 
-export function planVisualWork(input) {
+export function planVisualWork(input, { registry = null } = {}) {
   const spec = structuredClone(input);
+  const knownKinds = registry ? registry.kinds() : knownComponentKinds();
   try {
-    validateSpec(spec, { knownKinds: knownComponentKinds() });
+    validateSpec(spec, { knownKinds });
   } catch (err) {
     // A missing visual capability is actionable design work. Malformed
     // equations or structural errors still fail normal validation.
@@ -19,7 +20,7 @@ export function planVisualWork(input) {
   const work = { version, id: spec.id, revision: spec.revision ?? 0, digest, plan, jobs: [] };
   if (plan.status !== "ready") return work;
 
-  const { entities, relationships, parameters, model, claims, steps, visual } = spec;
+  const { entities, relationships, parameters, model, claims, steps, variants, visual } = spec;
   const job = (slot, task, context) => ({
     version, digest, slot, task, question: plan.question, context: structuredClone(context),
   });
@@ -29,15 +30,21 @@ export function planVisualWork(input) {
     job("reference", "Independently derive reference cases and boundary conditions. Identify unsupported claims and units.",
       { parameters, model, claims: claims ?? [], relationships }),
     job("interaction", "Specify a prediction, intervention and observable counterexample. Include keyboard and laptop checks.",
-      { parameters, experiment: plan.experiment, steps: steps.map(({title, focus, sim, tryOut}) => ({title, focus, sim, tryOut})) }),
+      {
+        parameters,
+        variants: variants ?? [],
+        experiment: plan.experiment,
+        ...(spec.learningLoop ? { learningLoop: spec.learningLoop } : {}),
+        steps: steps.map(({title, variant, focus, sim, tryOut}) => ({title, ...(variant ? { variant } : {}), focus, sim, tryOut})),
+      }),
   ];
   return work;
 }
 
 // A coordinator can also collect responses from separately scheduled workers.
 // Bind to the current spec again at integration time. Never run proposed code.
-export function joinVisualWork(spec, replies) {
-  const { digest, jobs } = planVisualWork(spec);
+export function joinVisualWork(spec, replies, { registry = null } = {}) {
+  const { digest, jobs } = planVisualWork(spec, { registry });
   if (!jobs.length || !Array.isArray(replies) || replies.length !== jobs.length) {
     throw Error("Incomplete visual work");
   }
@@ -53,9 +60,9 @@ export function joinVisualWork(spec, replies) {
   return { digest, verified: false, proposals: jobs.map(({ slot }) => ({ slot, proposal: slots.get(slot) })) };
 }
 
-export async function orchestrateVisualWork(spec, delegate, { concurrency = 3, signal } = {}) {
+export async function orchestrateVisualWork(spec, delegate, { concurrency = 3, signal, registry = null } = {}) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 3) throw Error("Expected concurrency 1–3");
-  const { jobs, plan } = planVisualWork(spec);
+  const { jobs, plan } = planVisualWork(spec, { registry });
   if (!jobs.length) throw Error(plan.reason);
   const controller = new AbortController();
   const stop = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
@@ -68,12 +75,15 @@ export async function orchestrateVisualWork(spec, delegate, { concurrency = 3, s
       const reply = await delegate(structuredClone(job), { signal: stop });
       stop.throwIfAborted();
       if (reply?.slot !== job.slot || reply.digest !== job.digest) throw Error("Stale or misassigned visual work");
+      if (typeof reply.proposal !== "string" || !reply.proposal.trim() || Buffer.byteLength(reply.proposal) > 32768) {
+        throw Error("Expected a text proposal up to 32 KiB");
+      }
       replies.push({ slot: job.slot, digest: job.digest, proposal: reply.proposal });
     }
   }
   try {
     await Promise.all(Array.from({ length: concurrency }, worker));
-    return joinVisualWork(spec, replies);
+    return joinVisualWork(spec, replies, { registry });
   } catch (error) {
     controller.abort(error);
     throw error;
