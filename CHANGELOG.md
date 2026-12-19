@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- A lesson written in another language still showed English buttons, captions and evidence labels around it. `studioPage({ lang: "pt-BR" })` now translates the player chrome and sets `<html lang>`. English stays the default and its pages are byte-identical. Add a language in `src/compiler/ui-strings.mjs`.
+
 - A machine queuing objects could be mistaken for a software queue, and declining a tutorial could still start one. The router now distinguishes those requests. The CLI accepts both mode flag styles, and phone checks cover small tap targets, overlapping labels and stretched canvases after rotation.
 
 - Opening a lesson used to hide the controls and captions. New lessons open in Interactive or Studio according to the question. Switch in place, or link to either view in the same offline file. Historical builds opt in with `--mode`.
