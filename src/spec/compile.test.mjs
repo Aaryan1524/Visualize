@@ -10,9 +10,9 @@ import { validateSpec } from "./schema.mjs";
 import { inspectArtifact } from "../sdk/lesson.mjs";
 
 const ROOT = join(import.meta.dirname, "../..");
-const SPECS = ["queue-latency", "orbital-escape", "compound-growth"];
+const SPECS = ["queue-latency", "orbital-escape", "compound-growth", "gear-pair"];
 
-test("three distinct declarative example specs validate, round-trip, and compile byte-identically", () => {
+test("four distinct declarative example specs validate, round-trip, and compile byte-identically", () => {
   for (const name of SPECS) {
     const raw = JSON.parse(readFileSync(join(ROOT, "examples/specs", name + ".spec.json"), "utf8"));
     const roundTripped = validateSpec(JSON.parse(JSON.stringify(raw)));
@@ -24,7 +24,7 @@ test("three distinct declarative example specs validate, round-trip, and compile
 
     const { manifest } = inspectArtifact(Buffer.from(htmlA));
     assert.equal(manifest.sceneId, name);
-    assert.equal(manifest.engine, "C");
+    assert.equal(manifest.engine, name === "compound-growth" ? "C" : "A");
     assert.equal(manifest.sessionVersion, 1);
     assert.equal(manifest.controlLinkVersion, 1);
   }
@@ -47,12 +47,15 @@ test("spec CLI validates, asks follow-ups, edits, and builds standalone HTML wit
     const run = args => execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", timeout: 10000 });
 
     assert.equal(JSON.parse(run(["validate", specFile])).valid, true);
+    const work = JSON.parse(run(["plan", specFile]));
+    assert.equal(work.jobs.length, 3);
+    assert.equal(work.plan.view, "flow");
     const ans = JSON.parse(run(["ask", specFile, "--question", "What does gate do?"]));
     assert.equal(ans.kind, "entity");
     assert.match(ans.answer, /overload/i);
 
     const outHtml = join(dir, "queue.html");
-    run(["build", specFile, "--out", outHtml]);
+    run(["build", specFile, "--strict-visual", "--out", outHtml]);
     assert.throws(() => run(["build", specFile, "--out", outHtml]), /exists/i);
   } finally {
     rmSync(dir, { recursive: true, force: true });

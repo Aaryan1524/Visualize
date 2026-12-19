@@ -55,6 +55,9 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const readoutsUnavailable = spec.model?.readoutsAvailable === false || (!hasEquations && sim == null);
   const currentParams = session?.view?.params ?? Object.fromEntries((spec.parameters ?? []).map(p => [p.id, p.default]));
   const constants = Array.isArray(spec.model?.constants) ? spec.model.constants : [];
+  const reading = (s, eq) => s[eq.id] == null
+    ? eq.unavailable || "unavailable"
+    : String(s[eq.id]) + (eq.unit || "");
   const liveSim = sim ?? (hasEquations ? evaluateModelEquations(equations, currentParams, constants) : { ...currentParams });
   const baseSim = baselineSim ?? (session?.baseline && hasEquations
     ? evaluateModelEquations(equations, session.baseline.params, constants)
@@ -85,14 +88,14 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     const inputs = targetEq ? [...collectExprIdentifiers(parseExpr(targetEq.expr))] : [];
     const lines = [];
     if (targetEq) {
-      lines.push(`${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${liveSim[targetEq.id]}${targetEq.unit || ""}).`);
+      lines.push(`${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${reading(liveSim, targetEq)}).`);
     }
     if (session?.baseline) {
       const changedInputs = (spec.parameters ?? [])
         .filter(p => session.baseline.params[p.id] !== currentParams[p.id])
         .map(p => `${p.label}: ${session.baseline.params[p.id]}${p.unit || ""} → ${currentParams[p.id]}${p.unit || ""}`);
       if (targetEq && baseSim) {
-        lines.push(`Compared to baseline "${session.baseline.label}": ${baseSim[targetEq.id]}${targetEq.unit || ""} → ${liveSim[targetEq.id]}${targetEq.unit || ""}.`);
+        lines.push(`Compared to baseline "${session.baseline.label}": ${reading(baseSim, targetEq)} → ${reading(liveSim, targetEq)}.`);
       } else if (!hasEquations && sim && baselineSim && Array.isArray(spec.model?.telemetryLabels)) {
         const readoutDeltas = spec.model.telemetryLabels
           .filter(t => Object.hasOwn(sim, t.id) && Object.hasOwn(baselineSim, t.id))
@@ -182,7 +185,7 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     if (incoming.length) parts.push("Receives from: " + incoming.map(r => `${r.from} (${r.kind}${r.label ? ": " + r.label : ""})`).join(", ") + ".");
     if (outgoing.length) parts.push("Feeds/affects: " + outgoing.map(r => `${r.to} (${r.kind}${r.label ? ": " + r.label : ""})`).join(", ") + ".");
     if (!readoutsUnavailable && entity.props?.metric && Object.hasOwn(liveSim, entity.props.metric)) {
-      parts.push(`Live readout ${entity.props.metric} = ${liveSim[entity.props.metric]}.`);
+      parts.push(`Live readout ${entity.props.metric} = ${liveSim[entity.props.metric] ?? equations.find(e => e.id === entity.props.metric)?.unavailable ?? "unavailable"}.`);
     }
     if (linkedClaims.length) parts.push("Linked claims: " + linkedClaims.map(c => c.id).join(", ") + ".");
     const highlights = /\b(?:depend|upstream|downstream|feed|connect|impact|affect)/.test(qNorm)

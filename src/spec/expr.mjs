@@ -189,6 +189,7 @@ function evalNode(node, scope) {
   if (node.kind === "lit") return node.value;
   if (node.kind === "id") {
     if (!Object.hasOwn(scope, node.name)) throw new ExprError("Unknown variable: " + node.name);
+    if (scope[node.name] == null) throw new ExprError("Readout is outside its domain: " + node.name);
     return scope[node.name];
   }
   if (node.kind === "unary") {
@@ -249,8 +250,9 @@ export function evaluateModelEquations(equations, params = {}, constants = []) {
     if (!FORBIDDEN.has(k) && (typeof v === "number" || typeof v === "boolean")) scope[k] = v;
   }
   for (const eq of equations ?? []) {
-    const val = evaluateExpr(eq.expr, scope);
-    scope[eq.id] = val;
+    const defined = eq.definedWhen === undefined ? true : evaluateExpr(eq.definedWhen, scope);
+    if (typeof defined !== "boolean") throw new ExprError("definedWhen must evaluate to a boolean.");
+    scope[eq.id] = defined ? evaluateExpr(eq.expr, scope) : null;
   }
   return { ...scope };
 }

@@ -6,9 +6,35 @@
   "about": "Compare planetary mass and launch radius to see how escape velocity changes.",
   "intent": "simulate",
   "domain": "astrophysics",
-  "engine": "C",
+  "engine": "A",
   "mode": "interactive",
-  "requiredCapabilities": ["expressions-v1", "layered-diagram-v1", "session-v1"],
+  "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
+  "visual": {
+    "shortTitle": "Escape speed",
+    "question": "How much faster is escape than a circular orbit?",
+    "view": "orbit",
+    "strategy": "literal",
+    "why": "Compare two paths leaving the same surface tangent at different speeds.",
+    "alternatives": [
+      {
+        "strategy": "mathematical",
+        "reason": "A pair of readouts alone cannot distinguish an open trajectory from a closed one."
+      }
+    ],
+    "bindings": {
+      "body": "body",
+      "well": "well",
+      "orbit": "orbit",
+      "massEarth": "massEarth",
+      "radiusEarth": "radiusEarth",
+      "escapeKmS": "escapeKmS",
+      "orbitKmS": "orbitKmS"
+    },
+    "experiment": {
+      "control": "massEarth",
+      "observe": "escapeKmS"
+    }
+  },
   "entities": [
     { "id": "body", "kind": "field-source", "label": "Central Mass", "description": "Gravitational source scaled in Earth masses.", "props": { "metric": "surfaceG" }, "claimIds": ["newton"] },
     { "id": "well", "kind": "boundary", "label": "Escape Threshold", "description": "Minimum kinetic speed needed to escape to infinity.", "props": { "metric": "escapeKmS" }, "claimIds": ["escape-law"] },
@@ -45,13 +71,21 @@
     {
       "tab": "Earth",
       "title": "Earth escape speed is 11.19 km/s",
-      "narration": "At one Earth mass and radius, circular orbital speed is 7.91 km/s and escape speed is sqrt(2) times higher.",
-      "focus": ["body", "well"],
-      "callouts": [{ "target": "well", "label": "v_esc = sqrt(2GM/r)" }],
+      "narration": "At Earth’s surface, ignoring air, 7.91 km/s gives a circular orbit. Launch √2 times as fast and the path stays open.",
+      "focus": ["body", "well", "orbit"],
+      "callouts": [{ "target": "well", "label": "Escape path" }, { "target": "orbit", "label": "Circular orbit" }],
+      "variant": "earth"
+    },
+    {
+      "tab": "Radius",
+      "title": "How does radius change escape speed?",
+      "narration": "Hold the mass fixed. A larger radius moves the launch point farther from the center. Both speeds fall, but their ratio stays the same.",
+      "focus": ["body", "well", "orbit"],
+      "callouts": [{ "target": "body", "label": "One radius" }, { "target": "well", "label": "Escape path" }],
       "tryOut": {
         "prompt": "Find a planet whose escape velocity exceeds 20 km/s.",
         "successText": "Escape velocity surpassed 20 km/s.",
-        "expr": "escapeKmS >= 20"
+        "expr": "escapeKmS > 20"
       }
     }
   ],

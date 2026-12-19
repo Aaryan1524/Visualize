@@ -112,7 +112,8 @@ export function buildClaimGraph(input) {
   for (const eq of norm.equations) {
     addNode({ id: `field:${eq.id}`, type: "field", field: eq.id, role: "equation", unit: eq.unit ?? null, expr: eq.expr });
     try {
-      const deps = collectExprIdentifiers(parseExpr(eq.expr));
+      const deps = new Set(collectExprIdentifiers(parseExpr(eq.expr)));
+      if (eq.definedWhen) for (const id of collectExprIdentifiers(parseExpr(eq.definedWhen))) deps.add(id);
       for (const dep of deps) {
         addNode({ id: `field:${dep}`, type: "field", field: dep, role: "variable" });
         addEdge(`field:${eq.id}`, `field:${dep}`, "depends-on");

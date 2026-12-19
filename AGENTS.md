@@ -20,6 +20,9 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 
 | Task | Start here | First check |
 |---|---|---|
+| Plan a mechanism or delegate independent visual work | [Extension guide](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), `src/spec/{planning,orchestration}.mjs`, `scripts/spec.mjs` | `node --test src/spec/planning.test.mjs src/spec/orchestration.test.mjs` |
+| Compile and verify declarative views | `examples/specs/`, `src/spec/{schema,compile,model}.mjs`, `src/spec/views/` | `node --test src/spec/*.test.mjs src/spec/views/*.test.mjs`, `pnpm check:spec` and `node scripts/check-studio.mjs <page> --all-steps` |
+| Review the spatial cache experiment | `examples/lru-studio/{recency-frame,spatial,build}.mjs` | `node --test examples/lru-studio/spatial.test.mjs` and check the `--spatial --mode interactive` export with `--evidence` |
 | Route or scaffold | `src/studio/router.mjs`, `scripts/new-studio.mjs`, `scripts/lib/projects.mjs` | `node --test src/studio/router.test.mjs scripts/new-studio.test.mjs scripts/lib/projects.test.mjs` |
 | 3D geometry, materials, lighting or camera | `src/engines/spatial/` | `node --test src/engines/spatial/*.test.ts src/studio/engine-a*.test.ts` |
 | Diagram layout, motion or gestures | `src/engines/diagram/` | `node --test src/engines/diagram/*.test.ts src/studio/engine-c.test.ts` |

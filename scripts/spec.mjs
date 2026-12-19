@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { planVisualWork } from "../src/spec/orchestration.mjs";
 import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { knownComponentKinds } from "../src/spec/components.mjs";
 import { answerFollowUp } from "../src/spec/followup.mjs";
@@ -12,7 +13,8 @@ const USAGE = [
   "node scripts/spec.mjs validate <spec.json>",
   "node scripts/spec.mjs edit <spec.json> --op <op> --json <patch> [--dry-run] [--out new.spec.json]",
   "node scripts/spec.mjs ask <spec.json> --question <text> [--session session.json]",
-  "node scripts/spec.mjs build <spec.json> --out <new.html>",
+  "node scripts/spec.mjs plan <spec.json>",
+  "node scripts/spec.mjs build <spec.json> [--strict-visual] --out <new.html>",
 ].join("\n");
 
 function readJson(file, limit = 512 * 1024) {
@@ -25,11 +27,16 @@ function main() {
   const str = { type: "string" };
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, out: str, help: { type: "boolean", short: "h" } },
+    options: { "strict-visual": { type:"boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, out: str, help: { type: "boolean", short: "h" } },
   });
   if (values.help || positionals.length < 2) return console.log(USAGE);
   const [cmd, file] = positionals;
   const spec = readJson(file);
+
+  if (cmd === "plan") {
+    console.log(JSON.stringify(planVisualWork(spec), null, 2));
+    return;
+  }
 
   if (cmd === "validate") {
     validateSpec(spec, { knownKinds: knownComponentKinds() });
@@ -62,7 +69,8 @@ function main() {
 
   if (cmd === "build") {
     if (!values.out || !values.out.endsWith(".html")) throw new Error("Specify --out <new.html>.");
-    const html = compileSpecToStudio(spec);
+    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"] });
+    if (!spec.visual) console.error("Legacy diagram. Add a visual plan before release.");
     mkdirSync(dirname(values.out), { recursive: true });
     writeFileSync(values.out, html, { flag: "wx", mode: 0o600 });
     console.log("Built " + resolve(values.out) + " (" + (Buffer.byteLength(html) / 1024).toFixed(1) + " KB)");

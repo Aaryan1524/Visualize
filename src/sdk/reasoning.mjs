@@ -1,5 +1,6 @@
 // Pure-data conversational reasoning, component discovery, and scoped spec authoring
 // services shared across the Node SDK and read-only MCP server. Executes no lesson code.
+import { assessVisualFeasibility } from "../spec/planning.mjs";
 import { CatalogError } from "./catalog.mjs";
 import { inspectSessionImpact } from "./session.mjs";
 import { createComponentRegistry, listComponents } from "../spec/components.mjs";
@@ -168,6 +169,7 @@ export function validateSpecReport({ spec, checkDimensions = true } = {}) {
 
   return {
     valid,
+    visual: valid ? assessVisualFeasibility(spec) : null,
     id: spec?.id ?? null,
     revision: Number.isSafeInteger(spec?.revision) ? spec.revision : 0,
     issues,

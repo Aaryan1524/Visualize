@@ -2,18 +2,45 @@
   "schema": "visualize.spec/1",
   "schemaVersion": "1.0",
   "id": "queue-latency",
-  "title": "Request Queue & Backpressure",
+  "title": "Why waiting time rises",
   "about": "Explore how arrival rate and service capacity drive M/M/1 queueing delay.",
   "intent": "simulate",
   "domain": "systems",
-  "engine": "C",
+  "engine": "A",
   "mode": "interactive",
-  "requiredCapabilities": ["expressions-v1", "layered-diagram-v1", "session-v1"],
+  "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "conditional-readouts-v1", "session-v1"],
+  "visual": {
+    "shortTitle": "Queue latency",
+    "question": "Why does a small increase in traffic near capacity cause a long wait?",
+    "view": "flow",
+    "strategy": "behavioral",
+    "why": "A visible stream and a single server show contention. The paired curve shows the mathematical expectation.",
+    "alternatives": [
+      {
+        "strategy": "mathematical",
+        "reason": "A curve alone would hide individual service events."
+      }
+    ],
+    "bindings": {
+      "clients": "clients",
+      "gate": "gate",
+      "queue": "queue",
+      "workers": "workers",
+      "arrival": "arrival",
+      "capacity": "capacity",
+      "rho": "rho",
+      "waitMs": "waitMs"
+    },
+    "experiment": {
+      "control": "arrival",
+      "observe": "waitMs"
+    }
+  },
   "entities": [
     { "id": "clients", "kind": "service-node", "label": "Incoming Traffic", "description": "Generates independent request arrivals." },
     { "id": "gate", "kind": "gate", "label": "Admission Gate", "description": "Signals overload once utilization approaches 100%.", "props": { "metric": "rho" }, "claimIds": ["saturation"] },
     { "id": "queue", "kind": "queue", "label": "FIFO Queue", "description": "Buffers requests waiting for an available worker.", "props": { "metric": "waitMs" }, "claimIds": ["knee"] },
-    { "id": "workers", "kind": "service-node", "label": "Worker Pool", "description": "Completes requests at the configured service capacity.", "props": { "metric": "headroom" } }
+    { "id": "workers", "kind": "service-node", "label": "Single server", "description": "Completes requests at the configured service capacity.", "props": { "metric": "headroom" } }
   ],
   "relationships": [
     { "from": "clients", "to": "gate", "kind": "flows-to", "label": "arrivals" },
@@ -27,11 +54,11 @@
   "model": {
     "id": "systems/mm1-queue",
     "version": "1.0.0",
-    "assumptions": ["Poisson arrivals", "Exponential service times", "Single FIFO queue"],
+    "assumptions": ["Poisson arrivals", "Exponential service times", "One FIFO queue with one server"],
     "equations": [
-      { "id": "rho", "label": "Utilization", "unit": "", "expr": "round(arrival / capacity, 2)" },
+      { "id": "rho", "label": "Offered load", "unit": "", "expr": "round(arrival / capacity, 2)" },
       { "id": "headroom", "label": "Headroom", "unit": " req/s", "expr": "max(0, capacity - arrival)" },
-      { "id": "waitMs", "label": "Mean wait", "unit": " ms", "expr": "arrival >= capacity ? 9999 : round((1000 / capacity) * (rho / (1 - rho)), 1)" }
+      { "id": "waitMs", "label": "Mean queue wait", "unit": " ms", "expr": "round(1000 * arrival / (capacity * (capacity - arrival)), 1)", "definedWhen": "arrival < capacity", "unavailable": "No steady state" }
     ],
     "limits": ["Steady-state M/M/1 model; finite buffers and burst correlation are excluded."]
   },
@@ -43,20 +70,20 @@
     {
       "tab": "Steady",
       "title": "Comfortable headroom keeps wait low",
-      "narration": "At 60 req/s against 100 req/s capacity, utilization is 0.6 and average queue wait stays around 15 ms.",
+      "narration": "Predict the wait if arrivals rise from 60 to 90 per second. Keep capacity at 100 and try the second preset.",
       "focus": ["clients", "gate", "queue"],
-      "callouts": [{ "target": "queue", "label": "Modest queue wait" }]
+      "callouts": [{ "target": "queue", "label": "Waiting for service" }]
     },
     {
       "tab": "Knee",
       "title": "Delay explodes near 100% utilization",
-      "narration": "Push arrival rate close to capacity and the 1 / (1 - rho) denominator drives wait time sharply upward.",
+      "narration": "At 100 per second capacity, moving from 60 to 90 arrivals per second multiplies mean wait by six. The live sample varies.",
       "focus": ["gate", "queue", "workers"],
-      "callouts": [{ "target": "gate", "label": "Watch utilization rho" }],
+      "callouts": [{ "target": "workers", "label": "One request at a time" }],
       "tryOut": {
-        "prompt": "Raise arrival rate or lower capacity until utilization rho reaches at least 0.9.",
-        "successText": "At rho >= 0.9, mean wait exceeds 90 ms — the queueing knee.",
-        "expr": "rho >= 0.9"
+        "prompt": "Raise arrivals or lower capacity until offered load reaches at least 90%.",
+        "successText": "Load has reached 90% or more. At capacity or above there is no finite steady-state wait.",
+        "expr": "arrival >= 0.9 * capacity"
       }
     }
   ],

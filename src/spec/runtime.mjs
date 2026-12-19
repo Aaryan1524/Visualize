@@ -2,7 +2,7 @@
 // Uses zero-eval constrained expressions and Engine C orthogonal edge routing.
 import { routeOrthogonal } from "../engines/diagram/routing.ts";
 import { createComponentRegistry } from "./components.mjs";
-import { evaluateExpr, evaluateModelEquations } from "./expr.mjs";
+import { installModel } from "./model.mjs";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -64,8 +64,7 @@ function layoutEntities(entities, relationships, width, height) {
 
 function installDeclarativeSpecRuntime(spec) {
   const registry = createComponentRegistry(spec.customComponents ?? []);
-  globalThis.__specEvalModel = params => evaluateModelEquations(spec.model?.equations ?? [], params, spec.model?.constants ?? []);
-  globalThis.__specEvalExpr = (expr, sim) => Boolean(evaluateExpr(expr, sim));
+  installModel(spec);
 
   globalThis.STUDIO_SCENE = {
     engineKind: "C",

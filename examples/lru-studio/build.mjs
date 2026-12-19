@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // LRU Cache (O(1) Hash Map + Recency Rail) — Tactile Kinetic Instrument Golden Benchmark
 //
-//   node examples/lru-studio/build.mjs [--out <page.html>]
+//   node examples/lru-studio/build.mjs [--out <page.html>] [--spatial --mode interactive|studio]
 //
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,8 +13,11 @@ import { studioPage } from "../../src/studio/director.mjs";
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
+const spatial = process.argv.includes("--spatial");
+const mode = buildMode(process.argv);
+if (spatial && !mode) throw Error("--spatial requires --mode interactive or studio");
 const outArg = process.argv.indexOf("--out");
-const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", "lru-studio.html");
+const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", spatial ? "lru-studio-spatial.html" : "lru-studio.html");
 const voicePath = join(HERE, "voice.json");
 const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
@@ -25,12 +28,11 @@ const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JS
  */
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 
-// Bundle Engine C + scene.mjs into one self-contained IIFE script
-const mode = buildMode(process.argv);
+// Keep both exports self-contained. Only bundle the selected runtime.
 const bundleRes = buildSync({
-  entryPoints: [join(HERE, "scene.mjs")],
+  entryPoints: [join(HERE, spatial ? "spatial.mjs" : "scene.mjs")],
   // Omit the responsive layout entirely from legacy exports.
-  inject: mode ? [join(HERE, "phone-layout.mjs")] : [],
+  inject: mode && !spatial ? [join(HERE, "phone-layout.mjs")] : [],
   define: { "import.meta.dualView": String(Boolean(mode)) },
   bundle: true,
   write: false,
@@ -134,13 +136,24 @@ const STEPS = [
   },
 ];
 
+// Directional labels describe the current rank even after a slider edit.
+// Keep the order readout clear and preserve each step's original evidence binding.
+function spatialStep(step) {
+  const callouts = step.callouts.map(c => {
+    if (c.target === "recency_rail_evict") return { ...c, label: "Eviction end", place: "right" };
+    if (c.target.startsWith("tile_")) return { ...c, target: "recency_head", label: "Most recent", place: "left" };
+    return { ...c, target: "lookup_key", label: step.step === 0 ? "Hash index" : "Lookup key" };
+  });
+  return { ...step, reveal: REVEAL_ALL, callouts };
+}
+
 const html = studioPage({
   mode,
-  engine: "C",
-  shortKeys: true,
+  engine: spatial ? "A" : "C",
+  shortKeys: !spatial,
   title: "How an LRU Cache Works",
-  about: "O(1) Hash Map + Recency Rail · Tactile Instrument",
-  hint: "",
+  about: spatial ? "Direct references and recency order · conceptual view" : "O(1) Hash Map + Recency Rail · Tactile Instrument",
+  hint: spatial ? "Drag to orbit · Scroll to zoom" : "",
   sceneId: "lru-studio",
   themeDefault: "light",
   variants: [
@@ -167,7 +180,7 @@ const html = studioPage({
     },
   ],
   evidence: JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8")),
-  steps: STEPS,
+  steps: spatial ? STEPS.map(spatialStep) : STEPS,
   voice: VOICE,
   modelSrc,
   engineBundle,

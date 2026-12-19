@@ -2,13 +2,42 @@
   "schema": "visualize.spec/1",
   "schemaVersion": "1.0",
   "id": "gear-pair",
-  "title": "External Spur Gear Pair — Speed, Torque & Direction",
+  "title": "How gears trade speed for torque",
   "about": "Compare driver and driven gear tooth counts to see how external meshing reverses direction, reduces speed, and multiplies torque while conserving ideal power.",
   "intent": "simulate",
   "domain": "gear-pair",
-  "engine": "C",
+  "engine": "A",
   "mode": "interactive",
-  "requiredCapabilities": ["expressions-v1", "layered-diagram-v1", "session-v1"],
+  "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
+  "visual": {
+    "shortTitle": "Gear ratio",
+    "question": "How do tooth counts trade speed for torque?",
+    "view": "mesh",
+    "strategy": "literal",
+    "why": "The pitch circles, teeth and shared contact point make the direction and ratio directly visible.",
+    "alternatives": [
+      {
+        "strategy": "mathematical",
+        "reason": "A ratio plot hides which teeth meet and which way they turn."
+      }
+    ],
+    "bindings": {
+      "motor": "motor",
+      "pinion": "pinion",
+      "driven": "driven",
+      "load": "load",
+      "driverTeeth": "driverTeeth",
+      "drivenTeeth": "drivenTeeth",
+      "inputRpm": "inputRpm",
+      "inputTorqueNm": "inputTorqueNm",
+      "outputRpm": "outputRpm",
+      "outputTorqueNm": "outputTorqueNm"
+    },
+    "experiment": {
+      "control": "driverTeeth",
+      "observe": "outputRpm"
+    }
+  },
   "entities": [
     { "id": "motor", "kind": "stage", "label": "Input Shaft", "description": "Drives the pinion at inputRpm and inputTorqueNm.", "props": { "metric": "inputOmegaRadS" }, "claimIds": ["power-conservation"] },
     { "id": "pinion", "kind": "rotor", "label": "Driver Pinion (N1)", "description": "Input spur gear meshing externally with the driven gear.", "props": { "metric": "gearRatio" }, "claimIds": ["gear-ratio", "external-reversal"] },
@@ -30,15 +59,15 @@
     "id": "mechanics/external-gear-pair",
     "version": "1.0.0",
     "assumptions": [
-      "Rigid external involute spur gears with zero backlash and zero tooth slip",
+      "Rigid external spur gears with ideal rolling at the pitch circles. Tooth profiles are illustrative.",
       "Lossless steady-state power transfer (100% mechanical efficiency)"
     ],
     "equations": [
-      { "id": "gearRatio", "label": "Gear Ratio (N2/N1)", "unit": "x", "expr": "round(drivenTeeth / driverTeeth, 4)" },
-      { "id": "outputRpm", "label": "Output Speed", "unit": " rpm", "expr": "round(-inputRpm * driverTeeth / drivenTeeth, 2)" },
-      { "id": "outputTorqueNm", "label": "Output Torque", "unit": " N*m", "expr": "round(inputTorqueNm * drivenTeeth / driverTeeth, 2)" },
-      { "id": "inputOmegaRadS", "label": "Input Angular Velocity", "unit": " rad/s", "expr": "round(inputRpm * 0.104719755, 3)" },
-      { "id": "mechanicalPowerW", "label": "Mechanical Power", "unit": " W", "expr": "round(inputTorqueNm * inputOmegaRadS, 2)" }
+      { "id": "gearRatio", "label": "Ratio", "unit": "x", "expr": "round(drivenTeeth / driverTeeth, 4)" },
+      { "id": "outputRpm", "label": "Speed out", "unit": " rpm", "expr": "round(-inputRpm * driverTeeth / drivenTeeth, 2)" },
+      { "id": "outputTorqueNm", "label": "Torque out", "unit": " N*m", "expr": "round(inputTorqueNm * drivenTeeth / driverTeeth, 2)" },
+      { "id": "inputOmegaRadS", "label": "Speed in", "unit": " rad/s", "expr": "round(inputRpm * 0.104719755, 3)" },
+      { "id": "mechanicalPowerW", "label": "Power", "unit": " W", "expr": "round(inputTorqueNm * inputOmegaRadS, 2)" }
     ],
     "limits": [
       "Does not model gear tooth bending stress, mesh friction, or transient angular acceleration",
@@ -53,18 +82,16 @@
     {
       "tab": "Ratio",
       "title": "Teeth set the gear ratio",
-      "narration": "With 16 driver teeth meshing into 36 driven teeth, the gear ratio is 2.25. Each tooth on the pinion advances one tooth on the driven gear.",
+      "narration": "Which shaft turns farther? Watch the two stripes. Every passing tooth moves its neighbor one tooth, even when the gears differ in size.",
       "focus": ["pinion", "driven"],
-      "callouts": [{ "target": "pinion", "label": "r = N2 / N1" }],
-      "sim": { "driverTeeth": 16, "drivenTeeth": 36, "inputRpm": 600, "inputTorqueNm": 10 }
+      "callouts": [{ "target": "pinion", "label": "Driver · input" }]
     },
     {
       "tab": "Reversal",
       "title": "External mesh reverses speed and multiplies torque",
-      "narration": "External tooth contact reverses rotation direction so 600 rpm input produces -266.67 rpm output while lossless torque scales to 22.5 N*m.",
+      "narration": "Double the driven tooth count from 24 to 48. Its speed halves and its torque doubles if the input stays fixed and no power is lost.",
       "focus": ["driven", "load"],
-      "callouts": [{ "target": "driven", "label": "omega2 = -omega1 * N1/N2" }],
-      "sim": { "driverTeeth": 16, "drivenTeeth": 36, "inputRpm": 600, "inputTorqueNm": 10 },
+      "callouts": [{ "target": "driven", "label": "Driven · reversed" }],
       "tryOut": {
         "prompt": "Adjust the gear pair to deliver at least 40 N*m of output torque.",
         "successText": "Output torque reached at least 40 N*m with reversed rotation.",

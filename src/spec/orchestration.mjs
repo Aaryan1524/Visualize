@@ -1,0 +1,81 @@
+// Host-owned delegation. No model, process, filesystem or network access here.
+import { createHash } from "node:crypto";
+import { SpecValidationError, validateSpec } from "./schema.mjs";
+import { assessVisualFeasibility } from "./planning.mjs";
+import { knownComponentKinds } from "./components.mjs";
+
+export function planVisualWork(input) {
+  const spec = structuredClone(input);
+  try {
+    validateSpec(spec, { knownKinds: knownComponentKinds() });
+  } catch (err) {
+    // A missing visual capability is actionable design work. Malformed
+    // equations or structural errors still fail normal validation.
+    if (!(err instanceof SpecValidationError) || err.issues.some(e => e.code !== "INVALID_VISUAL")) throw err;
+  }
+  const plan = assessVisualFeasibility(spec);
+  const version = "visualize.work/1";
+  const digest = createHash("sha256").update(JSON.stringify([version, spec, plan])).digest("hex");
+  const work = { version, id: spec.id, revision: spec.revision ?? 0, digest, plan, jobs: [] };
+  if (plan.status !== "ready") return work;
+
+  const { entities, relationships, parameters, model, claims, steps, visual } = spec;
+  const job = (slot, task, context) => ({
+    version, digest, slot, task, question: plan.question, context: structuredClone(context),
+  });
+  work.jobs = [
+    job("representation", "Describe geometry, motion and direct labels for each bound role. Flag missing primitives.",
+      { entities, relationships, parameters, visual, encodings: plan.encodings }),
+    job("reference", "Independently derive reference cases and boundary conditions. Identify unsupported claims and units.",
+      { parameters, model, claims: claims ?? [], relationships }),
+    job("interaction", "Specify a prediction, intervention and observable counterexample. Include keyboard and laptop checks.",
+      { parameters, experiment: plan.experiment, steps: steps.map(({title, focus, sim, tryOut}) => ({title, focus, sim, tryOut})) }),
+  ];
+  return work;
+}
+
+// A coordinator can also collect responses from separately scheduled workers.
+// Bind to the current spec again at integration time. Never run proposed code.
+export function joinVisualWork(spec, replies) {
+  const { digest, jobs } = planVisualWork(spec);
+  if (!jobs.length || !Array.isArray(replies) || replies.length !== jobs.length) {
+    throw Error("Incomplete visual work");
+  }
+  const slots = new Map();
+  for (const reply of replies) {
+    if (reply?.digest !== digest) throw Error("Stale visual work");
+    if (!jobs.some(j => j.slot === reply.slot) || slots.has(reply.slot)) throw Error("Unexpected or duplicate slot");
+    if (typeof reply.proposal !== "string" || !reply.proposal.trim() || Buffer.byteLength(reply.proposal) > 32768) {
+      throw Error("Expected a text proposal up to 32 KiB");
+    }
+    slots.set(reply.slot, reply.proposal);
+  }
+  return { digest, verified: false, proposals: jobs.map(({ slot }) => ({ slot, proposal: slots.get(slot) })) };
+}
+
+export async function orchestrateVisualWork(spec, delegate, { concurrency = 3, signal } = {}) {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 3) throw Error("Expected concurrency 1–3");
+  const { jobs, plan } = planVisualWork(spec);
+  if (!jobs.length) throw Error(plan.reason);
+  const controller = new AbortController();
+  const stop = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+  const replies = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < jobs.length) {
+      stop.throwIfAborted();
+      const job = jobs[cursor++];
+      const reply = await delegate(structuredClone(job), { signal: stop });
+      stop.throwIfAborted();
+      if (reply?.slot !== job.slot || reply.digest !== job.digest) throw Error("Stale or misassigned visual work");
+      replies.push({ slot: job.slot, digest: job.digest, proposal: reply.proposal });
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: concurrency }, worker));
+    return joinVisualWork(spec, replies);
+  } catch (error) {
+    controller.abort(error);
+    throw error;
+  }
+}

@@ -34,6 +34,12 @@ For a silent walkthrough, keep Studio and captions. Pass `muted: true` to `open_
 ### 0. Usage Accounting (Always On)
 Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact dist/<slug>.html` and report model, total tokens, active duration, estimated cost (with pricing basis or explicit gaps), and reviewer threads (`--worker <id>`).
 
+### Plan the mechanism
+
+Before building, state the question, a prediction the learner can test, the control and the visible consequence. Consider direct spatial geometry first, then a shared-scale plot, trace or structural diagram if it answers the question more clearly. Record why. Label simulated, illustrative and inferred elements. Reserve node maps for actual relationships. When no faithful view fits, design a custom scene.
+
+For [declarative builds](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), start the usage timer manually, run `node <skill>/scripts/spec.mjs plan <spec.json>` and inspect `plan.status`. On a ready plan, an authorized parallel host may delegate the three isolated briefs. Otherwise work serially. Keep one integrator, validate against the current digest and build with `--strict-visual`. Run Studio and evidence checks on the rendered result. Report missing evidence and human review separately.
+
 ### 1. Route, Scaffold & Ground in Evidence V2
 ```sh
 node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" [--dir <folder>] [--engine A|C] [--mode auto|interactive|studio]

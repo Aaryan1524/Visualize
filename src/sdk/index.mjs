@@ -48,3 +48,5 @@ export { SPEC_SCHEMA, SPEC_VERSION, validateSpec, applySpecEdit } from "../spec/
 export { createComponentRegistry, registerComponent, getComponent, listComponents } from "../spec/components.mjs";
 export { answerFollowUp } from "../spec/followup.mjs";
 export { compileSpecToStudio } from "../spec/compile.mjs";
+export { visualCapabilities, assessVisualFeasibility } from "../spec/planning.mjs";
+export { planVisualWork, joinVisualWork, orchestrateVisualWork } from "../spec/orchestration.mjs";

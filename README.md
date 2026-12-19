@@ -180,6 +180,18 @@ For example, the [black hole lesson](examples/schwarzschild/) calculates a radiu
 
 Use the [local Node API](docs/FOUNDATION.md#use-visualize-from-a-node-agent) to inspect a built lesson's configuration without executing its model. Existing lessons can keep importing `studioPage` from [src/studio/director.mjs](src/studio/director.mjs).
 
+### Plan a visual experiment
+
+The [declarative examples](examples/specs/) show meshing gears, a single-server queue with a live wait curve, orbital escape and inflation-adjusted growth. Try the queue in an offline browser.
+
+```sh
+node scripts/spec.mjs plan examples/specs/queue-latency.spec.json
+node scripts/spec.mjs build examples/specs/queue-latency.spec.json --strict-visual --out dist/queue-experiment.html
+node scripts/check-studio.mjs dist/queue-experiment.html --all-steps
+```
+
+The plan lists the representation, why it fits, how to test it and three independent authoring briefs. See [parallel authoring and limits](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work). For a spatial cache experiment, run `node examples/lru-studio/build.mjs --spatial --mode interactive`. The standard cache builder keeps the existing diagram.
+
 ### Inspect lessons from an agent
 
 Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/inspect-lesson.mjs nvidia-rubin-nvl72` to see one file’s engine, evidence counts, digest and review status.

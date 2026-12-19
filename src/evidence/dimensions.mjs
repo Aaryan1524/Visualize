@@ -494,6 +494,7 @@ export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
     try {
       const out = evaluateModelEquations(equations, pt, constants);
       for (const eq of equations) {
+        if (out[eq.id] === null && eq.definedWhen && eq.unavailable) continue;
         if (!Number.isFinite(out[eq.id])) {
           issues.push({
             code: "NON_FINITE_BOUNDARY",
@@ -558,6 +559,7 @@ export function checkSpecDimensions(spec) {
     }
     let derived = null;
     try {
+      if (eq.definedWhen) inferExprDim(parseExpr(eq.definedWhen), env, issues, warnings, path + ".definedWhen");
       const ast = parseExpr(eq.expr);
       derived = inferExprDim(ast, env, issues, warnings, path);
       if (!derived.unverifiable && declared.known) {

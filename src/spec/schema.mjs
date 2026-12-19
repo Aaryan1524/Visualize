@@ -1,5 +1,6 @@
 // Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
+import { assessVisualFeasibility } from "./planning.mjs";
 import { MODES } from "../contracts/presentation.mjs";
 import { collectExprIdentifiers, evaluateModelEquations, parseExpr } from "./expr.mjs";
 
@@ -7,7 +8,7 @@ export const SPEC_SCHEMA = "visualize.spec/1";
 export const SPEC_VERSION = "1.0";
 export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothesize", "design", "imagine"]);
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
-export const SUPPORTED_CAPABILITIES = Object.freeze(["expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2"]);
+export const SUPPORTED_CAPABILITIES = Object.freeze(["expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2", "visual-plan-v1", "conditional-readouts-v1"]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
 const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
@@ -152,6 +153,14 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
           for (const v of collectExprIdentifiers(ast)) {
             if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".expr", `Variable "${v}" is not declared before equation "${eq.id}".`);
           }
+          if (eq.definedWhen !== undefined) {
+            if (!Array.isArray(spec.requiredCapabilities) || !spec.requiredCapabilities.includes("conditional-readouts-v1") || typeof eq.definedWhen !== "string" ||
+                typeof eq.unavailable !== "string" || !eq.unavailable.trim() || eq.unavailable.length > 48) {
+              fail("INVALID_DOMAIN", p, "A guarded equation needs conditional-readouts-v1, definedWhen and a short unavailable label.");
+            } else for (const v of collectExprIdentifiers(parseExpr(eq.definedWhen))) {
+              if (!declaredVars.has(v)) fail("UNKNOWN_VARIABLE", p + ".definedWhen", "Unknown variable " + v);
+            }
+          }
           declaredVars.add(eq.id);
         } catch (err) {
           fail("INVALID_EXPR", p + ".expr", err.message);
@@ -244,6 +253,10 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     }
   }
 
+  if (!issues.length && (spec.visual !== undefined || spec.requiredCapabilities?.includes("visual-plan-v1"))) {
+    const plan = assessVisualFeasibility(spec);
+    if (plan.status !== "ready") fail("INVALID_VISUAL", "$.visual", plan.reason, plan.next);
+  }
   if (issues.length) throw new SpecValidationError(issues);
   return spec;
 }

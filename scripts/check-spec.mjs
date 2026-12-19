@@ -23,7 +23,7 @@ try {
   for (const c of CASES) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", c.name + ".spec.json"), "utf8"));
     const htmlPath = join(tmp, c.name + ".html");
-    writeFileSync(htmlPath, compileSpecToStudio(spec));
+    writeFileSync(htmlPath, compileSpecToStudio(spec, { strictVisual: true }));
     const url = pathToFileURL(htmlPath).href;
 
     const page = await browser.newPage();
@@ -39,10 +39,20 @@ try {
     await page.setOfflineMode(true);
     await page.setViewport({ width: 1280, height: 800 });
     await page.goto(url);
-    await page.waitForSelector(".spec-entity");
-
-    const entityCount = await page.$$eval(".spec-entity", n => n.length);
-    assert.equal(entityCount, spec.entities.length, c.name + " rendered entity count mismatch");
+    await page.waitForSelector("[data-visual]");
+    const inspect = () => page.evaluate(() => {
+      const studio = window.__studio;
+      studio.settle(18, 0.08);
+      const { engineKind, registeredIds, runtimeIssues } = studio.diagnostics();
+      const { params, sim } = studio.state();
+      const canvas = [...document.querySelectorAll("canvas")].find(el => el.__studioVisual);
+      return { engineKind, registeredIds, runtimeIssues, params, sim, visual: canvas.__studioVisual() };
+    });
+    const start = await inspect();
+    assert.equal(start.engineKind, c.name === "compound-growth" ? "C" : "A");
+    assert.deepEqual(start.runtimeIssues, []);
+    assert.deepEqual(start.registeredIds.sort(), spec.entities.map(e => e.id).sort());
+    assert.equal(await page.$$eval(".spec-entity", els => els.length), 0);
 
     // Pin baseline, mutate parameter, verify live Compare delta + Follow-Up Reasoning answer
     await page.click("#sd-session-btn");
@@ -54,6 +64,29 @@ try {
     }, c.param);
     await page.waitForSelector("#sd-session .sd-sess-changed");
 
+    const changed = await inspect();
+    const v = changed.visual;
+    for (const [key, value] of Object.entries(c.param)) assert.equal(changed.params[key], value);
+    if (c.name === "gear-pair") {
+      assert.equal(v.driverTeeth, 12);
+      assert.equal(v.drivenTeeth, 48);
+      assert.equal(v.outputRpm, -v.inputRpm / 4);
+      assert.equal(v.outputTorqueNm, changed.params.inputTorqueNm * 4);
+      assert.notEqual(v.driverAngle, (await inspect()).visual.driverAngle);
+    } else if (c.name === "queue-latency") {
+      assert.equal(v.arrival, 95);
+      assert.equal(v.waitMs, 190);
+      assert.equal(v.arrived, v.waiting + Number(v.busy) + v.completed);
+    } else if (c.name === "orbital-escape") {
+      assert.ok(Math.abs(v.escapeKmS - Math.SQRT2 * v.orbitKmS) < 0.008);
+      assert.ok(v.escapeKmS > start.visual.escapeKmS);
+      assert.ok(Math.abs(Math.hypot(...v.circular) - 1) < 1e-8);
+    } else {
+      assert.equal(v.selected.x, 30);
+      assert.equal(v.selected.y, changed.sim.nominal);
+      assert.equal(v.selected.z, changed.sim.real);
+      assert.equal(await page.$$eval("[data-visual=curve] polyline", els => els.length), 2);
+    }
     await page.type("#sd-followup-input", c.ask);
     await page.click("#sd-followup-btn");
     await page.waitForSelector("#sd-session .sd-followup-answer");
@@ -62,6 +95,46 @@ try {
 
     // Undo restores baseline state cleanly
     await page.evaluate(() => window.__studio.session.undo());
+    assert.deepEqual((await inspect()).params, start.params);
+    if (c.name === "queue-latency") {
+      await page.evaluate(() => window.__studio.session.edit({ op: "set_view", params: { arrival: 120 } }));
+      const saturated = await inspect();
+      assert.equal(saturated.sim.waitMs, null);
+      assert.equal(saturated.visual.overloaded, true);
+      assert.equal(saturated.visual.waitMs, null);
+    }
+    await page.evaluate(() => {
+      document.querySelector("#sd-session").close();
+      window.__studio.setMode("studio");
+      window.__studio.toggleControls(true);
+      window.__studio.setVariant(STUDIO_CONFIG.variants[1].name);
+      window.__studio.seekStep(1);
+    });
+    const preset = await inspect();
+    assert.deepEqual(preset.runtimeIssues, []);
+    for (const [id, value] of Object.entries(spec.variants[1].defaults)) {
+      assert.equal(preset.params[id], value, c.name + " lost preset on step transition");
+    }
+    const { control, observe } = spec.visual.experiment;
+    const input = await page.$('input[data-control="' + control + '"]');
+    await input.focus();
+    await page.keyboard.press("Home");
+    const minimum = await inspect();
+    await page.keyboard.press("End");
+    const maximum = await inspect();
+    assert.notEqual(minimum.params[control], maximum.params[control]);
+    assert.notEqual(minimum.sim[observe], maximum.sim[observe], c.name + " experiment is inert");
+    assert.notDeepEqual(minimum.visual, maximum.visual);
+    if (c.name === "compound-growth") {
+      const { left, right, top, bottom, selected } = maximum.visual;
+      const x = (left + right) / 2, y = (top + bottom) / 2;
+      await page.mouse.move(x, y);
+      const hover = (await inspect()).visual;
+      assert.deepEqual(hover.selected, selected);
+      assert.ok(hover.preview && hover.preview.x !== selected.x);
+      await page.mouse.click(x, y);
+      assert.deepEqual((await inspect()).visual.selected, hover.preview);
+    }
     assert.deepEqual(errors, [], c.name + " errors: " + errors.join("; "));
     await page.close();
   }

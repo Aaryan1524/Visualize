@@ -86,3 +86,41 @@ node scripts/export-check.mjs dist/specs/gear-pair.html dist/codebase/visualize-
 ```
 
 The gate checks offline self-containment (no external HTTP assets), privacy hygiene (no local user paths, PEM private keys, API tokens, or raw source bodies), and embedded report/config integrity.
+
+## 5. Plan a mechanism and divide the work
+
+Start with a prediction a learner can test. For the queue, hold service capacity at 100 requests per second. Raising arrivals from 60 to 90 per second raises the M/M/1 steady-state mean queue wait from 15 to 90 ms. A short simulated trace can disagree with the mean. At or above capacity no finite stationary mean exists.
+
+Use `visualCapabilities()` in the Node SDK to inspect trusted views. A component definition describes an actor. A renderer supplies the behavior. Use `examples/specs/queue-latency.spec.json` as a working contract.
+
+| View | Representation | What to test |
+|---|---|---|
+| `mesh` | Engine A external gears | Signed speed and ideal torque, integer tooth counts |
+| `flow` | Engine A single-server FIFO and SVG wait curve | Requests per second, conservation of jobs, saturation |
+| `orbit` | Engine A normalized orbit and escape paths | Earth multiples, common launch point and clock, km/s |
+| `curve` | Engine C two readouts on a shared axis | Equal units, at most 201 samples, hover previews and click commits |
+| `topology` | Engine C directed links | Static containment or dependencies only |
+
+Declare `visual-plan-v1`, a `visual.question`, `view`, `strategy`, `why` and at least one distinct alternative. Explain the spatial alternative for an Engine C choice. Bind each dynamic view role to a distinct entity, parameter or equation ID. Give an `experiment` with a `control` and an `observe` field. Use `step.variant` for preset values. Use `step.sim` only for independent inputs. For a readout with a limited domain, require `conditional-readouts-v1`, a boolean `definedWhen` expression and an `unavailable` label. Outside its domain the result is null and cannot be used as a numeric input.
+
+Run `node scripts/spec.mjs plan <spec.json>`. A ready plan is eligible for prototyping. `needs-design` means revise the bindings or design a new view. `legacy` allows explicit `layered-diagram-v1` compatibility builds. Strict builds reject both and check dimensions and numerical boundaries. Unsupported renderer IDs cannot load modules. For a new representation add a trusted contract in `src/spec/planning.mjs`, the view in `src/spec/views/`, the allowlist entry in `src/spec/compile.mjs` and a browser case in `scripts/check-spec.mjs`. Keep calculations with the domain model. Check all marks against it.
+
+### Host integration
+
+`planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.
+
+```js
+import { orchestrateVisualWork } from "./src/sdk/index.mjs";
+
+// The host supplies an authorized request function and manages its own limits.
+export async function reviewDesign(spec, request, signal) {
+  return orchestrateVisualWork(spec, async (job, { signal }) => {
+    const proposal = await request(job, { signal });
+    return { digest: job.digest, slot: job.slot, proposal };
+  }, { concurrency: 3, signal });
+}
+```
+
+Set concurrency to 1 for a serial host. The SDK starts no external process or model. Workers must honor cancellation. A failure cancels siblings and prevents integration. Separately scheduled workers can return the same envelope to `joinVisualWork(currentSpec, replies)`. The join requires exactly one text proposal up to 32 KiB per slot and preserves declared order. Stale or duplicate results fail. A digest checks revision consistency only. No worker identity or endorsement is inferred.
+
+One author integrates the results. Re-plan after edits. Build with `node scripts/spec.mjs build <spec.json> --strict-visual --out <new.html>` and verify actual bytes with `node scripts/export-check.mjs <new.html>` and `node scripts/check-studio.mjs <new.html> --all-steps`. Review the prediction, label visibility and unsupported claims independently. Automated probes sample inputs and cannot certify every combination or interpretation.
