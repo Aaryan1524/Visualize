@@ -143,6 +143,12 @@ export function snapshots({ repo = ".", base, head, scope = "" }) {
   }
   const before = tree(run, revision(run, base), scope);
   const after = tree(run, revision(run, head), scope);
+  // Ignore unrelated manifests when neither tree has source in scope.
+  // The check also runs after filtering binary files and pointers.
+  function requireSource() {
+    if (!before.files.size && !after.files.size) throw new Error("No supported JS/TS/Python files in these trees and scope.");
+  }
+  requireSource();
   const needed = new Map();
   for (const side of [before, after]) {
     for (const { oid, size } of side.files.values()) needed.set(oid, size);
@@ -161,6 +167,6 @@ export function snapshots({ repo = ".", base, head, scope = "" }) {
       .filter(([, cfg]) => blobs.has(cfg.oid))
       .map(([path, cfg]) => ({ path, text: blobs.get(cfg.oid).text }));
   }
-  if (!before.files.size && !after.files.size) throw new Error("No supported JS/TS/Python files in these trees and scope.");
+  requireSource();
   return { before, after, blobs };
 }
