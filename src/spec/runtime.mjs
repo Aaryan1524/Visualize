@@ -97,10 +97,15 @@ function installDeclarativeSpecRuntime(spec) {
         boxes = layoutEntities(spec.entities, spec.relationships, w, h);
         const allBoxes = [...boxes.values()];
         const dark = theme === "dark";
-        const cardFill = dark ? "#1d202b" : "#ffffff";
-        const cardStroke = dark ? "#3b4259" : "#d0d5e2";
-        const textInk = dark ? "#f3f5fa" : "#181c27";
-        const subInk = dark ? "#a8b1c7" : "#555e73";
+        const paperFill = dark ? "#111317" : "#f6f5f0";
+        const cardFill = dark ? "#181b21" : "#fbfaf6";
+        const cardStroke = dark ? "rgba(242,242,239,0.16)" : "#d8d5cb";
+        const focusStroke = dark ? "#f2f2ef" : "#181816";
+        const textInk = dark ? "#f2f2ef" : "#181816";
+        const subInk = dark ? "#9fa3ac" : "#8c8a84";
+        const edgeInk = dark ? "#8e939e" : "#78756e";
+        const edgeDim = dark ? "#2a2e38" : "#dfddd4";
+        const accentInk = dark ? "#e56b50" : "#b83b28";
 
         edgeLayer.replaceChildren();
         for (const rel of spec.relationships) {
@@ -117,11 +122,11 @@ function installDeclarativeSpecRuntime(spec) {
           edgeLayer.append(svgEl("path", {
             d: route.path,
             fill: "none",
-            stroke: highlighted ? (dark ? "#8b97c2" : "#646f8d") : (dark ? "#2c3142" : "#dde1ec"),
-            "stroke-width": highlighted ? 2 : 1.3,
+            stroke: highlighted ? edgeInk : edgeDim,
+            "stroke-width": highlighted ? 1.5 : 1.1,
             "stroke-dasharray": rel.optional ? "5 4" : "none",
             "marker-end": "url(#spec-arrow)",
-            opacity: highlighted ? 1 : 0.45,
+            opacity: highlighted ? 1 : 0.5,
           }));
           if (rel.label && route.points?.length >= 2) {
             const p0 = route.points[0];
@@ -129,15 +134,17 @@ function installDeclarativeSpecRuntime(spec) {
             const mid = route.points.length === 2
               ? { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
               : route.points[Math.floor(route.points.length / 2)];
-            const shortEdge = rel.label.length > 16 ? rel.label.slice(0, 15) + "…" : rel.label;
-            const pillW = Math.min(Math.max(44, shortEdge.length * 6.4 + 12), Math.max(48, Math.abs(p1.x - p0.x) - 10));
+            const availSpan = Math.max(54, Math.abs(p1.x - p0.x) - 14);
+            const maxChars = Math.max(7, Math.min(18, Math.floor((availSpan - 14) / 6.2)));
+            const shortEdge = rel.label.length > maxChars ? rel.label.slice(0, maxChars - 1) + "…" : rel.label;
+            const pillW = Math.min(availSpan, Math.max(44, shortEdge.length * 6.2 + 14));
             edgeLayer.append(svgEl("rect", {
-              x: mid.x - pillW / 2, y: mid.y - 22, width: pillW, height: 17, rx: 5,
-              fill: cardFill, opacity: 0.92,
+              x: mid.x - pillW / 2, y: mid.y - 23, width: pillW, height: 17, rx: 4,
+              fill: paperFill, stroke: cardStroke, "stroke-width": 0.8,
             }));
             edgeLayer.append(svgEl("text", {
-              x: mid.x, y: mid.y - 10, "text-anchor": "middle",
-              fill: subInk, "font-size": 10.5, "font-weight": 500, "font-family": "var(--sans)",
+              x: mid.x, y: mid.y - 11, "text-anchor": "middle",
+              fill: subInk, "font-size": 10, "font-weight": 500, "font-family": "var(--mono)",
             }, shortEdge));
           }
         }
@@ -150,52 +157,62 @@ function installDeclarativeSpecRuntime(spec) {
         for (const entity of spec.entities) {
           const box = boxes.get(entity.id);
           if (!box) continue;
-          const comp = registry.get(entity.kind) ?? { shape: "card", accent: "#4f46e5" };
-          const focused = !focusIds || focusIds.includes(entity.id);
+          const comp = registry.get(entity.kind) ?? { shape: "card" };
+          const isExplicitFocus = Boolean(focusIds?.includes(entity.id));
+          const focused = !focusIds || isExplicitFocus;
           const g = svgEl("g", {
             class: "spec-entity", "data-id": entity.id,
-            opacity: focused ? 1 : 0.42,
+            opacity: focused ? 1 : 0.38,
             style: "cursor:pointer",
           });
-          const rx = comp.shape === "pill" ? Math.min(28, box.h / 2) : comp.shape === "ring" ? 18 : 12;
+          const rx = comp.shape === "pill" ? Math.min(24, box.h / 2) : comp.shape === "ring" ? 14 : 9;
           g.append(svgEl("rect", {
             x: box.x, y: box.y, width: box.w, height: box.h, rx,
             fill: cardFill,
-            stroke: focused && focusIds?.includes(entity.id) ? comp.accent : cardStroke,
-            "stroke-width": focused && focusIds?.includes(entity.id) ? 2.4 : 1.4,
+            stroke: isExplicitFocus ? focusStroke : cardStroke,
+            "stroke-width": isExplicitFocus ? 1.7 : 1,
             "stroke-dasharray": entity.inferred ? "5 3" : "none",
           }));
-          // Accent stripe
-          g.append(svgEl("rect", {
-            x: box.x + 10, y: box.y + 10, width: 4, height: box.h - 20, rx: 2, fill: comp.accent,
+          // Quiet archival registration dot + mono kind eyebrow
+          g.append(svgEl("circle", {
+            cx: box.x + 17, cy: box.y + 18, r: 2.6,
+            fill: isExplicitFocus ? accentInk : subInk,
           }));
-          const maxLabelChars = Math.max(12, Math.floor((box.w - 32) / 7.8));
+          const maxMonoChars = Math.max(12, Math.floor((box.w - 36) / 6.8));
+          const maxLabelChars = Math.max(12, Math.floor((box.w - 30) / 7.8));
           g.append(svgEl("text", {
-            x: box.x + 22, y: box.y + 28, fill: textInk,
-            "font-size": 13.5, "font-weight": 700, "font-family": "var(--sans)",
+            x: box.x + 25, y: box.y + 21, fill: subInk,
+            "font-size": 9.5, "font-weight": 500, "font-family": "var(--mono)",
+            "letter-spacing": "0.06em",
+          }, trimText(String(entity.kind || "node").toUpperCase(), maxMonoChars)));
+          g.append(svgEl("text", {
+            x: box.x + 15, y: box.y + 42, fill: textInk,
+            "font-size": 13.5, "font-weight": 600, "font-family": "var(--sans)",
+            "letter-spacing": "-0.015em",
           }, trimText(entity.label, maxLabelChars)));
 
           const metricKey = entity.props?.metric;
           const eq = metricKey ? (spec.model?.equations ?? []).find(e => e.id === metricKey) : null;
           const hasLive = Boolean(metricKey && latestSim && Object.hasOwn(latestSim, metricKey));
-          const maxMonoChars = Math.max(12, Math.floor((box.w - 32) / 7.4));
           if (hasLive) {
             const rawUnit = eq?.unit ?? "";
             const unitTxt = rawUnit && !/^\s/.test(rawUnit) && rawUnit !== "%" && rawUnit !== "x" ? " " + rawUnit : rawUnit;
             const valLine = `${latestSim[metricKey]}${unitTxt}`;
             g.append(svgEl("text", {
-              x: box.x + 22, y: box.y + 52, fill: comp.accent,
-              "font-size": 13, "font-weight": 700, "font-family": "var(--mono)",
+              x: box.x + 15, y: box.y + 66, fill: isExplicitFocus ? accentInk : textInk,
+              "font-size": 13, "font-weight": 500, "font-family": "var(--mono)",
             }, trimText(valLine, maxMonoChars)));
-            g.append(svgEl("text", {
-              x: box.x + 22, y: box.y + 72, fill: subInk,
-              "font-size": 11, "font-weight": 500, "font-family": "var(--sans)",
-            }, trimText(eq?.label || metricKey, maxLabelChars + 4)));
+            if (box.h >= 84) {
+              g.append(svgEl("text", {
+                x: box.x + 15, y: box.y + 82, fill: subInk,
+                "font-size": 10.5, "font-weight": 450, "font-family": "var(--sans)",
+              }, trimText(eq?.label || metricKey, maxLabelChars + 4)));
+            }
           } else {
             g.append(svgEl("text", {
-              x: box.x + 22, y: box.y + 52, fill: subInk,
-              "font-size": 12, "font-weight": 500, "font-family": "var(--mono)",
-            }, trimText(entity.kind, maxMonoChars)));
+              x: box.x + 15, y: box.y + 65, fill: subInk,
+              "font-size": 11, "font-weight": 450, "font-family": "var(--sans)",
+            }, trimText(entity.props?.role || entity.id, maxLabelChars + 2)));
           }
 
           g.addEventListener("click", () => {
@@ -222,7 +239,7 @@ function installDeclarativeSpecRuntime(spec) {
         getInferredIds: () => spec.entities.filter(e => e.inferred).map(e => e.id),
         getCalloutPos(target) {
           const b = boxes.get(target);
-          return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, visible: true } : null;
+          return b ? { x: b.x + b.w / 2, y: b.y - 2, visible: true } : null;
         },
       };
     },

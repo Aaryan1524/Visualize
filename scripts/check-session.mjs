@@ -128,15 +128,29 @@ try {
     assert.equal(hydrated.baseline.label, "Ref");
     assert.equal(hydrated.view.focusEntity, focusTarget);
 
-    // 2. Open Compare dialog, check live baseline-vs-current tables & undo/redo
+    // 2. Open Compare split-view inspector rail, verify non-blocking stage separation & live delta tables
+    await page.setViewport({ width: 1280, height: 800 });
     await page.click("#sd-session-btn");
     await page.waitForSelector("#sd-session[open]");
-    const tableInfo = await page.evaluate(() => ({
-      tables: document.querySelectorAll("#sd-session .sd-sess-table").length,
-      changedRows: document.querySelectorAll("#sd-session .sd-sess-changed").length,
-    }));
-    assert.ok(tableInfo.tables >= 2, item.slug + " expected parameter + telemetry compare tables");
-    assert.ok(tableInfo.changedRows >= 1, item.slug + " expected changed delta rows");
+    const splitCheck = await page.evaluate(async () => {
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const stage = document.querySelector(".sd-stage").getBoundingClientRect();
+      const rail = document.getElementById("sd-session").getBoundingClientRect();
+      return {
+        inspector: document.body.dataset.inspector,
+        stageRight: stage.right,
+        railLeft: rail.left,
+        railRight: rail.right,
+        innerWidth,
+        tables: document.querySelectorAll("#sd-session .sd-sess-table").length,
+        changedRows: document.querySelectorAll("#sd-session .sd-sess-changed").length,
+      };
+    });
+    assert.equal(splitCheck.inspector, "session", item.slug + " expected docked split-view inspector");
+    assert.ok(splitCheck.stageRight <= splitCheck.railLeft + 1, item.slug + " inspector overlaps live stage");
+    assert.ok(splitCheck.railRight <= splitCheck.innerWidth + 1, item.slug + " inspector clipped off viewport");
+    assert.ok(splitCheck.tables >= 2, item.slug + " expected parameter + telemetry compare tables");
+    assert.ok(splitCheck.changedRows >= 1, item.slug + " expected changed delta rows");
 
     // 3. Upload valid agent session JSON via file picker
     const picker = await page.waitForSelector('#sd-session input[type="file"]');

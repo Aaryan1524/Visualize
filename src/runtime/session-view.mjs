@@ -568,21 +568,88 @@ function installSessionView(config, studio) {
     body.append(handoff);
   }
 
+  const evidenceDialog = document.getElementById("sd-evidence");
+  const evidenceBtn = document.getElementById("sd-evidence-btn");
+  let resizeRaf = 0;
+
+  function syncInspectorLayout() {
+    const active = dialog.open ? "session" : (evidenceDialog?.open ? "evidence" : "");
+    if (active) document.body.dataset.inspector = active;
+    else delete document.body.dataset.inspector;
+    trigger.setAttribute("aria-expanded", String(Boolean(dialog.open)));
+    evidenceBtn?.setAttribute("aria-expanded", String(Boolean(evidenceDialog?.open)));
+    window.dispatchEvent(new Event("resize"));
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      window.dispatchEvent(new Event("resize"));
+    });
+  }
+
+  function openInspector(targetDialog) {
+    if (targetDialog === dialog && evidenceDialog?.open) evidenceDialog.close();
+    if (targetDialog === evidenceDialog && dialog.open) dialog.close();
+    if (!targetDialog.open) HTMLDialogElement.prototype.show.call(targetDialog);
+    syncInspectorLayout();
+    targetDialog.scrollTop = 0;
+  }
+
+  if (evidenceDialog && evidenceBtn) {
+    evidenceDialog.showModal = () => openInspector(evidenceDialog);
+    evidenceBtn.addEventListener("click", (e) => {
+      if (evidenceDialog.open) {
+        e.stopImmediatePropagation();
+        evidenceDialog.close();
+      }
+    }, true);
+    evidenceDialog.addEventListener("close", syncInspectorLayout);
+  }
+
   trigger.addEventListener("click", () => {
+    if (dialog.open) {
+      dialog.close();
+      return;
+    }
     studio.pause();
     renderDialog();
-    dialog.showModal();
-    dialog.scrollTop = 0;
+    openInspector(dialog);
   });
-  dialog.addEventListener("close", () => trigger.focus());
-  dialog.addEventListener("keydown", e => e.stopPropagation());
+  dialog.addEventListener("close", () => {
+    syncInspectorLayout();
+    trigger.focus();
+  });
+  dialog.addEventListener("keydown", e => {
+    if (e.key === "Escape" && dialog.open) {
+      e.preventDefault();
+      dialog.close();
+      return;
+    }
+    e.stopPropagation();
+  });
+  evidenceDialog?.addEventListener("keydown", e => {
+    if (e.key === "Escape" && evidenceDialog.open) {
+      e.preventDefault();
+      evidenceDialog.close();
+      return;
+    }
+    e.stopPropagation();
+  });
 
-  // Track user slider commits into session history for clean Undo/Redo
-  document.getElementById("sd-tune")?.addEventListener("change", () => captureLiveViewIfChanged());
-  document.getElementById("sd-steps")?.addEventListener("click", () => queueMicrotask(captureLiveViewIfChanged));
+  // Track user slider, step & preset commits into session history and keep Compare live
+  function syncFromStage() {
+    captureLiveViewIfChanged();
+    if (dialog.open && !dialog.contains(document.activeElement)) renderDialog();
+  }
+  document.getElementById("sd-tune")?.addEventListener("change", syncFromStage);
+  document.getElementById("sd-steps")?.addEventListener("click", () => queueMicrotask(syncFromStage));
+  document.querySelector(".sd-variants")?.addEventListener("click", () => queueMicrotask(syncFromStage));
 
-  // Ctrl/Cmd+Z undo and Ctrl/Cmd+Shift+Z redo outside form controls & dialogs
+  // Escape closes any open split-view inspector rail; Ctrl/Cmd+Z undo/redo outside form controls
   window.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (dialog.open) { e.preventDefault(); dialog.close(); return; }
+      if (evidenceDialog?.open) { e.preventDefault(); evidenceDialog.close(); return; }
+    }
     if (e.target.closest?.("input, select, textarea, dialog, [contenteditable=true]")) return;
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
@@ -619,7 +686,7 @@ function installSessionView(config, studio) {
     edit: (edit, opts) => runEdit(edit, opts),
     undo: () => runHistory("undo"),
     redo: () => runHistory("redo"),
-    open: () => { studio.pause(); renderDialog(); if (!dialog.open) dialog.showModal(); },
+    open: () => { studio.pause(); renderDialog(); if (!dialog.open) openInspector(dialog); },
     close: () => { if (dialog.open) dialog.close(); },
   };
 }

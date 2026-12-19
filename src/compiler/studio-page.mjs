@@ -83,6 +83,30 @@ export function directorCss() {
   );
 }
 
+/** Inlines monograph V5 fonts (Ballet & Instrument Serif) into presentation.css (dual-view only). */
+function presentationCss() {
+  return readFileSync(join(HERE, "../studio/presentation.css"), "utf8").replace(
+    /\$\{font\("([^"]+)"\)\}/g,
+    (_, file) => fontBase64(file),
+  );
+}
+
+/** Condenses verbose lesson titles to 2-3 meaningful words for the calligraphic V5 header. */
+function shortDisplayTitle(title, explicit) {
+  if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+  let s = String(title ?? "").trim();
+  s = s.split(/\s*(?:—|–|:|\||·)\s*/)[0].trim();
+  const amp = s.split(/\s+(?:&|and)\s+/i);
+  if (amp.length > 1 && amp[0].trim().split(/\s+/).length >= 2) s = amp[0].trim();
+  s = s
+    .replace(/^(?:how\s+(?:a|an|the)?\s+|the\s+|understanding\s+|exploring\s+|inside\s+(?:a|an|the)?\s+)/i, "")
+    .replace(/\s+(?:works?|explained|overview|simulator|visualizer|studio|lesson)$/i, "")
+    .trim();
+  const words = s.split(/\s+/).filter(Boolean);
+  if (words.length > 2 && s.length > 18) return words.slice(-2).join(" ");
+  return s || String(title ?? "");
+}
+
 const ICONS = {
   prev: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h1.8v11H3zM13.5 2.5v11L5.8 8z"/></svg>`,
   next: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.5H13v11h-1.8zM2.5 2.5v11L10.2 8z"/></svg>`,
@@ -158,7 +182,7 @@ export function studioPage(o = {}) {
   // Keep the dock, rendered rows and challenge dialog on the same breakpoint.
   // Apply only to our own templates, never to authored lesson text or code.
   const fit = source => shortKeys ? source.replaceAll("(max-width: 700px)", "(max-width: 959px)") : source;
-  const playerCss = config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : "";
+  const playerCss = config.mode ? presentationCss() : "";
   const diagramCss = shortKeys ? readFileSync(join(HERE, "../engines/diagram/short-keys.css"), "utf8") : "";
   const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";
   const extensions = [
@@ -192,8 +216,8 @@ ${directorCss()}${fit(playerCss + diagramCss)}
 
   <header class="sd-top">
     <div class="sd-brand">
-      <h1 class="sd-title">${esc(title)}</h1>
-      ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
+      <h1 class="sd-title"${config.mode ? ` title="${esc(title)}"` : ""}>${esc(config.mode ? shortDisplayTitle(title, o.shortTitle) : title)}</h1>
+      ${!config.mode && about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
       <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
       <div class="sd-modes" role="group" aria-label="Presentation">

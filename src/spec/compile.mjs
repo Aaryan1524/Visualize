@@ -90,7 +90,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     mode: valid.mode ?? "interactive",
     muted: true,
     themeDefault: valid.themeDefault === "dark" ? "dark" : "light",
-    hint: "Click any component to inspect · Compare to pin a baseline & ask follow-up questions",
+    hint: "Scroll to zoom · Click to inspect",
     variants,
     controls,
     telemetry,

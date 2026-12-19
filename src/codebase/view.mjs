@@ -214,16 +214,16 @@ function draw() {
     m.append(svg("path", { d: "M0 0L5.7 3.5L0 7Z", fill }));
     return m;
   };
-  defs.append(makeTip("tip", "#7769ce"), makeTip("tip-obs", "#0f8a5f"), makeTip("tip-err", "#c8372d"));
+  defs.append(makeTip("tip", "#7d7b74"), makeTip("tip-obs", "#157a59"), makeTip("tip-err", "#b83b28"));
   wires.replaceChildren(defs);
   for (const edge of diagram.edges) {
     const obs = traceEdgeStatus(edge, tr);
     const route = routeOrthogonal(boxes.get(edge.from), boxes.get(edge.to), [...boxes.values()],
       { fromSide: "right", toSide: "left", radius: 8, padding: 5, stub: 10 });
-    const stroke = obs ? (obs.errors ? "#c8372d" : "#0f8a5f") : "#8474d4";
+    const stroke = obs ? (obs.errors ? "#b83b28" : "#157a59") : "#8c8a84";
     const markerId = obs ? (obs.errors ? "url(#tip-err)" : "url(#tip-obs)") : "url(#tip)";
     wires.append(svg("path", {
-      d: route.path, fill: "none", stroke, "stroke-width": obs ? "2.4" : "1.8", "marker-end": markerId,
+      d: route.path, fill: "none", stroke, "stroke-width": obs ? "2.1" : "1.5", "marker-end": markerId,
       "stroke-dasharray": edge.candidate ? "5 4" : edge.typeOnly ? "2 4" : "none",
     }));
   }
