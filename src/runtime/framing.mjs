@@ -1,6 +1,6 @@
 // A projection offset keeps the authored camera, lighting, user zoom and
 // geometry intact. Measure the unshifted pose, never a previous correction.
-export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve = 162) {
+export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve = 162, guide = null) {
   const natural = { scale: 1, x: 0, y: 0 };
   if (!w || !h) return natural;
   const short = w >= 560 && w > h && h <= 500;
@@ -10,13 +10,24 @@ export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve 
   const { left, right, top, bottom } = bounds;
   if (![left, right, top, bottom].every(Number.isFinite) || right <= left || bottom <= top) return natural;
 
-  // Use the same safe area in Interactive and Studio. Neither toggling a
-  // panel nor dismissing a challenge should take the camera away from you.
-  const y0 = 92;
+  // A guided lesson recenters the model vertically, so reserve the challenge
+  // column even when the original projection clears it.
+  const y0 = guide ? guide.top + 4 : 92;
   const y1 = h - Math.min(reserve, 0.32 * h);
-  const x0 = challenge && challenge.right > 0 && top < challenge.bottom && bottom > challenge.top
+  const x0 = challenge && challenge.right > 0 && (guide || (top < challenge.bottom && bottom > challenge.top))
     ? Math.min(w * 0.3, challenge.right + 14) : 18;
-  const x1 = w - 18;
+  const x1 = guide ? guide.left - 14 : w - 18;
+  if (guide) {
+    // Leave a row above the model for labels and keep the plot unobstructed.
+    const start = y0 + 38;
+    const end = Math.min(y1, guide.plotTop - 10);
+    const scale = Math.min(1, (x1 - x0) / (right - left), (end - start) / (bottom - top));
+    return {
+      scale,
+      x: (x0 + x1 - w - (left + right - w) * scale) / 2,
+      y: (start + end - h - (top + bottom - h) * scale) / 2,
+    };
+  }
   const points = anchors.filter(p => p?.visible && Number.isFinite(p.x) && Number.isFinite(p.y));
   const detail = (right - left) > 1.32 * w || (bottom - top) > 1.28 * h;
   // A cutaway can be many times the size of the viewport. Keep these close
@@ -100,7 +111,7 @@ export function installFraming(studio, plan) {
     const current = studio.steps[step];
     const anchors = (current?.callouts ?? []).slice(0, 2).map(item => stage.projectAnchor?.(item.target));
     if (sample === 0 || sample === 2) reserve = bottomReserve();
-    target = plan(w, h, stage.getSubjectBounds(), anchors, current?.tryOut && challenge?.getBoundingClientRect(), reserve);
+    target = plan(w, h, stage.getSubjectBounds(), anchors, current?.tryOut && challenge?.getBoundingClientRect(), reserve, studio.learning?.layout());
   }
   window.addEventListener("resize", resize);
   resize();

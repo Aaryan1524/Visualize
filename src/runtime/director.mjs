@@ -496,6 +496,13 @@ export function directorRuntime(CONFIG, externalSimModel) {
         rawY = ay + dy - h / 2;
       }
 
+      // <dual-session>
+      const guide = window.__studio?.learning?.layout();
+      if (guide) {
+        rawX = Math.min(guide.left - w - 12, Math.max(marginX, ax - w / 2));
+        rawY = guide.top;
+      }
+      // </dual-session>
       const clampBox = (b) => {
         b.x = Math.max(marginX, Math.min(W - b.w - marginX, b.x));
         b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));

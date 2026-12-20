@@ -1051,6 +1051,19 @@ body[data-inspector] .sd-learn-wrap { display: none; }
   background: rgba(184, 59, 40, 0.12);
   box-shadow: 0 0 0 1.5px rgba(184, 59, 40, 0.45);
 }
+@media (min-width: 960px) and (min-height: 700px) {
+  .sd-learn-card {
+    max-height: calc(100dvh - var(--sd-top-height, 130px) - 172px);
+    padding: 10px 12px;
+  }
+  .sd-learn-opt { padding: 5px 8px; }
+  .sd-learn-feedback { padding: 5px 8px; }
+  body[data-mode="studio"]:not([data-inspector]):has(.sd-learn-card) .sd-stage :is([data-weights-plot], [data-feedback-plot]) {
+    /* Center the plot in the space left of the 292px guide and its margins. */
+    margin-left: -164px;
+    max-width: calc(100vw - 360px);
+  }
+}
 @media (max-width: 700px) {
   .sd-learn-wrap { display: none; }
 }

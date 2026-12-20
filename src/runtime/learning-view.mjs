@@ -37,7 +37,7 @@ function installLearningView(config, studio) {
 
   const state = {
     stageIndex: 0,
-    collapsed: window.innerWidth < 1180 || window.innerHeight < 700,
+    collapsed: window.innerWidth < 1100 || window.innerHeight < 700,
     predictIndex: null,
     transferIndex: null,
     manipulated: false,
@@ -272,7 +272,28 @@ function installLearningView(config, studio) {
   state.lastParamsKey = paramsKey();
   render();
 
+  // Refresh framing only when the guide starts or stops occupying a column.
+  const plot = document.querySelector("[data-weights-plot], [data-feedback-plot]");
+  let column = null;
+  function measureColumn() {
+    column = null;
+    if (state.collapsed || !wrap.offsetWidth || window.innerWidth < 960 || window.innerHeight < 700) return;
+    const { left, top } = wrap.getBoundingClientRect();
+    column = { left, top, plotTop: plot?.getBoundingClientRect().top ?? window.innerHeight };
+  }
+  window.addEventListener("resize", measureColumn);
+  const observer = new ResizeObserver(() => {
+    const previous = column;
+    measureColumn();
+    if (previous?.left !== column?.left || previous?.top !== column?.top) {
+      window.dispatchEvent(new Event("resize"));
+    }
+  });
+  observer.observe(wrap);
+  measureColumn();
+
   studio.learning = {
+    layout: () => column,
     state: () => ({
       stageIndex: state.stageIndex,
       stageId: stages[state.stageIndex]?.id ?? null,
