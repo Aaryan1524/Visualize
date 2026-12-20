@@ -182,13 +182,15 @@ Use the [local Node API](docs/FOUNDATION.md#use-visualize-from-a-node-agent) to 
 
 ### Plan a visual experiment
 
-The [declarative examples](examples/specs/) show meshing gears, a single-server queue with a live wait curve, orbital escape and inflation-adjusted growth. Try the queue in an offline browser.
+The [declarative examples](examples/specs/) show meshing gears, a single-server queue with a live wait curve, orbital escape, inflation-adjusted growth, PID control and a simplified attention model. Try the queue in an offline browser.
 
 ```sh
 node scripts/spec.mjs plan examples/specs/queue-latency.spec.json
 node scripts/spec.mjs build examples/specs/queue-latency.spec.json --strict-visual --out dist/queue-experiment.html
 node scripts/check-studio.mjs dist/queue-experiment.html --all-steps
 ```
+
+A renderer needs explicit facts about the mechanism. For example, a priority queue cannot use the first-in, first-out simulation. A ready plan still needs someone to check those facts against the question.
 
 The plan lists the representation, why it fits, how to test it and three independent authoring briefs. See [parallel authoring and limits](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work). For a spatial cache experiment, run `node examples/lru-studio/build.mjs --spatial --mode interactive`. The standard cache builder keeps the existing diagram.
 

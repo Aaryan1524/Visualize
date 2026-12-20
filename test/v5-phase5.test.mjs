@@ -124,6 +124,8 @@ test("Phase 5 P0-2 & P1-2: Deep semantic planner blocks false-ready traps and pa
   assert.equal(report.dynamicBoxRejectionRate, 1);
   assert.equal(report.spatialFirstRate, 1);
   assert.equal(report.pidConsistency.falsePositives, 0);
+  assert.equal(report.pidConsistency.falseNegatives, 0);
+  assert.equal(report.pidConsistency.modelMismatches, 0);
 });
 
 test("Phase 5 P0-3: Strict compilation enforces full visual quality gate (including synthetic disclosure) without fabricating human grades", () => {
