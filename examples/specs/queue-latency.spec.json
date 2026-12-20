@@ -9,6 +9,7 @@
   "engine": "A",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "conditional-readouts-v1", "session-v1"],
+  "mechanism": {"discipline":"FIFO","servers":1,"inputProcess":"poisson","service":"exponential","buffer":"unbounded","rateUnit":"req/s"},
   "visual": {
     "shortTitle": "Queue latency",
     "question": "Why does a small increase in traffic near capacity cause a long wait?",

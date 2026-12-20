@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Independent 34-topic generalization & semantic-integrity evaluation suite.
+// Development 34-topic generalization & semantic-integrity evaluation suite.
 // Measures: representation suitability, false-ready rate (target: 0%), honest capability gap rate,
 // generic-box rejection rate on dynamic concepts, Engine-A-first evaluation, and shipped spec consistency.
 import { readFileSync } from "node:fs";
@@ -10,7 +10,8 @@ import {
   evaluateVisualQuality,
   validateSpec,
 } from "../src/sdk/index.mjs";
-import { evaluateSpecModel, simulatePidResponse } from "../src/spec/integrators.mjs";
+import { referencePid } from "../domains/pid-control/reference.mjs";
+import { evaluateSpecModel } from "../src/spec/integrators.mjs";
 import { evaluateExpr, parseExpr } from "../src/spec/expr.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -78,15 +79,17 @@ export function runGeneralizationEval() {
 
   const pidSpec = JSON.parse(readFileSync(resolve(ROOT, "examples/specs/pid-control.spec.json"), "utf8"));
   const tryAst = parseExpr(pidSpec.steps[1].tryOut.expr);
-  let pidGrid = 0, pidPassed = 0, pidFalsePos = 0, pidMismatches = 0;
+  let pidGrid = 0, pidPassed = 0, pidFalsePos = 0, pidMismatches = 0, pidMisses = 0;
   for (let kp = 1; kp <= 12; kp += 1)
     for (let ki = 0; ki <= 4; ki += 0.5)
       for (let kd = 0; kd <= 5; kd += 0.5)
         for (let target = 0.5; target <= 1.5; target += 0.25) {
           pidGrid++;
           const out = evaluateSpecModel(pidSpec, { kp, ki, kd, target });
-          const sim = simulatePidResponse(kp, ki, kd, target);
+          const sim = referencePid(kp, ki, kd, target);
           if (out.overshootPct !== sim.overshootPct || out.steadyError !== sim.steadyError || out.settlingS !== sim.settlingS) pidMismatches++;
+          const expected = sim.overshootPct <= 5 && sim.steadyError <= 0.02 && sim.settlingS != null && sim.settlingS <= 5;
+          if (expected && (out.settlingS == null || !evaluateExpr(tryAst, out))) pidMisses++;
           if (out.settlingS != null && Boolean(evaluateExpr(tryAst, out))) {
             pidPassed++;
             if (sim.overshootPct > 5 || sim.steadyError > 0.02 || sim.settlingS == null || sim.settlingS > 5) pidFalsePos++;
@@ -106,7 +109,9 @@ export function runGeneralizationEval() {
     honestGapRate: Number((honestGap / Math.max(1, gapExpected)).toFixed(4)),
     dynamicBoxRejectionRate: Number((boxesRejected / Math.max(1, dynamicTotal)).toFixed(4)),
     spatialFirstRate: Number((spatialFirst / total).toFixed(4)),
-    pidConsistency: { gridStates: pidGrid, passedChallenge: pidPassed, falsePositives: pidFalsePos, modelMismatches: pidMismatches },
+    supportedCount: total - trapTotal, negativeCount: trapTotal,
+    falseRejections: results.filter(r => r.expectedStatus.includes("ready") && !r.ok).length,
+    pidConsistency: { reference: "Taylor order 12", falseNegatives: pidMisses, gridStates: pidGrid, passedChallenge: pidPassed, falsePositives: pidFalsePos, modelMismatches: pidMismatches },
     shippedQuality,
     failures: results.filter(r => !r.ok),
     cases: results,
@@ -115,6 +120,9 @@ export function runGeneralizationEval() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const report = runGeneralizationEval();
+  const pid = report.pidConsistency;
+  if (report.failures.length || report.shippedQuality.some(q=>!q.ok) ||
+      pid.falseNegatives || pid.falsePositives || pid.modelMismatches) process.exitCode = 1;
   const json = process.argv.includes("--json");
   if (json) {
     console.log(JSON.stringify(report, null, 2));

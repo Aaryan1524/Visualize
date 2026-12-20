@@ -19,6 +19,65 @@ const CASES = [
   { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /integral|diverge/i },
 ];
 
+// Runs in Chrome after the authored camera and challenge have settled.
+function guidedLayoutIssues() {
+  const issues = [];
+  const card = document.getElementById("sd-learn-card");
+  const guide = card.getBoundingClientRect();
+  const scene = document.getElementById("studio-canvas").__studioStage.getSubjectBounds();
+  const hits = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  const outside = r => r.left < 0 || r.top < 0 || r.bottom > innerHeight || r.right > innerWidth;
+  if (!guide.width || outside(guide) || card.scrollHeight > card.clientHeight || card.scrollWidth > card.clientWidth) {
+    issues.push("clipped guide");
+  }
+  if (outside(scene) || hits(guide, scene)) issues.push("obstructed scene");
+  const plot = document.querySelector("[data-weights-plot], [data-feedback-plot]").getBoundingClientRect();
+  if (!plot.width || outside(plot) || hits(guide, plot) || hits(scene, plot)) issues.push("obstructed plot");
+  const peers = ".sd-brand,.sd-steps,.sd-right,.sd-challenge,.sd-tune,.sd-dock,.sd-subtitle-wrap,.sd-callout-chip";
+  for (const node of document.querySelectorAll(peers)) {
+    if (!node.getClientRects().length || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const rect = node.getBoundingClientRect();
+    if (hits(guide, rect) || hits(scene, rect) || hits(plot, rect)) issues.push(node.id || node.className);
+  }
+  return issues;
+}
+
+async function checkGuidedLayouts(page, spec, stageCount) {
+  const issues = [];
+  for (const [width, height] of [[1440, 900], [1280, 800], [1280, 720], [1100, 760]]) {
+    await page.setViewport({ width, height });
+    for (let step = 0; step < spec.steps.length; step++) {
+      await page.evaluate(index => {
+        window.__studio.seekStep(index);
+        window.__studio.learning.toggle(true);
+        window.__studio.learning.goTo(window.__studio.learning.state().stageCount - 1);
+        document.querySelector(".sd-learn-next").click(); // Restart clears both choices.
+      }, step);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.__studio.settle(36, 0.08);
+        resolve();
+      }))));
+      for (let i = 0; i < stageCount; i++) {
+        const stage = await page.evaluate(index => {
+          window.__studio.learning.goTo(index);
+          return window.__studio.learning.state().stageId;
+        }, i);
+        const choice = spec.learningLoop[stage + "Choice"];
+        for (const option of choice ? [null, (choice.correctIndex + 1) % choice.options.length, choice.correctIndex] : [null]) {
+          if (option !== null) {
+            await page.click(`#sd-learn-card .sd-learn-opt[data-option="${option}"]`);
+            assert.equal(await page.$eval(".sd-learn-feedback", n => n.dataset.outcome), option === choice.correctIndex ? "correct" : "wrong");
+          }
+          const problems = await page.evaluate(guidedLayoutIssues);
+          if (problems.length) issues.push(`${width}x${height} step ${step + 1} ${stage} (${option}): ${problems.join(", ")}`);
+        }
+      }
+    }
+  }
+  return issues;
+}
+
 let browser;
 const tmp = mkdtempSync(join(tmpdir(), "vz-check-spec-"));
 try {
@@ -105,9 +164,51 @@ try {
     const answerText = await page.$eval("#sd-session .sd-followup-answer", n => n.textContent);
     assert.match(answerText, c.expectText, c.name + " unexpected follow-up answer: " + answerText);
 
+    if (c.name === "pid-control") {
+      for (const [question, expected] of [
+        ["What is the overshoot?", v.overshootPct + "%"],
+        ["overshootPct?", v.overshootPct + "%"],
+        ["Is the loop stable?", "loop is stable"],
+        ["What is Settling?", "Unsettled"],
+      ]) {
+        await page.type("#sd-followup-input", question);
+        await page.click("#sd-followup-btn");
+        const answer = await page.$eval(".sd-followup-answer", n => n.textContent);
+        assert.ok(answer.includes(expected), question + " → " + answer);
+      }
+    }
+
     // Undo restores baseline state cleanly
     await page.evaluate(() => window.__studio.session.undo());
     assert.deepEqual((await inspect()).params, start.params);
+    if (c.name === "pid-control") {
+      const travel = await page.evaluate(() => {
+        const studio = window.__studio;
+        studio.session.edit({ op: "set_view", params: { kp: 10, ki: 0, kd: 0, target: 1.5 } });
+        const canvas = [...document.querySelectorAll("canvas")].find(el => el.__studioVisual);
+        const samples = [];
+        for (let i = 0; i < 30; i++) {
+          studio.settle(1, 0.08);
+          const { position, carriageX } = canvas.__studioVisual();
+          if (position > 2) samples.push({ position, carriageX });
+        }
+        return samples;
+      });
+      assert.ok(travel.length > 1, "Ringing must carry the carriage beyond 2 m");
+      travel.sort((a, b) => a.position - b.position);
+      assert.ok(travel.at(-1).carriageX > travel[0].carriageX, "Travel clipped beyond 2 m");
+      await page.evaluate(() => window.__studio.session.edit({ op: "set_view", params: { kp: 5, ki: 2, kd: 0, target: 1 } }));
+      assert.equal((await inspect()).visual.routhMargin, 0);
+      assert.match(await page.$eval("[data-feedback-plot]", n => n.textContent), /MARGINAL .*Routh = 0/);
+      await page.evaluate(() => window.__studio.session.edit({ op: "set_view", params: { kp: 1, ki: 4, kd: 1, target: 1 } }));
+      await page.type("#sd-followup-input", "What changed?");
+      await page.click("#sd-followup-btn");
+      assert.match(await page.$eval(".sd-followup-answer", n => n.textContent), /stable.*unstable.*202\.1%/);
+      await page.evaluate(() => {
+        for (let i = 0; i < 3; i++) window.__studio.session.undo();
+      });
+      assert.deepEqual((await inspect()).params, start.params);
+    }
     if (c.name === "queue-latency") {
       await page.evaluate(() => window.__studio.session.edit({ op: "set_view", params: { arrival: 120 } }));
       const saturated = await inspect();
@@ -174,19 +275,9 @@ try {
         const tOut = await page.$eval("#sd-learn-card .sd-learn-feedback", n => n.dataset.outcome);
         assert.equal(tOut, "correct", c.name + " transfer choice feedback failed");
       }
-      overlapsDetected = await page.evaluate(() => {
-        const card = document.getElementById("sd-learn-card");
-        if (!card) return 0;
-        const cr = card.getBoundingClientRect();
-        const hits = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
-        const peers = [...document.querySelectorAll(".sd-brand,.sd-steps,.sd-right,.sd-challenge,.sd-tune,.sd-dock,[data-weights-plot],[data-feedback-plot]")];
-        let n = 0;
-        for (const p of peers) {
-          if (!p.getClientRects().length || !p.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-          if (hits(cr, p.getBoundingClientRect())) n++;
-        }
-        return n;
-      });
+      const issues = await checkGuidedLayouts(page, spec, learnStart.stageCount);
+      overlapsDetected = issues.length;
+      assert.deepEqual(issues, [], c.name + " guided layout");
     }
 
     // Post-build quality gate grounded in actual live browser observations (never fabricates human grades)

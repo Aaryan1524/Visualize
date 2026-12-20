@@ -1,80 +1,11 @@
 // Trusted renderer contracts. A spec supplies data, never a module or code.
 // Selection depends on the proposed representation and bindings, not a topic name.
-import { evaluateModelEquations } from "./expr.mjs";
-import { simulatePidResponse } from "./integrators.mjs";
+import { evaluateSpecModel, simulatePidResponse } from "./integrators.mjs";
 
-const catalog = {
-  mesh: {
-    engine:"A", strategy:"literal", primitives:["pitch circles","tooth profiles","shafts","angular motion"],
-    entities:["motor","pinion","driven","load"], controls:["driverTeeth","drivenTeeth","inputRpm","inputTorqueNm"],
-    readings:["outputRpm","outputTorqueNm"], hint:"Motion 1/120× · Drag to orbit",
-    channels:[
-      ["pitch radii","driverTeeth drivenTeeth","computed"],
-      ["angular velocity","inputRpm outputRpm","computed"],
-      ["shaft and tooth finish","motor load","illustrative"],
-    ],
-  },
-  flow: {
-    engine:"A", hybrid:true, strategy:"behavioral", primitives:["arrival events","single service point","waiting line","response curve"],
-    entities:["clients","gate","queue","workers"], controls:["arrival","capacity"], readings:["rho","waitMs"],
-    hint:"Drag to orbit · Select a station",
-    channels:[
-      ["sample arrivals and completions","arrival capacity","simulated"],
-      ["steady-state curve","rho waitMs","computed"],
-      ["lane positions","clients gate queue workers","illustrative"],
-    ],
-  },
-  weights: {
-    engine:"A", hybrid:true, strategy:"structural", primitives:["source nodes","weighted arcs","normalized matrix","output vector"],
-    entities:["query","keys","softmax","output"], controls:["focus","temperature","affinity"],
-    readings:["w0","w1","w2","w3","peakWeight","entropy","outputVal"],
-    hint:"Drag to orbit · Synthetic illustrative weights",
-    channels:[
-      ["arc thickness and matrix bars","w0 w1 w2 w3","computed"],
-      ["focus sharpness and spread","peakWeight entropy","computed"],
-      ["weighted output vector","outputVal","computed"],
-      ["token bank arrangement","query keys softmax output","illustrative"],
-    ],
-  },
-  feedback: {
-    engine:"A", hybrid:true, strategy:"behavioral", primitives:["spatial actuator","setpoint marker","time-response curve","control components"],
-    entities:["setpoint","controller","actuator","sensor"], controls:["kp","ki","kd","target"],
-    readings:["damping","overshootPct","steadyError","settlingS"],
-    hint:"Drag to orbit · Watch closed-loop tracking",
-    channels:[
-      ["carriage motion and response curve","kp ki kd target","simulated"],
-      ["damping and overshoot","damping overshootPct","computed"],
-      ["steady-state offset and settling","steadyError settlingS","computed"],
-      ["rail and actuator housing","setpoint controller actuator sensor","illustrative"],
-    ],
-  },
-  orbit: {
-    engine:"A", strategy:"literal", primitives:["sphere","circular path","parabolic path","velocity comparison"],
-    entities:["body","orbit","well"], controls:["massEarth","radiusEarth"], readings:["escapeKmS","orbitKmS"],
-    hint:"Paths in body radii · 600× time",
-    channels:[
-      ["relative velocity","escapeKmS orbitKmS","computed"],
-      ["ideal paths in radius units","radiusEarth","computed"],
-      ["surface and markers","body orbit well","illustrative"],
-    ],
-  },
-  curve: {
-    engine:"C", strategy:"mathematical", primitives:["parameter sweep","shared value axis","inspection cursor"],
-    entities:["origin","primary","secondary"], controls:["x"], readings:["y","z"],
-    hint:"Inspect the curve · Adjust the sliders",
-    channels:[
-      ["horizontal position","x","computed"],["vertical positions","y z","computed"],
-    ],
-  },
-  topology: {
-    engine:"C", strategy:"structural", primitives:["nodes","directed edges"],
-    entities:[],controls:[],readings:[],channels:[],hint:"Scroll to zoom · Click to inspect",
-  },
-};
-
-export function visualCapabilities(){
-  return structuredClone(catalog);
-}
+import { visualCapabilities } from "./capabilities.mjs";
+import { exploreRepresentations } from "./concept.mjs";
+export { visualCapabilities };
+const catalog = visualCapabilities();
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const text = value => typeof value === "string" && value.trim().length > 0 && value.length <= 400;
@@ -85,6 +16,25 @@ const strategies = new Set(["literal","structural","behavioral","mathematical","
 // A deterministic preflight can reject bad bindings and counterexamples.
 // It cannot verify teaching quality. The rendered lesson still needs review.
 export function assessVisualFeasibility(spec) {
+  const plan = assessBindings(spec);
+  if (plan.status !== "ready") return plan;
+  let proposed;
+  try {
+    proposed = exploreRepresentations(spec);
+  } catch (error) {
+    return { status:"needs-design", verified:false, reason:error.message };
+  }
+  if (proposed.status !== "ready" || proposed.recommended.view !== plan.view) {
+    const candidate = proposed.candidates.find(c => c.view === plan.view);
+    return { status:"needs-design", verified:false, view:plan.view,
+      reason:"Mechanism contract failed (" + proposed.status + ").",
+      next:"Check required properties, declared behaviors and selected view.",
+      compatibility:candidate?.compatibility };
+  }
+  return plan;
+}
+
+function assessBindings(spec) {
   const v = spec?.visual;
   const blocked = reason => ({status:"needs-design", verified:false, reason,
     next:"Propose a faithful spatial composition or justify a direct diagram. Add a renderer if a primitive is missing."});
@@ -195,20 +145,7 @@ export function assessVisualFeasibility(spec) {
     }
   }
   try {
-    const evalOne = p => {
-      if (spec.model.integrator === "pid-second-order-v1") {
-        const sim = simulatePidResponse(p[b.kp], p[b.ki], p[b.kd], p[b.target]);
-        return {
-          ...p,
-          [b.damping]: sim.damping,
-          [b.overshootPct]: sim.overshootPct,
-          [b.steadyError]: sim.steadyError,
-          [b.settlingS]: sim.settlingS,
-        };
-      }
-      return evaluateModelEquations(equations, p, spec.model.constants);
-    };
-    const results=probes.map(evalOne);
+    const results=probes.map(p => evaluateSpecModel(spec, p));
     for(const s of results) assertVisualState(v, s);
     const changes=results.some((s,i)=>probes[i][exp.control]!==defaults[exp.control] &&
       Object.keys(defaults).every(k=>k===exp.control || probes[i][k]===defaults[k]) && s[exp.observe]!==results[0][exp.observe]);

@@ -9,6 +9,7 @@
   "engine": "A",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
+  "mechanism": {"contact":"external-spur","axes":"fixed-parallel","members":2,"direction":"opposed","law":"no-slip","speedUnit":"rpm","torqueUnit":"N*m"},
   "visual": {
     "shortTitle": "Gear ratio",
     "question": "How do tooth counts trade speed for torque?",

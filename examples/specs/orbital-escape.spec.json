@@ -9,6 +9,7 @@
   "engine": "A",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
+  "mechanism": {"force":"inverse-square","launch":"tangential","paths":"circular-parabolic","drag":false,"speedUnit":"km/s"},
   "visual": {
     "shortTitle": "Escape speed",
     "question": "How much faster is escape than a circular orbit?",

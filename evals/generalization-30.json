@@ -1,6 +1,6 @@
 {
   "schema": "visualize.generalization-eval/1",
-  "description": "Independent 34-topic unseen generalization suite covering supported mechanisms, false-ready traps, multi-behavior compositions, underspecified prompts, and missing-evidence concepts.",
+  "description": "Development fixtures for 34-topic generalization suite covering supported mechanisms, false-ready traps, multi-behavior compositions, underspecified prompts, and missing-evidence concepts.",
   "cases": [
     {
       "id": "spur-gear-transmission",
@@ -10,6 +10,7 @@
       "expectView": "mesh",
       "expectEngine": "A",
       "concept": {
+        "mechanism": {"contact":"external-spur","axes":"fixed-parallel","members":2,"direction":"opposed","law":"no-slip","speedUnit":"rpm","torqueUnit":"N*m"},
         "question": "How does a small driver pinion increase torque on a larger driven spur gear?",
         "learningObjective": "Predict output angular speed and torque from the driven-to-driver tooth ratio.",
         "entities": ["Driver Pinion", "Driven Spur Gear", "Output Shaft"],
@@ -27,6 +28,7 @@
       "expectView": "flow",
       "expectEngine": "A",
       "concept": {
+        "mechanism": {"discipline":"FIFO","servers":1,"inputProcess":"poisson","service":"exponential","buffer":"unbounded","rateUnit":"req/s"},
         "question": "Why does checkout waiting time explode when customer arrival rate nears server capacity?",
         "learningObjective": "Predict nonlinear queue latency growth as utilization approaches 100%.",
         "entities": ["Customer Arrivals", "FIFO Checkout Queue", "Cashier Server"],
@@ -44,6 +46,7 @@
       "expectView": "orbit",
       "expectEngine": "A",
       "concept": {
+        "mechanism": {"force":"inverse-square","launch":"tangential","paths":"circular-parabolic","drag":false,"speedUnit":"km/s"},
         "question": "Why does escaping Mars require sqrt(2) times circular orbital velocity?",
         "learningObjective": "Compare circular orbital velocity and parabolic escape velocity as planet mass and radius vary.",
         "entities": ["Planet Mass", "Circular Orbit", "Escape Trajectory"],
@@ -61,6 +64,7 @@
       "expectView": "weights",
       "expectEngine": "A",
       "concept": {
+        "mechanism": {"normalization":"softmax","sources":4,"queryCount":1,"values":"scalar","scores":"synthetic-gaussian"},
         "question": "How does softmax temperature sharpen or flatten routing weights across experts?",
         "learningObjective": "Predict peak routing weight and entropy as logit temperature drops.",
         "entities": ["Token Query", "Expert Key Bank", "Softmax Router", "Weighted Output"],
@@ -78,6 +82,7 @@
       "expectView": "feedback",
       "expectEngine": "A",
       "concept": {
+        "mechanism": {"plant":"unit-mass","controller":"pid","derivative":"measurement","drag":0.4,"disturbance":"constant","timeUnit":"s"},
         "question": "How do proportional, integral, and derivative gains regulate a closed-loop servo actuator?",
         "learningObjective": "Predict overshoot, steady-state error, and settling time from Kp, Ki, and Kd.",
         "entities": ["Setpoint Reference", "PID Controller", "Servo Actuator", "Feedback Sensor"],
@@ -95,6 +100,7 @@
       "expectView": "curve",
       "expectEngine": "C",
       "concept": {
+        "mechanism": {"axis":"single-parameter","series":2,"scale":"shared","units":"equal"},
         "question": "How much real purchasing power does inflation erode over 30 years of compound returns?",
         "learningObjective": "Compare nominal portfolio value and inflation-adjusted real value across horizon years.",
         "entities": ["Initial Principal", "Nominal Compound Curve", "Real Purchasing Power Curve"],
@@ -112,6 +118,7 @@
       "expectView": "topology",
       "expectEngine": "C",
       "concept": {
+        "mechanism": {"time":"static","links":"dependency-or-containment"},
         "question": "Which downstream modules import the billing package in this repository?",
         "learningObjective": "Trace static import edges and caller dependencies across packages.",
         "entities": ["Gateway Service", "Billing Module", "Ledger Package", "Audit Caller"],
@@ -129,6 +136,7 @@
       "expectView": "curve",
       "expectEngine": "C",
       "concept": {
+        "mechanism": {"axis":"single-parameter","series":2,"scale":"shared","units":"equal"},
         "question": "How does exponential decay compare across two isotopes with different half-lives?",
         "learningObjective": "Read remaining fraction and decay ratio across elapsed half-life intervals.",
         "entities": ["Initial Sample", "Decay Curve", "Half-Life Ratio"],
@@ -418,6 +426,7 @@
       "expectView": "curve",
       "expectEngine": "C",
       "concept": {
+        "mechanism": {"axis":"single-parameter","series":2,"scale":"shared","units":"equal"},
         "question": "How does supply and demand elasticity split a per-unit tax between buyers and sellers?",
         "learningObjective": "Compare equilibrium price ratio and tax burden curves as elasticity varies.",
         "entities": ["Demand Curve", "Supply Curve", "Tax Incidence Ratio"],

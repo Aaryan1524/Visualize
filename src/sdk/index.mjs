@@ -52,7 +52,7 @@ export { visualCapabilities, assessVisualFeasibility } from "../spec/planning.mj
 export { planVisualWork, joinVisualWork, orchestrateVisualWork } from "../spec/orchestration.mjs";
 export {
   CONCEPT_SCHEMA, BEHAVIOR_FAMILIES, KNOWN_BEHAVIORS,
-  validateConcept, decomposeConcept, exploreRepresentations,
+  representationContracts, validateConcept, decomposeConcept, exploreRepresentations,
 } from "../spec/concept.mjs";
 export {
   QUALITY_SCHEMA, HUMAN_QUALITY_RUBRIC, createBlankHumanRubric, evaluateVisualQuality,

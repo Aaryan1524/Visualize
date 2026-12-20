@@ -9,6 +9,7 @@
   "engine": "C",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
+  "mechanism": {"axis":"single-parameter","series":2,"scale":"shared","units":"equal"},
   "visual": {
     "shortTitle": "Compound growth",
     "question": "How much purchasing power survives inflation?",

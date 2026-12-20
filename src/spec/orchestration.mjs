@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { SpecValidationError, validateSpec } from "./schema.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
+import { evaluateVisualQuality } from "../validation/visual-quality.mjs";
 import { knownComponentKinds } from "./components.mjs";
 
 export function planVisualWork(input, { registry = null } = {}) {
@@ -15,6 +16,13 @@ export function planVisualWork(input, { registry = null } = {}) {
     if (!(err instanceof SpecValidationError) || err.issues.some(e => e.code !== "INVALID_VISUAL")) throw err;
   }
   const plan = assessVisualFeasibility(spec);
+  if (plan.status === "ready") {
+    const quality = evaluateVisualQuality(spec);
+    if (!quality.ok) {
+      plan.status = "needs-design";
+      plan.reason = quality.blockers.map(b => b.message).join(" ");
+    }
+  }
   const version = "visualize.work/1";
   const digest = createHash("sha256").update(JSON.stringify([version, spec, plan])).digest("hex");
   const work = { version, id: spec.id, revision: spec.revision ?? 0, digest, plan, jobs: [] };

@@ -88,7 +88,7 @@ test("Phase 5 P0-1: PID single authoritative RK4 model achieves 0/5,940 false po
   assert.doesNotMatch(fu.answer, /4\.6%/);
 });
 
-test("Phase 5 P0-2 & P1-2: Deep semantic planner blocks false-ready traps and passes all 34 unseen generalization topics with 0% false-ready rate", () => {
+test("Phase 5 P0-2 & P1-2: Deep semantic planner blocks false-ready traps and passes all 34 development fixtures with 0% false-ready rate", () => {
   const tank = exploreRepresentations({
     schema: CONCEPT_SCHEMA,
     question: "When does a water tank overflow?",
