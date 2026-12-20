@@ -27,7 +27,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"src/**/*.test.ts\" \"src/**/*.test.mjs\" \"examples/**/*.test.ts\" \"examples/**/*.test.mjs\" \"scripts/**/*.test.mjs\" \"test/**/*.test.mjs\"",
+    "test": "node --test \"domains/**/*.test.mjs\" \"src/**/*.test.ts\" \"src/**/*.test.mjs\" \"examples/**/*.test.ts\" \"examples/**/*.test.mjs\" \"scripts/**/*.test.mjs\" \"test/**/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "mcp": "node scripts/mcp-server.mjs",

@@ -7,9 +7,14 @@ import { HORIZON_S, simulatePidResponse } from "../integrators.mjs";
 
 const RAIL_LEFT = -3.4;
 const RAIL_RIGHT = 3.4;
-const MAX_POS = 2.0;
 
-const posToX = val => RAIL_LEFT + (Math.max(-0.2, Math.min(MAX_POS, val)) / MAX_POS) * (RAIL_RIGHT - RAIL_LEFT);
+// Fix the scale for an entire run, including negative and overshooting travel.
+function positionScale(samples, target, minimumSpan) {
+  const positions = samples.map(p => p.y);
+  const low = Math.min(0, ...positions) * 1.12;
+  const high = Math.max(minimumSpan, target * 1.25, Math.max(...positions) * 1.12);
+  return value => (value - low) / (high - low);
+}
 
 function satin(color, metalness = 0.45, roughness = 0.34) {
   const mat = new THREE.MeshStandardMaterial({ color, metalness, roughness });
@@ -40,7 +45,7 @@ function mountResponsePlot(canvas) {
   mark("line", { x1: left, y1: top, x2: left + width, y2: top, stroke: "currentColor", opacity: 0.14 });
   const targetLine = mark("line", { x1: left, x2: left + width, stroke: "#157a59", "stroke-width": 1.4, "stroke-dasharray": "5 4" });
   const targetLbl = mark("text", { x: left - 6, fill: "#157a59", "text-anchor": "end", ...mono }, "SP");
-  mark("text", { x: left - 6, y: bottom + 4, fill: "currentColor", "text-anchor": "end", ...mono }, "0");
+  const lowerLbl = mark("text", { x: left - 6, y: bottom + 4, fill: "currentColor", "text-anchor": "end", ...mono }, "0");
   mark("text", { x: left, y: 98, fill: "currentColor", opacity: 0.7, ...mono }, "0 s");
   mark("text", { x: left + width / 2, y: 98, fill: "currentColor", opacity: 0.7, "text-anchor": "middle", ...mono }, "RK4 simulation (0–6 s · load 0.15·SP)");
   mark("text", { x: left + width, y: 98, fill: "currentColor", opacity: 0.7, "text-anchor": "end", ...mono }, HORIZON_S + " s");
@@ -67,14 +72,14 @@ function mountResponsePlot(canvas) {
   const intText = mark("text", { x: bx, y: 102, fill: "currentColor", opacity: 0.75, ...mono }, "∫e dt = 0.00");
   canvas.parentElement.append(svg);
 
-  let curveKey = "";
-  let yMax = 2;
+  let lastResponse, lastDark, yMap;
   return (simRes, target, sample, dark) => {
-    const key = [simRes.peak, simRes.finalY, target, simRes.stable, dark].join("|");
-    if (key !== curveKey) {
-      curveKey = key;
-      yMax = Math.max(target * 1.45, Math.min(target * 4, simRes.peak * 1.12), 1.2);
-      const yMap = v => bottom - (Math.max(0, Math.min(yMax, v)) / yMax) * height;
+    if (lastResponse !== simRes || lastDark !== dark) {
+      lastResponse = simRes;
+      lastDark = dark;
+      const scale = positionScale(simRes.samples, target, 1.2);
+      yMap = v => bottom - scale(v) * height;
+      lowerLbl.textContent = scale(0) > 0 ? "" : "0";
       const xMap = t => left + (t / HORIZON_S) * width;
       const spY = yMap(target);
       targetLine.setAttribute("y1", String(spY));
@@ -84,7 +89,7 @@ function mountResponsePlot(canvas) {
       path.setAttribute("stroke", stroke);
       path.setAttribute("d", simRes.samples.map((p, i) => `${i ? "L" : "M"}${xMap(p.t).toFixed(1)},${yMap(p.y).toFixed(1)}`).join(""));
       dot.setAttribute("fill", stroke);
-      const statusTxt = simRes.divergent
+      const statusTxt = simRes.status === "marginal" ? "MARGINAL (Routh = 0)" : simRes.divergent
         ? "UNSTABLE (Routh < 0)"
         : simRes.settlingS == null
           ? "Unsettled within 6 s"
@@ -94,7 +99,7 @@ function mountResponsePlot(canvas) {
       svg.setAttribute("aria-label", `Closed-loop step response toward setpoint ${target}. ${readout.textContent}.`);
     }
     const cx = left + (Math.min(HORIZON_S, Math.max(0, sample.t)) / HORIZON_S) * width;
-    const cy = bottom - (Math.max(0, Math.min(yMax, sample.y)) / yMax) * height;
+    const cy = yMap(sample.y);
     dot.setAttribute("cx", cx.toFixed(1));
     dot.setAttribute("cy", cy.toFixed(1));
 
@@ -121,6 +126,7 @@ export function mount(canvas, opts, spec) {
     cameraPresets: { hero: { position: [-2.4, 5.8, 12.6], target: [0, -0.75, 0], zoom: 1 } },
   });
 
+  let railScale;
   const setpointGroup = new THREE.Group();
   const controllerGroup = new THREE.Group();
   const actuatorGroup = new THREE.Group();
@@ -210,6 +216,7 @@ export function mount(canvas, opts, spec) {
       if (key !== lastParamKey) {
         lastParamKey = key;
         simRes = simulatePidResponse(kp, ki, kd, target);
+        railScale = positionScale(simRes.samples, target, 2);
         elapsed = reduced.matches ? HORIZON_S * 0.5 : 0;
       }
       const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0;
@@ -219,6 +226,7 @@ export function mount(canvas, opts, spec) {
       const sample = simRes.samples[idx];
       lastSample = sample;
 
+      const posToX = val => RAIL_LEFT + railScale(val) * (RAIL_RIGHT - RAIL_LEFT);
       const spX = posToX(target);
       const yX = posToX(sample.y);
       setpointGroup.position.set(spX, 0, 0);
@@ -243,6 +251,8 @@ export function mount(canvas, opts, spec) {
         kp, ki, kd, target,
         t: tNow,
         position: sample.y,
+        carriageX: actuatorGroup.position.x,
+        setpointX: setpointGroup.position.x,
         damping: sim[b.damping],
         overshootPct: sim[b.overshootPct],
         steadyError: sim[b.steadyError],

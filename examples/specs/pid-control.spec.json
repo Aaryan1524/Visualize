@@ -11,6 +11,7 @@
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "session-v1"],
   "concept": {
     "schema": "visualize.concept/1",
+    "mechanism": {"plant":"unit-mass","controller":"pid","derivative":"measurement","drag":0.4,"disturbance":"constant","timeUnit":"s"},
     "question": "Why does raising proportional or integral gain too aggressively cause ringing or instability, and how does derivative damping stabilize tracking?",
     "learningObjective": "Predict how Kp, Ki, and Kd jointly govern closed-loop overshoot, steady-state error, Routh-Hurwitz stability, and settling time.",
     "entities": ["Setpoint Ring", "PID Controller", "Actuator Carriage", "Position Sensor"],
@@ -23,7 +24,7 @@
     "observables": ["damping", "overshootPct", "steadyError", "settlingS"]
   },
   "learningLoop": {
-    "observe": "At Kp=4, Ki=0, Kd=1.5, the carriage tracks near the green setpoint ring with 13.9% overshoot and stops 0.035 units short because of the constant load disturbance.",
+    "observe": "At Kp=4, Ki=0, Kd=1.5, the carriage tracks near the green setpoint ring with 13.9% overshoot and stops 0.035 m short because of the constant load disturbance.",
     "predict": "If you drop Kd to 0 and raise Kp to 10 (P-Only Ringing), what happens to the carriage and response curve?",
     "predictChoice": {
       "prompt": "Before switching to P-Only Ringing (Kp=10, Kd=0), predict how the carriage behaves:",
@@ -35,10 +36,10 @@
       "correctIndex": 1,
       "explanation": "High proportional gain without derivative damping accelerates the carriage aggressively into the target, carrying momentum past the setpoint and ringing."
     },
-    "manipulate": "Try P-Only Ringing, then raise Derivative damping (Kd >= 4) and add gentle Integral gain (Ki = 0.5) while watching the P/I/D force bars and error bar.",
+    "manipulate": "Start with P-Only Ringing (Kp = 10, target = 1 m). Raise Kd = 4.5 to brake the carriage, then set Ki = 0.5 to trim the final error. Check the overshoot and settling time.",
     "discover": "Derivative action brakes velocity to cut overshoot, gentle integral action trims load offset, and excessive integral gain (e.g. Kp=1, Ki=4, Kd=1) violates Routh stability and diverges!",
     "explain": "All telemetry, the 3D carriage, and the step-response plot share the exact same 6 s RK4 closed-loop simulation: stability requires (0.4 + Kd) * Kp > Ki.",
-    "test": "Tune Kp, Ki, and Kd until simulated Overshoot is <= 5%, Steady err <= 0.02, and Settling time <= 5 s.",
+    "test": "Tune Kp, Ki, and Kd until simulated Overshoot is <= 5%, Err (6 s) <= 0.02 m, and Settling time <= 5 s.",
     "transfer": "When integral gain is raised too high relative to Kp and Kd (e.g. Kp=1, Ki=4, Kd=1), why does the carriage diverge instead of settling?",
     "transferChoice": {
       "prompt": "Why does Kp=1, Ki=4, Kd=1 become unstable and overshoot past 200%?",
@@ -95,30 +96,27 @@
     { "from": "sensor", "to": "controller", "kind": "validates", "label": "error e(t)" }
   ],
   "parameters": [
-    { "id": "kp", "label": "Proportional (Kp)", "min": 1, "max": 12, "step": 1, "default": 4, "unit": "" },
-    { "id": "ki", "label": "Integral (Ki)", "min": 0, "max": 4, "step": 0.5, "default": 0, "unit": "" },
-    { "id": "kd", "label": "Derivative (Kd)", "min": 0, "max": 5, "step": 0.5, "default": 1.5, "unit": "" },
-    { "id": "target", "label": "Setpoint", "min": 0.5, "max": 1.5, "step": 0.25, "default": 1, "unit": "" }
+    { "id": "kp", "label": "Proportional (Kp)", "min": 1, "max": 12, "step": 1, "default": 4, "unit": "N/m" },
+    { "id": "ki", "label": "Integral (Ki)", "min": 0, "max": 4, "step": 0.5, "default": 0, "unit": "N/(m*s)" },
+    { "id": "kd", "label": "Derivative (Kd)", "min": 0, "max": 5, "step": 0.5, "default": 1.5, "unit": "N*s/m" },
+    { "id": "target", "label": "Setpoint", "min": 0.5, "max": 1.5, "step": 0.25, "default": 1, "unit": "m" }
   ],
   "model": {
     "id": "control/rk4-pid-plant",
     "version": "2.0.0",
     "integrator": "pid-second-order-v1",
-    "constants": [
-      { "id": "timeScale", "value": 1, "unit": "s", "label": "Normalized simulation time unit" }
-    ],
     "assumptions": [
       "Single authoritative 4th-order Runge-Kutta (dt = 0.01 s, 0–6 s) simulation shared by 3D carriage, plot, telemetry, challenge, and follow-up answers",
       "Linear unit-mass plant with viscous drag b = 0.4, constant load disturbance 0.15 * target, and derivative-on-measurement u = Kp*e + Ki*integral(e) - Kd*y'"
     ],
     "equations": [
-      { "id": "damping", "label": "PD ζ ref", "unit": "", "expr": "round((0.4 + kd) / (2 * sqrt(kp)), 2)" },
-      { "id": "overshootPct", "label": "Overshoot", "unit": "%", "expr": "damping < 1 ? round(100 * exp(-PI * damping / sqrt(1 - damping * damping)), 1) : 0" },
-      { "id": "steadyError", "label": "Err (6 s)", "unit": "", "expr": "ki > 0 ? 0 : round(0.15 * target / kp, 3)" },
-      { "id": "settlingS", "label": "Settling", "unit": "s", "expr": "round(4 * timeScale / (damping * sqrt(kp)), 2)", "definedWhen": "damping >= 0.2", "unavailable": "Unsettled" }
+      { "id": "damping", "label": "PD ζ ref", "unit": "", "output": "damping" },
+      { "id": "overshootPct", "label": "Overshoot", "unit": "%", "output": "overshootPct" },
+      { "id": "steadyError", "label": "Err (6 s)", "unit": "m", "output": "steadyError" },
+      { "id": "settlingS", "label": "Settling", "unit": "s", "output": "settlingS", "unavailable": "Unsettled" }
     ],
     "limits": [
-      "Settling time is reported only when the closed loop is Routh-Hurwitz stable and stays inside ±2% of target for the final 0.5 s of the 6 s window.",
+      "Settling time is reported only when the closed loop is Routh-Hurwitz stable and stays inside ±2% of target for the final 0.5 s of the 6 s window, with final speed below 0.08 times the target distance per second. The reported time is the last sample outside the band.",
       "PD ζ ref is the Ki=0 second-order damping reference only; actual overshoot, final error, and settling come directly from the full 3rd-order RK4 simulation."
     ]
   },
@@ -141,15 +139,143 @@
       "focus": ["setpoint", "sensor"],
       "callouts": [{ "target": "setpoint", "label": "Target setpoint" }],
       "tryOut": {
-        "prompt": "Tune Kp, Ki, and Kd so simulated Overshoot <= 5%, Err (6 s) <= 0.02, and Settling <= 5 s.",
+        "prompt": "Tune Kp, Ki, and Kd so simulated Overshoot <= 5%, Err (6 s) <= 0.02 m, and Settling <= 5 s.",
         "successText": "Verified against the RK4 simulation: low overshoot, accurate tracking, and settled within 5 s.",
         "expr": "overshootPct <= 5 && steadyError <= 0.02 && settlingS <= 5"
       }
     }
   ],
+  "evidence": {
+    "version": 2,
+    "sources": [],
+    "coverage": [
+      {
+        "title": [
+          "overshoot-damping"
+        ],
+        "narration": [
+          "overshoot-damping"
+        ],
+        "callout.0": [
+          "overshoot-damping"
+        ]
+      },
+      {
+        "title": [
+          "integral-tradeoff"
+        ],
+        "narration": [
+          "integral-tradeoff"
+        ],
+        "callout.0": [
+          "integral-tradeoff"
+        ],
+        "prompt": [
+          "tracking"
+        ],
+        "success": [
+          "tracking"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "id": "ringing-motion",
+        "claim": "overshoot-damping",
+        "step": 0,
+        "variant": "ringing",
+        "params": {
+          "kp": 10,
+          "ki": 0,
+          "kd": 0,
+          "target": 1
+        },
+        "checks": [
+          {
+            "field": "overshootPct",
+            "eq": 79.2
+          }
+        ],
+        "basis": "Independent Taylor expansion of the closed-loop state sampled every 0.01 s through 6 s."
+      },
+      {
+        "id": "unstable-response",
+        "claim": "integral-tradeoff",
+        "step": 1,
+        "variant": "damped",
+        "params": {
+          "kp": 1,
+          "ki": 4,
+          "kd": 1,
+          "target": 1
+        },
+        "checks": [
+          {
+            "field": "overshootPct",
+            "eq": 202.1
+          }
+        ],
+        "accepted": false,
+        "basis": "Independent Taylor expansion of the closed-loop state sampled every 0.01 s through 6 s."
+      },
+      {
+        "id": "tracking-pass",
+        "claim": "tracking",
+        "step": 1,
+        "variant": "ringing",
+        "params": {
+          "kp": 10,
+          "ki": 0,
+          "kd": 4,
+          "target": 1
+        },
+        "checks": [
+          {
+            "field": "overshootPct",
+            "eq": 3.2
+          },
+          {
+            "field": "steadyError",
+            "eq": 0.015
+          },
+          {
+            "field": "settlingS",
+            "eq": 1.66
+          }
+        ],
+        "accepted": true,
+        "basis": "Independent Taylor expansion of the closed-loop state sampled every 0.01 s through 6 s."
+      },
+      {
+        "id": "tracking-fail",
+        "claim": "tracking",
+        "step": 1,
+        "variant": "ringing",
+        "params": {
+          "kp": 10,
+          "ki": 0,
+          "kd": 0,
+          "target": 1
+        },
+        "checks": [
+          {
+            "field": "overshootPct",
+            "eq": 79.2
+          },
+          {
+            "field": "steadyError",
+            "eq": 0.312
+          }
+        ],
+        "accepted": false,
+        "basis": "Independent Taylor expansion of the closed-loop state sampled every 0.01 s through 6 s."
+      }
+    ]
+  },
   "claims": [
+    {"id":"tracking","kind":"simulated","steps":[1],"text":"For the simulated 6 s response, overshoot is at most 5%, final error at most 0.02 m and settling time at most 5 s.","basis":"The simulation must enter the tracking band and remain within tolerance over this window.","when":"success","checks":[{"field":"overshootPct","max":5},{"field":"steadyError","max":0.02},{"field":"settlingS","max":5}]},
     { "id": "routh-stability", "kind": "derived", "text": "Closed-loop stability of the 3rd-order PID plant requires (0.4 + Kd) * Kp > Ki (Routh-Hurwitz criterion).", "basis": "Characteristic polynomial s^3 + (0.4 + Kd)s^2 + Kp*s + Ki = 0.", "steps": [0, 1], "entityIds": ["controller"] },
-    { "id": "overshoot-damping", "kind": "simulated", "text": "Increasing derivative gain Kd brakes carriage velocity and reduces simulated peak overshoot.", "basis": "RK4 numerical integration of unit-mass closed-loop plant with derivative-on-measurement.", "steps": [0], "entityIds": ["actuator"] },
-    { "id": "integral-tradeoff", "kind": "simulated", "text": "Moderate integral gain trims constant load offset, whereas excessive Ki relative to (0.4 + Kd)*Kp causes growing oscillations.", "basis": "RK4 integration across stable and Routh-unstable regimes (e.g., Kp=1, Ki=4, Kd=1 produces >200% overshoot).", "steps": [1], "entityIds": ["sensor", "setpoint"] }
+    { "id": "overshoot-damping", "kind": "simulated", "text": "With Kp=10, Ki=0 and Kd=0, peak overshoot is about 79%. Raising Kd to 4 reduces overshoot for this example.", "basis": "RK4 numerical integration of unit-mass closed-loop plant with derivative-on-measurement.", "steps": [0], "entityIds": ["actuator"] },
+    { "id": "integral-tradeoff", "kind": "simulated", "text": "At Kp=1, Ki=4, Kd=1 the response is unstable. Moderate integral gain can trim constant load offset, whereas excessive Ki relative to (0.4 + Kd)*Kp causes growing oscillations.", "basis": "RK4 integration across stable and Routh-unstable regimes (e.g., Kp=1, Ki=4, Kd=1 produces >200% overshoot).", "steps": [1], "entityIds": ["sensor", "setpoint"] }
   ]
 }

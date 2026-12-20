@@ -1,7 +1,7 @@
 // Deterministic, offline Follow-Up Reasoning engine over visualize.spec/1 + visualize.session/1.
 // Grounded strictly in declared entities, relationships, equations, assumptions, claims, and live deltas.
 import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
-import { evaluateSpecModel } from "./integrators.mjs";
+import { evaluateSpecModel, pidStability } from "./integrators.mjs";
 
 function norm(s) {
   return String(s ?? "").toLowerCase().replace(/[^a-z0-9_-]+/g, " ").trim();
@@ -19,7 +19,7 @@ function findEntity(spec, qNorm) {
 function findEquation(spec, qNorm) {
   const words = new Set(qNorm.split(/\s+/));
   return (spec.model?.equations ?? []).find(eq =>
-    words.has(eq.id.toLowerCase()) || (eq.label && qNorm.includes(eq.label.toLowerCase())),
+    words.has(eq.id.toLowerCase()) || (eq.label && norm(eq.label) && (" " + qNorm + " ").includes(" " + norm(eq.label) + " ")),
   ) ?? null;
 }
 
@@ -54,14 +54,15 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const equations = Array.isArray(spec.model?.equations) ? spec.model.equations : [];
   const hasEquations = equations.length > 0;
   const readoutsUnavailable = spec.model?.readoutsAvailable === false || (!hasEquations && sim == null);
-  const currentParams = session?.view?.params ?? Object.fromEntries((spec.parameters ?? []).map(p => [p.id, p.default]));
-  const constants = Array.isArray(spec.model?.constants) ? spec.model.constants : [];
+  const defaults = Object.fromEntries((spec.parameters ?? []).map(p => [p.id, p.default]));
+  const currentParams = { ...defaults, ...session?.view?.params };
+  const baselineParams = session?.baseline ? { ...defaults, ...session.baseline.params } : null;
   const reading = (s, eq) => s[eq.id] == null
     ? eq.unavailable || "unavailable"
     : String(s[eq.id]) + (eq.unit || "");
   const liveSim = sim ?? (hasEquations ? evaluateSpecModel(spec, currentParams) : { ...currentParams });
   const baseSim = baselineSim ?? (session?.baseline && hasEquations
-    ? evaluateSpecModel(spec, session.baseline.params)
+    ? evaluateSpecModel(spec, baselineParams)
     : (session?.baseline ? { ...session.baseline.params } : null));
 
   // 1. Assumptions & model limits
@@ -100,13 +101,31 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const asksAboutDelta = /\b(?:change|changed|delta|baseline|compare|compared|diff|differ|difference|higher|lower|spike|drop|rose|fell|increas\w*|decreas\w*)\b/.test(qNorm)
     || /\bwhy\s+did\b/.test(qNorm)
     || (Boolean(eq) && /\bwhy\b/.test(qNorm));
+  const pid = spec.model?.integrator === "pid-second-order-v1";
+  const b = spec.visual?.bindings;
+  function stability(params) {
+    const { status, margin } = pidStability(params[b.kp], params[b.ki], params[b.kd]);
+    return `${status} (Routh margin ${Number(margin.toPrecision(8))})`;
+  }
+  function cite(field) {
+    if (field.output) return {
+      type: "integrator", id: field.id, integrator: spec.model.integrator, output: field.output,
+      dependsOn: (field.output === "damping" ? ["kp", "kd"] : ["kp", "ki", "kd", "target"]).map(k => b[k]),
+    };
+    const dependsOn = [...new Set([
+      ...collectExprIdentifiers(parseExpr(field.expr)),
+      ...(field.definedWhen ? collectExprIdentifiers(parseExpr(field.definedWhen)) : []),
+    ])];
+    return { type: "equation", id: field.id, expr: field.expr, dependsOn };
+  }
+  const stabilitySource = () => ({ type: "integrator", integrator: spec.model.integrator,
+    output: "routhMargin", dependsOn: [b.kp, b.ki, b.kd] });
   if (asksAboutDelta && (eq || session?.baseline || /\b(?:baseline|compare|compared|delta|changed?)\b/.test(qNorm))) {
-    const targetEq = eq ?? (hasEquations ? equations[0] : null);
-    const inputs = targetEq ? [...new Set([
-      ...collectExprIdentifiers(parseExpr(targetEq.expr)),
-      ...(targetEq.definedWhen ? collectExprIdentifiers(parseExpr(targetEq.definedWhen)) : []),
-    ])] : [];
+    const targetEq = eq ?? (pid ? equations.find(e => e.output === "overshootPct") : equations[0]);
     const lines = [];
+    if (pid) lines.push(baselineParams
+      ? `Baseline loop ${stability(baselineParams)} → current loop ${stability(currentParams)}.`
+      : `The loop is ${stability(currentParams)}.`);
     if (targetEq) {
       lines.push(spec.model?.integrator
         ? `${targetEq.label || targetEq.id} via ${spec.model.integrator} (currently ${reading(liveSim, targetEq)}).`
@@ -114,8 +133,8 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     }
     if (session?.baseline) {
       const changedInputs = (spec.parameters ?? [])
-        .filter(p => session.baseline.params[p.id] !== currentParams[p.id])
-        .map(p => `${p.label}: ${session.baseline.params[p.id]}${p.unit || ""} → ${currentParams[p.id]}${p.unit || ""}`);
+        .filter(p => baselineParams[p.id] !== currentParams[p.id])
+        .map(p => `${p.label}: ${baselineParams[p.id]}${p.unit || ""} → ${currentParams[p.id]}${p.unit || ""}`);
       if (targetEq && baseSim) {
         lines.push(`Compared to baseline "${session.baseline.label}": ${reading(baseSim, targetEq)} → ${reading(liveSim, targetEq)}.`);
       } else if (!hasEquations && sim && baselineSim && Array.isArray(spec.model?.telemetryLabels)) {
@@ -138,10 +157,29 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
       kind: "delta",
       answer: lines.join(" "),
       citations: [
-        ...(targetEq ? [{ type: "equation", id: targetEq.id, expr: targetEq.expr, dependsOn: inputs }] : []),
+        ...(pid ? [stabilitySource()] : []),
+        ...(targetEq ? [cite(targetEq)] : []),
       ],
       highlightEntities: (spec.entities ?? []).filter(e => e.props?.metric === targetEq?.id).map(e => e.id),
     };
+  }
+
+  if (!/\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm)) {
+    if (pid && /\b(?:stable|unstable|stability|marginal|routh margin)\b/.test(qNorm)) {
+      return {
+        kind: "readout",
+        answer: `The loop is ${stability(currentParams)}. Stability requires (0.4 + Kd) × Kp > Ki.`,
+        citations: [stabilitySource()], highlightEntities: [b.controller],
+      };
+    }
+    if (eq && !readoutsUnavailable && !/\b(?:affect|impact|depend|drive|influence)\w*\b/.test(qNorm)) {
+      return {
+        kind: "readout",
+        answer: `${eq.label || eq.id} is currently ${reading(liveSim, eq)}.`,
+        citations: [cite(eq)],
+        highlightEntities: (spec.entities ?? []).filter(e => e.props?.metric === eq.id).map(e => e.id),
+      };
+    }
   }
 
   // 2b. Parameter / control state query ("What is the current capacity?")

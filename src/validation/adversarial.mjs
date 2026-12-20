@@ -10,6 +10,7 @@ import { checkSpecDimensions } from "../evidence/dimensions.mjs";
 import { evaluateFreshness } from "../evidence/freshness.mjs";
 import { authenticate, attest } from "../review/attestation.mjs";
 import { benchmarkCases, runBenchmarks } from "../review/benchmarks.mjs";
+import { evaluateSpecModel } from "../spec/integrators.mjs";
 import { evaluateModelEquations } from "../spec/expr.mjs";
 import { validateSpec, applySpecEdit } from "../spec/schema.mjs";
 import { createSessionState, validateSession } from "../contracts/session.mjs";
@@ -144,7 +145,16 @@ export function runAdversarialSuite({ models = {} } = {}) {
   const cleanSpecHtml = compileSpecToStudio(gearSpec);
 
   // 1. Verify clean baselines pass without false positives
+  const pid = JSON.parse(readFileSync(new URL("../../examples/specs/pid-control.spec.json",import.meta.url)));
+  const pidDomain = JSON.parse(readFileSync(new URL("../../domains/pid-control/domain.json",import.meta.url)));
+  const verifyPid = mutate => runBenchmarks(benchmarkCases(pidDomain.id), pid.variants,
+    params => mutate(evaluateSpecModel(pid, params), params));
+  const faults = {
+    "pd-only-approx-ignores-ki": (s,p) => evaluateSpecModel(pid,{...p,ki:0}),
+    "false-settling-on-unstable": (s,p) => (0.4+p.kd)*p.kp <= p.ki ? {...s,settlingS:1} : s,
+  };
   const baselines = [
+    { id:"pid-reference",run:()=>verifyPid(s=>s) },
     {
       id: "clean-evidence-v2",
       run: () => {
@@ -199,6 +209,10 @@ export function runAdversarialSuite({ models = {} } = {}) {
 
   // 2. Planted adversarial defects
   const defects = [
+    ...pidDomain.adversarialFaults.map(({id,description})=>({
+      id,description,category:"domain",expectMatch:/Benchmark mismatch/,
+      expectFailure:()=>verifyPid(faults[id]),
+    })),
     {
       id: "wrong-number-in-claim",
       category: "numerical",

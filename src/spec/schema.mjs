@@ -2,7 +2,8 @@
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
 import { assessVisualFeasibility } from "./planning.mjs";
 import { MODES } from "../contracts/presentation.mjs";
-import { collectExprIdentifiers, evaluateModelEquations, parseExpr } from "./expr.mjs";
+import { evaluateSpecModel, pidContractIssues, TRUSTED_INTEGRATORS } from "./integrators.mjs";
+import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
 
 export const SPEC_SCHEMA = "visualize.spec/1";
 export const SPEC_VERSION = "1.0";
@@ -147,9 +148,12 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     }
     if (spec.model.integrator !== undefined) {
       if (!Array.isArray(spec.requiredCapabilities) || !spec.requiredCapabilities.includes("numerical-integrator-v1") ||
-          !["pid-second-order-v1"].includes(spec.model.integrator)) {
+          !TRUSTED_INTEGRATORS.includes(spec.model.integrator)) {
         fail("INVALID_INTEGRATOR", "$.model.integrator", "model.integrator requires numerical-integrator-v1 and a trusted integrator ID.");
       }
+    }
+    if (spec.model.integrator === "pid-second-order-v1") {
+      for (const issue of pidContractIssues(spec)) fail(issue.code, issue.path, issue.message);
     }
     if (Array.isArray(spec.model.equations)) {
       spec.model.equations.forEach((eq, i) => {
@@ -158,6 +162,11 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
           fail("INVALID_EQUATION", p + ".id", "Equation requires a unique valid identifier.");
           return;
         }
+        if (spec.model.integrator) {
+          declaredVars.add(eq.id);
+          return;
+        }
+        if (eq.output !== undefined) fail("INVALID_INTEGRATOR_OUTPUT", p, "An output requires an integrator.");
         try {
           const ast = parseExpr(eq.expr);
           for (const v of collectExprIdentifiers(ast)) {
@@ -183,7 +192,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         declaredVars.add(eq.id);
       });
       if (!issues.length) {
-        try { evaluateModelEquations(spec.model.equations, defaultParams, spec.model.constants ?? []); }
+        try { evaluateSpecModel(spec, defaultParams); }
         catch (err) { fail("MODEL_EVAL_ERROR", "$.model.equations", "Default parameters failed model evaluation: " + err.message); }
       }
     }

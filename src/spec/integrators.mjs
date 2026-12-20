@@ -8,6 +8,48 @@ export const DT = 0.01;
 export const PLANT_DRAG = 0.4;
 export const DISTURBANCE_RATIO = 0.15;
 
+// SI contract of the unit-mass plant. Each P, I and D term contributes force
+// in newtons when error is in metres and the integration step is in seconds.
+export const PID_INPUT_UNITS = Object.freeze({ kp: "N/m", ki: "N/(m*s)", kd: "N*s/m", target: "m" });
+export const PID_OUTPUT_UNITS = Object.freeze({ damping: "", overshootPct: "%", steadyError: "m", settlingS: "s" });
+
+export function pidContractIssues(spec) {
+  const issues = [];
+  const bindings = spec.visual?.bindings ?? {};
+  if (spec.model.constants?.length) {
+    issues.push({ code: "INVALID_INTEGRATOR", path: "$.model.constants", message: "PID plant constants are fixed by the integrator." });
+  }
+  for (const [fields, units, path] of [
+    [spec.parameters, PID_INPUT_UNITS, "$.parameters"],
+    [spec.model.equations, PID_OUTPUT_UNITS, "$.model.equations"],
+  ]) {
+    const roles = Object.keys(units);
+    if (!Array.isArray(fields) || fields.length !== roles.length ||
+        new Set(roles.map(k => bindings[k])).size !== roles.length) {
+      issues.push({ code: "INVALID_INTEGRATOR", path, message: "Expected distinct PID bindings for " + roles.join(", ") });
+      continue;
+    }
+    for (const role of roles) {
+      const field = fields.find(f => f?.id === bindings[role]);
+      if (typeof bindings[role] !== "string" || !field || field.unit !== units[role]) {
+        issues.push({ code: "INVALID_INTEGRATOR_UNIT", path, message: `PID ${role} requires unit "${units[role]}".` });
+      }
+      if (units !== PID_OUTPUT_UNITS) continue;
+      const label = field?.unavailable;
+      const missingLabel = role === "settlingS" && (typeof label !== "string" || !label.trim() || label.length > 48);
+      if (field?.output !== role || field.expr !== undefined || field.definedWhen !== undefined || missingLabel) {
+        issues.push({ code: "INVALID_INTEGRATOR_OUTPUT", path, message: `Declare ${role} as an integrator output without an expression or guard. Settling requires an unavailable label.` });
+      }
+    }
+  }
+  return issues;
+}
+
+export function pidStability(kp, ki, kd) {
+  const margin = (PLANT_DRAG + kd) * kp - ki;
+  return { margin, status: margin > 0 ? "stable" : margin < 0 ? "unstable" : "marginal" };
+}
+
 const round = (n, d = 2) => {
   const f = 10 ** d;
   return Math.round(n * f) / f;
@@ -26,7 +68,7 @@ export function simulatePidResponse(kp, ki, kd, target) {
   const samples = [];
   const disturbance = DISTURBANCE_RATIO * target;
   // Routh-Hurwitz stability for s^3 + (b + kd)s^2 + kp*s + ki = 0 requires (b + kd) * kp > ki
-  const routhMargin = (PLANT_DRAG + kd) * kp - ki;
+  const { margin: routhMargin, status } = pidStability(kp, ki, kd);
   const routhStable = routhMargin > 0;
 
   let y = 0;
@@ -89,7 +131,8 @@ export function simulatePidResponse(kp, ki, kd, target) {
     damping: pdDamping,
     routhMargin: round(routhMargin, 3),
     stable: routhStable && !divergent,
-    divergent: divergent || !routhStable,
+    divergent: divergent || routhMargin < 0,
+    status,
   };
 }
 
@@ -105,10 +148,7 @@ export function evaluateSpecModel(spec, params = {}) {
     const target = params[b.target ?? "target"];
     const sim = simulatePidResponse(kp, ki, kd, target);
     const out = { ...params };
-    if (b.damping) out[b.damping] = sim.damping;
-    if (b.overshootPct) out[b.overshootPct] = sim.overshootPct;
-    if (b.steadyError) out[b.steadyError] = sim.steadyError;
-    if (b.settlingS) out[b.settlingS] = sim.settlingS;
+    for (const eq of equations) out[eq.id] = sim[eq.output];
     return out;
   }
   return evaluateModelEquations(equations, params, constants);

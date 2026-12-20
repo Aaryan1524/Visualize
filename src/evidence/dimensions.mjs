@@ -3,7 +3,8 @@
 // mixed-unit errors, numeric-literal unit mismatches, non-finite boundary blowups, and extrapolated inputs.
 // Note: Torque (N*m) and energy (J) share identical SI base dimensions (L^2 M T^-2); dimensional algebra
 // cannot distinguish torque from energy by base exponents alone.
-import { parseExpr, evaluateModelEquations } from "../spec/expr.mjs";
+import { evaluateSpecModel, PID_OUTPUT_UNITS, pidContractIssues } from "../spec/integrators.mjs";
+import { parseExpr } from "../spec/expr.mjs";
 
 // Base dimension vector: [L (length), M (mass), T (time), I (current), K (temp), N (amount), C (currency)]
 export const DIM_NAMES = Object.freeze(["L", "M", "T", "I", "K", "N", "C"]);
@@ -139,7 +140,7 @@ function normalizeUnitString(raw) {
 export function parseUnit(raw) {
   const cleaned = normalizeUnitString(raw);
   if (!cleaned) return { raw: "", canonical: "1", dims: [...ZERO], scale: 1, known: true };
-  const slashParts = cleaned.split("/");
+  const slashParts = cleaned.replace(/\/\(([^()]+)\)$/, "/$1").split("/");
   if (slashParts.length > 2) return { raw: cleaned, canonical: cleaned, dims: [...ZERO], scale: 1, known: false };
 
   let dims = [...ZERO];
@@ -458,7 +459,6 @@ export function detectExtrapolation(parameters = [], values = {}) {
 export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
   const params = Array.isArray(spec?.parameters) ? spec.parameters : [];
   const equations = Array.isArray(spec?.model?.equations) ? spec.model.equations : [];
-  const constants = Array.isArray(spec?.model?.constants) ? spec.model.constants : [];
   const issues = [];
   const probeSets = [];
 
@@ -492,9 +492,9 @@ export function checkNumericalBoundaries(spec, { maxCorners = 256 } = {}) {
     seen.add(key);
     evaluated++;
     try {
-      const out = evaluateModelEquations(equations, pt, constants);
+      const out = evaluateSpecModel(spec, pt);
       for (const eq of equations) {
-        if (out[eq.id] === null && eq.definedWhen && eq.unavailable) continue;
+        if (out[eq.id] === null && (eq.definedWhen || eq.output === "settlingS") && eq.unavailable) continue;
         if (!Number.isFinite(out[eq.id])) {
           issues.push({
             code: "NON_FINITE_BOUNDARY",
@@ -546,6 +546,8 @@ export function checkSpecDimensions(spec) {
     units[p.id] = { unit: p.unit ?? "", dimension: parsed.canonical, scale: parsed.scale, known: parsed.known };
   }
 
+  const pid = spec?.model?.integrator === "pid-second-order-v1";
+  if (pid) issues.push(...pidContractIssues(spec));
   const equationChecks = [];
   for (const [i, eq] of (spec?.model?.equations ?? []).entries()) {
     const path = `$.model.equations[${i}](${eq.id})`;
@@ -556,6 +558,15 @@ export function checkSpecDimensions(spec) {
         path: `${path}.unit`,
         message: `Unrecognized unit "${eq.unit}" on equation "${eq.id}".`,
       });
+    }
+    if (pid) {
+      const expected = PID_OUTPUT_UNITS[eq.output];
+      equationChecks.push({
+        id: eq.id, declaredUnit: eq.unit, declaredDimension: declared.canonical, declaredScale: declared.scale,
+        source: spec.model.integrator, output: eq.output, expectedUnit: expected,
+        derivedDimension: null, unverifiable: !Object.hasOwn(PID_OUTPUT_UNITS, eq.output),
+      });
+      continue;
     }
     let derived = null;
     try {
