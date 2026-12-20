@@ -24,6 +24,10 @@ jobs:
       - run: pnpm check:studio
       - run: pnpm check:session
       - run: pnpm check:spec
+      - name: Check the PID response and challenge against the independent reference
+        run: |
+          node scripts/spec.mjs build examples/specs/pid-control.spec.json --strict-visual --out "$RUNNER_TEMP/pid-grid.html"
+          node scripts/check-pid-grid.mjs "$RUNNER_TEMP/pid-grid.html"
       - run: pnpm check:quality
       - run: pnpm check:export
       - run: pnpm check:codebase

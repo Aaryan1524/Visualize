@@ -24,6 +24,16 @@
     "observables": ["w0", "w1", "w2", "w3", "peakWeight", "entropy", "outputVal"],
     "syntheticInputs": true
   },
+  "learningChecks": {
+    "observationFields": [
+      "temperature",
+      "queryFocus"
+    ],
+    "prediction": {
+      "caseId": "peak-pass",
+      "answer": "Weights stay summing to 1, while mass concentrates sharply onto 'cat'"
+    }
+  },
   "learningLoop": {
     "observe": "At temperature 1.0 and focus 1.0, token 'cat' receives the largest attention weight while neighboring tokens still share probability mass.",
     "predict": "Before dragging Temperature from 1.0 down to 0.25, predict whether total weight sum changes or only how sharply weight concentrates on 'cat'.",

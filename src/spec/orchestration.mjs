@@ -6,10 +6,10 @@ import { evaluateVisualQuality } from "../validation/visual-quality.mjs";
 import { knownComponentKinds } from "./components.mjs";
 
 export function planVisualWork(input, { registry = null } = {}) {
-  const spec = structuredClone(input);
+  let spec = structuredClone(input);
   const knownKinds = registry ? registry.kinds() : knownComponentKinds();
   try {
-    validateSpec(spec, { knownKinds });
+    spec = validateSpec(spec, { knownKinds });
   } catch (err) {
     // A missing visual capability is actionable design work. Malformed
     // equations or structural errors still fail normal validation.

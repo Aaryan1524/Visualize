@@ -63,14 +63,15 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     ? valid.variants.map(v => ({ name: v.name, label: v.label || v.name, defaults: { ...defaults, ...(v.defaults ?? {}) } }))
     : [{ name: "default", label: "Default", defaults }];
 
+  const displayUnit = unit => valid.model.integrator && unit ? " " + unit : unit ?? "";
   const controls = valid.parameters.map(p => ({
-    id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: p.unit ?? "",
+    id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
   }));
 
   const telemetry = (valid.model.equations ?? []).map(eq => ({
     id: eq.id,
     label: eq.label || eq.id,
-    formatSrc: `s => s && s[${JSON.stringify(eq.id)}] != null ? String(s[${JSON.stringify(eq.id)}]) + ${JSON.stringify(eq.unit ?? "")} : ${JSON.stringify(eq.unavailable ?? "")}`,
+    formatSrc: `s => s && s[${JSON.stringify(eq.id)}] != null ? String(s[${JSON.stringify(eq.id)}]) + ${JSON.stringify(displayUnit(eq.unit))} : ${JSON.stringify(eq.unavailable ?? "")}`,
   }));
 
   const steps = valid.steps.map((s, idx) => ({
@@ -147,6 +148,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       relationships: valid.relationships,
       parameters: valid.parameters,
       model: valid.model,
+      steps: valid.steps.map(({ tryOut }) => tryOut ? { tryOut } : {}),
       claims: valid.claims ?? [],
     },
     inferredNote: valid.entities.some(e => e.inferred) ? (plan.engine === "A" ? "Translucent parts inferred" : "Dashed components are inferred") : undefined,

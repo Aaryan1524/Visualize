@@ -1,3 +1,4 @@
+import { conflictingClaims, equivalentFact, staticObjective } from "./consistency.mjs";
 // Engine-independent concept decomposition and deep semantic representation exploration.
 // Pure JS (zero Node dependencies) so CLI, SDK, and browser tooling share one contract.
 import { visualCapabilities } from "./capabilities.mjs";
@@ -165,19 +166,28 @@ export function representationContracts() {
   return structuredClone(contracts);
 }
 
-function candidate(view, meta, concept, dynamic) {
+function candidate(view, meta, concept, dynamic, input) {
   const requirements = contracts[view];
   const facts = concept.mechanism;
   const missing = Object.keys(requirements).filter(k => !Object.hasOwn(facts,k));
-  const conflicts = Object.keys(facts).filter(k => !Object.hasOwn(requirements,k) || facts[k] !== requirements[k]);
+  const conflicts = Object.keys(requirements).filter(k => Object.hasOwn(facts,k) && !equivalentFact(facts[k],requirements[k]));
+  if (!missing.length) conflicts.push(...conflictingClaims(view, input, concept));
+  // Incidental metadata (e.g. material) does not satisfy a missing contract.
+  // A complete, incompatible declaration must not degrade into a partial
+  // match for another view with no corresponding facts.
+  if (missing.length === Object.keys(requirements).length &&
+      Object.values(contracts).some(r => Object.keys(r).every(k => Object.hasOwn(facts,k)))) {
+    conflicts.push("unrelated mechanism");
+  }
   const matched = concept.behaviors.filter(b => BEHAVIOR_FAMILIES[b].views.includes(view));
   const uncovered = concept.behaviors.filter(b => !matched.includes(b));
   const contextual = [];
   if (view === "topology") {
     if (dynamic) conflicts.push("dynamic behavior");
+    if ((input.visual && !input.concept) || !staticObjective(concept)) contextual.push("independent static objective");
     if (!concept.relationships.length) contextual.push("static edges");
   } else {
-    if (concept.controls.length < meta.controls.length) contextual.push("control roles");
+    if (new Set(concept.controls).size < meta.controls.length || concept.controls.every(v => /^[a-z]$/i.test(v))) contextual.push("control roles");
     if (concept.observables.length < 2) contextual.push("observable roles");
   }
   const missingPrimitives = [...new Set(uncovered.flatMap(b => BEHAVIOR_FAMILIES[b].primitives))];
@@ -201,7 +211,7 @@ export function exploreRepresentations(input) {
     Boolean(concept.controls.length || input.parameters?.length || input.model?.equations?.length ||
       input.model?.integrator || input.steps?.some?.(s=>s.tryOut));
   const capabilities = Object.entries(visualCapabilities()).sort(([,a],[,b])=>a.engine.localeCompare(b.engine));
-  const candidates = capabilities.map(([view, meta])=>candidate(view,meta,concept,dynamic));
+  const candidates = capabilities.map(([view, meta])=>candidate(view,meta,concept,dynamic,input));
   const evidence = concept.missingEvidence || input.missingEvidence === true;
   const sparse = concept.entities.length < 2 || !(concept.controls.length || concept.observables.length || concept.relationships.length);
   const facts = Object.keys(concept.mechanism);

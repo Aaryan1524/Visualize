@@ -58,5 +58,5 @@ test("the exact guided recipe passes the displayed PID challenge", () => {
     .map(([, id, n]) => [id.toLowerCase(), Number(n)]));
   const result = evaluateSpecModel(pid, params);
   assert.equal(evaluateExpr(pid.steps[1].tryOut.expr, result), true);
-  assert.match(answerFollowUp(pid, "What is Settling?", { session: { view: { params } } }).answer, /2\.06s/);
+  assert.match(answerFollowUp(pid, "What is Settling?", { session: { view: { params } } }).answer, /2\.06 s/);
 });

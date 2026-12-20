@@ -1,7 +1,11 @@
 // Deterministic, offline Follow-Up Reasoning engine over visualize.spec/1 + visualize.session/1.
 // Grounded strictly in declared entities, relationships, equations, assumptions, claims, and live deltas.
-import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
+import { evaluateExpr, ExprError, collectExprIdentifiers, parseExpr } from "./expr.mjs";
 import { evaluateSpecModel, pidStability } from "./integrators.mjs";
+
+function suffix(unit) {
+  return unit && unit !== "%" && unit !== "°" ? " " + unit.trim() : unit || "";
+}
 
 function norm(s) {
   return String(s ?? "").toLowerCase().replace(/[^a-z0-9_-]+/g, " ").trim();
@@ -59,11 +63,32 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const baselineParams = session?.baseline ? { ...defaults, ...session.baseline.params } : null;
   const reading = (s, eq) => s[eq.id] == null
     ? eq.unavailable || "unavailable"
-    : String(s[eq.id]) + (eq.unit || "");
+    : String(s[eq.id]) + suffix(eq.unit);
   const liveSim = sim ?? (hasEquations ? evaluateSpecModel(spec, currentParams) : { ...currentParams });
   const baseSim = baselineSim ?? (session?.baseline && hasEquations
     ? evaluateSpecModel(spec, baselineParams)
     : (session?.baseline ? { ...session.baseline.params } : null));
+
+  const source = spec.model?.provenance;
+  if (source?.kind === "synthetic" && /\b(?:real|measured|trained|synthetic|provenance|generated|production)\b/.test(qNorm)) {
+    return {kind:"assumptions",answer:[source.disclosure,source.limitation].filter(Boolean).join(" "),
+      citations:[{type:"assumption",text:source.disclosure}],highlightEntities:[]};
+  }
+  if (/\b(?:challenge|pass(?:ed)?|succeed(?:ed)?)\b/.test(qNorm)) {
+    const goals = (spec.steps ?? []).filter(s => s.tryOut?.expr);
+    if (goals.length && !readoutsUnavailable) {
+      const answers = goals.map(({tryOut}) => {
+        let passed = false;
+        try { passed = Boolean(evaluateExpr(tryOut.expr,liveSim)); }
+        catch (err) {
+          if (!(err instanceof ExprError && /outside its domain/i.test(err.message))) throw err;
+        }
+        return (passed ? "Passed" : "Not yet") + " at the current settings. " + tryOut.prompt;
+      });
+      return {kind:"challenge",answer:answers.join(" "),citations:goals.map(({tryOut}) =>
+        ({type:"challenge",text:tryOut.prompt})),highlightEntities:[]};
+    }
+  }
 
   // 1. Assumptions & model limits
   if (/\b(?:assumptions?|limits?|limitations?|caveats?|valid|approx)\b/.test(qNorm)) {
@@ -121,20 +146,21 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const stabilitySource = () => ({ type: "integrator", integrator: spec.model.integrator,
     output: "routhMargin", dependsOn: [b.kp, b.ki, b.kd] });
   if (asksAboutDelta && (eq || session?.baseline || /\b(?:baseline|compare|compared|delta|changed?)\b/.test(qNorm))) {
-    const targetEq = eq ?? (pid ? equations.find(e => e.output === "overshootPct") : equations[0]);
+    const targetEq = eq ?? (pid ? equations.find(e => e.output === "overshootPct") : equations.find(e => e.id === b?.outputVal) ?? equations[0]);
     const lines = [];
     if (pid) lines.push(baselineParams
       ? `Baseline loop ${stability(baselineParams)} → current loop ${stability(currentParams)}.`
       : `The loop is ${stability(currentParams)}.`);
     if (targetEq) {
-      lines.push(spec.model?.integrator
+      if (!eq && targetEq.id === b?.outputVal) lines.push("Weighted output is currently " + reading(liveSim, targetEq) + ".");
+      else lines.push(spec.model?.integrator
         ? `${targetEq.label || targetEq.id} via ${spec.model.integrator} (currently ${reading(liveSim, targetEq)}).`
         : `${targetEq.label || targetEq.id} = ${targetEq.expr} (currently ${reading(liveSim, targetEq)}).`);
     }
     if (session?.baseline) {
       const changedInputs = (spec.parameters ?? [])
         .filter(p => baselineParams[p.id] !== currentParams[p.id])
-        .map(p => `${p.label}: ${baselineParams[p.id]}${p.unit || ""} → ${currentParams[p.id]}${p.unit || ""}`);
+        .map(p => `${p.label}: ${baselineParams[p.id]}${suffix(p.unit)} → ${currentParams[p.id]}${suffix(p.unit)}`);
       if (targetEq && baseSim) {
         lines.push(`Compared to baseline "${session.baseline.label}": ${reading(baseSim, targetEq)} → ${reading(liveSim, targetEq)}.`);
       } else if (!hasEquations && sim && baselineSim && Array.isArray(spec.model?.telemetryLabels)) {
@@ -186,7 +212,7 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   const param = findParameter(spec, qNorm);
   if (param && (/\b(?:current|value|setting|set|now|what\s+is|range|min|max)\b/.test(qNorm) || !/\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm))) {
     const curVal = currentParams[param.id] ?? param.default;
-    const unit = param.unit || "";
+    const unit = suffix(param.unit);
     const parts = [`${param.label} (${param.id}) is currently ${curVal}${unit}`];
     if (Number.isFinite(param.min) && Number.isFinite(param.max)) {
       parts[0] += ` (range ${param.min}..${param.max}${unit}).`;
@@ -205,7 +231,7 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     return {
       kind: "parameter",
       answer: parts.join(" "),
-      citations: [{ type: "parameter", id: param.id, value: curVal, unit }],
+      citations: [{ type: "parameter", id: param.id, value: curVal, unit: param.unit || "" }],
       highlightEntities: [],
     };
   }

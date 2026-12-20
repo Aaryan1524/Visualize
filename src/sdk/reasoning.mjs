@@ -134,7 +134,7 @@ export function validateSpecReport({ spec, checkDimensions = true } = {}) {
   const issues = [];
   let valid = true;
   try {
-    validateSpec(spec, { knownKinds: registry.kinds() });
+    spec = validateSpec(spec, { knownKinds: registry.kinds() });
   } catch (err) {
     valid = false;
     if (err instanceof SpecValidationError) {

@@ -23,6 +23,19 @@
     "controls": ["Proportional (Kp)", "Integral (Ki)", "Derivative (Kd)", "Setpoint"],
     "observables": ["damping", "overshootPct", "steadyError", "settlingS"]
   },
+  "learningChecks": {
+    "observationFields": [
+      "kp",
+      "ki",
+      "kd",
+      "overshootPct",
+      "steadyError"
+    ],
+    "prediction": {
+      "caseId": "ringing-motion",
+      "answer": "It overshoots past the setpoint ring and oscillates without settling in 6 s"
+    }
+  },
   "learningLoop": {
     "observe": "At Kp=4, Ki=0, Kd=1.5, the carriage tracks near the green setpoint ring with 13.9% overshoot and stops 0.035 m short because of the constant load disturbance.",
     "predict": "If you drop Kd to 0 and raise Kp to 10 (P-Only Ringing), what happens to the carriage and response curve?",

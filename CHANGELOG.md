@@ -2,6 +2,11 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased — visualize.spec/1 compatibility
+
+- Version 1.0 visual plans authored before mechanism facts were introduced can again be validated, inspected over MCP and built locally. Run `node scripts/spec.mjs plan <spec.json>` to see the preview-only `legacy` status. A missing mechanism declaration blocks delegation and strict release builds.
+- To migrate, verify the model against its sources and [record the mechanism facts](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work) in `concept.mechanism` if the spec has a concept, otherwise in `mechanism`. Use the updated PID and attention examples for evidence and provenance. The previous PID sample’s unitless controls and obsolete display equations are normalized in memory for previews. Save the object returned by `validateSpec(oldSpec)` to a new file before adding facts. Check the guided recipe and references against the solver. Rebuild with `--strict-visual` and repeat evidence and browser checks before publishing.
+
 ## [4.1.0] (2026-12-17) — Laptop-First Dual-View Player, Offline Expert Packets & Local Code Review
 
 - TypeScript function overloads and merged type declarations could hide a single callable implementation from local and multi-hop call paths in the code comparison graph. Call indexing now excludes non-callable declarations when resolving definitions.

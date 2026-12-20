@@ -41,7 +41,7 @@ try {
               plot,
               passed: challenge.verified,
               tel: Object.fromEntries(
-                telemetry.map((t) => [t.id, parseFloat(t.value)]),
+                telemetry.map((t) => [t.id, String(t.value).replace(/\s/g, "")]),
               ),
             });
           }
@@ -75,8 +75,11 @@ try {
       if (
         pass !== r.passed ||
         plot !== r.plot ||
+        r.tel.overshootPct !== n.overshootPct + "%" ||
+        r.tel.steadyError !== n.steadyError + "m" ||
+        r.tel.settlingS !== (n.settlingS == null ? "Unsettled" : n.settlingS + "s") ||
         ["overshootPct", "steadyError", "settlingS"].some((k) =>
-          [r.tel, r.sim, r.visual].some((s) => s[k] !== n[k]),
+          [r.sim, r.visual].some((s) => s[k] !== n[k]),
         )
       )
         if (++fail <= 2) console.log({ kp, r, n, plot });

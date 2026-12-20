@@ -192,6 +192,8 @@ node scripts/check-studio.mjs dist/queue-experiment.html --all-steps
 
 A renderer needs explicit facts about the mechanism. For example, a priority queue cannot use the first-in, first-out simulation. A ready plan still needs someone to check those facts against the question.
 
+Earlier 1.0 specs without mechanism facts still open as previews. Follow the [migration guide](docs/EXTENDING.md#upgrade-an-earlier-10-spec) before requesting a strict build.
+
 The plan lists the representation, why it fits, how to test it and three independent authoring briefs. See [parallel authoring and limits](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work). For a spatial cache experiment, run `node examples/lru-studio/build.mjs --spatial --mode interactive`. The standard cache builder keeps the existing diagram.
 
 ### Inspect lessons from an agent

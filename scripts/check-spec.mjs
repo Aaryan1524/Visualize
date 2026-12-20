@@ -34,6 +34,11 @@ function guidedLayoutIssues() {
   if (outside(scene) || hits(guide, scene)) issues.push("obstructed scene");
   const plot = document.querySelector("[data-weights-plot], [data-feedback-plot]").getBoundingClientRect();
   if (!plot.width || outside(plot) || hits(guide, plot) || hits(scene, plot)) issues.push("obstructed plot");
+  for (const label of document.querySelectorAll(".sd-control-label, .sd-control-val")) {
+    if (label.offsetHeight > 1.5 * parseFloat(getComputedStyle(label).lineHeight) || label.scrollWidth > label.clientWidth + 1) {
+      issues.push("wrapped or clipped Tune text " + label.textContent);
+    }
+  }
   const peers = ".sd-brand,.sd-steps,.sd-right,.sd-challenge,.sd-tune,.sd-dock,.sd-subtitle-wrap,.sd-callout-chip";
   for (const node of document.querySelectorAll(peers)) {
     if (!node.getClientRects().length || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -239,8 +244,12 @@ try {
     assert.notEqual(minimum.sim[observe], maximum.sim[observe], c.name + " experiment is inert");
     assert.notDeepEqual(minimum.visual, maximum.visual);
     if (c.name === "compound-growth") {
-      const { left, right, top, bottom, selected } = maximum.visual;
-      const x = (left + right) / 2, y = (top + bottom) / 2;
+      const { left, right, top, bottom, selected, samples } = maximum.visual;
+      // Target a sample center. The midpoint can lie on a rounding boundary
+      // between pointermove (fractional pixels) and click (integer pixels).
+      const origin = await page.$eval('[data-visual="curve"]', n => n.getBoundingClientRect().toJSON());
+      const x = Math.round(origin.left + left + (right - left) * Math.floor(samples / 2) / (samples - 1));
+      const y = Math.round(origin.top + (top + bottom) / 2);
       await page.mouse.move(x, y);
       const hover = (await inspect()).visual;
       assert.deepEqual(hover.selected, selected);
@@ -274,6 +283,21 @@ try {
         await page.click(`#sd-learn-card .sd-learn-opt[data-option="${spec.learningLoop.transferChoice.correctIndex}"]`);
         const tOut = await page.$eval("#sd-learn-card .sd-learn-feedback", n => n.dataset.outcome);
         assert.equal(tOut, "correct", c.name + " transfer choice feedback failed");
+      }
+      // Restore and change the model without using Tune or clicking a preset.
+      await page.evaluate(() => window.__studio.learning.goTo(2));
+      for (const operation of ["edit", "undo", "redo", "step"]) {
+        await page.evaluate(op => {
+          const studio = window.__studio;
+          if (op === "edit") studio.session.edit({ op: "set_view", params: STUDIO_CONFIG.variants[0].defaults });
+          else if (op === "step") studio.seekStep(0);
+          else studio.session[op]();
+        }, operation);
+        const [chips, expected] = await page.evaluate(() => [
+          Array.from(document.querySelectorAll(".sd-learn-metric"), n => n.textContent),
+          window.__studio.state().telemetry.slice(0, 4).map(t => t.label + ": " + t.value),
+        ]);
+        assert.deepEqual(chips, expected, c.name + " stale learning metrics after " + operation);
       }
       const issues = await checkGuidedLayouts(page, spec, learnStart.stageCount);
       overlapsDetected = issues.length;

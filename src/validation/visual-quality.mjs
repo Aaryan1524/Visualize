@@ -1,6 +1,7 @@
 // Deterministic Visual & Educational Quality Gate separated strictly from Human Review Rubric.
 // Automated checks catch measurable technical, semantic, and rejection failures.
 // Human judgment (aesthetics, pedagogy, comprehension) stays explicitly ungraded (null) until reviewed.
+import { auditSpecEvidence } from "./spec-evidence.mjs";
 import { checkSpecDimensions } from "../evidence/dimensions.mjs";
 import { assessVisualFeasibility } from "../spec/planning.mjs";
 
@@ -42,7 +43,9 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
   const plan = assessVisualFeasibility(spec);
   if (plan.status === "legacy") {
     const isDynamic = (spec?.parameters?.length ?? 0) > 0 || (spec?.model?.equations?.length ?? 0) > 0;
-    if (isDynamic) {
+    if (spec?.visual && spec.visual.view !== "topology") {
+      block("MISSING_MECHANISM_FACTS", plan.reason);
+    } else if (isDynamic) {
       block("GENERIC_BOXES_FOR_MECHANISM", "Generic layered boxes cannot substitute for a dynamic or physical mechanism in release builds.");
     } else {
       advise("LEGACY_TOPOLOGY", "Uses explicit legacy layered-diagram-v1 compatibility path.");
@@ -108,6 +111,23 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
     advise("MISSING_LEARNING_LOOP", "No structured learningLoop declared (observe/predict/manipulate/discover/explain/test/transfer).");
   } else if (missingStages.length) {
     advise("INCOMPLETE_LEARNING_LOOP", "Learning loop omits stages: " + missingStages.join(", ") + ".");
+  }
+
+  const dataClaims = [spec?.title, spec?.about, ...(spec?.model?.assumptions ?? []),
+    ...(spec?.steps ?? []).map(step => step.narration)];
+  if (dataClaims.some(text => /\b(?:real historical|historical (?:data|records?|returns?|market)|measured (?:values|data)|production (?:logs|data))\b/i.test(text)) &&
+      !(spec?.model?.provenance?.kind === "measured" && spec.evidence?.sources?.some(source =>
+        source.id === spec.model.provenance.sourceId && typeof source.id === "string"))) {
+    block("MISSING_DATA_PROVENANCE", "Measured or historical data requires provenance linked to an evidence source.");
+  }
+
+  if (spec?.evidence != null && !blockers.length) {
+    try {
+      const result = auditSpecEvidence(spec);
+      if (result.sampled) advise("SAMPLED_EVIDENCE", "Large control grid sampled. Review untested combinations independently.");
+    } catch (error) {
+      block("SPEC_EVIDENCE_MISMATCH", error.message);
+    }
   }
 
   // 6. Optional post-build runtime observation checks

@@ -1,6 +1,7 @@
 // Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
 import { assessVisualFeasibility } from "./planning.mjs";
+import { normalizeLegacyPid } from "./compatibility.mjs";
 import { MODES } from "../contracts/presentation.mjs";
 import { evaluateSpecModel, pidContractIssues, TRUSTED_INTEGRATORS } from "./integrators.mjs";
 import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
@@ -45,6 +46,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
   if (!isObj(spec)) {
     throw new SpecValidationError([{ code: "INVALID_TYPE", path: "$", message: "Spec must be a plain JSON object." }]);
   }
+  spec = normalizeLegacyPid(spec);
   if (spec.schema !== SPEC_SCHEMA) fail("UNSUPPORTED_SCHEMA", "$.schema", `Expected ${SPEC_SCHEMA}.`, `Set schema to "${SPEC_SCHEMA}".`);
   if (spec.schemaVersion !== SPEC_VERSION) fail("UNSUPPORTED_VERSION", "$.schemaVersion", `Expected schemaVersion "${SPEC_VERSION}".`);
   if (typeof spec.id !== "string" || !ID_RE.test(spec.id)) fail("INVALID_ID", "$.id", "Spec id must match /^[a-z][a-z0-9_-]{0,63}$/i.");
@@ -319,7 +321,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
 
   if (!issues.length && (spec.visual !== undefined || spec.requiredCapabilities?.includes("visual-plan-v1"))) {
     const plan = assessVisualFeasibility(spec);
-    if (plan.status !== "ready") fail("INVALID_VISUAL", "$.visual", plan.reason, plan.next);
+    if (plan.status !== "ready" && plan.status !== "legacy") fail("INVALID_VISUAL", "$.visual", plan.reason, plan.next);
   }
   if (issues.length) throw new SpecValidationError(issues);
   return spec;

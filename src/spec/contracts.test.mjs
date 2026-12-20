@@ -50,9 +50,19 @@ test("static dependency edges cannot launder a dynamic concept into strict topol
   s.mechanism={time:"static",links:"dependency-or-containment"};
   s.visual={view:"topology",strategy:"structural",question:"What connects?",why:"Dependency map",
     alternatives:[{engine:"A",strategy:"literal",reason:"Only connectivity is being shown."}]};
-  assert.ok(strict(s).length>0);
-  s.concept={...decomposeConcept(s),behaviors:["conservation-transfer"]};
+  // The inherited rotating-gear description is a dynamic claim, even with no equations.
+  assert.throws(()=>strict(s), /contract/);
+  s.title="Gear assembly connections";
+  s.about="Inspect structural dependencies.";
+  for (const entity of s.entities) entity.description=entity.label;
+  assert.throws(()=>strict(s),/contract/);
+  s.concept=decomposeConcept(s);
   delete s.mechanism;
+  assert.ok(strict(s).length>0);
+  const hidden={...s,title:"How Blood Circulates Through the Heart"};
+  assert.equal(evaluateVisualQuality(hidden).ok,false);
+  assert.throws(()=>strict(hidden),/contract/);
+  s.concept.behaviors=["conservation-transfer"];
   assert.ok(evaluateVisualQuality(s).blockers.some(b=>b.code==="GENERIC_BOXES_FOR_MECHANISM"));
   assert.throws(()=>strict(s),/contract/);
 });

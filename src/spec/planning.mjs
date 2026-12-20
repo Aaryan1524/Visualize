@@ -3,6 +3,7 @@
 import { evaluateSpecModel, simulatePidResponse } from "./integrators.mjs";
 
 import { visualCapabilities } from "./capabilities.mjs";
+import { lacksMechanism } from "./compatibility.mjs";
 import { exploreRepresentations } from "./concept.mjs";
 export { visualCapabilities };
 const catalog = visualCapabilities();
@@ -18,6 +19,10 @@ const strategies = new Set(["literal","structural","behavioral","mathematical","
 export function assessVisualFeasibility(spec) {
   const plan = assessBindings(spec);
   if (plan.status !== "ready") return plan;
+  if (lacksMechanism(spec)) {
+    return { ...plan, status: "legacy", reason: "Missing mechanism facts. Preview only.",
+      next: "Document the verified facts in concept.mechanism or top-level mechanism before a strict build." };
+  }
   let proposed;
   try {
     proposed = exploreRepresentations(spec);
@@ -25,9 +30,11 @@ export function assessVisualFeasibility(spec) {
     return { status:"needs-design", verified:false, reason:error.message };
   }
   if (proposed.status !== "ready" || proposed.recommended.view !== plan.view) {
-    const candidate = proposed.candidates.find(c => c.view === plan.view);
+    const candidate = proposed.candidates.find(c => c.view === plan.view && c.compatibility);
+    const detail = candidate?.compatibility;
+    const issues = [...(detail?.conflicts ?? []), ...(detail?.missing ?? []).map(key => "missing " + key)];
     return { status:"needs-design", verified:false, view:plan.view,
-      reason:"Mechanism contract failed (" + proposed.status + ").",
+      reason:"Mechanism contract failed (" + proposed.status + "). " + issues.join(", "),
       next:"Check required properties, declared behaviors and selected view.",
       compatibility:candidate?.compatibility };
   }

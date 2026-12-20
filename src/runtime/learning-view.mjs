@@ -263,6 +263,17 @@ function installLearningView(config, studio) {
   document.getElementById("sd-tune")?.addEventListener("change", onStageInteraction);
   document.querySelector(".sd-variants")?.addEventListener("click", () => queueMicrotask(onStageInteraction));
 
+  // The director publishes changed readouts here for every model transition,
+  // including history restores and step changes. Refresh only the chips so
+  // navigation never counts as hands-on practice or steals keyboard focus.
+  const telemetry = document.getElementById("sd-telemetry");
+  if (telemetry) {
+    new MutationObserver(() => {
+      const current = wrap.querySelector(".sd-learn-metrics");
+      if (current) current.replaceWith(telemetryChips() ?? "");
+    }).observe(telemetry, { childList: true });
+  }
+
   const obs = new MutationObserver(() => {
     if (document.body.dataset.mode === "studio") render();
     else clearControlHighlight();
