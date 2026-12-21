@@ -40,7 +40,7 @@ import { comparison } from "./fixtures/codebase.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
-test("V5 Pillar 1 & 4: outside developer adds a custom component, compiles offline HTML, validates export, and queries it", () => {
+test("V5 Pillar 1 & 4: outside developer adds a custom component, compiles a preview, checks its export restriction, and queries it", () => {
   const registry = createComponentRegistry([
     {
       kind: "heat-exchanger",
@@ -106,10 +106,11 @@ test("V5 Pillar 1 & 4: outside developer adds a custom component, compiles offli
   const dims = checkSpecDimensions(customSpec);
   assert.equal(dims.ok, true, JSON.stringify(dims.issues));
 
-  // Compile standalone offline HTML and pass the validated export gate
+  // A legacy diagram is usable offline but remains preview-only
   const html = compileSpecToStudio(customSpec, { registry });
   const receipt = validateExportArtifact(html);
-  assert.equal(receipt.ok, true, JSON.stringify(receipt.errors));
+  assert.equal(receipt.ok, false);
+  assert.ok(receipt.errors.some(e => e.code === "SPEC_PREVIEW"));
   assert.equal(receipt.offlineSafe, true);
   assert.equal(receipt.privacyClean, true);
 

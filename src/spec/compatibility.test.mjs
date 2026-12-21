@@ -1,3 +1,4 @@
+import { evaluateVisualQuality } from "../validation/visual-quality.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -70,6 +71,9 @@ for (const name of ["compound-growth","gear-pair","orbital-escape","pid-control"
     if (name === "pid-control") {
       assert.equal(normalized.model.equations[1].output, "overshootPct");
       assert.equal(normalized.parameters[0].unit,"N/m");
+      s.model.equations[1].expr = s.model.equations[1].expr.replaceAll(" ", "  ");
+      assert.deepEqual(validateSpec(s),normalized);
+      assert.deepEqual(evaluateVisualQuality(s).blockers,evaluateVisualQuality(normalized).blockers);
       s.model.equations[1].expr = "0";
       assert.throws(() => validateSpec(s), /INVALID_INTEGRATOR/);
     }

@@ -106,6 +106,8 @@ try {
     await page.setOfflineMode(true);
     await page.setViewport({ width: 1280, height: 800 });
     await page.goto(url);
+    await page.waitForSelector('[data-spec-build="strict"]', {visible:true});
+    assert.equal(await page.$eval('[data-spec-build="strict"]', el => el.textContent), "Review pending");
     await page.waitForSelector("[data-visual]");
     const inspect = () => page.evaluate(() => {
       const studio = window.__studio;

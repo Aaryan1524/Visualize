@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Local CLI for declarative visualize.spec/1 authoring, validation, follow-up Q&A, and HTML compilation.
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -16,6 +17,7 @@ const USAGE = [
   "node scripts/spec.mjs edit <spec.json> --op <op> --json <patch> [--dry-run] [--out new.spec.json]",
   "node scripts/spec.mjs ask <spec.json> --question <text> [--session session.json]",
   "node scripts/spec.mjs explore <concept-or-spec.json>",
+  "node scripts/spec.mjs review <spec.json> <strict.html>",
   "node scripts/spec.mjs quality <spec.json>",
   "node scripts/spec.mjs plan <spec.json>",
   "node scripts/spec.mjs build <spec.json> [--strict-visual] --out <new.html>",
@@ -39,6 +41,22 @@ function main() {
 
   if (cmd === "explore") {
     console.log(JSON.stringify(exploreRepresentations(spec), null, 2));
+    return;
+  }
+
+  if (cmd === "review") {
+    if (!positionals[2]) throw Error("Supply the exact strict HTML file for review.");
+    const expected = Buffer.from(compileSpecToStudio(spec, {strictVisual:true}));
+    if (statSync(positionals[2]).size !== expected.length || !readFileSync(positionals[2]).equals(expected)) {
+      throw Error("Review HTML differs from the strict build. Check the spec and compiler revision.");
+    }
+    const report = evaluateVisualQuality(spec);
+    console.log(JSON.stringify({
+      schema: "visualize.semantic-review/1", sceneId: spec.id,
+      htmlSha256: createHash("sha256").update(expected).digest("hex"),
+      mechanism: spec.concept?.mechanism ?? spec.mechanism, view: report.view,
+      advisories: report.advisories, ...report.semanticReview,
+    }, null, 2));
     return;
   }
 
@@ -86,6 +104,7 @@ function main() {
   if (cmd === "build") {
     if (!values.out || !values.out.endsWith(".html")) throw new Error("Specify --out <new.html>.");
     const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"] });
+    console.error(values["strict-visual"] ? "Review pending. Run spec.mjs review with the spec and built HTML before publication." : "Preview only. Use --strict-visual for export.");
     if (!spec.visual) console.error("Legacy diagram. Add a visual plan before release.");
     mkdirSync(dirname(values.out), { recursive: true });
     writeFileSync(values.out, html, { flag: "wx", mode: 0o600 });

@@ -2,6 +2,11 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased — spec previews and review
+
+- Ordinary spec builds now show Preview and fail export. Use `--strict-visual` and [review the resulting HTML](docs/EXTENDING.md#review-a-strict-build). Language comparisons no longer veto a renderer. Meaning and data origin always require human review.
+- Strict challenges require passing and failing examples across all views. Strict guided lessons require registered text and replay references. The two pilots include references for both question stages and the intervention.
+
 ## Unreleased — visualize.spec/1 compatibility
 
 - Version 1.0 visual plans authored before mechanism facts were introduced can again be validated, inspected over MCP and built locally. Run `node scripts/spec.mjs plan <spec.json>` to see the preview-only `legacy` status. A missing mechanism declaration blocks delegation and strict release builds.

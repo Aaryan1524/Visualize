@@ -13,11 +13,13 @@ const root = resolve(import.meta.dirname, "../..");
 test("validateExportArtifact approves clean compiled spec HTML, gallery lesson HTML, and codebase HTML", async () => {
   // 1. Compiled declarative spec
   const spec = JSON.parse(readFileSync(resolve(root, "examples/specs/gear-pair.spec.json"), "utf8"));
-  const specHtml = compileSpecToStudio(spec);
+  const specHtml = compileSpecToStudio(spec, { strictVisual: true });
   const specReceipt = validateExportArtifact(specHtml);
   assert.equal(specReceipt.schema, EXPORT_RECEIPT_SCHEMA);
   assert.equal(specReceipt.ok, true, JSON.stringify(specReceipt.errors));
   assert.equal(specReceipt.kind, "spec-studio");
+  assert.match(specHtml,/data-spec-build="strict"[^>]*>Review pending</);
+  assert.ok(specReceipt.warnings.some(w => w.code === "HUMAN_REVIEW_PENDING"));
   assert.equal(specReceipt.offlineSafe, true);
   assert.equal(specReceipt.privacyClean, true);
   assert.equal(specReceipt.digestVerified, true);
@@ -53,7 +55,7 @@ test("validateExportArtifact approves clean compiled spec HTML, gallery lesson H
 
 test("validateExportArtifact rejects external assets, local user paths, private keys, and credentials", () => {
   const spec = JSON.parse(readFileSync(resolve(root, "examples/specs/gear-pair.spec.json"), "utf8"));
-  const baseHtml = compileSpecToStudio(spec);
+  const baseHtml = compileSpecToStudio(spec, { strictVisual: true });
 
   const ext = validateExportArtifact(baseHtml.replace("</body>", '<script src="https://cdn.example.com/lib.js"></script></body>'));
   assert.equal(ext.ok, false);
@@ -76,7 +78,7 @@ test("validateExportArtifact rejects external assets, local user paths, private 
 
 test("M3 regression: catches protocol-relative URLs, CSS @import/url(), inline script fetch(), legacy sk- keys, JSON-escaped Windows paths, and verifies Studio CSP", () => {
   const spec = JSON.parse(readFileSync(resolve(root, "examples/specs/gear-pair.spec.json"), "utf8"));
-  const baseHtml = compileSpecToStudio(spec);
+  const baseHtml = compileSpecToStudio(spec, { strictVisual: true });
 
   // Dual-view / Spec exports carry CSP with connect-src 'none'
   assert.match(baseHtml, /Content-Security-Policy[^>]*connect-src\s+'none'/i);
@@ -122,4 +124,17 @@ test("M3 regression: catches protocol-relative URLs, CSS @import/url(), inline s
   }
   assert.equal(validateExportArtifact(baseHtml.replace("</body>", "<!-- /root/secrets/k --></body>")).ok, false);
   assert.equal(validateExportArtifact(baseHtml.replace("</body>", "<!-- xoxb-1234567890-abcdefghij --></body>")).ok, false);
+});
+
+test("preview and pre-status spec pages cannot pass validated export", () => {
+  const spec = JSON.parse(readFileSync(resolve(root, "examples/specs/gear-pair.spec.json"), "utf8"));
+  for (const legacy of [false, true]) {
+    if (legacy) delete spec.mechanism;
+    const html = compileSpecToStudio(spec);
+    const result = validateExportArtifact(html);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some(e => e.code === "SPEC_PREVIEW"));
+    assert.match(html, /data-spec-build="preview"[^>]*>Preview</);
+    assert.equal(validateExportArtifact(html.replaceAll('"buildStatus":"preview",', '')).ok, false);
+  }
 });

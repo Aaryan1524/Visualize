@@ -1,3 +1,4 @@
+import { replayGuide } from "./guided-replay.mjs";
 import { evaluateSpecModel } from "../spec/integrators.mjs";
 import { ExprError, evaluateExpr } from "../spec/expr.mjs";
 import { auditStates, checkLesson } from "./evidence-check.mjs";
@@ -15,6 +16,7 @@ export function auditSpecEvidence(spec) {
   };
   checkLesson(config);
   checkLearningReferences(spec, defaults);
+  if (spec.learningLoop) replayGuide(spec, defaults);
   return auditStates(
     config,
     (params) => evaluateSpecModel(spec, params),

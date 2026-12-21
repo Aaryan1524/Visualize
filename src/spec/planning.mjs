@@ -38,7 +38,7 @@ export function assessVisualFeasibility(spec) {
       next:"Check required properties, declared behaviors and selected view.",
       compatibility:candidate?.compatibility };
   }
-  return plan;
+  return { ...plan, semanticReview: proposed.semanticReview };
 }
 
 function assessBindings(spec) {

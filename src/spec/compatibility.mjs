@@ -1,5 +1,6 @@
 // Preview compatibility for visualize.spec/1 documents predating mechanism facts.
 // Never fill in mechanism facts from the chosen renderer.
+import { tokenize } from "./expr.mjs";
 import { PID_INPUT_UNITS, PID_OUTPUT_UNITS } from "./integrators.mjs";
 
 export function lacksMechanism(spec) {
@@ -15,6 +16,13 @@ const oldOutputs = {
   settlingS: "round(4 * timeScale / (damping * sqrt(kp)), 2)",
 };
 
+function sameTokens(actual, expected) {
+  if (actual === expected) return true;
+  if (typeof actual !== "string" || typeof expected !== "string") return false;
+  try { return JSON.stringify(tokenize(actual)) === JSON.stringify(tokenize(expected)); }
+  catch { return false; }
+}
+
 export function normalizeLegacyPid(spec) {
   if (spec.model?.integrator !== "pid-second-order-v1" || !lacksMechanism(spec)) return spec;
   const { constants, equations } = spec.model;
@@ -22,9 +30,9 @@ export function normalizeLegacyPid(spec) {
       constants[0].value !== 1 || constants[0].unit !== "s" ||
       !Array.isArray(spec.parameters) || !spec.parameters.every(p => p?.unit === "" && Object.hasOwn(PID_INPUT_UNITS, p.id)) ||
       !Array.isArray(equations) || !equations.every(eq => eq && Object.hasOwn(oldOutputs, eq.id) &&
-        eq.expr === oldOutputs[eq.id] && eq.output === undefined &&
+        sameTokens(eq.expr,oldOutputs[eq.id]) && eq.output === undefined &&
         eq.unit === (eq.id === "steadyError" ? "" : PID_OUTPUT_UNITS[eq.id]) &&
-        eq.definedWhen === (eq.id === "settlingS" ? "damping >= 0.2" : undefined))) return spec;
+        sameTokens(eq.definedWhen,eq.id === "settlingS" ? "damping >= 0.2" : undefined))) return spec;
   return {
     ...spec,
     parameters: spec.parameters.map(p => ({ ...p, unit: PID_INPUT_UNITS[p.id] })),

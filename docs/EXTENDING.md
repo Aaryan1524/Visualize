@@ -111,7 +111,20 @@ Run `exploreRepresentations(concept)` before choosing a renderer. Use `represent
 
 Check each fact against the mechanism. A belt drive can have two shafts without external gear contact. A topic name alone cannot establish the law of motion. Keep unsupported facts absent and inspect the missing requirements. Only `ready` can proceed to delegation. A strict topology build requires a separate concept with an explicit static objective and relationships. Removing equations or controls cannot provide that objective. Use the same unit convention as the renderer. Equivalent spellings such as `N·m` and `N*m` match. Incidental facts such as material do not establish applicability.
 
-The planner checks declared facts and flags some conflicting phrases in titles, labels, questions and narration. These English-language checks can miss paraphrases or flag a legitimate comparison. Review the visible explanation and the simulation together. A passing build cannot establish semantic correctness.
+A ready plan means the declared facts fit a renderer. The planner does not infer truth from an English sentence. It always returns a pending semantic review. A copied contract can describe the wrong system, and a legitimate comparison can name a different mechanism. Review both possibilities in context.
+
+#### Review a strict build
+
+Ordinary builds display **Preview** and fail the export gate, including pre-contract specs. A strict build displays **Review pending**. The export gate checks technical properties and returns a human review warning. A passing export receipt carries no approval. The badge records the build-time status and stays in the immutable artifact after a separate signed review.
+
+Run the following commands with the same compiler revision. Choose a new output path for each build.
+
+```sh
+node scripts/spec.mjs build examples/specs/pid-control.spec.json --strict-visual --out dist/pid-review.html
+node scripts/spec.mjs review examples/specs/pid-control.spec.json dist/pid-review.html > dist/pid-review.json
+```
+
+The second command rebuilds in memory and refuses a byte mismatch. The worksheet includes the HTML digest, declared mechanism, data origin, advice and text fields indexed by JSON Pointer. Keep this file local because it includes authoring text. Check the actual behavior against each claim, label, choice, caption and comparison. Record discrepancies and the decision in the [independent review process](../trust/README.md). Never infer approval from an edited worksheet.
 
 #### Upgrade an earlier 1.0 spec
 
@@ -121,7 +134,11 @@ Ordinary builds and MCP validation support older `visualize.spec/1` documents wi
 
 For guided lessons with evidence, supply `learningChecks.observationFields` in the order numbers appear in the opening observation. The strict checker compares these numbers to the default simulation. For a prediction choice, provide `learningChecks.prediction.caseId` for the demonstrated scenario and `answer` for the expected option text. The checker detects an incorrect index or missing case. A reviewer must still confirm that the expected answer follows from the scenario. The PID and attention specs show both bindings.
 
-Strict builds replay supplied evidence cases and compare the challenge with declared success criteria. Large grids can be sampled. Historical or measured claims need linked sources. Set `model.provenance.kind` to `measured` with a matching `sourceId` when appropriate. The browser checks remain necessary for rendering, controls and visible text.
+Guided strict builds require a trusted text reference in `src/validation/guided-references.json` and independent numerical scenarios in `src/validation/guided-replay.mjs`. PID and attention are registered. New guided lessons can be previewed before registration. Review any change to the complete guide, including distractors and transfer explanations, before updating its reference. Exercise the default, prediction, intervention, challenge and transfer settings through the model. A matching reference detects drift but cannot guarantee the reference is correct.
+
+Strict builds replay supplied evidence cases and compare each challenge with declared success criteria. Even without evidence, each challenge needs a reachable passing and failing state. Large grids use deterministic sampling of up to 8,192 settings plus presets and endpoints. Supply a reachable preset for a rare outcome. Two witnesses establish solvability only. A reviewer must check that success means what the prompt says.
+
+The checker enforces declared measured provenance. It cannot detect every undeclared data claim in prose. Historical or measured claims need linked sources. Set `model.provenance.kind` to `measured` with a matching `sourceId` when appropriate. The browser checks remain necessary for rendering, controls and visible text.
 
 `node scripts/eval-generalization.mjs` runs 34 development cases including explicitly annotated positives. This measures contract behavior on those fixtures. Measure unfamiliar requests separately and include supported examples to detect excess abstention. For PID, the same command compares RK4 against an independent Taylor recurrence. Run `node scripts/check-pid-grid.mjs <pid-control.html>` to compare the rendered readouts, plot, visual state and challenge over all 5,940 settings. Review the learning card and subject at laptop sizes separately.
 

@@ -60,8 +60,9 @@ test("static dependency edges cannot launder a dynamic concept into strict topol
   delete s.mechanism;
   assert.ok(strict(s).length>0);
   const hidden={...s,title:"How Blood Circulates Through the Heart"};
-  assert.equal(evaluateVisualQuality(hidden).ok,false);
-  assert.throws(()=>strict(hidden),/contract/);
+  const review=evaluateVisualQuality(hidden).semanticReview;
+  assert.equal(review.status,"pending");
+  assert.ok(review.fields.some(f=>f.text===hidden.title));
   s.concept.behaviors=["conservation-transfer"];
   assert.ok(evaluateVisualQuality(s).blockers.some(b=>b.code==="GENERIC_BOXES_FOR_MECHANISM"));
   assert.throws(()=>strict(s),/contract/);

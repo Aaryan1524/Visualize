@@ -48,19 +48,19 @@
       "explanation": "Softmax always normalizes probabilities to sum to 1. Dividing logits by a smaller temperature magnifies gaps before exp(), concentrating mass on the top token."
     },
     "manipulate": "Lower Temperature toward 0.25, then raise it toward 3.0 while watching the 3D arcs, matrix bars, and entropy readout.",
-    "discover": "Total weight always sums to 1.00, but lower temperature exponentially amplifies score gaps, driving peak weight near 100% and entropy toward 0 bits.",
+    "discover": "At focus 1 and affinity 2, lowering temperature from 1 to 0.25 raises the peak from 0.565 to 0.981. The underlying probabilities still sum to 1. Displayed values are rounded.",
     "explain": "Dividing similarity logits by a smaller temperature magnifies differences before exponentiation inside softmax.",
     "test": "Tune Temperature and Affinity until the peak attention weight reaches at least 85% and entropy drops below 0.9 bits.",
-    "transfer": "In scaled dot-product attention (Q·K^T / sqrt(d_k)), why does omitting the sqrt(d_k) factor push high-dimensional heads into near-one-hot saturation?",
+    "transfer": "For d_k = 16, dropping the divisor sqrt(d_k) multiplies each scaled score by 4. What temperature change has the same effect?",
     "transferChoice": {
-      "prompt": "Why does omitting 1 / sqrt(d_k) in high-dimensional dot-product attention cause saturation?",
+      "prompt": "Which change multiplies all scores by 4 before softmax?",
       "options": [
-        "Dot-product variance grows with d_k, acting like a very low temperature inside softmax",
-        "Removing sqrt(d_k) prevents softmax outputs from summing to 1",
-        "Higher dimensions force every similarity score to become equal"
+        "Lower temperature from 1 to 0.25",
+        "Raise temperature from 1 to 3",
+        "Keep temperature fixed and move the focus"
       ],
       "correctIndex": 0,
-      "explanation": "When query/key coordinates scale with dimension d_k, dot-product spread widens by sqrt(d_k) — mathematically equivalent to dividing logits by a tiny temperature."
+      "explanation": "Softmax divides scores by temperature. Dividing by 0.25 multiplies each score by 4, just like removing a divisor of 4. Here the largest weight rises to 0.981."
     }
   },
   "visual": {

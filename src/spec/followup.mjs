@@ -70,11 +70,13 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     : (session?.baseline ? { ...session.baseline.params } : null));
 
   const source = spec.model?.provenance;
-  if (source?.kind === "synthetic" && /\b(?:real|measured|trained|synthetic|provenance|generated|production)\b/.test(qNorm)) {
+  if (source?.kind === "synthetic" && (/\b(?:synthetic|provenance)\b/.test(qNorm) ||
+      /\b(?:real|measured|trained|generated|production|actual)\b/.test(qNorm) &&
+      /\b(?:data|weights?|inputs?|logits?|model|tokens?|examples?)\b/.test(qNorm))) {
     return {kind:"assumptions",answer:[source.disclosure,source.limitation].filter(Boolean).join(" "),
       citations:[{type:"assumption",text:source.disclosure}],highlightEntities:[]};
   }
-  if (/\b(?:challenge|pass(?:ed)?|succeed(?:ed)?)\b/.test(qNorm)) {
+  if (/\b(?:(?:did|do|have|can) (?:i|we) (?:pass|passed|succeed|succeeded|solve|solved)|(?:pass|passed|solve|solved|complete|completed|meet) (?:the |this )?challenge|challenge (?:status|progress|result|solved|complete|passed)|is (?:the |this )?challenge (?:solved|complete|passed))\b/.test(qNorm)) {
     const goals = (spec.steps ?? []).filter(s => s.tryOut?.expr);
     if (goals.length && !readoutsUnavailable) {
       const answers = goals.map(({tryOut}) => {

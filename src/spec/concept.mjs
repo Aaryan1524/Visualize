@@ -1,4 +1,4 @@
-import { conflictingClaims, equivalentFact, staticObjective } from "./consistency.mjs";
+import { semanticReview, equivalentFact } from "./consistency.mjs";
 // Engine-independent concept decomposition and deep semantic representation exploration.
 // Pure JS (zero Node dependencies) so CLI, SDK, and browser tooling share one contract.
 import { visualCapabilities } from "./capabilities.mjs";
@@ -171,7 +171,6 @@ function candidate(view, meta, concept, dynamic, input) {
   const facts = concept.mechanism;
   const missing = Object.keys(requirements).filter(k => !Object.hasOwn(facts,k));
   const conflicts = Object.keys(requirements).filter(k => Object.hasOwn(facts,k) && !equivalentFact(facts[k],requirements[k]));
-  if (!missing.length) conflicts.push(...conflictingClaims(view, input, concept));
   // Incidental metadata (e.g. material) does not satisfy a missing contract.
   // A complete, incompatible declaration must not degrade into a partial
   // match for another view with no corresponding facts.
@@ -184,7 +183,7 @@ function candidate(view, meta, concept, dynamic, input) {
   const contextual = [];
   if (view === "topology") {
     if (dynamic) conflicts.push("dynamic behavior");
-    if ((input.visual && !input.concept) || !staticObjective(concept)) contextual.push("independent static objective");
+    if (input.visual && !input.concept) contextual.push("independent static objective");
     if (!concept.relationships.length) contextual.push("static edges");
   } else {
     if (new Set(concept.controls).size < meta.controls.length || concept.controls.every(v => /^[a-z]$/i.test(v))) contextual.push("control roles");
@@ -200,7 +199,7 @@ function candidate(view, meta, concept, dynamic, input) {
     matchedBehaviors: matched, uncoveredBehaviors: uncovered,
     compatibility: { missing: [...missing,...contextual], conflicts },
     availablePrimitives: [...meta.primitives], missingPrimitives,
-    why: status === "ready" ? "Declared facts satisfy the contract. Verify bindings and behavior before release."
+    why: status === "ready" ? "Declared facts match. Prototype only. Human review of meaning and sources is pending."
       : "Check missing properties, conflicts and uncovered behaviors."
   };
 }
@@ -234,7 +233,7 @@ export function exploreRepresentations(input) {
     if (evidence && ["ready","composable"].includes(c.status)) c.status = "needs-evidence";
   }
   return {
-    schema:"visualize.representation-exploration/1", concept, status:recommended.status,
+    schema:"visualize.representation-exploration/1", semanticReview:semanticReview(input,recommended.view), concept, status:recommended.status,
     recommended, candidates, missingCapabilities:recommended.missingPrimitives,
     spatialEvaluatedFirst: capabilities[0][1].engine === "A",
   };

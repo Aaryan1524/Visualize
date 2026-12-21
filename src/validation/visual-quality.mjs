@@ -1,6 +1,9 @@
 // Deterministic Visual & Educational Quality Gate separated strictly from Human Review Rubric.
 // Automated checks catch measurable technical, semantic, and rejection failures.
 // Human judgment (aesthetics, pedagogy, comprehension) stays explicitly ungraded (null) until reviewed.
+import { auditChallenges } from "./challenges.mjs";
+import { normalizeLegacyPid } from "../spec/compatibility.mjs";
+import { semanticReview } from "../spec/consistency.mjs";
 import { auditSpecEvidence } from "./spec-evidence.mjs";
 import { checkSpecDimensions } from "../evidence/dimensions.mjs";
 import { assessVisualFeasibility } from "../spec/planning.mjs";
@@ -34,6 +37,7 @@ const LEARNING_STAGES = ["observe", "predict", "manipulate", "discover", "explai
  * (and optional post-build runtime observation). Never infers or fabricates human grades.
  */
 export function evaluateVisualQuality(spec, runtimeObservation = null) {
+  if (spec?.model) spec = normalizeLegacyPid(spec);
   const blockers = [];
   const advisories = [];
   const block = (code, message) => blockers.push({ code, severity: "blocker", message });
@@ -113,13 +117,14 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
     advise("INCOMPLETE_LEARNING_LOOP", "Learning loop omits stages: " + missingStages.join(", ") + ".");
   }
 
-  const dataClaims = [spec?.title, spec?.about, ...(spec?.model?.assumptions ?? []),
-    ...(spec?.steps ?? []).map(step => step.narration)];
-  if (dataClaims.some(text => /\b(?:real historical|historical (?:data|records?|returns?|market)|measured (?:values|data)|production (?:logs|data))\b/i.test(text)) &&
-      !(spec?.model?.provenance?.kind === "measured" && spec.evidence?.sources?.some(source =>
-        source.id === spec.model.provenance.sourceId && typeof source.id === "string"))) {
-    block("MISSING_DATA_PROVENANCE", "Measured or historical data requires provenance linked to an evidence source.");
+  const provenance = spec?.model?.provenance;
+  if (provenance?.kind === "measured" && !(typeof provenance.sourceId === "string" &&
+      Array.isArray(spec.evidence?.sources) && spec.evidence.sources.some(s => s?.id === provenance.sourceId))) {
+    block("MISSING_DATA_PROVENANCE", "Measured inputs require provenance linked to an evidence source.");
   }
+  if (!provenance?.kind) advise("UNDECLARED_PROVENANCE", "Verify whether the inputs are illustrative or require a source.");
+  advise("SEMANTIC_REVIEW_REQUIRED", "Confirm all learner-facing statements against the model and sources before publication.");
+  if (loop && !spec.evidence) block("MISSING_GUIDED_EVIDENCE", "Guided steps require replay references.");
 
   if (spec?.evidence != null && !blockers.length) {
     try {
@@ -128,6 +133,11 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
     } catch (error) {
       block("SPEC_EVIDENCE_MISMATCH", error.message);
     }
+  }
+
+  if (hasInteractiveChallenge && !blockers.length) {
+    try { auditChallenges(spec); }
+    catch (error) { block("INVALID_CHALLENGE", error.message); }
   }
 
   // 6. Optional post-build runtime observation checks
@@ -154,6 +164,7 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
     ok: blockers.length === 0,
     automatedChecksPassed: blockers.length === 0,
     humanReviewComplete: false,
+    semanticReview: semanticReview(spec,plan.view,true),
     planStatus: plan.status,
     engine: plan.engine ?? null,
     view: plan.view ?? null,

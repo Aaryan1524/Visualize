@@ -1,64 +1,45 @@
-// Negative evidence only. A match can stop a build, never authorize one.
-// These are conflicts with particular renderer invariants, not a topic router.
-const contradictions = {
-  mesh: [
-    ["external contact", /\b(?:belts?|pulleys?|chain drives?|sprockets?)\b/i],
-    ["fixed axes", /\b(?:planetary|epicyclic|ring gear|orbiting gears?)\b/i],
-    ["opposite rotation", /\b(?:same (?:direction|way)|co[- ]?rotat\w*|both (?:turn |spin )?clockwise)\b/i],
-  ],
-  flow: [
-    ["arrival order", /\b(?:priorit\w*|preempt\w*|triage|severity|most severe|lifo|last.in.first.out|jumps? the (?:line|queue)|not first.come)\b/i],
-    ["single server", /\b(?:parallel|multiple|two|multi)[ -](?:servers?|workers?|service stations?)\b/i],
-  ],
-  feedback: [
-    ["continuous PID", /\b(?:on\s*[/–-]\s*off|bang.bang|hysteresis|(?:no|without) (?:controller )?gains?|open.loop|no feedback)\b/i],
-    ["mechanical plant", /\b(?:thermostat|furnace|thermal plant)\b/i],
-  ],
-  orbit: [
-    ["free motion", /\b(?:drag|air resistance|orbital decay|decay(?:ing)? orbit|powered flight)\b/i],
-  ],
-  weights: [
-    ["synthetic single query", /\b(?:multi.head|production logits|measured weights|real model weights)\b/i],
-  ],
-  topology: [
-    ["static relationships", /\b(?:circulat\w*|pump(?:s|ed|ing)?|flows?|flowing|moves?|moving|changes? over time|transfers?|animat\w*|propagat\w*|rotat\w*|evict\w*|velocity|latency|oscillat\w*)\b/i],
-  ],
+// Facts describe model capabilities. Only an independent reviewer can decide
+// whether learner-facing prose, references and illustrations describe them faithfully.
+const questions = {
+  mesh: "Are there two external gears on fixed axes with opposite rotation?",
+  feedback: "Does continuous PID applied to the stated mechanical plant match the system?",
+  orbit: "Does the lesson justify a free trajectory without drag or thrust?",
+  flow: "Is there one server, FIFO service and no admission limit?",
+  weights: "Are the single query and generated scalar example labelled as simplifications?",
+  curve: "Do the series share units and a scale, and where did each input come from?",
+  topology: "Is static structure the objective, or does the explanation depend on motion or time?",
 };
 
-function visibleText(input, concept) {
-  return [
-    concept.question, concept.learningObjective, ...concept.entities, ...concept.controls,
-    ...concept.observables, ...concept.relationships, input.title, input.about,
-    input.visual?.question, input.visual?.shortTitle,
-    ...(input.entities ?? []).flatMap(e => [e?.label,e?.description]),
-    ...(input.steps ?? []).flatMap(s => [s?.title,s?.narration,s?.tryOut?.prompt]),
-    ...(input.parameters ?? []).map(p => p?.label),
-    ...Object.values(input.learningLoop ?? {}),
-  ].filter(v => typeof v === "string").map(t => t.normalize("NFKC").replace(/\s+/g," "));
-}
-
-export function conflictingClaims(view, input, concept) {
-  const rules = contradictions[view];
-  if (!rules) return [];
-  const fields = visibleText(input, concept);
-  const conflicts = [];
-  for (const [invariant, pattern] of rules) {
-    for (const field of fields) {
-      const claim = view === "orbit" ? field.replace(/\b(?:no|without|ignoring|negligible|exclude[sd]?) (?:atmospheric )?(?:drag|air resistance)\b/gi,"") : field;
-      const match = claim.match(pattern);
-      if (match) {
-        conflicts.push(invariant + " conflicts with “" + match[0] + "”");
-        break;
+export function semanticReview(input, view, includeFields = false) {
+  const review = {
+    status: "pending",
+    releaseApproved: false,
+    question: questions[view] ?? "Does the model represent the question?",
+    provenance: input?.model?.provenance?.kind ?? "undeclared",
+    checklist: [
+      "Check the question against the actual mechanism, including exclusions and comparisons.",
+      "Check every label, claim, explanation and option in context. Distinguish distractors from answers.",
+      "Identify each input as hypothetical, generated or sourced. Verify measured series against their sources.",
+      "Record discrepancies in the conceptual review for these exact HTML bytes before signing.",
+    ],
+  };
+  if (includeFields) {
+    // Walk the complete JSON rather than maintaining a partial list of labels.
+    // Include expressions and reference passages so reviewers can trace claims.
+    const fields = [], stack = [[input, ""]], seen = new Set();
+    while (stack.length) {
+      const [value, path] = stack.pop();
+      if (typeof value === "string" && value.trim()) fields.push({path, text:value});
+      if (!value || typeof value !== "object" || seen.has(value)) continue;
+      seen.add(value);
+      for (const [key, child] of Object.entries(value).reverse()) {
+        const segment = key.replaceAll("~","~0").replaceAll("/","~1");
+        stack.push([child, path + "/" + segment]);
       }
     }
+    review.fields = fields;
   }
-  return conflicts;
-}
-
-// An empty simulation and the selected view are not evidence of a static task.
-export function staticObjective(concept) {
-  return /\b(?:connect\w*|depend\w*|contain\w*|imports?|includes?|hierarchy|structure|topology|composition|components?|parts?|references?|belongs?|nested|relationships?)\b/i
-    .test(concept.question + " " + concept.learningObjective);
+  return review;
 }
 
 export function equivalentFact(actual, expected) {

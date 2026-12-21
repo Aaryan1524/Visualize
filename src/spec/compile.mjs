@@ -63,7 +63,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     ? valid.variants.map(v => ({ name: v.name, label: v.label || v.name, defaults: { ...defaults, ...(v.defaults ?? {}) } }))
     : [{ name: "default", label: "Default", defaults }];
 
-  const displayUnit = unit => valid.model.integrator && unit ? " " + unit : unit ?? "";
+  const displayUnit = unit => valid.model.integrator && unit && unit !== "%" ? " " + unit : unit ?? "";
   const controls = valid.parameters.map(p => ({
     id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
   }));
@@ -134,6 +134,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     modelSrc,
     engineBundle,
     spec: {
+      buildStatus: strictVisual === true ? "strict" : "preview",
       schema: valid.schema,
       schemaVersion: valid.schemaVersion,
       id: valid.id,

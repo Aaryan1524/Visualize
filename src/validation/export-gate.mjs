@@ -126,7 +126,9 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
   } else {
     try {
       const config = extractStudioConfigFromHtml(html);
-      kind = config.specVersion || html.includes("STUDIO_SPEC") ? "spec-studio" : "studio";
+      // Ordinary Studio sessions can reference STUDIO_SPEC in shared player
+      // code. Only an actual declaration or spec metadata identifies a spec.
+      kind = config.spec || config.specVersion || html.includes("globalThis.STUDIO_SPEC = {") ? "spec-studio" : "studio";
       if (!config.sceneId || !Array.isArray(config.steps) || !config.steps.length) {
         errors.push({ code: "INVALID_STUDIO_CONFIG", message: "Embedded STUDIO_CONFIG lacks sceneId or steps." });
       } else {
@@ -138,10 +140,18 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
       } else if (!hasStrictCsp) {
         warnings.push({ code: "MISSING_CSP_CONNECT_NONE", message: "Legacy Studio export predates CSP connect-src 'none'." });
       }
+      if (kind === "spec-studio") {
+        if (config.spec?.buildStatus !== "strict" || !html.includes('data-spec-build="strict"')) {
+          errors.push({ code: "SPEC_PREVIEW", message: "Preview or unmarked spec. Rebuild with --strict-visual before export." });
+        } else {
+          warnings.push({ code: "HUMAN_REVIEW_PENDING", message: "Automated checks do not verify the meaning of the lesson. Confirm the explanation against its sources before publication." });
+        }
+      }
       if (!config.evidence) {
         warnings.push({ code: "MISSING_EVIDENCE", message: "Lesson HTML does not embed an evidence block." });
       }
       metadata = {
+        ...(kind === "spec-studio" ? { buildStatus: config.spec?.buildStatus ?? "unknown" } : {}),
         sceneId: config.sceneId,
         title: config.title ?? null,
         engine: config.engine ?? null,

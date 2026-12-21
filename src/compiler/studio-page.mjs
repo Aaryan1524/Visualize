@@ -154,6 +154,10 @@ export function studioPage(o = {}) {
   const config = normalizeStudioConfig(o);
   const hint = o.hint === undefined ? "Drag to orbit · Scroll to zoom" : String(o.hint ?? "");
   const { title, about, sceneId, themeDefault, variants, controls, steps } = config;
+  // Only compiler-generated metadata controls the badge. Never copy a
+  // review assertion or markup from an authored spec.
+  const strict = config.spec?.buildStatus === "strict";
+  const buildBadge = config.spec ? `<span data-spec-build="${strict ? "strict" : "preview"}" style="display:inline-block;vertical-align:middle;margin-right:10px;padding:4px 7px;border-radius:6px;letter-spacing:.02em;font:600 11px/1.2 var(--sans);color:${strict ? "var(--ink)" : "#743c00"};background:${strict ? "var(--ios-track)" : "#ffe4ac"}">${strict ? "Review pending" : "Preview"}</span>` : "";
   const hasAnyChallenge = steps.some((s) => Boolean(s.tryOut));
   const stepPillsHtml = steps
     .map(
@@ -228,7 +232,7 @@ ${directorCss()}${fit(playerCss + diagramCss)}
 
   <header class="sd-top">
     <div class="sd-brand">
-      <h1 class="sd-title"${config.mode ? ` title="${esc(title)}"` : ""}>${esc(config.mode ? shortDisplayTitle(title, o.shortTitle) : title)}</h1>
+      <h1 class="sd-title"${config.mode ? ` title="${esc(title)}"` : ""}>${buildBadge}${esc(config.mode ? shortDisplayTitle(title, o.shortTitle) : title)}</h1>
       ${!config.mode && about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
       <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
