@@ -52,7 +52,7 @@ if (wanted) for (const key of wanted) if (!community.some((p) => `${p._login}/${
 const slugOwners = new Map();
 for (const p of all) slugOwners.set(p.slug, [...(slugOwners.get(p.slug) ?? []), p]);
 
-const browser = community.length ? await launch() : null;
+const browser = community.length ? await launch({ webgl: true }) : null;
 for (const p of community) {
   const where = `gallery/commons/${p._login}/${p._folderSlug}`;
   const bad = validatePlate(p, tax, site).map((b) => `${where}: ${b}`);

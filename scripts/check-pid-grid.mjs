@@ -3,7 +3,7 @@ import { referencePid } from "../domains/pid-control/reference.mjs";
 import { pathToFileURL } from "node:url";
 if (!process.argv[2])
   throw new Error("Usage: node scripts/check-pid-grid.mjs <pid-control.html>");
-const browser = await launch();
+const browser = await launch({ webgl: true });
 try {
   const p = await browser.newPage(),
     errors = [];

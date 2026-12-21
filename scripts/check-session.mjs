@@ -37,7 +37,7 @@ const LESSONS = [
 let browser;
 const tmp = mkdtempSync(join(tmpdir(), "vz-check-session-"));
 try {
-  browser = await launch();
+  browser = await launch({ webgl: true });
   for (const item of LESSONS) {
     const outHtml = join(tmp, item.slug + ".html");
     execFileSync(process.execPath, [join(ROOT, item.build), "--mode", item.mode, "--out", outHtml], { stdio: "pipe" });

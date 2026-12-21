@@ -86,7 +86,7 @@ async function checkGuidedLayouts(page, spec, stageCount) {
 let browser;
 const tmp = mkdtempSync(join(tmpdir(), "vz-check-spec-"));
 try {
-  browser = await launch();
+  browser = await launch({ webgl: true });
   for (const c of CASES) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", c.name + ".spec.json"), "utf8"));
     const htmlPath = join(tmp, c.name + ".html");

@@ -23,11 +23,11 @@ export function chromePath() {
   return found;
 }
 
-export async function launch() {
+export async function launch({ webgl = false } = {}) {
   const args = ["--allow-file-access-from-files", "--font-render-hinting=none"];
-  // Headless Linux and CI runners have no hardware GPU; enable SwiftShader WebGL
-  // using the same flags as check-studio.mjs so Engine A checks succeed on Ubuntu CI.
-  if (process.platform !== "darwin" || process.env.CI) {
+  // Forcing ANGLE on SVG-only tests slows animation frames on shared runners.
+  // Studio callers opt into software WebGL where hardware is unavailable.
+  if (webgl && (process.platform !== "darwin" || process.env.CI)) {
     args.push(
       "--enable-webgl",
       "--ignore-gpu-blocklist",

@@ -82,7 +82,7 @@ async function capture(browser, path, stepIds, dir) {
   }
 }
 
-const browser = await launch();
+const browser = await launch({ webgl: true });
 try {
   for (const slug of slugs) {
     const [a, b] = [before, after].map(dir => resolve(dir, slug + ".html"));

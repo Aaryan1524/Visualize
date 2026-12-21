@@ -126,7 +126,7 @@ if (existsSync(review)) {
 
 // preview: the lesson's own first frame with the page chrome hidden, the background keyed out,
 // cropped to what is drawn and centred in 760 × 460 (the same cut-out look as the curated plates)
-const browser = await launch();
+const browser = await launch({ webgl: true });
 const page = await browser.newPage();
 await page.setViewport({ width: 1520, height: 920 });
 await page.goto(pathToFileURL(lesson).href, { waitUntil: "load" });
