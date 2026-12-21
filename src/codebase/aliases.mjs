@@ -116,7 +116,7 @@ function exportTarget(pkg, subpath) {
       if (subpath.startsWith(pre) && subpath.endsWith(post) && subpath.length >= pre.length + post.length) {
         const mid = subpath.slice(pre.length, subpath.length - post.length);
         const raw = typeof val === "string" ? val : val?.import || val?.default;
-        if (typeof raw === "string") return joinSafe(pkg.dir, raw.replace("*", mid));
+        if (typeof raw === "string") return joinSafe(pkg.dir, raw.replace(/\*/g, mid));
       }
     }
   }
@@ -134,7 +134,7 @@ export function resolveAliasCandidates(spec, table) {
       if (spec.startsWith(pre) && spec.endsWith(post) && spec.length >= pre.length + post.length) {
         const star = spec.slice(pre.length, spec.length - post.length);
         for (const t of rule.targets) {
-          const candidate = joinSafe(rule.base, t.replace("*", star));
+          const candidate = joinSafe(rule.base, t.replace(/\*/g, star));
           if (candidate) out.push({ candidate, source: rule.source });
         }
       }
