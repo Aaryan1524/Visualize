@@ -1,0 +1,179 @@
+// Author-provided replay expectations check consistency. Only independently
+// reviewed references can attest that the expectation itself is correct.
+import { onGrid } from "../evidence/validate.mjs";
+import { evaluateSpecModel } from "../spec/integrators.mjs";
+import {
+  parseExpr,
+  collectExprIdentifiers,
+  evaluateExpr,
+  ExprError,
+} from "../spec/expr.mjs";
+
+const stages = [
+  "observe",
+  "predict",
+  "manipulate",
+  "discover",
+  "explain",
+  "test",
+  "transfer",
+];
+const FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
+const record = (obj) =>
+  Boolean(obj) &&
+  typeof obj === "object" &&
+  !Array.isArray(obj) &&
+  !Object.keys(obj).some((k) => FORBIDDEN.has(k));
+function check(ok, message) {
+  if (!ok) throw Error("Guided replay failed for " + message);
+}
+
+function testOutcome(expr, state) {
+  try {
+    return Boolean(evaluateExpr(expr, state));
+  } catch (err) {
+    if (err instanceof ExprError && /outside its domain/i.test(err.message))
+      return false;
+    throw err;
+  }
+}
+
+function checkOutput(expected, equations, state, id) {
+  const { field, eq, unit, tolerance = 0 } = expected;
+  const equation = equations.get(field);
+  check(
+    equation &&
+      typeof unit === "string" &&
+      unit.trim() === (equation.unit ?? "").trim(),
+    id + " field or unit",
+  );
+  check(Number.isFinite(tolerance) && tolerance >= 0, id + " tolerance");
+  const result = state[field];
+  if (eq === null)
+    check(result === null && tolerance === 0, id + " unavailable " + field);
+  else
+    check(
+      Number.isFinite(eq) &&
+        Number.isFinite(result) &&
+        Math.abs(eq - result) <= tolerance,
+      id + " expected " + field,
+    );
+}
+
+function checkChoice(choice, scenario, equations, name) {
+  const expressions = scenario.data.choiceChecks;
+  check(
+    Array.isArray(expressions) && expressions.length === choice.options.length,
+    name + " choice count",
+  );
+  expressions.forEach((expr, i) => {
+    check(typeof expr === "string", name + " expression");
+    const ast = parseExpr(expr);
+    const ids = [...collectExprIdentifiers(ast)];
+    check(
+      ids.some((k) => equations.has(k)) &&
+        ids.every((k) => Object.hasOwn(scenario.state, k)),
+      name + " readout",
+    );
+    check(
+      testOutcome(ast, scenario.state) === (i === choice.correctIndex),
+      name + " answer",
+    );
+  });
+}
+
+export function replayScenarios(spec) {
+  const { version, scenarios, stages: links } = spec.learningChecks;
+  check(
+    version === 1 &&
+      Array.isArray(scenarios) &&
+      scenarios.length &&
+      scenarios.length <= 64,
+    "scenario list",
+  );
+  check(
+    record(links) && Object.keys(links).every((k) => stages.includes(k)),
+    "stage map",
+  );
+  const defaults = Object.fromEntries(
+    spec.parameters.map((p) => [p.id, p.default]),
+  );
+  const equations = new Map(spec.model.equations.map((e) => [e.id, e]));
+  const outcomes = new Map(),
+    results = new Map();
+  for (const data of scenarios) {
+    const { id, step, params = {}, preset, caseId, checks, accepted } = data;
+    check(
+      typeof id === "string" &&
+        /^[a-z][a-z0-9_-]{0,63}$/i.test(id) &&
+        !results.has(id),
+      "unique scenario ID",
+    );
+    const matches = spec.steps.filter((s) => s.title.trim() === step?.trim());
+    check(matches.length === 1, id + " step");
+    const target = matches[0];
+    const variant = spec.variants?.find((v) => v.name === preset);
+    check(preset === undefined || variant, id + " preset");
+    const base = { ...defaults, ...variant?.defaults };
+    check(
+      record(params) &&
+        Object.keys(params).every((k) => Object.hasOwn(defaults, k)),
+      id + " controls",
+    );
+    const settings = { ...base, ...params };
+    check(
+      spec.parameters.every((p) => onGrid(p, settings[p.id])),
+      id + " slider grid",
+    );
+    const state = evaluateSpecModel(spec, settings);
+    check(
+      Array.isArray(checks) && checks.length && checks.length <= 32,
+      id + " expected readouts",
+    );
+    for (const expected of checks) checkOutput(expected, equations, state, id);
+    if (caseId !== undefined) {
+      const c = spec.evidence?.cases?.find((c) => c.id === caseId);
+      check(
+        c &&
+          c.step === spec.steps.indexOf(target) &&
+          c.checks?.length &&
+          (preset === undefined || preset === c.variant) &&
+          spec.parameters.every((p) => c.params?.[p.id] === settings[p.id]),
+        id + " evidence case",
+      );
+    }
+    if (target.tryOut) {
+      check(
+        typeof accepted === "boolean" &&
+          accepted === testOutcome(target.tryOut.expr, state),
+        id + " challenge outcome",
+      );
+      if (!outcomes.has(target)) outcomes.set(target, new Set());
+      outcomes.get(target).add(accepted);
+    } else check(accepted === undefined, id + " unexpected outcome");
+    results.set(id, { data, settings, state });
+  }
+  for (const step of spec.steps) {
+    if (step.tryOut)
+      check(
+        outcomes.get(step)?.size === 2,
+        step.title + " needs passing and failing scenarios",
+      );
+  }
+  for (const stage of stages) {
+    const scenario = results.get(links[stage]);
+    check(scenario && spec.learningLoop[stage]?.trim(), stage + " scenario");
+    if (stage === "observe")
+      check(
+        spec.parameters.every((p) => scenario.settings[p.id] === p.default),
+        "observation defaults",
+      );
+    if (stage === "test")
+      check(
+        scenario.data.accepted === true,
+        "test stage must demonstrate success",
+      );
+    const choice = spec.learningLoop[stage + "Choice"];
+    if (choice) checkChoice(choice, scenario, equations, stage);
+  }
+}

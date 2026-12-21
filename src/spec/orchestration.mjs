@@ -43,6 +43,7 @@ export function planVisualWork(input, { registry = null } = {}) {
         variants: variants ?? [],
         experiment: plan.experiment,
         ...(spec.learningLoop ? { learningLoop: spec.learningLoop } : {}),
+        ...(spec.learningChecks ? { learningChecks: spec.learningChecks } : {}),
         steps: steps.map(({title, variant, focus, sim, tryOut}) => ({title, ...(variant ? { variant } : {}), focus, sim, tryOut})),
       }),
   ];

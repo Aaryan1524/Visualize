@@ -4,9 +4,10 @@
 import { auditChallenges } from "./challenges.mjs";
 import { normalizeLegacyPid } from "../spec/compatibility.mjs";
 import { semanticReview } from "../spec/consistency.mjs";
+import { replayScenarios } from "./guided-scenarios.mjs";
 import { auditSpecEvidence } from "./spec-evidence.mjs";
 import { checkSpecDimensions } from "../evidence/dimensions.mjs";
-import { assessVisualFeasibility } from "../spec/planning.mjs";
+import { assessVisualFeasibility, visualCapabilities } from "../spec/planning.mjs";
 
 export const QUALITY_SCHEMA = "visualize.visual-quality/1";
 
@@ -98,8 +99,9 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
     }
   }
 
-  if (["weights","feedback"].includes(plan.view) && (spec.evidence?.version !== 2 ||
-      (plan.view === "feedback" && spec.domain !== "pid-control"))) {
+  const required = visualCapabilities()[plan.view]?.evidence;
+  if (required && (spec.evidence?.version !== required.version ||
+      (required.domain && spec.domain !== required.domain))) {
     block("MISSING_DOMAIN_EVIDENCE", "Provide version 2 reference cases and the applicable model domain.");
   }
 
@@ -124,7 +126,11 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
   }
   if (!provenance?.kind) advise("UNDECLARED_PROVENANCE", "Verify whether the inputs are illustrative or require a source.");
   advise("SEMANTIC_REVIEW_REQUIRED", "Confirm all learner-facing statements against the model and sources before publication.");
-  if (loop && !spec.evidence) block("MISSING_GUIDED_EVIDENCE", "Guided steps require replay references.");
+  if (loop && spec.learningChecks?.version !== undefined) {
+    advise("AUTHOR_GUIDE_SCENARIOS", "Scenario results check the declared model. Review stage text and expected answers independently.");
+    try { replayScenarios(spec); }
+    catch (error) { block("INVALID_GUIDED_SCENARIOS", error.message); }
+  } else if (loop && !spec.evidence) block("MISSING_GUIDED_EVIDENCE", "Guided steps require replay references.");
 
   if (spec?.evidence != null && !blockers.length) {
     try {

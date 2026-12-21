@@ -37,13 +37,28 @@ export function auditChallenges(spec) {
   }
 
   // Try explicit settings first, snapped to the same slider stops.
-  for (const settings of [null, ...(spec.variants ?? []).map(v => v.defaults),
+  const scenarios = spec.learningChecks?.scenarios;
+  const witnesses = Array.isArray(scenarios)
+    ? scenarios.slice(0, 256).map(c => {
+      const preset = spec.variants?.find(v => v.name === c?.preset)?.defaults;
+      return preset || c?.params ? { ...preset, ...c?.params } : null;
+    })
+    : [];
+  for (const settings of [null, ...witnesses, ...(spec.variants ?? []).map(v => v.defaults),
     ...spec.steps.map(s => s.sim), ...(spec.evidence?.cases ?? []).slice(0, 256).map(c => c.params)]) {
     if (!pending.size) return;
     probe(a => Math.round(((settings?.[a.id] ?? a.default) - a.min) / a.step));
   }
   if (pending.size) probe(() => 0);
   if (pending.size) probe(a => a.last);
+
+  // Include mixed extremes (e.g. smallest mass at largest radius).
+  // Bound the corner count independently of the size of the slider grid.
+  if (size > LIMIT && axes.length <= 8) {
+    for (let mask = 1; pending.size && mask < 2 ** axes.length - 1; mask++) {
+      probe(a => (mask & (1 << axes.indexOf(a))) ? a.last : 0);
+    }
+  }
 
   // Exhaust small grids. Sample all axes on large grids so even the slowest
   // varying dimension is exercised. Missing witnesses always block release.
@@ -63,6 +78,6 @@ export function auditChallenges(spec) {
   for (const [index, { outcomes }] of pending) {
     const missing = outcomes.has(true) ? "failing" : "passing";
     throw Error("Challenge at step " + (index + 1) + " has no " + missing + " state " +
-      (size > LIMIT ? "in the sample. Supply a reachable preset." : "on its slider grid."));
+      (size > LIMIT ? "in the sample. The search is inconclusive. Supply a reachable preset or scenario." : "on its slider grid."));
   }
 }

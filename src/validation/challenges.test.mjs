@@ -34,3 +34,15 @@ test("a rare solution on a large grid must be demonstrated", () => {
   spec.steps.at(-1).sim = { principalUsd: 111111000 };
   auditChallenges(spec);
 });
+
+test("rare solutions can use mixed corners or declared scenarios before sampling",()=>{
+  const spec = load("orbital-escape");
+  Object.assign(spec.parameters[0],{min:.01,max:20,step:.01});
+  Object.assign(spec.parameters[1],{min:.21,max:5,step:.01});
+  spec.steps.at(-1).tryOut.expr = "escapeKmS <= 0.5";
+  auditChallenges(spec);
+  spec.steps.at(-1).tryOut.expr = "massEarth == 3.75 && radiusEarth == 4.13";
+  assert.throws(()=>auditChallenges(spec),/inconclusive/);
+  spec.learningChecks={version:1,scenarios:[{params:{massEarth:3.75,radiusEarth:4.13}}]};
+  auditChallenges(spec);
+});

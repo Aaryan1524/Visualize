@@ -1,5 +1,5 @@
-// Trusted regression references, not expert endorsements. New teaching text
-// needs its own reviewed scenarios. Never load fixtures from a spec path.
+// Compatibility for unversioned pilot guides. Resolve the reference by model,
+// never by lesson slug. New author-defined guides use guided-scenarios.mjs.
 import references from "./guided-references.json" with { type: "json" };
 import { referencePid } from "../../domains/pid-control/reference.mjs";
 import { onGrid } from "../evidence/validate.mjs";
@@ -17,25 +17,28 @@ function matches(expected, actual) {
 // The text template prevents simultaneous edits to a choice and its local
 // key. The independent scenarios below also catch a changed underlying model.
 export function replayGuide(spec, defaults) {
-  const template = Object.hasOwn(references, spec.id) && references[spec.id];
+  const template = Object.hasOwn(references, spec.model.id) && references[spec.model.id];
+  const canonical = text => text?.trim().replace(/\s+/g," ");
   requireMatch(
     template,
-    "unknown guide. Register a trusted template and scenarios first",
+    "unknown legacy guide. Supply learningChecks.version 1 scenarios",
   );
   for (const [stage, expected] of Object.entries(template)) {
     const actual = spec.learningLoop[stage];
-    if (typeof expected === "string") requireMatch(actual === expected, stage);
+    if (typeof expected === "string") requireMatch(canonical(actual) === canonical(expected), stage);
     else
       requireMatch(
-        actual?.prompt === expected.prompt &&
-          actual.explanation === expected.explanation &&
+        canonical(actual?.prompt) === canonical(expected.prompt) &&
+          canonical(actual.explanation) === canonical(expected.explanation) &&
           actual.options?.length === expected.options.length &&
-          expected.options.every((text, i) => text === actual.options[i]) &&
+          expected.options.every((text, i) => canonical(text) === canonical(actual.options[i])) &&
           actual.correctIndex === expected.correctIndex,
         stage,
       );
   }
-  const challenge = spec.steps[1]?.tryOut?.expr;
+  const challenges = spec.steps.filter(step=>step.tryOut);
+  requireMatch(challenges.length === 1, "single legacy challenge");
+  const challenge = challenges[0].tryOut.expr;
   requireMatch(challenge, "test challenge");
 
   function run(params, { preset, example } = {}) {
@@ -57,7 +60,7 @@ export function replayGuide(spec, defaults) {
     return evaluateSpecModel(spec, params);
   }
 
-  if (spec.id === "pid-control") {
+  if (spec.model.integrator === "pid-second-order-v1") {
     const pid = (kp, ki, kd, options) => {
       const state = run({ kp, ki, kd, target: 1 }, options);
       const ref = referencePid(kp, ki, kd, 1);
@@ -108,7 +111,7 @@ export function replayGuide(spec, defaults) {
     return;
   }
 
-  requireMatch(spec.id === "transformer-attention", "unregistered guide");
+  requireMatch(spec.visual.view === "weights", "unregistered guide");
   requireMatch(
     matches({ queryFocus: 1, temperature: 1, affinity: 2 }, defaults),
     "attention observation",

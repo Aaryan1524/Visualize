@@ -15,8 +15,10 @@ export function auditSpecEvidence(spec) {
     evidence: { ...spec.evidence, domain: spec.domain, claims: spec.claims, limits: spec.model.limits },
   };
   checkLesson(config);
-  checkLearningReferences(spec, defaults);
-  if (spec.learningLoop) replayGuide(spec, defaults);
+  if (spec.learningLoop && spec.learningChecks?.version === undefined) {
+    checkLearningReferences(spec, defaults);
+    replayGuide(spec, defaults);
+  }
   return auditStates(
     config,
     (params) => evaluateSpecModel(spec, params),
@@ -50,7 +52,7 @@ function checkLearningReferences(spec, defaults) {
     }
   }
   const choice = loop.predictChoice;
-  if (choice && (!prediction || prediction.answer !== choice.options[choice.correctIndex] ||
+  if (choice && (!prediction || prediction.answer?.trim().replace(/\s+/g," ") !== choice.options[choice.correctIndex].trim().replace(/\s+/g," ") ||
       !spec.evidence.cases?.some(c => c.id === prediction.caseId && c.checks?.length))) {
     throw Error("Guided prediction must match the answer and replay case in learningChecks.prediction.");
   }
