@@ -24,7 +24,7 @@ const plates = loadPlates().filter((p) => p.source === "curated")
   .filter((p) => (only.length ? only.includes(p.slug) : !inside || all))
   .filter((p) => all || only.length || !existsSync(join(SITE, "loops", `${p.slug}.mp4`)));
 
-const browser = await launch();
+const browser = await launch({ webgl: true });
 let failed = 0;
 try {
   for (const p of plates) {

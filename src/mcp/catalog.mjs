@@ -1,6 +1,6 @@
 // Read-only projections for MCP. Avoid returning executable callbacks, original
 // prompts, embedded audio, review notes, source excerpts or absolute paths.
-import { routeTopic } from "../studio/router.mjs";
+export { routeTopicWithCatalog } from "../sdk/routing.mjs";
 import { CatalogError } from "../sdk/catalog.mjs";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -24,24 +24,27 @@ export function listLessonsFiltered(catalog, args) {
   return { ...page(results, args), skipped, nextScanOffset };
 }
 
-export function getLessonAnatomy(catalog, { lessonId }) {
-  const { manifest, config } = catalog.load(lessonId);
+export function getLessonAnatomy(catalog, { lessonId, expectedSha256 }) {
+  const { manifest, config } = catalog.load(lessonId, { expectedSha256 });
   return {
     ...manifest,
     steps: config.steps.map((s, step) => ({
-      step, ...fields(s, ["title", "tab", "narration"]),
+      step, ...fields(s, ["title", "tab", "narration", "variant"]),
       callouts: list(s.callouts).map(c => fields(c, ["target", "label"])),
       hasChallenge: Boolean(s.tryOut),
     })),
     variants: list(config.variants).map(v => fields(v, ["name", "label"])),
-    controls: list(config.controls).map(c => fields(c, ["id", "label", "min", "max", "step", "unit"])),
+    controls: list(config.controls).map(c => ({
+      ...fields(c, ["id", "label", "min", "max", "step", "unit"]),
+      ...(Array.isArray(c?.values) && c.values.every(Number.isFinite) ? { values: c.values } : {}),
+    })),
     telemetry: list(config.telemetry).map(t => fields(t, ["id", "label"])),
     evidenceSummary: { version: manifest.evidenceVersion, claims: manifest.claimCount, sources: manifest.sourceCount },
   };
 }
 
 export function inspectLessonEvidence(catalog, filters) {
-  const { manifest, config } = catalog.load(filters.lessonId);
+  const { manifest, config } = catalog.load(filters.lessonId, { expectedSha256: filters.expectedSha256 });
   if (filters.step >= manifest.stepCount) throw new CatalogError("INVALID_STEP", "Step outside the lesson.");
   const evidence = config.evidence;
   const sources = new Map(list(evidence?.sources).map(source => {
@@ -81,16 +84,4 @@ export function inspectLessonEvidence(catalog, filters) {
     })),
     matchedCount: claims.length, totalClaims: manifest.claimCount, pagination,
   };
-}
-
-export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffset }) {
-  const routing = routeTopic(prompt, { engine, mode });
-  const tokens = new Set(prompt.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 &&
-    !["how", "does", "work", "works", "explain", "visualize", "the", "and", "with"].includes(w)));
-  const { lessons, skipped, nextScanOffset } = catalog.list({scanOffset});
-  const existingMatches = lessons.map(m => ({
-    id: m.id, title: m.title, engine: m.engine, mode: m.mode, review: m.review,
-    matchScore: [...tokens].filter(token => search([m.id, m.title, m.about], token)).length,
-  })).filter(m => m.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore).slice(0, 3);
-  return { routing, existingMatches, skipped, nextScanOffset };
 }

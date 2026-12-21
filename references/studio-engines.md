@@ -74,3 +74,19 @@ Route **every** conceptual/abstract topic (algorithms, data structures, protocol
 | `stage.stageNode(id, spec)` | `{ x, y, w?, h?, r?, shape?: "tile"\|"circle", value, sublabel?, state?: "idle"\|"active"\|"muted", accent?, group?, visible? }` | Minimal ceramic tile or instrument dial circle for endpoints, states, or graph nodes. |
 | `stage.flowPipe(id, spec)` | `{ from, to, rate?, active?, accent?, label?, laneOffset?, arrowhead?, group?, visible? }` | Hairline conduit with animated packet beads (`±laneOffset` for opposing lanes). |
 | `stage.removeMissing(activeIds)` | `(activeIds: Set<string> \| string[])` | Prunes stale dynamic elements no longer present on the current step or variant. |
+
+### Short keys on phones and tablets
+
+The Engine C starter uses `withShortKeys` from `src/studio/short-keys.ts` for one strip over one rail. It fits single-symbol keys with short numeric values. Keep the heading and any direction label specific to the lesson. Use an empty string for unused ticks. The generic track defaults describe cache eviction.
+
+```js
+const stage = withShortKeys(createEditorialStage(canvas, options), options.cameraPresets, {
+  heading: "ACTIVE", direction: "",
+});
+// Inside update(dt, sim, params, step), before strip() and track()
+stage.setStep(step);
+```
+
+Use `engine: "C"`, `shortKeys: true` and a presentation mode in `studioPage`. The adapter uses the authored camera and the first top or bottom annotation. Below 960 pixels wide and on short landscape screens, it allocates space for captions and Tune, then positions the rows in stage coordinates so links and gestures still follow the tiles. Larger windows use the original geometry. For free-form diagrams, long labels and multiple rails, use `createEditorialStage` directly and omit `shortKeys`.
+
+Run full `check-studio.mjs` to measure projected labels on the first and last steps. Also inspect the busiest step with the maximum number of tiles, a dropped tile if applicable, and both panels open. Switch orientation and confirm that captions can scroll when space is tight. See [the cache example](../examples/lru-studio/phone-layout.mjs) for a builder that preserves historical exports.

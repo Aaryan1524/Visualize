@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
@@ -40,7 +40,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       topic: "Walk me through the Raft consensus protocol",
       kit: "engine-c.ts",
       hint: "",
-      primitives: ["createEditorialStage", "strip", "track", "arcLink"],
+      primitives: ["createEditorialStage", "withShortKeys", "setStep", "strip", "track", "arcLink"],
     },
   ];
 
@@ -125,6 +125,9 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       assert.ok(html.includes("STUDIO_CONFIG"));
       assert.ok(html.includes("STUDIO_SCENE"));
       assert.ok(html.includes("simModel"));
+      const query = tc.engine === "C" ? "(max-width: 959px)" : "(max-width: 700px)";
+      assert.ok(html.includes("@media " + query), "Compact controls have a responsive layout");
+      assert.ok(html.includes('matchMedia("' + query), "Challenge dialog follows the controls");
       if (tc.hint) {
         assert.ok(html.includes(tc.hint), `Expected HTML to include hint "${tc.hint}"`);
       } else {
@@ -234,6 +237,26 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
 });
 
 describe("opening view flags", () => {
+  it("keeps a silent walkthrough free of cached voice clips unless explicitly enabled", () => {
+    const folder = join(TMP_ROOT, "silent-guide");
+    const out = join(folder, "lesson.html");
+    const instructions = execFileSync(process.execPath, [NEW_STUDIO, "silent-guide", "--topic",
+      "Walk me through an LRU cache without narration", "--dir", folder], { cwd: ROOT, encoding: "utf8" });
+    assert.match(instructions, /silently|silent guide/i);
+    assert.doesNotMatch(instructions, /studio-voice\.mjs/);
+    writeFileSync(join(folder, "voice.json"), JSON.stringify({ marker: "cached-voice-fixture" }));
+    const build = (...args) => {
+      execFileSync(process.execPath, [join(folder, "build.mjs"), "--out", out, ...args], { cwd: ROOT });
+      return extractStudioConfigFromHtml(readFileSync(out, "utf8"));
+    };
+    const silent = build();
+    assert.equal(silent.mode, "studio");
+    assert.equal(silent.muted, true);
+    assert.equal(silent.voice, null);
+    assert.doesNotMatch(readFileSync(out, "utf8"), /cached-voice-fixture/);
+    assert.equal(build("--voice").voice.marker, "cached-voice-fixture");
+    assert.equal(build("--voice", "--no-voice").voice, null);
+  });
   it("accepts both CLI spellings for scaffolds, generated builds and existing builders", () => {
     const folder = join(TMP_ROOT, "mode-options");
     const run = (entry, ...args) => execFileSync(process.execPath, [entry, ...args], { cwd: ROOT, encoding: "utf8" });

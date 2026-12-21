@@ -114,3 +114,28 @@ test("listing recognizes changes to HTML, review sidecars and plate metadata", t
   writeFileSync(join(root,"gallery/catalog/reviews/demo.json"), "{");
   assert.equal(list().review.status, "malformed");
 });
+
+test("pinning an inspected digest rejects stale follow-ups, even with the same ID and controls", t => {
+  const root = workspace(t);
+  const catalog = createCatalog({root});
+  const expectedSha256 = catalog.list().lessons[0].review.sha256;
+  const args = { lessonId:"demo", expectedSha256 };
+  const read = name => callTool(name, args, {catalog});
+  for (const name of ["get_lesson", "inspect_evidence", "open_lesson"]) {
+    assert.equal(read(name).structuredContent?.review.sha256, expectedSha256);
+  }
+  // A new review must be reported even when HTML bytes have stayed the same.
+  mkdirSync(join(root, "gallery/catalog/reviews"));
+  writeFileSync(join(root, "gallery/catalog/reviews/demo.json"), "{");
+  assert.equal(read("open_lesson").structuredContent.review.status, "malformed");
+  writeFileSync(join(root, "gallery/lessons/demo.html"), page({title:"Corrected lesson"}));
+  assert.throws(() => catalog.load("demo", {expectedSha256}), {code:"ARTIFACT_CHANGED"});
+  assert.throws(() => catalog.load("demo", {expectedSha256:"not-a-digest"}), {code:"INVALID_INPUT"});
+  for (const name of ["get_lesson", "inspect_evidence", "open_lesson"]) {
+    const stale = read(name);
+    assert.ok(stale.isError);
+    assert.match(stale.content[0].text, /changed.*inspect/i);
+    assert.equal(stale.structuredContent, undefined);
+  }
+  assert.notEqual(catalog.load("demo").manifest.review.sha256, expectedSha256);
+});

@@ -40,6 +40,40 @@ export function usageEvents(raw) {
   return events;
 }
 
+// Only remove a pause when the same session records both ends. A slow
+// build with no token events can still be active development time.
+export function activeIntervals(intervals, raw) {
+  const gaps = [];
+  let stopped;
+  for (const line of raw.split("\n")) {
+    if (!/"(?:task_started|task_complete|turn_aborted)"/.test(line)) continue;
+    let event;
+    try { event = JSON.parse(line); } catch { continue; }
+    if (event.type !== "event_msg") continue;
+    const at = Date.parse(event.timestamp);
+    if (!Number.isSafeInteger(at)) continue;
+    const type = event.payload?.type;
+    if (type === "task_complete" || type === "turn_aborted") stopped = at;
+    if (type === "task_started") {
+      if (stopped < at) gaps.push([stopped, at]);
+      stopped = undefined;
+    }
+  }
+  if (!gaps.length) return intervals;
+  const active = [];
+  for (const [start, end] of intervals) {
+    let cursor = start;
+    for (const [from, to] of gaps) {
+      if (from >= end || to <= cursor) continue;
+      if (from > cursor) active.push([cursor, from]);
+      cursor = to;
+    }
+    if (cursor < end) active.push([cursor, end]);
+  }
+  if (!active.length) throw Error("No active development interval in this timer.");
+  return active;
+}
+
 export function receipt(intervals, events, table=rates) {
   let durationMs = 0, last = -1;
   for (const [from,to] of intervals) {
@@ -104,18 +138,39 @@ function readWorker(id,start,end) {
   const meta=JSON.parse(lines[0]).payload.source?.subagent?.thread_spawn;
   if (!meta || !process.env.CODEX_THREAD_ID || meta.parent_thread_id!==process.env.CODEX_THREAD_ID)
     throw Error("Expected a direct worker of this session");
-  const times=lines.filter(line=>line.includes('"task_started"') || line.includes('"task_complete"'))
-    .map(line=>JSON.parse(line)).filter(e=>e.type==="event_msg" && ["task_started","task_complete"].includes(e.payload.type));
+  return {name:meta.agent_path,ranges:workerRanges(lines,start,end),usage:usageEvents(raw)};
+}
+
+export function workerRanges(lines,start,end) {
+  const times=[];
+  for (const line of lines) {
+    if (!/"(?:task_started|task_complete|turn_aborted)"/.test(line)) continue;
+    try {
+      const e=JSON.parse(line);
+      if (e?.type==="event_msg" && ["task_started","task_complete","turn_aborted"].includes(e.payload?.type)) times.push(e);
+    } catch {}
+  }
   const ranges=[];
+  // A fork replays the parent's history up through turn_aborted. Drop
+  // only an inherited prefix that contains no recorded model calls.
+  const split = times.findLastIndex(e => e.payload.type === "turn_aborted");
+  if (split >= 0) {
+    const until = Date.parse(times[split].timestamp);
+    if (!Number.isFinite(until) || split === times.length-1 || usageEvents(lines.join("\n")).some(e => e.at <= until))
+      throw Error("Expected completed worker turns within the current run");
+    times.splice(0,split+1);
+  }
   for (let i=0; i<times.length; i+=2) {
     const a=times[i], b=times[i+1];
-    if (a.payload.type!=="task_started" || b?.payload.type!=="task_complete" ||
-        Date.parse(a.timestamp)<start || Date.parse(b.timestamp)>end)
+    const from=Date.parse(a.timestamp), to=Date.parse(b?.timestamp);
+    if (a.payload.type!=="task_started" || !Number.isFinite(from) || !Number.isFinite(to) ||
+        from<start || to>end || to<from)
       throw Error("Expected completed worker turns within the current run");
-    ranges.push([Date.parse(a.timestamp),Date.parse(b.timestamp)]);
+    if (b.payload.type!=="task_complete") throw Error("Expected completed worker turns within the current run");
+    if (to>from) ranges.push([from,to]);
   }
   if (!ranges.length) throw Error("Missing worker timing");
-  return {name:meta.agent_path,ranges,usage:usageEvents(raw)};
+  return ranges;
 }
 
 export function startUsage(folder, since=now()) {
@@ -140,12 +195,13 @@ function main([cmd,folder,...args]) {
   } else if (cmd === "pause") throw Error("Already paused");
   if (["pause","resume"].includes(cmd)) return writeFileSync(clock,JSON.stringify(run));
   const log = sessionFile();
-  const events = arg("--events") ? JSON.parse(readFileSync(arg("--events"),"utf8")) :
-    log && existsSync(log) ? usageEvents(readFileSync(log,"utf8")) : [];
+  const raw = !arg("--events") && log && existsSync(log) ? readFileSync(log, "utf8") : "";
+  const events = arg("--events") ? JSON.parse(readFileSync(arg("--events"),"utf8")) : usageEvents(raw);
+  const ranges = activeIntervals(run.intervals, raw);
   const ids = args.flatMap((k,i)=>k==="--worker" ? [args[i+1]] : []);
   if (new Set(ids).size !== ids.length) throw Error("Duplicate worker");
-  const result = ids.length ? combineRuns(run.intervals,events,ids.map(id=>readWorker(id,run.intervals[0][0],end))) :
-    receipt(run.intervals,events);
+  const result = ids.length ? combineRuns(ranges,events,ids.map(id=>readWorker(id,run.intervals[0][0],end))) :
+    receipt(ranges,events);
   if (arg("--artifact")) result.artifactSha256 = digest(readFileSync(arg("--artifact")));
   if (cmd === "finish") {
     const file = join(folder,"usage.json");

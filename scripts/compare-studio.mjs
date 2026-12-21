@@ -10,9 +10,11 @@ import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 
 const [before, after, output, ...args] = process.argv.slice(2);
 const allowEngine = args.includes("--added-engine");
-const slugs = args.filter(s => s !== "--added-engine");
+const allowControlLinks = args.includes("--added-control-links");
+const allowMute = args.includes("--added-mute");
+const slugs = args.filter(s => !["--added-engine", "--added-control-links", "--added-mute"].includes(s));
 if (!slugs.length || slugs.some(id => !/^[a-z0-9-]+$/.test(id))) {
-  throw Error("Usage: node scripts/compare-studio.mjs <baseline-pages> <candidate-pages> <report-dir> <slug> ...");
+  throw Error("Usage: node scripts/compare-studio.mjs <baseline-pages> <candidate-pages> <report-dir> [--added-engine] [--added-control-links] [--added-mute] <slug> ...");
 }
 
 async function capture(browser, path, stepIds, dir) {
@@ -80,7 +82,7 @@ async function capture(browser, path, stepIds, dir) {
   }
 }
 
-const browser = await launch();
+const browser = await launch({ webgl: true });
 try {
   for (const slug of slugs) {
     const [a, b] = [before, after].map(dir => resolve(dir, slug + ".html"));
@@ -92,6 +94,16 @@ try {
       assert.ok(expected && candidate.engine === expected, slug + " unexpected engine addition");
       console.log(slug + " acquired engine " + expected);
       delete candidate.engine;
+    }
+    if (allowControlLinks && original.mode && !Object.hasOwn(original, "controlLinkVersion")) {
+      assert.equal(candidate.controlLinkVersion, 1, slug + " expected control links v1");
+      console.log(slug + " acquired control links v1");
+      delete candidate.controlLinkVersion;
+    }
+    if (allowMute && original.mode && !Object.hasOwn(original, "muted")) {
+      assert.equal(candidate.muted, false, slug + " unexpected change to sound default");
+      console.log(slug + " declared original sound default");
+      delete candidate.muted;
     }
     assert.deepEqual(candidate, original, slug + " configuration, voice or evidence changed");
     const n = original.steps.length;

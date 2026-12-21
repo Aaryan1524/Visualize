@@ -26,7 +26,8 @@ const CAMERA_PRESETS = {
 const ALL_KEYS = ["A", "B", "C", "D", "E", "F"];
 
 export function mount(canvas, ctx = {}) {
-  const stage = createEditorialStage(canvas, {
+  // build.mjs supplies the adaptive stage only in dual-view exports.
+  const stage = (import.meta.dualView ? createCacheStage : createEditorialStage)(canvas, {
     width: LOGICAL_W,
     height: LOGICAL_H,
     grid: 16,
@@ -194,6 +195,8 @@ export function mount(canvas, ctx = {}) {
     },
     update(dt, sim = {}) {
       const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0.016;
+      // The Director passes the current step after the model and controls.
+      if (import.meta.dualView) stage.setStep(arguments[3]);
       syncScene(sim);
       stage.render(safeDt);
     },

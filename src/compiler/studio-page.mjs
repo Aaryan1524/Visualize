@@ -5,12 +5,17 @@
 //   writeFileSync(out, studioPage({ ... }));
 //
 import { normalizeStudioConfig } from "../contracts/studio.mjs";
-import { installPresentation } from "../runtime/presentation.mjs";
+import { controlPatch } from "../contracts/presentation.mjs";
+import { installPresentation, pauseForSilentLink } from "../runtime/presentation.mjs";
+import { planFrame, installFraming } from "../runtime/framing.mjs";
+import { installNavigation } from "../runtime/navigation.mjs";
+import { installCompactChallenge } from "../runtime/challenge-view.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FONTS = join(HERE, "../render/fonts");
@@ -32,6 +37,38 @@ function safeJson(data) {
     .replace(/>/g, "\\u003e")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
+}
+
+// v4 embeds the Director function verbatim. Preserve the historical bytes
+// for authors who omit --mode, including the original sound-button handler.
+function directorSource(mode) {
+  const source = directorRuntime.toString();
+  if (mode) return source;
+  return source
+    .replace(/^ *\/\/ <dual-narration>\r?\n[\s\S]*?^ *\/\/ <\/dual-narration>\r?\n/gm, "")
+    .replace(/^ *\/\/ <dual-session>\r?\n[\s\S]*?^ *\/\/ <\/dual-session>\r?\n/gm, "");
+}
+
+let cachedSessionBundle = null;
+function sessionViewBundle() {
+  if (cachedSessionBundle !== null) return cachedSessionBundle;
+  cachedSessionBundle = safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/session-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+  return cachedSessionBundle;
+}
+
+let cachedLearningBundle = null;
+function learningViewBundle() {
+  if (cachedLearningBundle !== null) return cachedLearningBundle;
+  cachedLearningBundle = safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/learning-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+  return cachedLearningBundle;
 }
 
 function safeScript(src) {
@@ -57,6 +94,30 @@ export function directorCss() {
   );
 }
 
+/** Inlines monograph V5 fonts (Ballet & Instrument Serif) into presentation.css (dual-view only). */
+function presentationCss() {
+  return readFileSync(join(HERE, "../studio/presentation.css"), "utf8").replace(
+    /\$\{font\("([^"]+)"\)\}/g,
+    (_, file) => fontBase64(file),
+  );
+}
+
+/** Condenses verbose lesson titles to 2-3 meaningful words for the calligraphic V5 header. */
+function shortDisplayTitle(title, explicit) {
+  if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+  let s = String(title ?? "").trim();
+  s = s.split(/\s*(?:—|–|:|\||·)\s*/)[0].trim();
+  const amp = s.split(/\s+(?:&|and)\s+/i);
+  if (amp.length > 1 && amp[0].trim().split(/\s+/).length >= 2) s = amp[0].trim();
+  s = s
+    .replace(/^(?:how\s+(?:a|an|the)?\s+|the\s+|understanding\s+|exploring\s+|inside\s+(?:a|an|the)?\s+)/i, "")
+    .replace(/\s+(?:works?|explained|overview|simulator|visualizer|studio|lesson)$/i, "")
+    .trim();
+  const words = s.split(/\s+/).filter(Boolean);
+  if (words.length > 2 && s.length > 18) return words.slice(-2).join(" ");
+  return s || String(title ?? "");
+}
+
 const ICONS = {
   prev: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h1.8v11H3zM13.5 2.5v11L5.8 8z"/></svg>`,
   next: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.2 2.5H13v11h-1.8zM2.5 2.5v11L10.2 8z"/></svg>`,
@@ -66,6 +127,7 @@ const ICONS = {
   reset: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.8a5.2 5.2 0 1 1-5 6.5h1.6A3.6 3.6 0 1 0 8 4.4v2.3L4.4 3.6 8 .5z"/></svg>`,
   sound: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5z"/><path class="sd-sound-wave" d="M11 5.3a3.8 3.8 0 0 1 0 5.4M12.9 3.6a6.2 6.2 0 0 1 0 8.8"/></svg>`,
   theme: `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/><path d="M8 1.6v1.4M8 13v1.4M1.6 8H3M13 8h1.4M3.5 3.5l1 1M11.5 11.5l1 1M12.5 3.5l-1 1M4.5 11.5l-1 1"/></svg>`,
+  compare: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h4.5v8H2.5zM9 4h4.5v8H9zM7 8h2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
 };
 
 /**
@@ -76,6 +138,7 @@ const ICONS = {
  * @param {string} [o.about]
  * @param {string} [o.sceneId]
  * @param {"A"|"C"} [o.engine]
+ * @param {boolean} [o.shortKeys] Use the compact diagram strip and rail on phones and tablets.
  * @param {"light"|"dark"} [o.themeDefault="light"]
  * @param {{ name: string, label: string, defaults?: Record<string, number|string|boolean> }[]} [o.variants]
  * @param {{ id: string, label: string, min: number, max: number, step?: number, unit?: string }[]} [o.controls]
@@ -83,6 +146,7 @@ const ICONS = {
  * @param {{ id: string, label: string, formatSrc?: string|Function }[]} [o.telemetry]
  * @param {object|null} [o.voice]
  * @param {"interactive"|"studio"} [o.mode]
+ * @param {boolean} [o.muted]
  * @param {string} [o.modelSrc]
  * @param {string} [o.engineBundle]
  */
@@ -90,6 +154,10 @@ export function studioPage(o = {}) {
   const config = normalizeStudioConfig(o);
   const hint = o.hint === undefined ? "Drag to orbit · Scroll to zoom" : String(o.hint ?? "");
   const { title, about, sceneId, themeDefault, variants, controls, steps } = config;
+  // Only compiler-generated metadata controls the badge. Never copy a
+  // review assertion or markup from an authored spec.
+  const strict = config.spec?.buildStatus === "strict";
+  const buildBadge = config.spec ? `<span data-spec-build="${strict ? "strict" : "preview"}" style="display:inline-block;vertical-align:middle;margin-right:10px;padding:4px 7px;border-radius:6px;letter-spacing:.02em;font:600 11px/1.2 var(--sans);color:${strict ? "var(--ink)" : "#743c00"};background:${strict ? "var(--ios-track)" : "#ffe4ac"}">${strict ? "Review pending" : "Preview"}</span>` : "";
   const hasAnyChallenge = steps.some((s) => Boolean(s.tryOut));
   const stepPillsHtml = steps
     .map(
@@ -125,15 +193,32 @@ export function studioPage(o = {}) {
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
   const cleanedModel = embeddedModel(o.modelSrc);
   const cleanedBundle = safeScript(o.engineBundle);
+  const shortKeys = config.mode && config.engine === "C" && o.shortKeys === true;
+  // Keep the dock, rendered rows and challenge dialog on the same breakpoint.
+  // Apply only to our own templates, never to authored lesson text or code.
+  const fit = source => shortKeys ? source.replaceAll("(max-width: 700px)", "(max-width: 959px)") : source;
+  const playerCss = config.mode ? presentationCss() : "";
+  const diagramCss = shortKeys ? readFileSync(join(HERE, "../engines/diagram/short-keys.css"), "utf8") : "";
+  const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";
+  const extensions = [
+    config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
+    config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
+    config.mode && `\n(${installNavigation.toString()})();`,
+    config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
+    config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
+    config.mode && `\n${sessionViewBundle()}`,
+    config.mode && o.spec?.learningLoop && `\n${learningViewBundle()}`,
+  ].filter(Boolean).join("");
 
   return `<!doctype html>
 <html lang="en" data-theme="${themeDefault}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">${config.mode ? `
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">` : ""}
 <title>${esc(title)}</title>
 <style>
-${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.css"), "utf8") : ""}
+${directorCss()}${fit(playerCss + diagramCss)}
 </style>
 </head>
 <body data-theme="${themeDefault}" data-scene="${esc(sceneId)}" data-controls-open="false">
@@ -147,8 +232,8 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
 
   <header class="sd-top">
     <div class="sd-brand">
-      <h1 class="sd-title">${esc(title)}</h1>
-      ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
+      <h1 class="sd-title"${config.mode ? ` title="${esc(title)}"` : ""}>${buildBadge}${esc(config.mode ? shortDisplayTitle(title, o.shortTitle) : title)}</h1>
+      ${!config.mode && about ? `<p class="sd-about">${esc(about)}</p>` : ""}
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
       <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
       <div class="sd-modes" role="group" aria-label="Presentation">
@@ -160,7 +245,8 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
     <div class="sd-right">
       <div class="sd-telemetry" id="sd-telemetry" aria-live="polite"></div>
       <div class="sd-utils">
-        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}
+        ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}${config.mode ? `
+        <button type="button" class="sd-util-btn sd-session-trigger" id="sd-session-btn" aria-haspopup="dialog" aria-controls="sd-session" aria-label="Compare and session">${ICONS.compare}<span>Compare</span></button>` : ""}
         <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
         <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
       </div>
@@ -170,6 +256,10 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
   ${config.evidence ? `<dialog id="sd-evidence" aria-labelledby="sd-evidence-title">
     <form method="dialog"><h2 id="sd-evidence-title">Evidence</h2><button class="sd-util-btn" autofocus>Close</button></form>
     <div id="sd-evidence-body"></div>
+  </dialog>` : ""}${config.mode ? `
+  <dialog id="sd-session" aria-labelledby="sd-session-title">
+    <form method="dialog"><h2 id="sd-session-title">Compare &amp; Session</h2><button class="sd-util-btn" autofocus>Close</button></form>
+    <div id="sd-session-body"></div>
   </dialog>` : ""}
   <aside class="sd-challenge" id="sd-challenge" data-verified="false" aria-live="polite" hidden>
     <div class="sd-challenge-head">
@@ -212,8 +302,8 @@ ${directorCss()}${config.mode ? readFileSync(join(HERE, "../studio/presentation.
 ${cleanedModel}
 ${cleanedBundle}
 const STUDIO_CONFIG = ${safeJson(config)};
-(${directorRuntime.toString()})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
-${config.evidence ? `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);` : ""}${config.mode ? `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio);` : ""}
+${beforeDirector}(${directorSource(config.mode)})(STUDIO_CONFIG, typeof simModel === "function" ? simModel : null);
+${extensions}
 </script>
 </body>
 </html>

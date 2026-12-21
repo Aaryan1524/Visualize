@@ -12,7 +12,7 @@
   <a href="#install"><img src="https://img.shields.io/badge/Antigravity-skill-1b1b19?style=flat-square" alt="Antigravity skill"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent_Skills-open_standard-1b1b19?style=flat-square" alt="Agent Skills open standard"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2024-1b1b19?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24 or later"></a>
-  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-4.0.0-c85a17?style=flat-square" alt="Version 4.0.0"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-4.1.0-c85a17?style=flat-square" alt="Version 4.1.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1b1b19?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml"><img src="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -129,12 +129,22 @@ git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/vi
 
 Try “Show me how changing the bypass ratio affects a jet engine” or “Walk me through how an LRU cache decides what to evict.” An enabled agent can select the skill from your question. Selection depends on the host. To request it explicitly, use `/visualize` or `$visualize` in Codex.
 
+For a factual or technical lesson, [prepare an offline expert review](trust/README.md#prepare-an-offline-review-packet) to inspect each claim, its original context and independent calculations. Review notes stay separate from signed approvals.
+
+If more than one installed skill is named `visualize`, check which file the agent opened. The [offline selection trial](evals/agent-selection.md#run-the-offline-trial) helps you compare the skill file and record choices across fresh chats.
+
 | Opening view | What you see |
 |---|---|
 | **Interactive** | Start with live controls. Move a slider and watch the model and readings change. |
 | **Studio** | Start with captions. Play the guided sequence with any embedded narration. |
 
 Switch views without losing your inputs, step, preset or camera. **Play** enters Studio. **Interactive** pauses narration. Both use the same renderer and **Evidence** drawer. No connection or model call is needed to switch.
+
+In new dual-view lessons, press **Tab** to focus a 3D model or a supported diagram. **Shift + arrows** orbits or pans, **+** and **−** zoom, and **R** resets the view. Plain left and right arrows change steps. A slider keeps its native keyboard controls.
+
+On phones, tap **Challenge** for the exercise and **Back to model** to try it. Reopen the challenge to see whether your settings solved it.
+
+To check for an existing lesson, run `node scripts/inspect-lesson.mjs --topic "How does a jet engine work?"`. You'll see which terms matched, what evidence is available and whether the exact file has a current review. An agent can use the same [read-only lookup](docs/MCP.md) before deciding to build.
 
 To try both locally after installation, run these commands from the repo root.
 
@@ -144,6 +154,10 @@ node examples/lru-studio/build.mjs --mode studio --out dist/cache-demo.html
 ```
 
 Open either HTML file in a browser. Append `#mode=studio&step=2` to open the third step directly. These are local previews. Review status applies to the exact file that was checked.
+
+For a quiet walkthrough, open `dist/jet-demo.html#mode=studio&mute=1`. Play advances the captions silently. You can enable sound yourself if the file includes narration.
+
+**Try a follow-up.** Ask “What gets evicted with three slots?” An agent can link back to the [same cache experiment](docs/MCP.md#resume-an-experiment) without rebuilding it. Open `dist/cache-demo.html#mode=interactive&step=5&variant=tight&p.accessStep=7&p.capacity=3` to try it. Change capacity to four and watch which key leaves the rail.
 
 ---
 
@@ -166,11 +180,41 @@ For example, the [black hole lesson](examples/schwarzschild/) calculates a radiu
 
 Use the [local Node API](docs/FOUNDATION.md#use-visualize-from-a-node-agent) to inspect a built lesson's configuration without executing its model. Existing lessons can keep importing `studioPage` from [src/studio/director.mjs](src/studio/director.mjs).
 
+### Plan a visual experiment
+
+The [declarative examples](examples/specs/) show meshing gears, a single-server queue with a live wait curve, orbital escape, inflation-adjusted growth, PID control and a simplified attention model. Try the queue in an offline browser.
+
+```sh
+node scripts/spec.mjs plan examples/specs/queue-latency.spec.json
+node scripts/spec.mjs build examples/specs/queue-latency.spec.json --strict-visual --out dist/queue-experiment.html
+node scripts/check-studio.mjs dist/queue-experiment.html --all-steps
+```
+
+A renderer needs explicit facts about the mechanism. For example, a priority queue cannot use the first-in, first-out simulation. A ready plan still needs someone to check those facts against the question.
+
+Ordinary builds show **Preview** and cannot pass export checks. Strict builds show **Review pending**. [Prepare a review worksheet](docs/EXTENDING.md#review-a-strict-build) to check the explanation, sources and exact HTML together.
+
+Earlier 1.0 specs without mechanism facts still open as previews. Follow the [migration guide](docs/EXTENDING.md#upgrade-an-earlier-10-spec) before requesting a strict build.
+
+The plan lists the representation, why it fits, how to test it and three independent authoring briefs. See [parallel authoring and limits](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work). For a spatial cache experiment, run `node examples/lru-studio/build.mjs --spatial --mode interactive`. The standard cache builder keeps the existing diagram.
+
 ### Inspect lessons from an agent
 
 Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/inspect-lesson.mjs nvidia-rubin-nvl72` to see one file’s engine, evidence counts, digest and review status.
 
 The [read-only MCP server](docs/MCP.md) lets an agent find lessons, inspect controls, trace disputed claims to sources and suggest a renderer. It reads embedded data without running a lesson. Local drafts require explicit opt-in. The gallery and CLI share the same review checks. A signed review applies only to the exact file the reviewers checked.
+
+### Visualize a pull request locally
+
+Try `/visualize this PR` with a local JavaScript or TypeScript repository and two known commits. The [experimental code review](docs/CODEBASE.md) shows which declarations changed, which files may depend on them and which paths have recorded outcomes. Switch between base and head, inspect a matching local source file, or explore a different starting point. The report works offline and leaves the target project unexecuted.
+
+For a comparison of the last committed change in this checkout, run the following from the trusted Visualize root.
+
+```sh
+node scripts/codebase.mjs --repo . --base HEAD^ --head HEAD --out review.html
+```
+
+The report includes relative paths and names. Check its contents before sharing. Missing observations remain unknown.
 
 ### Built-in guardrails
 
@@ -269,6 +313,7 @@ Visualize/
 │   ├── evidence/            Claims, sources and semantic checks
 │   ├── validation/          Model checks and visual QA rules
 │   ├── review/              Benchmarks, review records and signatures
+│   ├── codebase/            Local Git comparison, static analysis and review interface
 │   ├── mcp/                 Read-only agent tools and stdio transport
 │   └── sdk/                 Local Node API and lesson catalog
 ├── domains/                 Independent reference cases
@@ -292,6 +337,7 @@ New projects go under [examples/studio/](examples/studio/) or [examples/legacy/]
 | Requirement | Needed for | Notes |
 |---|---|---|
 | **[Claude Code](https://code.claude.com/docs/en/overview)**, **[Codex](https://developers.openai.com/codex/skills)**, or **[Antigravity](https://antigravity.google)** | Running the skill | Follows the open Agent Skills format; tested across all three. |
+| **Git** | Code comparison | Both revisions must already be available locally. |
 | **Node.js 24+** | Builds & checks | Runs TypeScript directly via native type stripping. |
 | **Chrome or Chromium** | Visual & runtime QA | Auto-detected on macOS, Linux, and Windows (`CHROME_PATH` override supported). |
 | **~90 MB (once)** | Offline voiceover | Kokoro TTS downloads once on first narration run, then runs 100% offline. |
@@ -310,6 +356,7 @@ Start with the smallest module that owns the behavior. Keep a calculation specif
 | Create a Studio lesson | [Authoring workflow](SKILL.md) and [example index](examples/studio/README.md) |
 | Change a material or camera | [Spatial engine](src/engines/spatial/) |
 | Change diagram routing or gestures | [Diagram engine](src/engines/diagram/) |
+| Compare two commits | [Code review guide](docs/CODEBASE.md) and [offline browser check](scripts/check-codebase.mjs) |
 | Integrate a Node tool | [SDK entry point](src/sdk/index.mjs) and [worked example](docs/FOUNDATION.md#use-visualize-from-a-node-agent) |
 | Check a claim or review | [Evidence guide](references/evidence.md) and [reviewer guide](trust/README.md) |
 

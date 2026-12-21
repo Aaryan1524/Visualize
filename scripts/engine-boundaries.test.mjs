@@ -49,9 +49,11 @@ test("inspection CLIs have no cycles, renderers, compiler, lesson imports or pro
     assert.ok(!active.has(path), "Cycle at " + path);
     active.add(path);
     for (const dep of inputs[path].imports) {
+      // Only the argument parser for the inspection CLI needs Node's parseArgs.
+      if (path === "scripts/inspect-lesson.mjs" && dep.external && dep.path === "node:util") continue;
       const allowed = dep.external
         ? /^node:(fs|path|crypto|events)$/
-        : /^(domains\/|src\/(sdk|mcp|contracts|review|validation|evidence)\/|src\/studio\/router\.mjs$)/;
+        : /^(domains\/|src\/(sdk|mcp|contracts|review|validation|evidence)\/|src\/spec\/(expr|schema|components|followup|planning|capabilities|concept|integrators|compatibility|consistency)\.mjs$|src\/studio\/router\.mjs$)/;
       assert.match(dep.path, allowed, path + " imports " + dep.path);
       if (!dep.external) visit(dep.path);
     }
@@ -60,4 +62,19 @@ test("inspection CLIs have no cycles, renderers, compiler, lesson imports or pro
   }
   entryPoints.forEach(visit);
   assert.ok(visited.has("src/review/review-record.mjs"));
+});
+
+test("public Node SDK never imports lesson code under examples/", () => {
+  const { inputs } = buildSync({
+    absWorkingDir: root,
+    entryPoints: ["src/sdk/index.mjs"],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    packages: "external",
+    metafile: true,
+  }).metafile;
+  const leaked = Object.keys(inputs).filter(p => p.startsWith("examples/"));
+  assert.deepEqual(leaked, [], "src/sdk/index.mjs must not import lesson code: " + leaked.join(", "));
 });

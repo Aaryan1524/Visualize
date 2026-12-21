@@ -83,6 +83,10 @@ export function inspectPlate(site, plate, budget) {
   const text = (value, fallback = "") => typeof value === "string" ? value : fallback;
   return { bytes, config, proof, manifest: { ...manifest, filePath: "gallery/" + plate.lesson,
     source: community ? "community" : "curated", wing: text(plate.wing), shelf: text(plate.shelf),
+    // Curated vocabulary helps discovery only. It is not part of a signed artifact.
+    ...(!community && Array.isArray(plate.searchPhrases) ? {
+      searchPhrases: plate.searchPhrases.slice(0, 12).filter(s => typeof s === "string" && s.length <= 64),
+    } : {}),
     title: text(plate.title, manifest.title), about: text(plate.summary) } };
 }
 
@@ -158,5 +162,18 @@ export function createCatalog({ root = join(import.meta.dirname, "../.."), inclu
     }
     return { lessons, skipped, nextScanOffset };
   }
-  return { list, load: id => load(id) };
+  // Never use listing summaries to satisfy a pinned read. Recheck the
+  // current HTML and its review, even when the caller already knows the ID.
+  function read(id, { expectedSha256 } = {}) {
+    if (expectedSha256 !== undefined &&
+        (typeof expectedSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(expectedSha256))) {
+      throw new CatalogError("INVALID_INPUT", "Use the 64-character SHA-256 digest from review.sha256.");
+    }
+    const entry = load(id);
+    if (expectedSha256 !== undefined && entry.manifest.review.sha256 !== expectedSha256.toLowerCase()) {
+      throw new CatalogError("ARTIFACT_CHANGED", "The lesson changed. Inspect the current file and its evidence again.");
+    }
+    return entry;
+  }
+  return { list, load: read };
 }
