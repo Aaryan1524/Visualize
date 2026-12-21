@@ -100,3 +100,19 @@ export async function drawingPageProblem(browser, file) {
     await p.close();
   }
 }
+
+// Legacy verification mixes SVG scenes and 3D Unfold scenes (scene.look).
+// Chrome renderer flags apply to the whole process, not individual tabs.
+export function sceneBrowsers(create = launch) {
+  const pending = new Map();
+  return {
+    forScene(scene) {
+      const webgl = Boolean(scene.look);
+      if (!pending.has(webgl)) pending.set(webgl, create({ webgl }));
+      return pending.get(webgl);
+    },
+    async close() {
+      await Promise.all([...pending.values()].map(async browser => (await browser).close()));
+    },
+  };
+}
