@@ -18,7 +18,7 @@ try {
   browser = await launch();
   const page = await browser.newPage();
   const errors = [];
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(process.env.CI ? 20000 : 5000);
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   const url = pathToFileURL(html).href;

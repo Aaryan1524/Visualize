@@ -24,11 +24,23 @@ export function chromePath() {
 }
 
 export async function launch() {
+  const args = ["--allow-file-access-from-files", "--font-render-hinting=none"];
+  // Headless Linux and CI runners have no hardware GPU; enable SwiftShader WebGL
+  // using the same flags as check-studio.mjs so Engine A checks succeed on Ubuntu CI.
+  if (process.platform !== "darwin" || process.env.CI) {
+    args.push(
+      "--enable-webgl",
+      "--ignore-gpu-blocklist",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+    );
+  }
   try {
     return await puppeteer.launch({
       executablePath: chromePath(),
       headless: true,
-      args: ["--allow-file-access-from-files", "--font-render-hinting=none"],
+      args,
     });
   } catch (e) {
     // Agent sandboxes (Codex's, for one) stop Chrome from starting; the error alone does not say so.

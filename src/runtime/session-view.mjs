@@ -586,16 +586,24 @@ function installSessionView(config, studio) {
     });
   }
 
+  function closeInspector(targetDialog) {
+    if (targetDialog?.open) HTMLDialogElement.prototype.close.call(targetDialog);
+    syncInspectorLayout();
+  }
+
   function openInspector(targetDialog) {
-    if (targetDialog === dialog && evidenceDialog?.open) evidenceDialog.close();
-    if (targetDialog === evidenceDialog && dialog.open) dialog.close();
+    if (targetDialog === dialog && evidenceDialog?.open) closeInspector(evidenceDialog);
+    if (targetDialog === evidenceDialog && dialog.open) closeInspector(dialog);
     if (!targetDialog.open) HTMLDialogElement.prototype.show.call(targetDialog);
     syncInspectorLayout();
     targetDialog.scrollTop = 0;
   }
 
+  dialog.close = () => closeInspector(dialog);
+
   if (evidenceDialog && evidenceBtn) {
     evidenceDialog.showModal = () => openInspector(evidenceDialog);
+    evidenceDialog.close = () => closeInspector(evidenceDialog);
     evidenceBtn.addEventListener("click", (e) => {
       if (evidenceDialog.open) {
         e.stopImmediatePropagation();

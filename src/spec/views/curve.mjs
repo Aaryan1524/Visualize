@@ -40,11 +40,12 @@ export function mount(canvas,opts,spec){
     return el;
   }
   let anchors = new Map();
-  let rows=[],params,signature="",theme=opts.theme,preview=null,selected,points;
+  let rows=[],params,signature="",theme=opts.theme,preview=null,selected,points,lastW=0,lastH=0;
   function draw(){
     if(!rows.length)return;
     const w=svg.clientWidth,h=svg.clientHeight;
     if(!w || !h)return;
+    lastW=w;lastH=h;
     if(canvas.width!==w || canvas.height!==h) {
       canvas.width=w;
       canvas.height=h;
@@ -141,6 +142,7 @@ export function mount(canvas,opts,spec){
       hover(null);
     }
   });
+  if (typeof ResizeObserver === "function") new ResizeObserver(draw).observe(svg);
   return {
     engineKind:"C",getRegisteredIds:()=>[b.origin,b.primary,b.secondary],
     getInferredIds:()=>[],getCalloutPos:id=>anchors.get(id)??null,
@@ -149,7 +151,10 @@ export function mount(canvas,opts,spec){
     inspectVisual:()=>({kind:"curve",samples:rows.length,selected:rows[selected],preview:preview==null?null:rows[preview],...points}),
     update(dt,sim,next){
       const key=JSON.stringify(next);
-      if(signature===key)return;
+      if(signature===key){
+        if(svg.clientWidth!==lastW||svg.clientHeight!==lastH)draw();
+        return;
+      }
       signature=key;params=next;preview=null;
       rows=sweep(spec,params);
       selected=Math.min(rows.length-1,Math.max(0,Math.round((params[b.x]-axis.min)/axis.step)));

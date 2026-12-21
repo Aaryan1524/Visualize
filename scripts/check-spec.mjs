@@ -95,7 +95,7 @@ try {
 
     const page = await browser.newPage();
     const errors = [];
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(process.env.CI ? 30000 : 8000);
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
     page.on("request", r => {
@@ -230,6 +230,7 @@ try {
       window.__studio.setVariant(STUDIO_CONFIG.variants[1].name);
       window.__studio.seekStep(1);
     });
+    await page.waitForFunction(() => !document.body.dataset.inspector);
     const preset = await inspect();
     assert.deepEqual(preset.runtimeIssues, []);
     for (const [id, value] of Object.entries(spec.variants[1].defaults)) {
