@@ -13,24 +13,6 @@ import { validateSpec } from "./schema.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const runtimes = new Map();
 
-const UNSAFE_JS_CHAR_MAP = {
-  "<": "\\u003C",
-  ">": "\\u003E",
-  "/": "\\u002F",
-  "\\": "\\\\",
-  "\b": "\\b",
-  "\f": "\\f",
-  "\n": "\\n",
-  "\r": "\\r",
-  "\t": "\\t",
-  "\0": "\\0",
-  "\u2028": "\\u2028",
-  "\u2029": "\\u2029",
-};
-
-const escapeUnsafeJsString = str =>
-  str.replace(/[<>\/\\\b\f\n\r\t\0\u2028\u2029]/g, ch => UNSAFE_JS_CHAR_MAP[ch]);
-
 // Only trusted, statically registered modules enter the browser bundle.
 function specRuntimeBundle(view) {
   if (runtimes.has(view)) return runtimes.get(view);
@@ -107,7 +89,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       tryOut: {
         prompt: s.tryOut.prompt,
         successText: s.tryOut.successText || "Verified against the model.",
-        checkSrc: `(sim) => globalThis.__specEvalExpr(${escapeUnsafeJsString(JSON.stringify(s.tryOut.expr))}, sim)`,
+        checkSrc: `(sim) => globalThis.__specEvalExpr(globalThis.STUDIO_SPEC.steps[${idx}].tryOut.expr, sim)`,
       },
     } : {}),
   }));

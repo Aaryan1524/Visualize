@@ -93,10 +93,18 @@ test("standalone HTML is deterministic, inert for author strings and covered by 
   assert.equal(html, renderReview(report));
   assert.doesNotMatch(html, /<b>Literal|<img src=bad>|log-body-sentinel|source body sentinel|return n >= 0/);
   assert.match(html, /connect-src 'none'/);
-  assert.doesNotMatch(html, /<script[^>]*\bsrc=/);
-  const script = html.match(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i)[1];
+  const scriptOpens = html.split(/<script\b/i).slice(1).map(part => part.slice(0, part.indexOf(">")));
+  assert.ok(scriptOpens.length >= 2);
+  assert.ok(scriptOpens.every(attrs => !/\bsrc\s*=/i.test(attrs)));
+  const appOpen = "<script>";
+  const appStart = html.indexOf(appOpen);
+  assert.ok(appStart >= 0);
+  const script = html.slice(appStart + appOpen.length, html.indexOf("</script>", appStart));
   assert.ok(html.includes("script-src 'sha256-" + createHash("sha256").update(script).digest("base64") + "'"));
-  assert.deepEqual(JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]+?)<\/script>/)[1]), report);
+  const dataOpen = '<script id="data" type="application/json">';
+  const dataStart = html.indexOf(dataOpen);
+  assert.ok(dataStart >= 0);
+  assert.deepEqual(JSON.parse(html.slice(dataStart + dataOpen.length, html.indexOf("</script>", dataStart))), report);
 });
 
 test("CLI preview, JSON and SDK agree, disk writes are exclusive and traversal never guesses the target", async t => {
@@ -159,4 +167,17 @@ test("a selected long path can be followed from the requested entry to the actua
     if (offset === 6) assert.equal(d.nodes.at(-1).role, "focus");
   }
   assert.equal(starts.size, 7);
+});
+
+test("workspace and path patterns substitute every target star literally", async () => {
+  const { resolveAliasCandidates } = await import("./aliases.mjs");
+  const table = {
+    baseUrls: [],
+    pathRules: [{ pattern: "lib/*", base: "src", targets: ["*/*.ts"] }],
+    workspaces: new Map([["lib", { dir: "pkg", exports: { "./*": "./*/*.js" } }]]),
+  };
+  assert.deepEqual(
+    resolveAliasCandidates("lib/$&", table).map(c => c.candidate),
+    ["src/$&/$&.ts", "pkg/$&/$&.js"],
+  );
 });

@@ -110,3 +110,12 @@ test("audit regression: forbidden prototype keys in visual bindings and domain-b
   const g = buildClaimGraph(load("gear-pair"));
   assert.deepEqual(impactOfField(g, "constructor").claims, []);
 });
+
+test("challenge callbacks reference step data rather than embedding authored expressions", async () => {
+  const { extractStudioConfigFromHtml } = await import("../contracts/embedded.mjs");
+  const spec = load("gear-pair");
+  const config = extractStudioConfigFromHtml(compileSpecToStudio(spec));
+  const callback = config.steps.at(-1).tryOut.checkSrc;
+  assert.ok(!callback.includes(spec.steps.at(-1).tryOut.expr));
+  assert.match(callback, /STUDIO_SPEC\.steps\[1\]/);
+});
