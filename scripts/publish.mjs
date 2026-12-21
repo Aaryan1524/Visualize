@@ -56,21 +56,34 @@ if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize 
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
 const review = join(project, "review.json");
-let config;
+let config, signedAuthor;
 try {
   config = extractStudioConfigFromHtml(html);
   checkPlateIdentity(config, slug);
   checkLesson(config);
   requireCurrent(config.evidence);
   if (!dry) {
+    const specPage = config.spec || config.specVersion || html.includes("globalThis.STUDIO_SPEC = {");
+    const modelPath = arg("--model") ?? (specPage
+      ? join(ROOT, "examples", "specs", slug + ".spec.json")
+      : join(project, "model.mjs"));
     const result = verifyReviewFile({
       htmlPath: lesson, reviewPath: review, requireEvidence: true,
       shotsDir: arg("--shots") ?? join(project, "shots"),
-      modelPath: arg("--model") ?? join(project, "model.mjs"),
+      modelPath,
       sourcesDir: arg("--sources") ?? join(project, ".sources"),
     });
     if (!result.ok) throw new Error(result.errors.join("\n"));
-    if (!checkReviewRecord(readFileSync(lesson),result.review).authenticated) throw Error("Two trusted reviewer signatures required.");
+    if (specPage) {
+      const { validateSpecPublication } = await import("../src/validation/spec-publication.mjs");
+      const receipt = validateSpecPublication(readFileSync(lesson), {
+        spec: JSON.parse(readFileSync(modelPath, "utf8")),
+        recordBytes: Buffer.from(JSON.stringify(result.review)),
+        author: arg("--author") ?? undefined,
+      });
+      if (!receipt.ok) throw Error(receipt.errors.map(e => e.message).join(" "));
+      signedAuthor = result.review.publicationAuthor;
+    } else if (!checkReviewRecord(readFileSync(lesson),result.review).authenticated) throw Error("Two trusted reviewer signatures required.");
   }
 }
 catch (err) { die(err.message + " See references/evidence.md before publishing."); }
@@ -93,6 +106,10 @@ if (!dry) {
     login = execFileSync("gh", ["api", "user", "-q", ".login"], { encoding: "utf8" }).trim();
     name = execFileSync("gh", ["api", "user", "-q", ".name // .login"], { encoding: "utf8" }).trim() || login;
   } catch { die("the GitHub CLI isn't signed in. Run: gh auth login"); }
+}
+
+if (signedAuthor && signedAuthor.toLowerCase() !== login.toLowerCase()) {
+  die("The signed publicationAuthor differs from the authenticated GitHub account.");
 }
 
 const plate = {

@@ -63,7 +63,15 @@ for (const p of community) {
     const html = readFileSync(lessonFile, "utf8");
     if (!isVisualizeLesson(html)) bad.push(`${where}: lesson.html was not built by Visualize (no studio director or step list)`);
     steps = lessonSteps(html).length;
-    try { config = extractStudioConfigFromHtml(html); checkLesson(config); }
+    try {
+      config = extractStudioConfigFromHtml(html);
+      checkLesson(config);
+      if (!bad.length && (config.spec || config.specVersion || html.includes("globalThis.STUDIO_SPEC = {"))) {
+        const { verifyCommonsSpec } = await import("../src/validation/spec-publication.mjs");
+        verifyCommonsSpec(readFileSync(lessonFile),
+          readFileSync(join(site, "commons", p._login, p._folderSlug, "review.json")), p._login);
+      }
+    }
     catch (err) { bad.push(where + ": " + err.message); }
   }
   const review = reviewFor(p, site);
