@@ -94,7 +94,7 @@ test("standalone HTML is deterministic, inert for author strings and covered by 
   assert.doesNotMatch(html, /<b>Literal|<img src=bad>|log-body-sentinel|source body sentinel|return n >= 0/);
   assert.match(html, /connect-src 'none'/);
   assert.doesNotMatch(html, /<script[^>]*\bsrc=/);
-  const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const script = html.match(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/i)[1];
   assert.ok(html.includes("script-src 'sha256-" + createHash("sha256").update(script).digest("base64") + "'"));
   assert.deepEqual(JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]+?)<\/script>/)[1]), report);
 });
