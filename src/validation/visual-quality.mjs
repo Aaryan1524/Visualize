@@ -126,9 +126,13 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
   }
   if (!provenance?.kind) advise("UNDECLARED_PROVENANCE", "Verify whether the inputs are illustrative or require a source.");
   advise("SEMANTIC_REVIEW_REQUIRED", "Confirm all learner-facing statements against the model and sources before publication.");
-  if (loop && spec.learningChecks?.version !== undefined) {
-    advise("AUTHOR_GUIDE_SCENARIOS", "Scenario results check the declared model. Review stage text and expected answers independently.");
-    try { replayScenarios(spec); }
+  if (spec.learningChecks?.version !== undefined) {
+    if (!loop) block("INVALID_GUIDED_SCENARIOS", "Supply a learning loop with the scenario contract.");
+    else try {
+      const derived = replayScenarios(spec);
+      advise("AUTHOR_GUIDE_SCENARIOS", "Scenario results check the declared model. Review stage text and expected answers independently." +
+        (derived.length ? " No scenario produces these numbers, so work them out by hand. " + derived.join(", ") + "." : ""));
+    }
     catch (error) { block("INVALID_GUIDED_SCENARIOS", error.message); }
   } else if (loop && !spec.evidence) block("MISSING_GUIDED_EVIDENCE", "Guided steps require replay references.");
 

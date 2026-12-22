@@ -34,8 +34,9 @@ function guidedLayoutIssues() {
     issues.push("clipped guide");
   }
   if (outside(scene) || hits(guide, scene)) issues.push("obstructed scene");
-  const plot = diagram ?? document.querySelector("[data-plot]").getBoundingClientRect();
-  if (!plot.width || outside(plot) || hits(guide, plot) || (!diagram && hits(scene, plot))) issues.push("obstructed plot");
+  // Views such as mesh and orbit have no separate plot.
+  const plot = diagram ?? document.querySelector("[data-plot]")?.getBoundingClientRect();
+  if (plot && (!plot.width || outside(plot) || hits(guide, plot) || (!diagram && hits(scene, plot)))) issues.push("obstructed plot");
   for (const label of document.querySelectorAll(".sd-control-label, .sd-control-val")) {
     if (label.offsetHeight > 1.5 * parseFloat(getComputedStyle(label).lineHeight) || label.scrollWidth > label.clientWidth + 1) {
       issues.push("wrapped or clipped Tune text " + label.textContent);
@@ -47,7 +48,7 @@ function guidedLayoutIssues() {
     const rect = node.getBoundingClientRect();
     // Labels may point into a full-stage diagram. They may not cover its text.
     const covered = diagram ? [...document.querySelectorAll(".ec-world text")].some(t => hits(t.getBoundingClientRect(), rect))
-      : hits(scene, rect) || hits(plot, rect);
+      : hits(scene, rect) || (plot && hits(plot, rect));
     if (hits(guide, rect) || covered) issues.push(node.id || node.className);
   }
   return issues;
@@ -64,10 +65,11 @@ async function checkGuidedLayouts(page, spec, stageCount) {
         window.__studio.learning.goTo(window.__studio.learning.state().stageCount - 1);
         document.querySelector(".sd-learn-next").click(); // Restart clears both choices.
       }, step);
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
         window.__studio.settle(36, 0.08);
         resolve();
       }))));
+      await settle();
       for (let i = 0; i < stageCount; i++) {
         const stage = await page.evaluate(index => {
           window.__studio.learning.goTo(index);
@@ -79,7 +81,12 @@ async function checkGuidedLayouts(page, spec, stageCount) {
             await page.click(`#sd-learn-card .sd-learn-opt[data-option="${option}"]`);
             assert.equal(await page.$eval(".sd-learn-feedback", n => n.dataset.outcome), option === choice.correctIndex ? "correct" : "wrong");
           }
-          const problems = await page.evaluate(guidedLayoutIssues);
+          let problems = await page.evaluate(guidedLayoutIssues);
+          if (problems.length) {
+            // The camera may still be reframing. Judge the view it comes to rest on.
+            await settle();
+            problems = await page.evaluate(guidedLayoutIssues);
+          }
           if (problems.length) issues.push(`${width}x${height} step ${step + 1} ${stage} (${option}): ${problems.join(", ")}`);
         }
       }
@@ -88,11 +95,37 @@ async function checkGuidedLayouts(page, spec, stageCount) {
   return issues;
 }
 
+// Guides an author is working on, plus the views that no shipped guide uses.
+async function checkGuide(browser, spec, html) {
+  const page = await browser.newPage(), errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.setOfflineMode(true);
+  // A turning part's bounding box is wider than the part. Measure it at rest.
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.goto(pathToFileURL(html).href);
+  await page.waitForSelector("[data-visual]");
+  await page.evaluate(() => window.__studio.setMode("studio"));
+  const { stageCount } = await page.evaluate(() => window.__studio.learning.state());
+  const issues = await checkGuidedLayouts(page, spec, stageCount);
+  await page.close();
+  assert.deepEqual([...errors, ...issues], [], spec.id + " guide");
+}
+
+const own = process.argv.slice(2);
 let browser;
 const tmp = mkdtempSync(join(tmpdir(), "vz-check-spec-"));
 try {
   browser = await launch({ webgl: true });
-  for (const c of CASES) {
+  for (const file of own) {
+    const spec = JSON.parse(readFileSync(file, "utf8"));
+    assert.ok(spec.learningLoop, file + " has no learningLoop");
+    const html = join(tmp, "own.html");
+    writeFileSync(html, compileSpecToStudio(spec, { strictVisual: true }));
+    await checkGuide(browser, spec, html);
+    console.log("spec: passed · " + spec.id + " guide is clear at four laptop sizes");
+  }
+  for (const c of own.length ? [] : CASES) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", c.name + ".spec.json"), "utf8"));
     const htmlPath = join(tmp, c.name + ".html");
     writeFileSync(htmlPath, compileSpecToStudio(spec, { strictVisual: true }));
@@ -325,7 +358,22 @@ try {
     assert.deepEqual(errors, [], c.name + " errors: " + errors.join("; "));
     await page.close();
   }
-  console.log(`spec: passed · ${CASES.length} declarative specs compiled, live expression models, Compare deltas, Follow-Up Q&A and undo verified offline`);
+  // The guide must stay clear of every built-in view, and of the longest axis labels.
+  const guide = JSON.parse(readFileSync(join(ROOT, "examples/specs/queue-latency.spec.json"), "utf8")).learningLoop;
+  for (const name of own.length ? [] : ["gear-pair", "orbital-escape", "compound-growth"]) {
+    const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", name + ".spec.json"), "utf8"));
+    if (name === "compound-growth") {
+      for (const p of spec.parameters) if (p.id !== "inflationPct") p.default = p.max;
+      spec.variants = spec.variants.map(v => ({ ...v, defaults: Object.fromEntries(spec.parameters.map(p => [p.id, p.default])) }));
+    }
+    spec.id += "-guide-layout";
+    spec.learningLoop = guide;
+    delete spec.learningChecks;
+    const html = join(tmp, spec.id + ".html");
+    writeFileSync(html, compileSpecToStudio(spec));
+    await checkGuide(browser, spec, html);
+  }
+  if (!own.length) console.log(`spec: passed · ${CASES.length} declarative specs compiled, live expression models, Compare deltas, Follow-Up Q&A and undo verified offline`);
 } finally {
   try { await browser?.close(); } finally { rmSync(tmp, { recursive: true, force: true }); }
 }

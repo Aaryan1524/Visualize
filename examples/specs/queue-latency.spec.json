@@ -96,7 +96,7 @@
     "observe": "60 requests arrive each second and the server can handle 100. The average request waits 15 ms before service starts.",
     "predict": "Arrivals are about to rise by half, from 60 to 90 per second. Capacity stays at 100. Decide what happens to the wait before you try it.",
     "predictChoice": {
-      "prompt": "Arrivals rise from 60 to 90 per second. What happens to the average wait?",
+      "prompt": "Capacity stays at 100 per second while arrivals rise from 60 to 90. What happens to the average wait?",
       "options": [
         "It rises by about half, like the arrivals",
         "It doubles",
@@ -108,7 +108,7 @@
     "manipulate": "Choose Near Knee, then raise arrivals by one more step to 95. Watch the wait and the spare capacity together.",
     "discover": "Going from 90 to 95 arrivals adds only 5 requests per second, yet the wait more than doubles from 90 ms to 190 ms.",
     "explain": "Arrivals come in random bursts. Spare capacity is what clears each burst. As it shrinks toward zero, the average wait grows without limit.",
-    "test": "Bring the offered load to at least 90% and check what happens to the wait.",
+    "test": "Choose Healthy first. Then bring the offered load to at least 90% and check what happens to the wait.",
     "transfer": "A second system gets 90 requests per second and can handle 120. Use what you found to judge how adding capacity compares with cutting traffic.",
     "transferChoice": {
       "prompt": "At 90 arrivals per second, capacity goes from 100 to 120. What happens to the average wait of 90 ms?",

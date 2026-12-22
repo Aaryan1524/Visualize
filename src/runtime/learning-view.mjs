@@ -29,7 +29,11 @@ function installLearningView(config, studio) {
 
   if (!stages.length) return;
 
-  const expControlId = spec?.visual?.experiment?.control ?? null;
+  // Point at the control the Try scenario changes, or else the main experiment.
+  const checks = spec.learningChecks;
+  const tried = checks?.version === 1 ? checks.scenarios.find(s => s.id === checks.stages.manipulate) : null;
+  const expControlId = Object.keys(tried?.params ?? {})[0] ?? spec.visual?.experiment?.control ?? null;
+  const expControlLabel = spec.parameters?.find(p => p.id === expControlId)?.label ?? expControlId;
   const wrap = el("aside", "sd-learn-wrap");
   wrap.id = "sd-learn";
   wrap.setAttribute("aria-label", "Guided learning loop");
@@ -212,7 +216,7 @@ function installLearningView(config, studio) {
         state.manipulated
           ? "✓ Experiment observed — compare the live readouts below"
           : expControlId
-            ? `Adjust "${expControlId}" (or any preset) in Tune below`
+            ? `Adjust "${expControlLabel}" (or any preset) in Tune below`
             : "Adjust a control in Tune below to test your prediction",
       );
       badge.dataset.done = String(state.manipulated);

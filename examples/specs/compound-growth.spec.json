@@ -94,7 +94,7 @@
     "observe": "$10,000 grows at 7% a year for 20 years and reaches $38,697. With 3% inflation, it buys what $21,426 buys today.",
     "predict": "Inflation is about to double from 3% to 6% while the return stays at 7%. Decide how much buying power is left before you try it.",
     "predictChoice": {
-      "prompt": "Inflation doubles from 3% to 6%. What happens to the $11,426 gain in buying power?",
+      "prompt": "The return stays at 7% for 20 years, but inflation doubles from 3% to 6%. What happens to the $11,426 gain in buying power?",
       "options": [
         "It is cut in half",
         "About four fifths of it disappears",
@@ -106,10 +106,10 @@
     "manipulate": "Choose 7% / 6% infl., then raise inflation to 7% so that it matches the return. Compare the two balances.",
     "discover": "When inflation matches the return, the account still shows $38,697, yet it buys exactly what the original $10,000 bought.",
     "explain": "Dollars compound at the return. Buying power compounds at the real rate, which is what remains of the return after prices rise.",
-    "test": "Find a horizon and return where buying power passes $30,000. Time alone is enough if you wait 30 years.",
+    "test": "Choose 7% / 3% infl. first. Then find a horizon and return where buying power passes $30,000. At those rates, waiting 30 years is enough.",
     "transfer": "Keep the original 7% return and 3% inflation, but double the horizon from 20 to 40 years. Judge the gain in buying power, not the balance.",
     "transferChoice": {
-      "prompt": "The horizon doubles from 20 to 40 years. What happens to the $11,426 gain in buying power?",
+      "prompt": "At a 7% return and 3% inflation, the horizon doubles from 20 to 40 years. What happens to the $11,426 gain in buying power?",
       "options": [
         "It doubles, because the time doubled",
         "It more than triples",

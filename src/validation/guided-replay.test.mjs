@@ -340,3 +340,50 @@ test("shipped guides are data only and break when a number or answer drifts", ()
     assert.equal(evaluateVisualQuality(model).ok, false, id + " model");
   }
 });
+
+test("a guide must describe the page as it opens", () => {
+  for (const edit of [
+    (s) => s.variants.reverse(),
+    (s) => (s.steps[0].variant = "knee"),
+    (s) => (s.steps[0].sim = { arrival: 80 }),
+    (s) => (s.learningLoop.observe = s.learningLoop.observe.replace("15 ms", "150 ms")),
+  ]) {
+    const s = load("queue-latency");
+    edit(s);
+    assert.match(JSON.stringify(evaluateVisualQuality(s).blockers), /observation/, String(edit));
+  }
+  // A guide may open on a preset that differs from the control defaults.
+  const s = load("queue-latency");
+  s.parameters[0].default = 30;
+  for (const c of s.learningChecks.scenarios) if (!c.preset && !c.params) c.preset = "healthy";
+  assert.equal(evaluateVisualQuality(s).ok, true);
+});
+
+test("empty proofs and misspelled fields are rejected", () => {
+  for (const edit of [
+    (c) => Object.assign(c.scenarios[0].checks[0], { eq: -777, tolerance: 1e9 }),
+    (c) => (c.scenarios[0].checks[0].tolerence = 1),
+    (c) => (c.scenarios[1].choiceChecks = ["waitMs != waitMs", "waitMs != waitMs", "waitMs == waitMs"]),
+    (c) => (c.scenarios[0].choiceChecks = ["waitMs == 15"]),
+    (c) => (c.scenarios[0].step = 4),
+    (c) => (c.scenarios[0] = null),
+    (c) => (c.observationFields = ["arrival"]),
+    (c) => (c.stages.transfer = c.stages.predict),
+  ]) {
+    const s = load("queue-latency");
+    edit(s.learningChecks);
+    const { ok, blockers } = evaluateVisualQuality(s);
+    assert.equal(ok, false, String(edit));
+    assert.match(blockers.map((b) => b.message).join(), /Guided replay failed for/, String(edit));
+  }
+  const s = load("queue-latency");
+  delete s.learningLoop;
+  assert.equal(evaluateVisualQuality(s).ok, false);
+});
+
+test("the report lists numbers a reviewer must work out", () => {
+  const s = load("queue-latency");
+  s.learningLoop.predictChoice.explanation = "The wait goes from 15 ms to 900 ms.";
+  const note = evaluateVisualQuality(s).advisories?.find((a) => a.code === "AUTHOR_GUIDE_SCENARIOS");
+  assert.match(note.message, /predictChoice 900/);
+});
