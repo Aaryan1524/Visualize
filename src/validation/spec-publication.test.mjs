@@ -32,7 +32,7 @@ test("only the exact strict page and independent signed record can pass publicat
   const roles=["conceptual","visual"];
   const keys=roles.map(()=>generateKeyPairSync("ed25519"));
   const owners=roles.map((role,i)=>({
-    id:role,roles:[role],domains:["general"],validFrom:"2000-01-01",expires:"2099-01-01",
+    id:role,github:role+"-gh",roles:[role],domains:["general"],validFrom:"2000-01-01",expires:"2099-01-01",
     publicKey:keys[i].publicKey.export({type:"spki",format:"pem"}),
   }));
   const author="publisher";
@@ -74,6 +74,45 @@ test("only the exact strict page and independent signed record can pass publicat
   assert.equal(check(signed,{id:"PUBLISHER"}).ok,false);
   assert.equal(check(signed,{github:"Publisher"}).ok,false);
   assert.equal(check(signed,{github:"VISUAL"}).ok,false);
+  // A reviewer without a login could be the author under another name.
+  for (const github of [undefined,null,"","not a login"]) {
+    assert.ok(check(signed,{github}).errors.some(e=>e.code==="REVIEWER_IDENTITY"),String(github));
+  }
+  // The same person cannot fill both roles under two registry IDs.
+  assert.ok(check(signed,{github:"Visual-GH"}).errors.some(e=>e.code==="REVIEWER_IDENTITY"));
+  // An older key row for the same person still reveals their login.
+  const rotated=generateKeyPairSync("ed25519").publicKey.export({type:"spki",format:"pem"});
+  write("trust/reviewers.json",{reviewers:[...owners,{...owners[0],github:"Publisher",publicKey:rotated}]});
+  assert.ok(validateSpecPublication(html,{spec,recordBytes:Buffer.from(JSON.stringify(signed)),author})
+    .errors.some(e=>e.code==="AUTHOR_REVIEW"));
+
+  // A page that hides its spec marks still cannot be approved by its author.
+  const disguised=Buffer.from(html.toString("utf8")
+    .replaceAll("globalThis.STUDIO_SPEC = {","globalThis['STUDIO_'+'SPEC']={")
+    .replaceAll("data-spec-build","data-build").replace('"spec":{','"hidden":{'));
+  const {isSpecPage,extractStudioConfigFromHtml}=await import(pathToFileURL(join(dir,"src/contracts/embedded.mjs")));
+  assert.equal(isSpecPage(disguised.toString("utf8"),extractStudioConfigFromHtml(disguised.toString("utf8"))),false);
+  for (const mark of ["STUDIO_SPEC={}","globalThis['STUDIO_SPEC'] = {}",'<body data-spec-build="strict">']) assert.ok(isSpecPage(mark),mark);
+  assert.equal(isSpecPage("if (globalThis.STUDIO_SPEC === null) x"),false);
+  write("trust/reviewers.json",{reviewers:owners});
+  for (const [login,blocked] of [["conceptual-gh",true],["outsider",false]]) {
+    const site=join(dir,"site-"+login), folder=join(site,"commons",login,spec.id);
+    mkdirSync(folder,{recursive:true});
+    mkdirSync(join(site,"catalog"));
+    cpSync(join(root,"gallery/catalog/taxonomy.json"),join(site,"catalog/taxonomy.json"));
+    writeFileSync(join(site,"catalog/plates.json"),"[]");
+    writeFileSync(join(folder,"lesson.html"),disguised);
+    writeFileSync(join(folder,"plate.json"),JSON.stringify({slug:spec.id,title:"Attention",summary:"Test",prompt:"attention",wing:"computing",shelf:"networks",
+      stage:"3d",variants:[],voiced:false,author:{name:"c",github:login},added:"2026-12-22",builtFrom:null}));
+    writeFileSync(join(folder,"review.json"),JSON.stringify(sign({...record,publicationAuthor:login,htmlSha256:digest(disguised)})));
+    const {stdout,stderr}=spawnSync(process.execPath,["scripts/check-commons.mjs","--site",site],{cwd:dir,encoding:"utf8"});
+    assert.match(stdout+stderr,/\| Reviewed|Reviewed \|/);
+    assert.equal(/The submitting author cannot sign either review/.test(stdout+stderr),blocked,stdout+stderr);
+  }
+  // Repeated spec marks must not stall the checker.
+  const started=performance.now();
+  assert.throws(()=>verifyCommonsSpec(Buffer.from("globalThis.STUDIO_SPEC = {".repeat(40000)),Buffer.from("{}"),author));
+  assert.ok(performance.now()-started<2000);
   assert.equal(check(signed,{id:"VISUAL"}).ok,false);
   assert.equal(check(signed,{},html,"other").ok,false);
   assert.equal(check(signed,{},Buffer.concat([html,Buffer.from(" ")])).ok,false);

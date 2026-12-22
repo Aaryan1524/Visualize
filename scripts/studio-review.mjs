@@ -21,7 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { embeddedModel } from "../src/studio/director.mjs";
-import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { extractStudioConfigFromHtml, isSpecPage } from "../src/contracts/embedded.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_SCRIPT = resolve(HERE, "studio-review.mjs");
@@ -174,7 +174,7 @@ export function buildReviewBrief({
   }
 
   const schema = {
-    ...(config.spec ? {publicationAuthor:"<submitting GitHub login>"} : {}),
+    ...(isSpecPage(htmlStr, config) ? {publicationAuthor:"<submitting GitHub login>"} : {}),
     ...(config.evidence?.domain ? {benchmarkDigest:benchmarkStatus(config.evidence.domain)?.digest} : {}),
     reviewer: "independent",
     round: reviewRound,
@@ -461,7 +461,7 @@ export function verifyReviewFile(htmlPathOrOpts, reviewPathArg, extraOpts = {}) 
   let evidenceRequired = Boolean(isObj && htmlPathOrOpts.requireEvidence);
   try {
     const cfg = extractStudioConfigFromHtml(htmlBuf.toString("utf8"));
-    isSpec = Boolean(cfg?.spec);
+    isSpec = isSpecPage(htmlBuf.toString("utf8"), cfg);
     evidence = cfg?.evidence;
     evidenceRequired ||= Boolean(evidence);
     if (cfg && typeof cfg.sceneId === "string" && cfg.sceneId.trim()) {

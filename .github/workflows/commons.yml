@@ -13,6 +13,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # The checker and its dependencies come from main, so a pull request can't edit the check it must pass.
       - uses: actions/checkout@v4
@@ -33,6 +34,6 @@ jobs:
         working-directory: base
       - name: List the files this pull request changes
         working-directory: pr
-        run: git diff --name-only "origin/${{ github.base_ref }}...HEAD" > "$RUNNER_TEMP/changed.txt"
+        run: git diff --no-renames --name-only "origin/${{ github.base_ref }}...HEAD" > "$RUNNER_TEMP/changed.txt"
       - name: Check the plates
         run: node base/scripts/check-commons.mjs --site pr/gallery --author "${{ github.event.pull_request.user.login }}" --files "$RUNNER_TEMP/changed.txt"

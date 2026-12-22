@@ -17,7 +17,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
 import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
-import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { extractStudioConfigFromHtml, isSpecPage } from "../src/contracts/embedded.mjs";
+import { reviewerConflicts, verifyCommonsSpec } from "../src/validation/spec-publication.mjs";
 import { checkLesson, auditStates, replayCases } from "../src/validation/evidence-check.mjs";
 import { LOOP } from "./lib/loop.mjs";
 
@@ -66,8 +67,7 @@ for (const p of community) {
     try {
       config = extractStudioConfigFromHtml(html);
       checkLesson(config);
-      if (!bad.length && (config.spec || config.specVersion || html.includes("globalThis.STUDIO_SPEC = {"))) {
-        const { verifyCommonsSpec } = await import("../src/validation/spec-publication.mjs");
+      if (!bad.length && isSpecPage(html, config)) {
         verifyCommonsSpec(readFileSync(lessonFile),
           readFileSync(join(site, "commons", p._login, p._folderSlug, "review.json")), p._login);
       }
@@ -77,6 +77,12 @@ for (const p of community) {
   const review = reviewFor(p, site);
   if (!review.authenticated) {
     bad.push(where + ": " + review.why.replace(/[\r\n|]/g, " "));
+  } else {
+    // Whatever kind of page it is, nobody approves their own lesson.
+    for (const { message } of reviewerConflicts(review.approved, p._login)) {
+      const line = where + ": " + message;
+      if (!bad.includes(line)) bad.push(line);
+    }
   }
   if (!bad.length && browser) {
     const page = await browser.newPage();

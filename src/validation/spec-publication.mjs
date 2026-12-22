@@ -6,8 +6,35 @@ import { inspectReview } from "../review/status.mjs";
 import { validateExportArtifact } from "./export-gate.mjs";
 
 const login = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i;
+const SPEC_MARK = "globalThis.STUDIO_SPEC = ";
 function identity(id) {
   return typeof id === "string" ? id.normalize("NFKC").trim().toLowerCase() : "";
+}
+
+// Who signed, compared with who submits. Applies to every published lesson.
+// The registry is the only link between a key and a GitHub account, so an
+// entry without a login cannot vouch for anyone's independence.
+export function reviewerConflicts(approved, author) {
+  const conflicts = [];
+  const fail = (code,message) => conflicts.push({code,message});
+  const entries = registry();
+  const keys = new Set((approved ?? []).map(signer => signer.keyId));
+  const signers = entries.filter(owner => keys.has(fingerprint(owner.publicKey)));
+  if (!keys.size || signers.length !== keys.size) fail("REGISTRY_CHANGED","Refresh the trusted reviewer registry.");
+  // Follow a person across every key they registered, by ID and by login.
+  const people = signers.map(signer => {
+    const rows = entries.filter(row => identity(row.id) === identity(signer.id) ||
+      (identity(signer.github) && identity(row.github) === identity(signer.github)));
+    return { signer, names: new Set(rows.flatMap(row => [identity(row.id), identity(row.github)]).filter(Boolean)) };
+  });
+  if (signers.some(owner => !login.test(identity(owner.github))) ||
+      people.some((a,i) => people.some((b,j) => i < j && [...a.names].some(name => b.names.has(name))))) {
+    fail("REVIEWER_IDENTITY","Register a distinct GitHub login for each reviewer.");
+  }
+  if (!identity(author) || people.some(({names}) => names.has(identity(author)))) {
+    fail("AUTHOR_REVIEW","The submitting author cannot sign either review.");
+  }
+  return conflicts;
 }
 
 export function validateSpecPublication(input, { spec, recordBytes, author } = {}) {
@@ -24,16 +51,7 @@ export function validateSpecPublication(input, { spec, recordBytes, author } = {
         (author !== undefined && identity(author) !== identity(signedAuthor))) {
       fail("AUTHOR_MISMATCH","The signed publicationAuthor must match the submitting GitHub login.");
     } else {
-      const signerKeys = new Set(proof.approved.map(signer => signer.keyId));
-      const owners = registry().filter(owner => signerKeys.has(fingerprint(owner.publicKey)));
-      if (owners.length !== signerKeys.size) fail("REGISTRY_CHANGED","Refresh the trusted reviewer registry.");
-      const accounts = owners.map(owner => identity(owner.github ?? owner.id));
-      if (new Set(accounts).size !== owners.length || accounts.some(account => !login.test(account))) {
-        fail("REVIEWER_IDENTITY","Register distinct GitHub logins for the reviewers.");
-      }
-      if (accounts.includes(identity(signedAuthor)) || owners.some(owner => identity(owner.id) === identity(signedAuthor))) {
-        fail("AUTHOR_REVIEW","The submitting author cannot sign either review.");
-      }
+      errors.push(...reviewerConflicts(proof.approved, signedAuthor));
     }
   }
   // Reject even a signed preview with edited badges. Only the locally rebuilt
@@ -56,9 +74,13 @@ export function validateSpecPublication(input, { spec, recordBytes, author } = {
 // Commons receives the standalone page. Its original spec is embedded as
 // JSON, and the exact byte comparison above also verifies the surrounding HTML.
 export function verifyCommonsSpec(bytes, recordBytes, author) {
-  const match = bytes.toString("utf8").match(/globalThis\.STUDIO_SPEC = (\{[^\r\n]*\});\r?\n/);
-  if (!match || !author) throw Error("Missing embedded spec or Commons author.");
-  const receipt = validateSpecPublication(bytes,{spec:JSON.parse(match[1]),recordBytes,author});
+  const html = bytes.toString("utf8");
+  const start = html.indexOf(SPEC_MARK);
+  const line = start < 0 ? "" : html.slice(start + SPEC_MARK.length, html.indexOf("\n", start)).trimEnd();
+  if (!line.endsWith(";") || !author) throw Error("Missing embedded spec or Commons author.");
+  let spec;
+  try { spec = JSON.parse(line.slice(0, -1)); } catch { throw Error("The embedded spec is not valid JSON."); }
+  const receipt = validateSpecPublication(bytes,{spec,recordBytes,author});
   if (!receipt.ok) throw Error(receipt.errors.map(e => e.message).join(" "));
   return receipt;
 }

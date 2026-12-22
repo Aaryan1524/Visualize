@@ -20,11 +20,12 @@ import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, SLUG, MAX_LESSON_BYTES, loadTaxonomy, isVisualizeLesson, lessonSteps } from "./lib/plates.mjs";
 import { checkLesson } from "../src/validation/evidence-check.mjs";
-import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { extractStudioConfigFromHtml, isSpecPage } from "../src/contracts/embedded.mjs";
 import { verifyReviewFile } from "./studio-review.mjs";
 import { requireCurrent } from "../src/evidence/source-proof.mjs";
 import { checkPlateIdentity } from "../src/sdk/catalog.mjs";
 import { checkReviewRecord } from "../src/review/review-record.mjs";
+import { reviewerConflicts, validateSpecPublication } from "../src/validation/spec-publication.mjs";
 import { launch } from "./lib/browser.mjs";
 import { hasFfmpeg, renderLoop } from "./lib/loop.mjs";
 
@@ -56,14 +57,14 @@ if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize 
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
 const review = join(project, "review.json");
-let config, signedAuthor;
+let config, signedAuthor, approved;
 try {
   config = extractStudioConfigFromHtml(html);
   checkPlateIdentity(config, slug);
   checkLesson(config);
   requireCurrent(config.evidence);
   if (!dry) {
-    const specPage = config.spec || config.specVersion || html.includes("globalThis.STUDIO_SPEC = {");
+    const specPage = isSpecPage(html, config);
     const modelPath = arg("--model") ?? (specPage
       ? join(ROOT, "examples", "specs", slug + ".spec.json")
       : join(project, "model.mjs"));
@@ -75,7 +76,6 @@ try {
     });
     if (!result.ok) throw new Error(result.errors.join("\n"));
     if (specPage) {
-      const { validateSpecPublication } = await import("../src/validation/spec-publication.mjs");
       const receipt = validateSpecPublication(readFileSync(lesson), {
         spec: JSON.parse(readFileSync(modelPath, "utf8")),
         recordBytes: Buffer.from(JSON.stringify(result.review)),
@@ -83,7 +83,10 @@ try {
       });
       if (!receipt.ok) throw Error(receipt.errors.map(e => e.message).join(" "));
       signedAuthor = result.review.publicationAuthor;
-    } else if (!checkReviewRecord(readFileSync(lesson),result.review).authenticated) throw Error("Two trusted reviewer signatures required.");
+    }
+    const proof = checkReviewRecord(readFileSync(lesson),result.review);
+    if (!proof.authenticated) throw Error("Two trusted reviewer signatures required.");
+    approved = proof.approved;
   }
 }
 catch (err) { die(err.message + " See references/evidence.md before publishing."); }
@@ -108,6 +111,10 @@ if (!dry) {
   } catch { die("the GitHub CLI isn't signed in. Run: gh auth login"); }
 }
 
+if (approved && login !== "your-github") {
+  const [conflict] = reviewerConflicts(approved, login);
+  if (conflict) die(conflict.message);
+}
 if (signedAuthor && signedAuthor.toLowerCase() !== login.toLowerCase()) {
   die("The signed publicationAuthor differs from the authenticated GitHub account.");
 }
