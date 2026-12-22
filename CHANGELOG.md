@@ -5,6 +5,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 ## Unreleased — spec previews and review
 
 - Ordinary spec builds now show Preview and fail export. Use `--strict-visual` and [review the resulting HTML](docs/EXTENDING.md#review-a-strict-build). Language comparisons no longer veto a renderer. Meaning and data origin always require human review.
+- A new guided lesson needed its text registered in the engine. Guides are now data in the spec, checked against the model and the page as it opens. See [GUIDED.md](docs/GUIDED.md) and the queue and compound growth lessons.
+- The guide card covered the end of the growth chart, and long axis labels ran under the challenge card. Every view now stays clear of both, and `pnpm check:spec` checks it at four laptop sizes.
 - Strict challenges require passing and failing examples across all views. Strict guided lessons require registered text and replay references. The two pilots include references for both question stages and the intervention.
 
 ## Unreleased — visualize.spec/1 compatibility
