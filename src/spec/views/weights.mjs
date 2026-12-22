@@ -59,6 +59,7 @@ function mountMatrix(canvas, labels) {
   svg.setAttribute("viewBox", "0 0 680 112");
   svg.setAttribute("role", "img");
   svg.setAttribute("data-weights-plot", "");
+  svg.setAttribute("data-plot", "");
   svg.style.cssText = "position:absolute;left:50%;top:64%;transform:translateX(-50%);width:min(82%,90vh,700px);pointer-events:none;font:12.5px var(--sans);color:var(--ink);overflow:visible";
   const ns = svg.namespaceURI;
   const mark = (tag, attrs, txt) => {

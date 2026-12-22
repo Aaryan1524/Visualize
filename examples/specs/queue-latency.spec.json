@@ -91,5 +91,135 @@
   "claims": [
     { "id": "knee", "text": "Mean queueing wait scales with rho / (1 - rho) under M/M/1 assumptions.", "basis": "Standard M/M/1 steady-state waiting time formula.", "kind": "simulated", "steps": [0, 1], "entityIds": ["queue"] },
     { "id": "saturation", "text": "When arrival rate equals or exceeds capacity, steady-state queue length diverges.", "basis": "Stability condition rho < 1.", "kind": "simulated", "steps": [1], "entityIds": ["gate"] }
-  ]
+  ],
+  "learningLoop": {
+    "observe": "60 requests arrive each second and the server can handle 100. The average request waits 15 ms before service starts.",
+    "predict": "Arrivals are about to rise by half, from 60 to 90 per second. Capacity stays at 100. Decide what happens to the wait before you try it.",
+    "predictChoice": {
+      "prompt": "Arrivals rise from 60 to 90 per second. What happens to the average wait?",
+      "options": [
+        "It rises by about half, like the arrivals",
+        "It doubles",
+        "It becomes six times longer"
+      ],
+      "correctIndex": 2,
+      "explanation": "The wait goes from 15 ms to 90 ms. Spare capacity fell from 40 to 10 requests per second, so each random burst takes much longer to clear."
+    },
+    "manipulate": "Choose Near Knee, then raise arrivals by one more step to 95. Watch the wait and the spare capacity together.",
+    "discover": "Going from 90 to 95 arrivals adds only 5 requests per second, yet the wait more than doubles from 90 ms to 190 ms.",
+    "explain": "Arrivals come in random bursts. Spare capacity is what clears each burst. As it shrinks toward zero, the average wait grows without limit.",
+    "test": "Bring the offered load to at least 90% and check what happens to the wait.",
+    "transfer": "A second system gets 90 requests per second and can handle 120. Use what you found to judge how adding capacity compares with cutting traffic.",
+    "transferChoice": {
+      "prompt": "At 90 arrivals per second, capacity goes from 100 to 120. What happens to the average wait of 90 ms?",
+      "options": [
+        "It falls to 25 ms",
+        "It falls by a fifth, to about 72 ms",
+        "It stays at 90 ms because arrivals did not change"
+      ],
+      "correctIndex": 0,
+      "explanation": "Spare capacity triples from 10 to 30 requests per second and each request is served faster, so a 20% upgrade cuts the wait by more than two thirds."
+    }
+  },
+  "learningChecks": {
+    "version": 1,
+    "stages": {
+      "observe": "calm",
+      "predict": "busy",
+      "manipulate": "nearly-full",
+      "discover": "nearly-full",
+      "explain": "busy",
+      "test": "busy",
+      "transfer": "more-capacity"
+    },
+    "scenarios": [
+      {
+        "id": "calm",
+        "step": "Delay explodes near 100% utilization",
+        "checks": [
+          {
+            "field": "waitMs",
+            "eq": 15,
+            "unit": "ms"
+          },
+          {
+            "field": "headroom",
+            "eq": 40,
+            "unit": "req/s"
+          }
+        ],
+        "accepted": false
+      },
+      {
+        "id": "busy",
+        "step": "Delay explodes near 100% utilization",
+        "preset": "knee",
+        "checks": [
+          {
+            "field": "waitMs",
+            "eq": 90,
+            "unit": "ms"
+          },
+          {
+            "field": "headroom",
+            "eq": 10,
+            "unit": "req/s"
+          }
+        ],
+        "accepted": true,
+        "choiceChecks": [
+          "waitMs > 20 && waitMs < 25",
+          "waitMs == 30",
+          "waitMs == 6 * 15"
+        ]
+      },
+      {
+        "id": "nearly-full",
+        "step": "Delay explodes near 100% utilization",
+        "preset": "knee",
+        "params": {
+          "arrival": 95
+        },
+        "checks": [
+          {
+            "field": "waitMs",
+            "eq": 190,
+            "unit": "ms"
+          },
+          {
+            "field": "headroom",
+            "eq": 5,
+            "unit": "req/s"
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "more-capacity",
+        "step": "Delay explodes near 100% utilization",
+        "params": {
+          "arrival": 90,
+          "capacity": 120
+        },
+        "checks": [
+          {
+            "field": "waitMs",
+            "eq": 25,
+            "unit": "ms"
+          },
+          {
+            "field": "headroom",
+            "eq": 30,
+            "unit": "req/s"
+          }
+        ],
+        "accepted": false,
+        "choiceChecks": [
+          "waitMs == 25",
+          "waitMs > 70 && waitMs < 74",
+          "waitMs == 90"
+        ]
+      }
+    ]
+  }
 }

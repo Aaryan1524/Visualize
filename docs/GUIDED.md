@@ -43,6 +43,10 @@ Use all seven text stages in `learningLoop`. Each stage names a scenario through
 
 The older unversioned pilot references remain regression checks against their original teaching text and model. Insignificant whitespace and lesson slug changes do not affect them. To author a different guide use version 1.
 
+The shipped [queue](../examples/specs/queue-latency.spec.json) and [compound growth](../examples/specs/compound-growth.spec.json) lessons are complete guides made only of this data. Copy one as a starting point.
+
+In Studio the guide takes a column on the right. A view that draws a plot over a 3D scene marks it with `data-plot`, so the page moves it clear. `pnpm check:spec` opens every stage and answer at four laptop sizes and fails if the guide, challenge or a label covers the model or its text.
+
 ## Review and limits
 
 Scenario replay tests numerical consistency. The author supplies both the expected values and the answer predicates. A matching result therefore cannot establish independence, language accuracy or subject expertise. Inspect wording, choices, distractors and reference derivations using the [review workflow](EXTENDING.md#review-a-strict-build). Never treat an author-supplied scenario or passing strict build as a signed review.

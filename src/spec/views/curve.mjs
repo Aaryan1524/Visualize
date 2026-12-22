@@ -52,9 +52,12 @@ export function mount(canvas,opts,spec){
     }
     const small=w<900;
     const challengeOnLeft=window.innerWidth>=960 && window.innerHeight>500;
-    const left=challengeOnLeft?Math.max(296,Math.min(340,w*.32)):(small?Math.min(86,w*.21):Math.max(310,w*.25));
+    // The challenge card scales with the window, even when a guide narrows the plot.
+    const left=challengeOnLeft?Math.max(296,Math.min(372,window.innerWidth*.255)):(small?Math.min(86,w*.21):Math.max(310,w*.25));
     const right=Math.max(left+120,w-(small?30:Math.max(64,w*.08)));
-    const top=small?Math.max(160,h*.28):Math.max(155,h*.22);
+    // Guided callouts sit in a row level with the guide. Keep the headings below it.
+    const guide=globalThis.__studio?.learning?.layout();
+    const top=Math.max(small?Math.max(160,h*.28):Math.max(155,h*.22),guide?guide.top+100:0);
     const bottom=Math.max(top+75,h-(small?225:Math.max(208,h*.28)));
     const dark=theme==="dark";
     const ink=dark?"#eceaf6":"#212330", subtle=dark?"#bcbcc8":"#545464";

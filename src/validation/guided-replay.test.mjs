@@ -324,3 +324,19 @@ test("simultaneous legacy answer-key edits, prototype keys, and null-readout dis
   };
   assert.ok(strict(queue).length > 0);
 });
+
+test("shipped guides are data only and break when a number or answer drifts", () => {
+  for (const [id, stage, field] of [
+    ["queue-latency", "predictChoice", "waitMs"],
+    ["compound-growth", "transferChoice", "real"],
+  ]) {
+    assert.equal(evaluateVisualQuality(load(id)).ok, true, id);
+    const answer = load(id);
+    const choice = answer.learningLoop[stage];
+    choice.correctIndex = (choice.correctIndex + 1) % choice.options.length;
+    assert.equal(evaluateVisualQuality(answer).ok, false, id + " answer");
+    const model = load(id);
+    model.model.equations.find((e) => e.id === field).expr = "round(1, 0)";
+    assert.equal(evaluateVisualQuality(model).ok, false, id + " model");
+  }
+});

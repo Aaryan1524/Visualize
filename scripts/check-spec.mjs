@@ -24,7 +24,9 @@ function guidedLayoutIssues() {
   const issues = [];
   const card = document.getElementById("sd-learn-card");
   const guide = card.getBoundingClientRect();
-  const scene = document.getElementById("studio-canvas").__studioStage.getSubjectBounds();
+  // A full-stage diagram is both scene and plot. Measure the ink it draws.
+  const diagram = document.querySelector(".sd-stage > [data-visual] .ec-world")?.getBoundingClientRect();
+  const scene = diagram ?? document.getElementById("studio-canvas").__studioStage.getSubjectBounds();
   const hits = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
     Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
   const outside = r => r.left < 0 || r.top < 0 || r.bottom > innerHeight || r.right > innerWidth;
@@ -32,8 +34,8 @@ function guidedLayoutIssues() {
     issues.push("clipped guide");
   }
   if (outside(scene) || hits(guide, scene)) issues.push("obstructed scene");
-  const plot = document.querySelector("[data-weights-plot], [data-feedback-plot]").getBoundingClientRect();
-  if (!plot.width || outside(plot) || hits(guide, plot) || hits(scene, plot)) issues.push("obstructed plot");
+  const plot = diagram ?? document.querySelector("[data-plot]").getBoundingClientRect();
+  if (!plot.width || outside(plot) || hits(guide, plot) || (!diagram && hits(scene, plot))) issues.push("obstructed plot");
   for (const label of document.querySelectorAll(".sd-control-label, .sd-control-val")) {
     if (label.offsetHeight > 1.5 * parseFloat(getComputedStyle(label).lineHeight) || label.scrollWidth > label.clientWidth + 1) {
       issues.push("wrapped or clipped Tune text " + label.textContent);
@@ -43,7 +45,10 @@ function guidedLayoutIssues() {
   for (const node of document.querySelectorAll(peers)) {
     if (!node.getClientRects().length || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const rect = node.getBoundingClientRect();
-    if (hits(guide, rect) || hits(scene, rect) || hits(plot, rect)) issues.push(node.id || node.className);
+    // Labels may point into a full-stage diagram. They may not cover its text.
+    const covered = diagram ? [...document.querySelectorAll(".ec-world text")].some(t => hits(t.getBoundingClientRect(), rect))
+      : hits(scene, rect) || hits(plot, rect);
+    if (hits(guide, rect) || covered) issues.push(node.id || node.className);
   }
   return issues;
 }

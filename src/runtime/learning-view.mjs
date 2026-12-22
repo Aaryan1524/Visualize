@@ -284,7 +284,7 @@ function installLearningView(config, studio) {
   render();
 
   // Refresh framing only when the guide starts or stops occupying a column.
-  const plot = document.querySelector("[data-weights-plot], [data-feedback-plot]");
+  const plot = document.querySelector("[data-plot]");
   let column = null;
   function measureColumn() {
     column = null;

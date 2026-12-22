@@ -1067,10 +1067,14 @@ body[data-inspector] .sd-learn-wrap { display: none; }
   }
   .sd-learn-opt { padding: 5px 8px; }
   .sd-learn-feedback { padding: 5px 8px; }
-  body[data-mode="studio"]:not([data-inspector]):has(.sd-learn-card) .sd-stage :is([data-weights-plot], [data-feedback-plot]) {
+  body[data-mode="studio"]:not([data-inspector]):has(.sd-learn-card) .sd-stage [data-plot] {
     /* Center the plot in the space left of the 292px guide and its margins. */
     margin-left: -164px;
     max-width: calc(100vw - 360px);
+  }
+  /* A full-stage diagram gives up the same column and redraws to fit. */
+  body[data-mode="studio"]:not([data-inspector]):has(.sd-learn-card) .sd-stage > [data-visual="curve"] {
+    max-width: calc(100% - 316px);
   }
 }
 @media (max-width: 700px) {
