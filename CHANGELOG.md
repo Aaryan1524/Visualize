@@ -2,6 +2,11 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased — signed spec lessons
+
+- A signed lesson opened in the review viewer as an empty page under “Signed review verified”, because it inherited a policy that blocks scripts. The viewer now runs the exact verified bytes, and `pnpm check:review-viewer` opens them in a browser.
+- A reviewer could approve their own lesson if the page hid its spec markers or their registry entry had no GitHub login. Every Commons lesson now rejects its author as a signer, and publication requires a login for each reviewer.
+
 ## Unreleased — spec previews and review
 
 - Ordinary spec builds now show Preview and fail export. Use `--strict-visual` and [review the resulting HTML](docs/EXTENDING.md#review-a-strict-build). Language comparisons no longer veto a renderer. Meaning and data origin always require human review.

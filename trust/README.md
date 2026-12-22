@@ -11,6 +11,7 @@ Collect only the printed public key, fingerprint, chosen public name, areas of e
 ```json
 {
   "id": "stable-person-id",
+  "github": "their-github-login",
   "publicKey": "<Ed25519 public PEM>",
   "domains": ["schwarzschild"],
   "roles": ["conceptual", "maintainer"],
@@ -64,3 +65,27 @@ node scripts/reviewer.mjs pack-verify lru-trace trust/lru-trace.json
 ```
 
 A maintainer signs the exact generated cases. An unsigned pack is a regression aid. A changed case invalidates that approval. A pack endorsement does not certify individual lessons or a whole scientific discipline.
+
+## Publish an independently reviewed spec
+
+An ordinary export check answers whether a strict HTML file can be shared for offline review. A publication check also requires a byte-identical rebuild with the trusted compiler and a detached record signed by two registered reviewers. Use the same compiler revision and locked dependencies throughout. Never change a signed HTML file to display its verification result.
+
+1. Build with `scripts/spec.mjs build` and `--strict-visual`. Run `scripts/check-studio.mjs` with `--evidence --all-steps --shots <shots-directory>`. Generate the worksheet with `scripts/spec.mjs review <spec.json> <lesson.html>`.
+2. Prepare the formal review using `scripts/studio-review.mjs brief` with the same shots and the **spec JSON** for `--model`. Set the top-level `publicationAuthor` in the review record to the submitting GitHub login. Keep the worksheet private. The reviewers check the full artifact and resolve every issue before signing the completed record using the signing instructions above.
+3. Check each registered reviewer's GitHub identity independently. Every reviewer needs a `github` login in the registry. Without one, publication fails. Publication compares the signed author against the registered identities, and requires distinct reviewer accounts. This check relies on the maintainer's identity verification and current local registry.
+4. Check the detached proof and then run the full local preflight with the original model, screenshots, browser receipt and pinned sources. The example assumes the page is in `dist/`, the spec in `examples/specs/` and the review and shots in `examples/studio/<slug>/`.
+
+```sh
+slug=transformer-attention
+author=your-github-login
+node scripts/export-check.mjs "dist/$slug.html" --publication \
+  --spec "examples/specs/$slug.spec.json" \
+  --review "examples/studio/$slug/review.json" --author "$author"
+node scripts/publish.mjs "$slug" --preflight --author "$author"
+```
+
+To read the signed lesson with its verification result, run `node scripts/review-viewer.mjs <lesson.html> <spec.json> <review.json> <author>` and open the printed local address. It serves only the bytes that passed the check, in a sandboxed frame. Reload to verify again. Test the viewer itself with `pnpm check:review-viewer`.
+
+Only a successful publication receipt has `releaseApproved: true`. The live publisher checks the authenticated GitHub account and Commons checks the submitting login independently. Commons rebuilds from the JSON already embedded in the page with trusted code. It verifies the page before opening it in a browser, and does not run submitted JavaScript to discover the model. A page that hides its spec markers is treated as an ordinary lesson, which still needs two signatures over its exact bytes from reviewers other than the author. Rebuild and repeat review after a compiler or artifact change. Keep old receipts and signatures intact.
+
+The publication check cannot independently inspect screenshots or source files without the local preflight. It checks the local registry at verification time and cannot detect revocations newer than that checkout. The ordinary Studio review workflow remains unchanged for non-spec pages.

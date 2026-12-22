@@ -19,8 +19,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { embeddedModel } from "../src/studio/director.mjs";
-import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { extractStudioConfigFromHtml, isSpecPage } from "../src/contracts/embedded.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_SCRIPT = resolve(HERE, "studio-review.mjs");
@@ -173,6 +174,7 @@ export function buildReviewBrief({
   }
 
   const schema = {
+    ...(isSpecPage(htmlStr, config) ? {publicationAuthor:"<submitting GitHub login>"} : {}),
     ...(config.evidence?.domain ? {benchmarkDigest:benchmarkStatus(config.evidence.domain)?.digest} : {}),
     reviewer: "independent",
     round: reviewRound,
@@ -455,10 +457,11 @@ export function verifyReviewFile(htmlPathOrOpts, reviewPathArg, extraOpts = {}) 
   const liveHtmlSha256 = computeHtmlSha256(htmlBuf);
   const shortSha = liveHtmlSha256.slice(0, 12);
 
-  let htmlSceneId = null, evidence = null;
+  let htmlSceneId = null, evidence = null, isSpec = false;
   let evidenceRequired = Boolean(isObj && htmlPathOrOpts.requireEvidence);
   try {
     const cfg = extractStudioConfigFromHtml(htmlBuf.toString("utf8"));
+    isSpec = isSpecPage(htmlBuf.toString("utf8"), cfg);
     evidence = cfg?.evidence;
     evidenceRequired ||= Boolean(evidence);
     if (cfg && typeof cfg.sceneId === "string" && cfg.sceneId.trim()) {
@@ -564,7 +567,17 @@ export function verifyReviewFile(htmlPathOrOpts, reviewPathArg, extraOpts = {}) 
       errors.push(`Specified --model file not found: ${absModel}`);
     } else {
       const liveModelSha256 = computeFileSha256(absModel);
-      if (evidenceRequired) {
+      if (evidenceRequired && isSpec) {
+        // Declarative lessons embed a compiled JSON model rather than an
+        // inline model.mjs. Check the raw source digest and strict rebuild.
+        try {
+          const spec = JSON.parse(readFileSync(absModel, "utf8"));
+          const bytes = Buffer.from(compileSpecToStudio(spec, { strictVisual: true }));
+          if (!bytes.equals(htmlBuf)) errors.push("The reviewed spec does not reproduce this strict page.");
+        } catch (err) {
+          errors.push("Cannot rebuild --model as a strict spec. " + err.message);
+        }
+      } else if (evidenceRequired) {
         const source = embeddedModel(readFileSync(absModel, "utf8"));
         if (!source.trim() || !htmlBuf.toString("utf8").includes("<script>\n" + source)) {
           errors.push("The reviewed model source is absent from the lesson. Rebuild from --model.");

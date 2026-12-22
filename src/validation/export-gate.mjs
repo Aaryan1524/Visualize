@@ -3,7 +3,7 @@
 // for offline self-containment, CSP connect-src 'none', privacy/secret hygiene, and embedded digest integrity.
 // Never executes exported HTML. Static scanning complements browser offline QA and CSP enforcement.
 import { createHash } from "node:crypto";
-import { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
+import { extractStudioConfigFromHtml, isSpecPage } from "../contracts/embedded.mjs";
 
 export const EXPORT_RECEIPT_SCHEMA = "visualize.export-receipt/1";
 
@@ -128,7 +128,7 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
       const config = extractStudioConfigFromHtml(html);
       // Ordinary Studio sessions can reference STUDIO_SPEC in shared player
       // code. Only an actual declaration or spec metadata identifies a spec.
-      kind = config.spec || config.specVersion || html.includes("globalThis.STUDIO_SPEC = {") ? "spec-studio" : "studio";
+      kind = isSpecPage(html, config) ? "spec-studio" : "studio";
       if (!config.sceneId || !Array.isArray(config.steps) || !config.steps.length) {
         errors.push({ code: "INVALID_STUDIO_CONFIG", message: "Embedded STUDIO_CONFIG lacks sceneId or steps." });
       } else {
