@@ -83,6 +83,8 @@ node scripts/export-check.mjs "dist/$slug.html" --publication \
 node scripts/publish.mjs "$slug" --preflight --author "$author"
 ```
 
+To read the signed lesson with its verification result, run `node scripts/review-viewer.mjs <lesson.html> <spec.json> <review.json> <author>` and open the printed local address. It serves only the bytes that passed the check, in a sandboxed frame. Reload to verify again. Test the viewer itself with `pnpm check:review-viewer`.
+
 Only a successful publication receipt has `releaseApproved: true`. The live publisher checks the authenticated GitHub account and Commons checks the submitting login independently. Commons rebuilds from the JSON already embedded in the page with trusted code. It does not run submitted JavaScript to discover the model. Rebuild and repeat review after a compiler or artifact change. Keep old receipts and signatures intact.
 
 The publication check cannot independently inspect screenshots or source files without the local preflight. It checks the local registry at verification time and cannot detect revocations newer than that checkout. The ordinary Studio review workflow remains unchanged for non-spec pages.

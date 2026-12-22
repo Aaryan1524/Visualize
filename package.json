@@ -38,6 +38,7 @@
     "check:session": "node scripts/check-session.mjs",
     "spec": "node scripts/spec.mjs",
     "check:spec": "node scripts/check-spec.mjs",
+    "check:review-viewer": "node scripts/check-review-viewer.mjs",
     "quality": "node scripts/domain-quality.mjs",
     "check:quality": "node scripts/domain-quality.mjs adversarial",
     "check:export": "node scripts/export-check.mjs gallery/lessons/nvidia-rubin-nvl72.html",
