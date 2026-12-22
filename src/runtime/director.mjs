@@ -92,6 +92,10 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
   const getVariantObj = (name) =>
     VARIANTS.find((v) => v.name === name) || VARIANTS[0] || { name: "default", label: "Default", defaults: {} };
+  // <dual-session>
+  let sessionOverlays = null;
+  let sessionFocusEntity = null;
+  // </dual-session>
 
   const initialVariant = VARIANTS[0]?.name || "default";
   const state = {
@@ -312,6 +316,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
       subtitleBtn.setAttribute("aria-pressed", String(!state.captionsCollapsed));
       subtitleBtn.style.display = text ? "" : "none";
     }
+    // <dual-session>
+    const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
+    const overlayText = copyPatch?.narrationByVariant?.[state.variant] || copyPatch?.narration || copyPatch?.title;
+    if (overlayText) {
+      if (subtitleTextEl) subtitleTextEl.textContent = overlayText;
+      if (subtitleBtn) subtitleBtn.style.display = "";
+    }
+    // </dual-session>
   }
 
   function evaluateChallenge(throttlePerStep = false) {
@@ -383,6 +395,10 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
     const step = STEPS[state.step];
     const list = (step?.callouts || []).slice(0, 2);
+    // <dual-session>
+    const overlayCallouts = sessionOverlays?.stepCopy?.[String(state.step)]?.callouts;
+    if (Array.isArray(overlayCallouts)) list.splice(0, list.length, ...overlayCallouts.slice(0, 2));
+    // </dual-session>
     const NS = "http://www.w3.org/2000/svg";
 
     for (const item of list) {
@@ -480,6 +496,13 @@ export function directorRuntime(CONFIG, externalSimModel) {
         rawY = ay + dy - h / 2;
       }
 
+      // <dual-session>
+      const guide = window.__studio?.learning?.layout();
+      if (guide) {
+        rawX = Math.min(guide.left - w - 12, Math.max(marginX, ax - w / 2));
+        rawY = guide.top;
+      }
+      // </dual-session>
       const clampBox = (b) => {
         b.x = Math.max(marginX, Math.min(W - b.w - marginX, b.x));
         b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
@@ -617,6 +640,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
     if (!state.playing) return;
 
     const clip = getVoiceClip(state.step, state.variant);
+    // <dual-session>
+    const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
+    if (copyPatch && (copyPatch.narration !== undefined || copyPatch.narrationByVariant !== undefined)) {
+      silentDuration = Number(clip?.duration) || 5.5;
+      silentTimerStart = performance.now();
+      return;
+    }
+    // </dual-session>
     if (state.soundOn && clip && clip.audio) {
       const src = String(clip.audio).startsWith("data:")
         ? clip.audio
@@ -829,6 +860,20 @@ export function directorRuntime(CONFIG, externalSimModel) {
     soundBtn.addEventListener("click", () => {
       state.soundOn = !state.soundOn;
       updateSoundUI();
+      // <dual-narration>
+      if (CONFIG.mode && state.playing) {
+        // Keep the same media clock while muting a running clip. A link
+        // opened in silence has no clip until the reader enables audio.
+        if (audioEl) {
+          audioEl.muted = !state.soundOn;
+        } else if (state.soundOn && getVoiceClip(state.step, state.variant)?.audio) {
+          const elapsed = Math.max(0, (performance.now() - silentTimerStart) / 1000);
+          startCurrentStepMedia();
+          if (audioEl) audioEl.currentTime = Math.min(elapsed, silentDuration);
+        }
+        return;
+      }
+      // </dual-narration>
       if (!state.soundOn) stopAudio();
       else if (state.playing) startCurrentStepMedia();
     });
@@ -1136,5 +1181,32 @@ export function directorRuntime(CONFIG, externalSimModel) {
         prompt: STEPS[state.step]?.tryOut?.prompt ?? null,
       },
     }),
+    // <dual-session>
+    evalSim: (params, variant, t = 0) => {
+      const sim = runSim({ ...params }, variant, t, true);
+      const telemetry = TELEMETRY.map((item, i) => {
+        let value = "";
+        try {
+          const res = telemetryFns[i](sim, params, variant);
+          value = res == null ? "" : String(res);
+        } catch {}
+        return { id: item.id, label: item.label, value };
+      });
+      return { sim, telemetry };
+    },
+    setSessionOverlays: (overlays) => {
+      sessionOverlays = overlays || null;
+      updateSubtitle();
+      rebuildCalloutDom();
+      layoutCallouts();
+    },
+    setFocusEntity: (entityId) => {
+      sessionFocusEntity = entityId || null;
+      const step = STEPS[state.step];
+      try {
+        controller?.setFocus?.(sessionFocusEntity ? [sessionFocusEntity] : step?.focus ?? null, step?.accents || null);
+      } catch {}
+    },
+    // </dual-session>
   };
 }

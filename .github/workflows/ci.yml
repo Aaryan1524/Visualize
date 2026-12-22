@@ -22,6 +22,16 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check:reproducible
       - run: pnpm check:studio
+      - run: pnpm check:session
+      - run: pnpm check:spec
+      - run: pnpm check:review-viewer
+      - name: Check the PID response and challenge against the independent reference
+        run: |
+          node scripts/spec.mjs build examples/specs/pid-control.spec.json --strict-visual --out "$RUNNER_TEMP/pid-grid.html"
+          node scripts/check-pid-grid.mjs "$RUNNER_TEMP/pid-grid.html"
+      - run: pnpm check:quality
+      - run: pnpm check:export
+      - run: pnpm check:codebase
       - run: node examples/schwarzschild/build.mjs && node scripts/check-studio.mjs dist/schwarzschild.html --evidence
       - run: node scripts/check-studio.mjs gallery/lessons/nvidia-rubin-nvl72.html --evidence
       - run: pnpm verify

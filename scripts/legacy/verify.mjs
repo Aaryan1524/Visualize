@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { launch, settle } from "../lib/browser.mjs";
+import { sceneBrowsers, settle } from "../lib/browser.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const CHECKS = readFileSync(join(ROOT, "scripts/lib/checks.js"), "utf8");
@@ -402,7 +402,9 @@ async function verifyUnfold(browser, { name, scene, file, shotsDir, plant, hash 
   if (plant) await page.evaluateOnNewDocument(PLANTS[plant]);
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(file).href + hash, { waitUntil: "load" });
-  await page.waitForFunction(() => Boolean(window.__viz), { timeout: 8000 });
+  await page.waitForFunction(() => Boolean(window.__viz), { timeout: 8000 }).catch(error => {
+    throw new Error(name + " could not initialize Unfold. " + errors.join(" "), { cause: error });
+  });
   await page.evaluate(CHECKS);
   await settle(page);
   const atStep = async (k) => { await page.evaluate((k) => window.__viz.seekStep(k), k); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
@@ -492,7 +494,8 @@ async function verifyUnfold(browser, { name, scene, file, shotsDir, plant, hash 
 }
 
 // ---- One page -------------------------------------------------------------------
-async function verifyPage(browser, { name, scene, file, shotsDir, plant, hash = "" }) {
+async function verifyPage(browsers, { name, scene, file, shotsDir, plant, hash = "" }) {
+  const browser = await browsers.forScene(scene);
   if (scene.look) return verifyUnfold(browser, { name, scene, file, shotsDir, plant, hash });
   const report = new Report(name);
   const typographyProblems = new Set();
@@ -1000,7 +1003,7 @@ async function verifyPage(browser, { name, scene, file, shotsDir, plant, hash = 
 }
 
 // ---- Main ------------------------------------------------------------------------
-const browser = await launch();
+const browsers = sceneBrowsers();
 let failedReports = 0;
 try {
   if (flags.has("--controls")) {
@@ -1014,7 +1017,7 @@ try {
       const name = c.variant ?? "clean";
       const scene = variants[name];
       if (!scene) throw new Error(`fixture variant ${name} missing`);
-      const report = await verifyPage(browser, {
+      const report = await verifyPage(browsers, {
         name: c.plant ? `planted ${c.plant}` : `variant ${c.variant}`,
         scene,
         file: join(out, `${name}.html`),
@@ -1025,9 +1028,9 @@ try {
       results.push({ control: c.plant ?? c.variant, expect: c.expect, caught, failing: report.failed.map((r) => r.check) });
     }
     // The clean fixture itself must pass, or the controls prove nothing.
-    const clean = await verifyPage(browser, { name: "clean fixture", scene: variants.clean, file: join(out, "clean.html"), shotsDir: out });
-    const editorial = await verifyPage(browser,{name:"clean editorial fixture",scene:variants.editorial,file:join(out,"editorial.html"),shotsDir:out});
-    const unfoldClean = await verifyPage(browser,{name:"clean 3D fixture",scene:variants.unfold,file:join(out,"unfold.html"),shotsDir:out});
+    const clean = await verifyPage(browsers, { name: "clean fixture", scene: variants.clean, file: join(out, "clean.html"), shotsDir: out });
+    const editorial = await verifyPage(browsers,{name:"clean editorial fixture",scene:variants.editorial,file:join(out,"editorial.html"),shotsDir:out});
+    const unfoldClean = await verifyPage(browsers,{name:"clean 3D fixture",scene:variants.unfold,file:join(out,"unfold.html"),shotsDir:out});
     console.log("\nplanted-fault controls");
     for (const r of results) {
       console.log(`  ${r.caught ? "caught " : "MISSED "} ${r.control.padEnd(16)} expected "${r.expect}"; failing: ${r.failing.join(", ") || "none"}`);
@@ -1054,7 +1057,7 @@ try {
       for (const [name, scene] of Object.entries(variants)) {
         const shotsDir = join(out, name);
         mkdirSync(shotsDir, { recursive: true });
-        const report = await verifyPage(browser, { name, scene, file: join(out, `${name}.html`), shotsDir, plant: plantArg });
+        const report = await verifyPage(browsers, { name, scene, file: join(out, `${name}.html`), shotsDir, plant: plantArg });
         // Now you try: every question the model makes has its answer among the choices.
         if (scene.practice) {
           const problems = [];
@@ -1099,7 +1102,7 @@ try {
           const altName = `${name} · what if: ${alt.label}`;
           const altShots = join(out, `${name}-what-${k + 1}`);
           mkdirSync(altShots, { recursive: true });
-          const r = await verifyPage(browser, { name: altName, scene: alt.scene, file: join(out, `${name}.html`), shotsDir: altShots, plant: plantArg, hash: `#what=${k + 1}` });
+          const r = await verifyPage(browsers, { name: altName, scene: alt.scene, file: join(out, `${name}.html`), shotsDir: altShots, plant: plantArg, hash: `#what=${k + 1}` });
           r.print();
           if (r.failed.length) failedReports++;
         }
@@ -1108,5 +1111,5 @@ try {
     if (failedReports) process.exitCode = 1;
   }
 } finally {
-  await browser.close();
+  await browsers.close();
 }

@@ -48,6 +48,16 @@ export function extractStudioConfigFromHtml(html) {
   return JSON.parse(html.slice(idx, end));
 }
 
+/**
+ * Whether a page carries a declarative spec. The page's author controls every
+ * one of these marks, so a hit adds stricter checks and a miss grants nothing.
+ * Ordinary lessons only read STUDIO_SPEC in shared player code.
+ */
+export function isSpecPage(html, config = {}) {
+  return Boolean(config.spec || config.specVersion) ||
+    /STUDIO_SPEC["'\]]*\s*=(?!=)/.test(html) || /<[^>]*\sdata-spec-build=/.test(html);
+}
+
 export function normalizeDisplayText(raw) {
   return String(raw ?? "")
     .replace(/\[([^\]|]+)\|[^\]]+\]/g, "$1")

@@ -32,7 +32,7 @@ export function checkLesson(config) {
 
 // Puppeteer serializes this function. Run models and predicates in the page,
 // never in Node during intake of a contributed HTML file.
-export function auditStates(config, model, budget = 100000) {
+export function auditStates(config, model, budget = 100000, predicateFor = null) {
   const { steps, controls = [], evidence } = config;
   const variants = config.variants?.length ? config.variants : [{ name: "default", defaults: {} }];
   const axes = controls.map(c => {
@@ -48,7 +48,9 @@ export function auditStates(config, model, budget = 100000) {
   let tested = 0, references = 0;
   for (const [index, step] of steps.entries()) {
     const claims = evidence.claims.filter(c => c.steps.includes(index) && c.checks);
-    const accepts = step.tryOut ? new Function("return (" + step.tryOut.checkSrc + ")")() : null;
+    const accepts = !step.tryOut ? null : predicateFor
+      ? predicateFor(step.tryOut)
+      : new Function("return (" + step.tryOut.checkSrc + ")")();
     for (const { name, defaults } of variants) {
       const base = { ...defaults, ...step.sim };
       // Director.seekStep preserves non-default variant parameters even

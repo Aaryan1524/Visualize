@@ -23,12 +23,24 @@ export function chromePath() {
   return found;
 }
 
-export async function launch() {
+export async function launch({ webgl = false } = {}) {
+  const args = ["--allow-file-access-from-files", "--font-render-hinting=none"];
+  // Forcing ANGLE on SVG-only tests slows animation frames on shared runners.
+  // Studio callers opt into software WebGL where hardware is unavailable.
+  if (webgl && (process.platform !== "darwin" || process.env.CI)) {
+    args.push(
+      "--enable-webgl",
+      "--ignore-gpu-blocklist",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+    );
+  }
   try {
     return await puppeteer.launch({
       executablePath: chromePath(),
       headless: true,
-      args: ["--allow-file-access-from-files", "--font-render-hinting=none"],
+      args,
     });
   } catch (e) {
     // Agent sandboxes (Codex's, for one) stop Chrome from starting; the error alone does not say so.
@@ -87,4 +99,20 @@ export async function drawingPageProblem(browser, file) {
   } finally {
     await p.close();
   }
+}
+
+// Legacy verification mixes SVG scenes and 3D Unfold scenes (scene.look).
+// Chrome renderer flags apply to the whole process, not individual tabs.
+export function sceneBrowsers(create = launch) {
+  const pending = new Map();
+  return {
+    forScene(scene) {
+      const webgl = Boolean(scene.look);
+      if (!pending.has(webgl)) pending.set(webgl, create({ webgl }));
+      return pending.get(webgl);
+    },
+    async close() {
+      await Promise.all([...pending.values()].map(async browser => (await browser).close()));
+    },
+  };
 }

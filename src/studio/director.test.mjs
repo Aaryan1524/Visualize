@@ -307,9 +307,11 @@ test("embedded runtime exposes window.__studio, evaluates live tryOut, and resol
 
 function runRuntime(spec, opts = {}) {
   const html = studioPage(spec);
-  const script = extractInlineScript(html);
+  // Exercise the emitted Director in isolation. View add-ons require a real DOM.
+  const script = extractInlineScript(html).split("\n(function installPresentation(")[0];
 
   const makeEl = (tag = "div") => {
+    const listeners = new Map();
     const attrs = new Map();
     const children = [];
     return {
@@ -327,7 +329,8 @@ function runRuntime(spec, opts = {}) {
       setAttribute(k, v) { attrs.set(k, String(v)); },
       getAttribute(k) { return attrs.get(k) ?? null; },
       removeAttribute(k) { attrs.delete(k); },
-      addEventListener() {},
+      addEventListener(name, handler) { listeners.set(name, handler); },
+      click() { listeners.get("click")?.({}); },
       append(...nodes) { children.push(...nodes); },
       appendChild(node) { children.push(node); return node; },
       replaceChildren(...nodes) { children.length = 0; children.push(...nodes); },
@@ -383,7 +386,7 @@ function runRuntime(spec, opts = {}) {
     performance: { now: () => nowMs },
     requestAnimationFrame: (cb) => { rafCallback = cb; return 1; },
     URLSearchParams,
-    Audio: class { play() { return Promise.resolve(); } pause() {} },
+    Audio: opts.Audio ?? class { play() { return Promise.resolve(); } pause() {} },
     console: consoleMock,
   };
   sandbox.globalThis = sandbox;
@@ -645,8 +648,13 @@ test("presentation is opt-in and shares one scene with the legacy player", async
   const { inspectArtifact } = await import("../sdk/lesson.mjs");
   const build = (mode) => studioPage({ ...sampleSpec(), engine: "A", mode });
   const original = build(undefined);
-  assert.doesNotMatch(original, /sd-modes|installPresentation/);
+  assert.doesNotMatch(original, /sd-modes|installPresentation|installCompactChallenge|controlLinkVersion|sessionVersion|installSessionView|audioEl\.muted/);
   assert.equal(inspectArtifact(Buffer.from(original)).manifest.mode, null);
+  assert.equal(inspectArtifact(Buffer.from(original)).manifest.muted, null);
+  assert.throws(() => studioPage({ ...sampleSpec(), muted: true }), /presentation mode/);
+  assert.throws(() => studioPage({ ...sampleSpec(), mode: "studio", muted: "no" }), /boolean/);
+  const silent = studioPage({ ...sampleSpec(), mode: "studio", muted: true });
+  assert.equal(inspectArtifact(Buffer.from(silent)).manifest.muted, true);
   for (const invalid of ["auto", "", null, "quick"]) assert.throws(() => build(invalid), /mode/);
   for (const mode of ["interactive", "studio"]) {
     const html = build(mode);
@@ -656,6 +664,70 @@ test("presentation is opt-in and shares one scene with the legacy player", async
     assert.equal(html.match(/const STUDIO_CONFIG =/g).length, 1);
     assert.match(html, /class="sd-modes"/);
     assert.match(html, /installPresentation/);
-    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode });
+    assert.deepEqual(config, { ...inspectArtifact(Buffer.from(original)).config, mode, controlLinkVersion: 1, sessionVersion: 1, muted: false });
+    assert.equal(manifest.controlLinkVersion, 1);
+    assert.equal(manifest.sessionVersion, 1);
+    assert.match(html, /function controlPatch/);
+    assert.match(html, /function installCompactChallenge/);
+    const noChallenge = studioPage({ ...sampleSpec(), mode, steps: [{ title: "Intro" }] });
+    assert.doesNotMatch(noChallenge, /function installCompactChallenge/);
   }
+});
+
+test("muting after a long idle leaves the active narration clock in control", () => {
+  const clips = [];
+  class Clip {
+    duration = 3.2;
+    currentTime = 0;
+    constructor() { clips.push(this); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  const { api, stepFrame, sandbox } = runRuntime({ ...sampleSpec(), mode: "studio" }, { initialNow: 60000, Audio: Clip });
+  const sound = sandbox.document.getElementById("sd-sound-btn");
+  const play = sandbox.document.getElementById("sd-play");
+  play.click();
+  assert.equal(clips.length, 1);
+  clips[0].currentTime = 0.7;
+  sound.click();
+  stepFrame(100);
+  assert.equal(api.state().step, 0);
+  assert.equal(api.state().soundOn, false);
+  assert.equal(clips[0].muted, true);
+  sound.click();
+  assert.equal(clips.length, 1);
+  assert.equal(clips[0].muted, false);
+  assert.equal(clips[0].currentTime, 0.7);
+  api.pause();
+  assert.equal(clips[0].paused, true);
+  sound.click();
+  play.click();
+  stepFrame(800);
+  assert.equal(clips.length, 1);
+  sound.click();
+  assert.equal(clips.length, 2);
+  assert.equal(clips[1].currentTime, 0.8);
+  assert.equal(api.state().step, 0);
+  sound.click();
+  clips[1].onended();
+  assert.equal(api.state().step, 1);
+  assert.equal(api.state().soundOn, false);
+  assert.equal(clips.length, 2);
+  stepFrame(700);
+  sound.click();
+  assert.equal(clips[2].currentTime, 0.7);
+});
+
+test("a step without voice keeps its silent timer through sound changes", () => {
+  const { api, stepFrame, sandbox } = runRuntime({ ...sampleSpec(), mode: "studio", voice: undefined });
+  const sound = sandbox.document.getElementById("sd-sound-btn");
+  sandbox.document.getElementById("sd-play").click();
+  stepFrame(3100);
+  sound.click();
+  stepFrame(900);
+  sound.click();
+  stepFrame(1499);
+  assert.equal(api.state().step, 0);
+  stepFrame(1);
+  assert.equal(api.state().step, 1);
 });

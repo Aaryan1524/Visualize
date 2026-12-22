@@ -14,6 +14,7 @@ import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
 import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 import { requireCurrent } from "../src/evidence/source-proof.mjs";
 import { auditStates, checkLesson, replayCases } from "../src/validation/evidence-check.mjs";
+import { checkLaptop } from "./lib/check-laptop.mjs";
 import { checkPresentation } from "./lib/check-presentation.mjs";
 import { chromePath } from "./lib/browser.mjs";
 
@@ -830,7 +831,13 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
       await restoreInitialState(page, defaultVariant);
     }
 
-    if (phone) failures.push(...await checkPresentation(page, phone));
+    if (phone) {
+      const laptop = await checkLaptop(page, vp.width === 1440
+        ? { width: 1280, height: 720 } : { width: 1100, height: 760 });
+      failures.push(...laptop.failures);
+      warnings.push(...laptop.warnings);
+      failures.push(...await checkPresentation(page, phone, warnings));
+    }
 
     // 9. Collect any unhandled promise rejections, diagnostics errors & runtime errors
     const { rejections, diagErrors } = await page.evaluate(() => ({

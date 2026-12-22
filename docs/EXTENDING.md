@@ -1,0 +1,171 @@
+# Extending Visualize (V5 Public Interfaces)
+
+Contributors, domain specialists, and agent builders can extend Visualize using only the public Node SDK (`src/sdk/index.mjs`) and documented JSON contracts—without modifying core engine internals.
+
+## 1. Add a custom visual component
+
+Register a component with an isolated `createComponentRegistry([...])` instance (built-in kinds cannot be silently overwritten), validate a `visualize.spec/1` specification (declaring any physical constants under `model.constants` so numeric literals never bypass unit checks; note that torque `N*m` and energy `J` share identical SI base dimensions `L^2 M T^-2`), compile it into a standalone offline HTML page, and verify it through the export gate:
+
+```js
+import {
+  createComponentRegistry,
+  validateSpec,
+  checkSpecDimensions,
+  compileSpecToStudio,
+  validateExportArtifact,
+} from "./src/sdk/index.mjs";
+
+const registry = createComponentRegistry([
+  {
+    kind: "heat-exchanger",
+    family: "physics",
+    shape: "vessel",
+    accent: "#ea580c",
+    summary: "Counter-flow thermal transfer stage between hot and cold streams.",
+  },
+]);
+
+validateSpec(mySpec, { knownKinds: registry.kinds() });
+const dims = checkSpecDimensions(mySpec);
+if (!dims.ok) throw new Error(JSON.stringify(dims.issues));
+
+const html = compileSpecToStudio(mySpec, { registry });
+const receipt = validateExportArtifact(html);
+if (!receipt.ok) throw new Error(JSON.stringify(receipt.errors));
+```
+
+## 2. Disprove a claim with a domain fixture
+
+Keep domain knowledge and independent reference cases separate from lesson implementations under `domains/<id>/`:
+
+1. Create `domains/<id>/cases.mjs` exporting a pure function returning `{ params, expected }` cases derived independently from primary references.
+2. Create `domains/<id>/domain.json` matching `visualize.domain/1` (scope, units, assumptions, limits, terminology, misconceptions, and known `adversarialFaults`).
+3. Explicitly register the generator in `domains/index.mjs` (never scan directories automatically).
+4. Verify your model against `runBenchmarks(benchmarkCases(id), variants, model)` and verify negative controls fail loudly.
+5. Run `node scripts/domain-quality.mjs adversarial` (`pnpm check:quality`).
+
+Reviewer endorsements live solely in `trust/reviewers.json` and signed `trust/<id>.json` records. An unsigned pack always reports `endorsed: false`.
+
+## 3. Resume an interactive session from another agent or client
+
+Both Studio/Spec sessions (`visualize.session/1`) and Codebase Visualizer sessions (`visualize.codebase-session/1`) carry exact artifact SHA-256 bindings and monotonic `revision` counters for optimistic concurrency:
+
+```js
+import {
+  catalogForArtifact,
+  createSession,
+  editSession,
+  askLesson,
+  undoSession,
+} from "./src/sdk/index.mjs";
+
+// Agent A creates a session bound to exact exported HTML bytes
+const catalog = catalogForArtifact(Buffer.from(html), { id: "my-spec", filePath: "my-spec.html" });
+const { session } = createSession(catalog, {
+  lessonId: "my-spec",
+  baseline: { label: "Initial" },
+});
+
+// Agent B resumes from the serialized session JSON, makes a scoped edit, asks a question, or undoes
+const next = editSession(catalog, {
+  session,
+  edit: { baseRevision: session.revision, op: "add_note", target: { kind: "step", id: "0" }, text: "Verified thermal gradient.", author: "agent" },
+});
+const answer = askLesson(catalog, { lessonId: "my-spec", question: "What are the limits?", session: next.session });
+const restored = undoSession(catalog, { session: next.session, baseRevision: next.session.revision, direction: "undo" });
+```
+
+If a third agent replays an edit with a stale `baseRevision`, `editSession` rejects it with a `CONFLICT` error instead of silently clobbering prior work.
+
+## 4. Validate every offline export before sharing
+
+Before distributing any Studio, Spec, or Codebase HTML file:
+
+```sh
+node scripts/export-check.mjs dist/specs/gear-pair.html dist/codebase/visualize-architecture.html
+```
+
+The gate checks offline self-containment (no external HTTP assets), privacy hygiene (no local user paths, PEM private keys, API tokens, or raw source bodies), and embedded report/config integrity.
+
+## 5. Plan a mechanism and divide the work
+
+Start with a prediction a learner can test. For the queue, hold service capacity at 100 requests per second. Raising arrivals from 60 to 90 per second raises the M/M/1 steady-state mean queue wait from 15 to 90 ms. A short simulated trace can disagree with the mean. At or above capacity no finite stationary mean exists.
+
+Use `visualCapabilities()` in the Node SDK to inspect trusted views. A component definition describes an actor. A renderer supplies the behavior. Use `examples/specs/queue-latency.spec.json` as a working contract.
+
+| View | Representation | What to test |
+|---|---|---|
+| `mesh` | Engine A external gears | Signed speed and ideal torque, integer tooth counts |
+| `flow` | Engine A single-server FIFO and SVG wait curve | Requests per second, conservation of jobs, saturation |
+| `orbit` | Engine A normalized orbit and escape paths | Earth multiples, common launch point and clock, km/s |
+| `weights` | Engine A weighted arcs and synchronized softmax matrix | Normalized probabilities summing to 1, entropy, synthetic disclosure |
+| `feedback` | Engine A 3D actuator carriage, error vector bar, P/I/D force bars and RK4 step-response curve | Single authoritative `pid-second-order-v1` RK4 integrator shared across 3D, plot, telemetry, challenge and follow-up |
+| `curve` | Engine C two readouts on a shared axis | Equal units, at most 201 samples, hover previews and click commits |
+| `topology` | Engine C directed links | Static containment or dependencies only |
+
+Run `exploreRepresentations(concept)` before choosing a renderer. Use `representationContracts()` from `src/sdk/index.mjs` to inspect what each view assumes. Record facts under `concept.mechanism`. For example, a pair of external spur gears on fixed shafts can declare the following when the model uses these units.
+
+```json
+{"contact":"external-spur","axes":"fixed-parallel","members":2,"direction":"opposed","law":"no-slip","speedUnit":"rpm","torqueUnit":"N*m"}
+```
+
+Check each fact against the mechanism. A belt drive can have two shafts without external gear contact. A topic name alone cannot establish the law of motion. Keep unsupported facts absent and inspect the missing requirements. Only `ready` can proceed to delegation. A strict topology build requires a separate concept with an explicit static objective and relationships. Removing equations or controls cannot provide that objective. Use the same unit convention as the renderer. Equivalent spellings such as `N·m` and `N*m` match. Incidental facts such as material do not establish applicability.
+
+A ready plan means the declared facts fit a renderer. The planner does not infer truth from an English sentence. It always returns a pending semantic review. A copied contract can describe the wrong system, and a legitimate comparison can name a different mechanism. Review both possibilities in context.
+
+#### Review a strict build
+
+Ordinary builds display **Preview** and fail the export gate, including pre-contract specs. A strict build displays **Review pending**. The export gate checks technical properties and returns a human review warning. A passing export receipt carries no approval. The badge records the build-time status and stays in the immutable artifact after a separate signed review.
+
+Run the following commands with the same compiler revision. Choose a new output path for each build.
+
+```sh
+node scripts/spec.mjs build examples/specs/pid-control.spec.json --strict-visual --out dist/pid-review.html
+node scripts/spec.mjs review examples/specs/pid-control.spec.json dist/pid-review.html > dist/pid-review.json
+```
+
+The second command rebuilds in memory and refuses a byte mismatch. The worksheet includes the HTML digest, declared mechanism, data origin, advice and text fields indexed by JSON Pointer. Keep this file local because it includes authoring text. Check the actual behavior against each claim, label, choice, caption and comparison. Record discrepancies and the decision in the [independent review process](../trust/README.md). Never infer approval from an edited worksheet.
+
+#### Upgrade an earlier 1.0 spec
+
+Ordinary builds and MCP validation support older `visualize.spec/1` documents with no mechanism facts. They return a preview-only `legacy` plan with no worker jobs. Keep the original file. For the old PID example, first serialize the value returned by `validateSpec(oldSpec)` to a new file. This converts the recognized legacy display equations to solver outputs and supplies their physical units in memory. Check those units against the actual plant. Then declare independently verified facts under `concept.mechanism` when a concept is present, otherwise under top-level `mechanism`. Run the plan and strict checks below. Keep existing reviews bound to their original bytes.
+
+#### Verify guided answers
+
+For new guided lessons, use the version 1 scenarios in [GUIDED.md](GUIDED.md). They need no registration. The rest of this section describes the older, unversioned form that the PID and attention lessons use. Supply `learningChecks.observationFields` in the order numbers appear in the opening observation. The strict checker compares these numbers to the default simulation. For a prediction choice, provide `learningChecks.prediction.caseId` for the demonstrated scenario and `answer` for the expected option text. The checker detects an incorrect index or missing case. A reviewer must still confirm that the expected answer follows from the scenario. The PID and attention specs show both bindings.
+
+Unversioned guides require a trusted text reference in `src/validation/guided-references.json` and independent numerical scenarios in `src/validation/guided-replay.mjs`. PID and attention are registered. Review any change to the complete guide, including distractors and transfer explanations, before updating its reference. Exercise the default, prediction, intervention, challenge and transfer settings through the model. A matching reference detects drift but cannot guarantee the reference is correct.
+
+Strict builds replay supplied evidence cases and compare each challenge with declared success criteria. Even without evidence, each challenge needs a reachable passing and failing state. Large grids use deterministic sampling of up to 8,192 settings plus presets and endpoints. Supply a reachable preset for a rare outcome. Two witnesses establish solvability only. A reviewer must check that success means what the prompt says.
+
+The checker enforces declared measured provenance. It cannot detect every undeclared data claim in prose. Historical or measured claims need linked sources. Set `model.provenance.kind` to `measured` with a matching `sourceId` when appropriate. The browser checks remain necessary for rendering, controls and visible text.
+
+`node scripts/eval-generalization.mjs` runs 34 development cases including explicitly annotated positives. This measures contract behavior on those fixtures. Measure unfamiliar requests separately and include supported examples to detect excess abstention. For PID, the same command compares RK4 against an independent Taylor recurrence. Run `node scripts/check-pid-grid.mjs <pid-control.html>` to compare the rendered readouts, plot, visual state and challenge over all 5,940 settings. Review the learning card and subject at laptop sizes separately.
+
+See the PID and attention specs for Evidence V2 examples. The attention example declares synthetic inputs in `model.provenance` and discloses the limitation to learners. Evidence records and automated tests do not confer expert endorsement.
+
+Strict compilation (`compileSpecToStudio(spec, { strictVisual: true })`) enforces both `assessVisualFeasibility(spec)` and `evaluateVisualQuality(spec)` (including synthetic-data disclosure and dimensional soundness), while post-build verification (`scripts/check-spec.mjs`) feeds actual browser observations (runtime issues, registered entities, live control deltas, and UI overlaps) into `evaluateVisualQuality` while keeping human rubric scores (`humanRubric`) ungraded (`null`). Specs that declare `learningLoop` (including optional interactive `predictChoice` and `transferChoice`) mount an optional Guided Learning Loop inside Studio mode while keeping Interactive mode freely explorable.
+
+Declare `visual-plan-v1`, a `visual.question`, `view`, `strategy`, `why` and at least one distinct alternative. Explain the spatial alternative for an Engine C choice. Bind each dynamic view role to a distinct entity, parameter or equation ID. Give an `experiment` with a `control` and an `observe` field. Use `step.variant` for preset values. Use `step.sim` only for independent inputs. For a readout with a limited domain, require `conditional-readouts-v1`, a boolean `definedWhen` expression and an `unavailable` label. Outside its domain the result is null and cannot be used as a numeric input.
+
+Run `node scripts/spec.mjs plan <spec.json>`. A ready plan is eligible for prototyping. `needs-design` means revise the bindings or design a new view. `legacy` allows preview builds for earlier specs and explicit `layered-diagram-v1` diagrams. Strict builds reject both and check dimensions and numerical boundaries. Unsupported renderer IDs cannot load modules. For a new representation add the mechanism facts in `src/spec/concept.mjs`, the view capabilities in `src/spec/capabilities.mjs` and check both through `src/spec/planning.mjs`, the view in `src/spec/views/`, the allowlist entry in `src/spec/compile.mjs` and a browser case in `scripts/check-spec.mjs`. Keep calculations with the domain model. Check all marks against it.
+
+### Host integration
+
+`planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.
+
+```js
+import { orchestrateVisualWork } from "./src/sdk/index.mjs";
+
+// The host supplies an authorized request function and manages its own limits.
+export async function reviewDesign(spec, request, signal) {
+  return orchestrateVisualWork(spec, async (job, { signal }) => {
+    const proposal = await request(job, { signal });
+    return { digest: job.digest, slot: job.slot, proposal };
+  }, { concurrency: 3, signal });
+}
+```
+
+Set concurrency to 1 for a serial host. The SDK starts no external process or model. Workers must honor cancellation. A failure cancels siblings and prevents integration. Separately scheduled workers can return the same envelope to `joinVisualWork(currentSpec, replies)`. The join requires exactly one text proposal up to 32 KiB per slot and preserves declared order. Stale or duplicate results fail. A digest checks revision consistency only. No worker identity or endorsement is inferred.
+
+One author integrates the results. Re-plan after edits. Build with `node scripts/spec.mjs build <spec.json> --strict-visual --out <new.html>` and verify actual bytes with `node scripts/export-check.mjs <new.html>` and `node scripts/check-studio.mjs <new.html> --all-steps`. Review the prediction, label visibility and unsupported claims independently. Automated probes sample inputs and cannot certify every combination or interpretation.

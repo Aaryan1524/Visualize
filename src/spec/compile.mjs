@@ -1,0 +1,157 @@
+// Compiles a validated visualize.spec/1 JSON into a standalone offline dual-view HTML page.
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
+import { checkSpecDimensions } from "../evidence/dimensions.mjs";
+import { evaluateVisualQuality } from "../validation/visual-quality.mjs";
+import { studioPage } from "../compiler/studio-page.mjs";
+import { createComponentRegistry } from "./components.mjs";
+import { evaluateSpecModel } from "./integrators.mjs";
+import { assessVisualFeasibility } from "./planning.mjs";
+import { validateSpec } from "./schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const runtimes = new Map();
+
+// Only trusted, statically registered modules enter the browser bundle.
+function specRuntimeBundle(view) {
+  if (runtimes.has(view)) return runtimes.get(view);
+  if (!["topology","mesh","flow","orbit","curve","weights","feedback"].includes(view)) throw Error("Unknown visual plan");
+  const contents = view === "topology" ? 'import "./runtime.mjs";' : `
+    import {mount} from "./views/${view}.mjs";
+    import {installModel} from "./model.mjs";
+    const spec = globalThis.STUDIO_SPEC;
+    installModel(spec);
+    globalThis.STUDIO_SCENE = {engineKind:spec.engine, mount(canvas,opts){
+      const controller = mount(canvas,opts,spec);
+      canvas.__studioVisual = () => controller.inspectVisual();
+      return controller;
+    }};`;
+  const runtime = buildSync({
+    stdin: {contents, resolveDir: HERE, sourcefile: "visual-runtime.mjs"},
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text;
+  runtimes.set(view, runtime);
+  return runtime;
+}
+
+function safeJson(data) {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+export function compileSpecToStudio(spec, { registry = createComponentRegistry(), strictVisual = false } = {}) {
+  const valid = validateSpec(spec, { knownKinds: registry.kinds() });
+  const plan = assessVisualFeasibility(valid);
+  if (plan.status === "needs-design" || (strictVisual && plan.status !== "ready")) {
+    throw Error("Visual design required. " + plan.reason);
+  }
+  if (strictVisual) {
+    const audit = checkSpecDimensions(valid);
+    if (!audit.ok) throw Error("Visual model audit failed. " + audit.issues[0].message);
+    const quality = evaluateVisualQuality(valid);
+    if (!quality.ok) {
+      throw Error("Visual quality gate failed. " + quality.blockers.map(b => `${b.code}: ${b.message}`).join("; "));
+    }
+  }
+  const defaults = Object.fromEntries(valid.parameters.map(p => [p.id, p.default]));
+  const variants = valid.variants?.length
+    ? valid.variants.map(v => ({ name: v.name, label: v.label || v.name, defaults: { ...defaults, ...(v.defaults ?? {}) } }))
+    : [{ name: "default", label: "Default", defaults }];
+
+  const displayUnit = unit => valid.model.integrator && unit && unit !== "%" ? " " + unit : unit ?? "";
+  const controls = valid.parameters.map(p => ({
+    id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
+  }));
+
+  const telemetry = (valid.model.equations ?? []).map(eq => ({
+    id: eq.id,
+    label: eq.label || eq.id,
+    formatSrc: `s => s && s[${JSON.stringify(eq.id)}] != null ? String(s[${JSON.stringify(eq.id)}]) + ${JSON.stringify(displayUnit(eq.unit))} : ${JSON.stringify(eq.unavailable ?? "")}`,
+  }));
+
+  const steps = valid.steps.map((s, idx) => ({
+    step: idx,
+    tab: s.tab || `Step ${idx + 1}`,
+    title: s.title,
+    narration: s.narration,
+    ...(s.variant ? { variant: s.variant } : {}),
+    focus: s.focus ?? valid.entities.map(e => e.id),
+    callouts: (s.callouts ?? []).slice(0, 2),
+    // The Director already seeds the chosen preset. Reapplying all model
+    // defaults here erases its distinguishing values on a step transition.
+    sim: valid.visual ? { ...s.sim } : { ...defaults, ...(s.sim ?? {}) },
+    ...(s.tryOut ? {
+      tryOut: {
+        prompt: s.tryOut.prompt,
+        successText: s.tryOut.successText || "Verified against the model.",
+        checkSrc: `(sim) => globalThis.__specEvalExpr(globalThis.STUDIO_SPEC.steps[${idx}].tryOut.expr, sim)`,
+      },
+    } : {}),
+  }));
+
+  const builtInKinds = createComponentRegistry().kinds();
+  const seenCustom = new Set();
+  const customComponents = [];
+  for (const e of valid.entities) {
+    if (builtInKinds.has(e.kind) || seenCustom.has(e.kind)) continue;
+    const def = registry.get(e.kind);
+    if (!def) continue;
+    seenCustom.add(e.kind);
+    const { kind, family, shape, accent, summary, defaultProps } = def;
+    customComponents.push({ kind, family, shape, accent, summary, defaultProps });
+  }
+
+  const embeddedSpec = { ...valid, engine: plan.engine, customComponents };
+  const engineBundle = `globalThis.STUDIO_SPEC = ${safeJson(embeddedSpec)};\n${specRuntimeBundle(plan.view)}`;
+  const modelSrc = `function simModel(params) { return globalThis.__specEvalModel(params); }`;
+
+  // Verify default simulation runs cleanly before emitting HTML.
+  evaluateSpecModel(valid, defaults);
+
+  return studioPage({
+    title: valid.title,
+    about: valid.about || `${valid.intent} · ${valid.domain}`,
+    sceneId: valid.id,
+    engine: plan.engine,
+    shortTitle: valid.visual?.shortTitle,
+    mode: valid.mode ?? "interactive",
+    muted: true,
+    themeDefault: valid.themeDefault === "dark" ? "dark" : "light",
+    hint: valid.model.provenance?.kind === "synthetic" ? valid.model.provenance.disclosure : plan.hint,
+    ...(valid.evidence ? { evidence: {
+      ...valid.evidence, domain: valid.domain, claims: valid.claims,
+      limits: [...(valid.model.provenance ? [valid.model.provenance.disclosure] : []), ...valid.model.limits],
+    }} : {}),
+    variants,
+    controls,
+    telemetry,
+    steps,
+    modelSrc,
+    engineBundle,
+    spec: {
+      buildStatus: strictVisual === true ? "strict" : "preview",
+      schema: valid.schema,
+      schemaVersion: valid.schemaVersion,
+      id: valid.id,
+      title: valid.title,
+      intent: valid.intent,
+      domain: valid.domain,
+      ...(valid.visual ? { visual:valid.visual, visualPlan:plan } : {}),
+      ...(valid.learningLoop ? { learningLoop: valid.learningLoop } : {}),
+      ...(valid.mechanism ? { mechanism:valid.mechanism } : {}),
+      ...(valid.concept ? { concept: valid.concept } : {}),
+      entities: valid.entities,
+      relationships: valid.relationships,
+      parameters: valid.parameters,
+      model: valid.model,
+      steps: valid.steps.map(({ tryOut }) => tryOut ? { tryOut } : {}),
+      claims: valid.claims ?? [],
+    },
+    inferredNote: valid.entities.some(e => e.inferred) ? (plan.engine === "A" ? "Translucent parts inferred" : "Dashed components are inferred") : undefined,
+  });
+}

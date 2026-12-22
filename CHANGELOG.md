@@ -2,7 +2,53 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
-## Unreleased
+## Unreleased — signed spec lessons
+
+- A signed lesson opened in the review viewer as an empty page under “Signed review verified”, because it inherited a policy that blocks scripts. The viewer now runs the exact verified bytes, and `pnpm check:review-viewer` opens them in a browser.
+- A reviewer could approve their own lesson if the page hid its spec markers or their registry entry had no GitHub login. Every Commons lesson now rejects its author as a signer, and publication requires a login for each reviewer.
+
+## Unreleased — spec previews and review
+
+- Ordinary spec builds now show Preview and fail export. Use `--strict-visual` and [review the resulting HTML](docs/EXTENDING.md#review-a-strict-build). Language comparisons no longer veto a renderer. Meaning and data origin always require human review.
+- A new guided lesson needed its text registered in the engine. Guides are now data in the spec, checked against the model and the page as it opens. See [GUIDED.md](docs/GUIDED.md) and the queue and compound growth lessons.
+- The guide card covered the end of the growth chart, and long axis labels ran under the challenge card. Every view now stays clear of both, and `pnpm check:spec` checks it at four laptop sizes.
+- Strict challenges require passing and failing examples across all views. Strict guided lessons require registered text and replay references. The two pilots include references for both question stages and the intervention.
+
+## Unreleased — visualize.spec/1 compatibility
+
+- Version 1.0 visual plans authored before mechanism facts were introduced can again be validated, inspected over MCP and built locally. Run `node scripts/spec.mjs plan <spec.json>` to see the preview-only `legacy` status. A missing mechanism declaration blocks delegation and strict release builds.
+- To migrate, verify the model against its sources and [record the mechanism facts](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work) in `concept.mechanism` if the spec has a concept, otherwise in `mechanism`. Use the updated PID and attention examples for evidence and provenance. The previous PID sample’s unitless controls and obsolete display equations are normalized in memory for previews. Save the object returned by `validateSpec(oldSpec)` to a new file before adding facts. Check the guided recipe and references against the solver. Rebuild with `--strict-visual` and repeat evidence and browser checks before publishing.
+
+## [4.1.0] (2026-12-17) — Laptop-First Dual-View Player, Offline Expert Packets & Local Code Review
+
+- TypeScript function overloads and merged type declarations could hide a single callable implementation from local and multi-hop call paths in the code comparison graph. Call indexing now excludes non-callable declarations when resolving definitions.
+
+- Muting a playing Studio lesson after leaving the page idle could skip a step. Dual-view builds now keep the clip running silently and resume narration at the current position when sound is enabled.
+
+- A request to visualize a specific pull request previously led to a generic renderer choice. The [local JS/TS comparison](docs/CODEBASE.md) now separates source changes and possible calls from results tied to supplied logs. No target code runs during analysis.
+
+- Expert packets bind partial notes to a lesson and domain benchmark. Stronger checks reject copied interpretations, unit changes, untested result fields and ambiguous reviewer registrations.
+- The selection trial hides scores during observation and compares paired runs separately from offline routing checks. Development receipts exclude confirmed pauses between Codex turns.
+
+- A 3D model could sit behind the captions. New dual-view exports fit the subject around laptop controls, keep detailed close-ups and yield to manual navigation. Shift with arrow keys and plus or minus move a focused camera. The black-hole equation now clears expanded captions.
+
+- The lookup could misread subject words like “query only” as output restrictions and miss related lessons phrased differently. It now distinguishes format requests, related terms and explicit hypothetical examples. Questions about silence can still include narration.
+
+- At 1100px the cache lesson used phone controls, and captions could cross Tune during a view change. Laptop layouts now reserve separate space for both panels. Challenge visibility and keyboard input at the first and last steps preserve the experiment.
+
+- On phones and tablets, cache keys and values could shrink to a few pixels. Interactive and Studio cache builds and the Engine C starter now adapt the rows to the available space. Browser checks measure projected SVG text, flag undersized keys and values, warn about tiny free-form labels and check for clipped controls and captions that open partway through.
+
+- A request to explain an incident with no measurements could trigger a speculative reconstruction. The shared lookup now asks for evidence when it recognizes an explicit information gap. Hypothetical experiments remain available.
+
+- A host could choose a different skill with the same name. The offline selection trial compares skill files and records observed selections, uncertain outcomes and format violations separately from routing tests.
+
+- A silent walkthrough could play a cached voice track. The router now records silence independently from the opening view. New silent scaffolds omit cached narration, and compatible files can start muted via a link.
+
+- A follow-up link could open a different experiment from the one requested. New Interactive and Studio builds accept validated slider values. Agents can check the file digest across calls and link to a specific step, preset and experiment. A preset loses its highlight when its identifying values change.
+
+- A phone opening on an exercise could cover the labels with the challenge card. The dock now opens that exercise on demand and keeps the live verification.
+
+- A Moon question could suggest a flying car and “watch a queue” could select a timepiece. The CLI, SDK and MCP now share a catalog lookup that explains matches, respects output constraints and flags uncertain requests.
 
 - A machine queuing objects could be mistaken for a software queue, and declining a tutorial could still start one. The router now distinguishes those requests. The CLI accepts both mode flag styles, and phone checks cover small tap targets, overlapping labels and stretched canvases after rotation.
 

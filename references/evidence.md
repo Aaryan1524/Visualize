@@ -16,6 +16,10 @@ Older HTML remains readable. New review records, strict Studio checks and Common
 4. Give each challenge an independent success claim covering every condition asserted in its success text. Write these expectations from the intended result before implementing the predicate. Test a nearby wrong answer. Use `when: "preset"` for a result at the initial settings and say which preset in the narration. For conditional statements give the relevant assumptions next to the claim.
 5. Test the model against an independent calculation, trace or reference case. A preview with incomplete evidence must stay a draft. Regenerate narration after script edits. Review the final file after audio is embedded.
 
+### Prepare an expert review
+
+The [offline reviewer guide](../trust/README.md#prepare-an-offline-review-packet) explains how to map the exact built HTML to its claims, sources, step text, reference cases and benchmark. A reviewer can check private text locally, work through one item at a time and save partial notes. Structural checks and a hash match leave the meaning of a passage to the reviewer.
+
 ### Map the script
 
 While the scaffold still has `draft: true`, run the following on the preview. This lists what a learner can read and prints blank coverage maps.

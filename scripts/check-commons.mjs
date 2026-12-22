@@ -17,7 +17,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
 import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
-import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
+import { extractStudioConfigFromHtml, isSpecPage } from "../src/contracts/embedded.mjs";
+import { reviewerConflicts, verifyCommonsSpec } from "../src/validation/spec-publication.mjs";
 import { checkLesson, auditStates, replayCases } from "../src/validation/evidence-check.mjs";
 import { LOOP } from "./lib/loop.mjs";
 
@@ -52,7 +53,7 @@ if (wanted) for (const key of wanted) if (!community.some((p) => `${p._login}/${
 const slugOwners = new Map();
 for (const p of all) slugOwners.set(p.slug, [...(slugOwners.get(p.slug) ?? []), p]);
 
-const browser = community.length ? await launch() : null;
+const browser = community.length ? await launch({ webgl: true }) : null;
 for (const p of community) {
   const where = `gallery/commons/${p._login}/${p._folderSlug}`;
   const bad = validatePlate(p, tax, site).map((b) => `${where}: ${b}`);
@@ -63,12 +64,25 @@ for (const p of community) {
     const html = readFileSync(lessonFile, "utf8");
     if (!isVisualizeLesson(html)) bad.push(`${where}: lesson.html was not built by Visualize (no studio director or step list)`);
     steps = lessonSteps(html).length;
-    try { config = extractStudioConfigFromHtml(html); checkLesson(config); }
+    try {
+      config = extractStudioConfigFromHtml(html);
+      checkLesson(config);
+      if (!bad.length && isSpecPage(html, config)) {
+        verifyCommonsSpec(readFileSync(lessonFile),
+          readFileSync(join(site, "commons", p._login, p._folderSlug, "review.json")), p._login);
+      }
+    }
     catch (err) { bad.push(where + ": " + err.message); }
   }
   const review = reviewFor(p, site);
   if (!review.authenticated) {
     bad.push(where + ": " + review.why.replace(/[\r\n|]/g, " "));
+  } else {
+    // Whatever kind of page it is, nobody approves their own lesson.
+    for (const { message } of reviewerConflicts(review.approved, p._login)) {
+      const line = where + ": " + message;
+      if (!bad.includes(line)) bad.push(line);
+    }
   }
   if (!bad.length && browser) {
     const page = await browser.newPage();
