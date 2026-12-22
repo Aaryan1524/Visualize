@@ -1,5 +1,6 @@
 // Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
+import { replayScenarios } from "../validation/guided-scenarios.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { normalizeLegacyPid } from "./compatibility.mjs";
 import { MODES } from "../contracts/presentation.mjs";
@@ -316,6 +317,15 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
           fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Learning loop stage must be 1..320 chars.");
         }
       }
+    }
+  }
+
+  if (!issues.length && spec.learningChecks?.version !== undefined) {
+    try {
+      if (!spec.learningLoop) throw Error("Supply a learning loop with the scenario contract.");
+      replayScenarios(spec);
+    } catch (error) {
+      fail("INVALID_GUIDED_SCENARIOS", "$.learningChecks", error.message);
     }
   }
 

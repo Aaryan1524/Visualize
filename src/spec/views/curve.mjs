@@ -52,9 +52,9 @@ export function mount(canvas,opts,spec){
     }
     const small=w<900;
     const challengeOnLeft=window.innerWidth>=960 && window.innerHeight>500;
-    const left=challengeOnLeft?Math.max(296,Math.min(340,w*.32)):(small?Math.min(86,w*.21):Math.max(310,w*.25));
-    const right=Math.max(left+120,w-(small?30:Math.max(64,w*.08)));
-    const top=small?Math.max(160,h*.28):Math.max(155,h*.22);
+    // Guided callouts sit in a row level with the guide. Keep the headings below it.
+    const guide=globalThis.__studio?.learning?.layout();
+    const top=Math.max(small?Math.max(160,h*.28):Math.max(155,h*.22),guide?guide.top+100:0);
     const bottom=Math.max(top+75,h-(small?225:Math.max(208,h*.28)));
     const dark=theme==="dark";
     const ink=dark?"#eceaf6":"#212330", subtle=dark?"#bcbcc8":"#545464";
@@ -66,6 +66,13 @@ export function mount(canvas,opts,spec){
     const low= Math.min(...values)<0 ? -4*tick : 0;
     const high= Math.max(...values)>0 || !low ? 4*tick : 0;
     const span=high-low||1;
+    // Keep axis labels clear of the challenge card. Its width follows the
+    // window (see .sd-challenge), even when a guide narrows the plot.
+    const challengeRight=20+Math.min(264,Math.max(204,window.innerWidth*.18));
+    const longest=Math.max(...[0,1,2,3,4].map(j=>fmt(Math.round((low+span*j/4)*1000)/1000).length));
+    const labelRoom=longest*(small?6:7)+26;
+    const left=challengeOnLeft?Math.min(w*.45,challengeRight+labelRoom):(small?Math.min(86,w*.21):Math.max(310,w*.25));
+    const right=Math.max(left+120,w-(small?30:Math.max(64,w*.08)));
     const x=i=>left+i*(right-left)/(rows.length-1);
     const y=v=>bottom-(v-low)*(bottom-top)/span;
     const i=preview??selected;

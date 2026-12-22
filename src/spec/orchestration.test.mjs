@@ -62,6 +62,9 @@ test("failure cancels siblings and stops the queue, including pre-cancelled seri
 
 test("missing renderers and conflicting presets require design, malformed equations still throw", () => {
   const spec = load();
+  // Its guide describes the original opening state, which this test changes.
+  delete spec.learningLoop;
+  delete spec.learningChecks;
   spec.visual.view = "imaginary";
   assert.equal(planVisualWork(spec).plan.status, "needs-design");
   assert.deepEqual(planVisualWork(spec).jobs, []);

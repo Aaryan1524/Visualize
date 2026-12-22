@@ -21,6 +21,7 @@ const catalog = {
     ],
   },
   weights: {
+    evidence: { version:2 },
     engine:"A", hybrid:true, strategy:"structural", primitives:["source nodes","weighted arcs","normalized matrix","output vector"],
     entities:["query","keys","softmax","output"], controls:["focus","temperature","affinity"],
     readings:["w0","w1","w2","w3","peakWeight","entropy","outputVal"],
@@ -33,6 +34,7 @@ const catalog = {
     ],
   },
   feedback: {
+    evidence: { version:2, domain:"pid-control" },
     engine:"A", hybrid:true, strategy:"behavioral", primitives:["spatial actuator","setpoint marker","time-response curve","control components"],
     entities:["setpoint","controller","actuator","sensor"], controls:["kp","ki","kd","target"],
     readings:["damping","overshootPct","steadyError","settlingS"],
