@@ -92,10 +92,19 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
   const getVariantObj = (name) =>
     VARIANTS.find((v) => v.name === name) || VARIANTS[0] || { name: "default", label: "Default", defaults: {} };
+  // How the chosen depth words each step and readout, or null for the lesson as written.
+  let wording = null;
   // <dual-session>
   let sessionOverlays = null;
   let sessionFocusEntity = null;
   let sessionScene = null;
+  // The step's own camera and parts, unless an open comparison brings its own.
+  function showAuthoredCamera() {
+    const answer = window.__studio?.causes?.view, camera = STEPS[state.step]?.camera;
+    if (answer?.camera) controller?.setCamera?.(answer.camera, undefined);
+    else controller?.setCamera?.(camera?.preset ?? "hero", camera?.zoom ?? 1);
+  }
+  const authoredReveal = () => window.__studio?.causes?.view ? null : STEPS[state.step]?.reveal ?? null;
   function applySessionFocus() {
     const step = STEPS[state.step];
     const answer = window.__studio?.causes?.view;
@@ -289,11 +298,11 @@ export function directorRuntime(CONFIG, externalSimModel) {
         }
         val = "";
       }
-      snap.push({ id: item.id, label: item.label, value: val });
+      snap.push({ id: item.id, label: wording?.labels[item.id] ?? item.label, value: val });
     }
     const unchanged =
       snap.length === state.telemetrySnapshot.length &&
-      snap.every((s, idx) => s.value === state.telemetrySnapshot[idx]?.value);
+      snap.every((s, idx) => s.value === state.telemetrySnapshot[idx]?.value && s.label === state.telemetrySnapshot[idx].label);
     if (unchanged && state.telemetrySnapshot.length > 0) return;
 
     const frag = document.createDocumentFragment();
@@ -326,6 +335,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     // <dual-session>
     const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
     const overlayText = copyPatch?.narrationByVariant?.[state.variant] || copyPatch?.narration || copyPatch?.title;
+    if (!overlayText && wording && subtitleTextEl) subtitleTextEl.textContent = wording.steps[state.step].narration;
     if (overlayText) {
       if (subtitleTextEl) subtitleTextEl.textContent = overlayText;
       if (subtitleBtn) subtitleBtn.style.display = "";
@@ -368,10 +378,11 @@ export function directorRuntime(CONFIG, externalSimModel) {
     state.challengeMet = ok;
     challengeEl.hidden = false;
     challengeEl.dataset.verified = String(ok);
-    if (challengePromptEl) challengePromptEl.textContent = tryOut.prompt;
+    const said = wording?.steps[state.step].tryOut ?? tryOut;
+    if (challengePromptEl) challengePromptEl.textContent = said.prompt;
     if (challengeStatusEl) {
       challengeStatusEl.textContent = ok
-        ? tryOut.successText || "Verified with the live simulation."
+        ? said.successText || "Verified with the live simulation."
         : "Use the presets or Tune sliders below — verified live.";
     }
     if (continueBtn) {
@@ -404,6 +415,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     const step = STEPS[state.step];
     const list = (step?.callouts || []).slice(0, 2);
     // <dual-session>
+    if (wording) list.splice(0, list.length, ...wording.steps[state.step].callouts.slice(0, 2));
     const overlayCallouts = sessionOverlays?.stepCopy?.[String(state.step)]?.callouts;
     if (Array.isArray(overlayCallouts)) list.splice(0, list.length, ...overlayCallouts.slice(0, 2));
     else if (sessionScene?.frame) {
@@ -411,8 +423,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
       const entities = globalThis.STUDIO_SPEC?.entities ?? [];
       list.splice(0, list.length, ...sessionScene.frame.slice(0, 2).map((target) => ({
         target,
-        label: STEPS.flatMap((s) => s.callouts || []).find((c) => c.target === target)?.label
-          ?? entities.find((e) => e.id === target)?.label ?? target,
+        label: (wording?.steps ?? STEPS).flatMap((s) => s.callouts || []).find((c) => c.target === target)?.label
+          ?? wording?.parts[target] ?? entities.find((e) => e.id === target)?.label ?? target,
       })));
     }
     const answer = window.__studio?.causes?.view;
@@ -662,7 +674,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     const clip = getVoiceClip(state.step, state.variant);
     // <dual-session>
     const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
-    if (copyPatch && (copyPatch.narration !== undefined || copyPatch.narrationByVariant !== undefined)) {
+    if (wording || (copyPatch && (copyPatch.narration !== undefined || copyPatch.narrationByVariant !== undefined))) {
       silentDuration = Number(clip?.duration) || 5.5;
       silentTimerStart = performance.now();
       return;
@@ -1228,13 +1240,18 @@ export function directorRuntime(CONFIG, externalSimModel) {
       sessionFocusEntity = entityId || null;
       applySessionFocus();
     },
+    setWording: (next) => {
+      wording = next;
+      updateTelemetry();
+      evaluateChallenge();
+      updateSubtitle();
+      rebuildCalloutDom();
+      layoutCallouts();
+    },
     // An open comparison shows its own view. Leaving it returns to the step.
     refreshView: () => {
-      const answer = window.__studio?.causes?.view, camera = STEPS[state.step]?.camera;
-      if (!sessionScene?.frame && !sessionScene?.camera) {
-        if (answer?.camera) controller?.setCamera?.(answer.camera, undefined);
-        else controller?.setCamera?.(camera?.preset ?? "hero", camera?.zoom ?? 1);
-      }
+      if (!sessionScene?.frame && !sessionScene?.camera) showAuthoredCamera();
+      if (!sessionScene?.hidden) controller?.setReveal?.(authoredReveal());
       applySessionFocus();
       rebuildCalloutDom();
       canvas?.__studioStage?.reframe?.();
@@ -1248,13 +1265,12 @@ export function directorRuntime(CONFIG, externalSimModel) {
       if (unknown) throw new Error("This view has no part " + unknown + ".");
       if (scene?.frame && !stage?.frameParts) throw new Error("This view cannot frame parts.");
       if (scene?.finish && !stage?.setFinish) throw new Error("This view cannot change its finish.");
-      const step = STEPS[state.step];
       const moved = sessionScene?.frame || sessionScene?.camera;
       sessionScene = scene || null;
-      controller.setReveal(scene?.hidden ? parts.filter((id) => !scene.hidden.includes(id)) : step?.reveal ?? null);
+      controller.setReveal(scene?.hidden ? parts.filter((id) => !scene.hidden.includes(id)) : authoredReveal());
       if (scene?.frame) stage.frameParts(scene.frame);
       else if (scene?.camera) controller.setCamera?.(scene.camera, 1);
-      else if (moved) controller.setCamera?.(step?.camera?.preset ?? "hero", step?.camera?.zoom ?? 1);
+      else if (moved) showAuthoredCamera();
       stage?.setFinish?.(scene?.finish ?? null);
       applySessionFocus();
       rebuildCalloutDom();

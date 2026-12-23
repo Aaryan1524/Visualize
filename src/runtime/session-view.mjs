@@ -156,6 +156,7 @@ function installSessionView(config, studio) {
         studio.setScene?.(next.view.scene ?? null);
         shownScene = scene;
       }
+      if (studio.causes?.depth !== (next.view.depth ?? null)) studio.causes?.setDepth?.(next.view.depth ?? null);
       syncOverlayVariantsDom();
       for (const b of document.querySelectorAll('.sd-variant-btn[data-session-overlay="true"]')) {
         b.setAttribute("aria-pressed", String(b.dataset.variant === next.view.variant));
@@ -722,10 +723,14 @@ function installLive(config, studio) {
   function describe() {
     const session = studio.session.get();
     const { view, baseline } = session;
-    const entities = new Map((globalThis.STUDIO_SPEC?.entities ?? []).map(e => [e.id, e]));
-    const callouts = config.steps.flatMap(s => s.callouts ?? []);
+    const said = studio.causes?.words() ?? globalThis.STUDIO_SPEC;
+    const entities = new Map((said?.entities ?? []).map(e => [e.id, e]));
+    const callouts = [...config.steps, ...(said?.steps ?? [])].flatMap(s => s.callouts ?? []);
+    const original = new Map((globalThis.STUDIO_SPEC?.entities ?? []).map(e => [e.id, e.label]));
     const stage = document.getElementById("studio-canvas")?.__studioStage;
-    const parts = studio.diagnostics().registeredIds ?? [];
+    // Leave out parts the model is not showing now, such as an engine kept for a comparison.
+    const absent = stage?.getAbsentIds?.() ?? [];
+    const parts = (studio.diagnostics().registeredIds ?? []).filter(id => !absent.includes(id));
     const hidden = view.scene?.hidden ?? parts.filter(id => config.steps[view.step].reveal && !config.steps[view.step].reveal.includes(id));
     return {
       revision: session.revision, title: config.title, theme: view.theme,
@@ -734,7 +739,7 @@ function installLive(config, studio) {
         const entity = entities.get(id), label = entity?.label ?? id.replace(/[-_]/g, " ");
         return {
           id, label, hidden: hidden.includes(id), kind: entity?.kind, description: entity?.description,
-          names: [...new Set([label, id.replace(/[-_]/g, " "), ...callouts.filter(c => c.target === id).map(c => c.label)])],
+          names: [...new Set([label, original.get(id) ?? label, id.replace(/[-_]/g, " "), ...callouts.filter(c => c.target === id).map(c => c.label)])],
         };
       }),
       canFinish: Boolean(stage?.setFinish),
@@ -742,14 +747,20 @@ function installLive(config, studio) {
       baseline: baseline && { label: baseline.label, params: baseline.params, readouts: readouts(base(session, baseline)) },
       canUndo: session.history.past.length > 0,
       whatIf: studio.causes?.current() ?? null,
+      depth: studio.causes?.depth ?? null,
     };
   }
   const lesson = () => ({
     steps: config.steps.map((s, i) => ({ step: i, title: s.title, camera: s.camera?.preset ?? null })),
-    controls: (config.controls ?? []).map(({ id, label, min, max, step, unit, values }) => ({ id, label, min, max, step, unit, values })),
+    controls: (config.controls ?? []).map(({ id, label, min, max, step, unit, values }) => ({
+      id, label, min, max, step, unit, values,
+      // What each depth calls it.
+      names: [label, ...(globalThis.STUDIO_SPEC?.depths ?? []).map(d => d.labels?.[id]).filter(Boolean)],
+    })),
     variants: (config.variants ?? []).map(({ name, label }) => ({ name, label })),
     whatIfs: (globalThis.STUDIO_SPEC?.whatIfs ?? []).map(({ id, question, asks, set, variant }) => ({ id, question, asks, set, variant })),
     comparisons: (globalThis.STUDIO_SPEC?.comparisons ?? []).map(({ question, asks, variant }) => ({ question, asks, variant })),
+    depths: (globalThis.STUDIO_SPEC?.depths ?? []).map(({ id, label, asks, steps }) => ({ id, label, asks, asWritten: !steps })),
   });
   window.addEventListener("message", event => {
     const data = event.data;

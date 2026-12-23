@@ -65,12 +65,14 @@ export function quickCommand(text, state, lesson) {
     // "What if airflow is restricted?", in the ways the lesson says a reader may ask.
     const plain = list => list.filter(w => !filler.has(w) && !["what", "if", "happens", "when", "would", "is", "are", "was", "were", "gets", "get", "got"].includes(w));
     const asked = plain(list);
-    const answers = list => asked.length && (list ?? []).find(w => [w.question, ...w.asks].some(ask => {
+    const answers = list => asked.length && (list ?? []).find(w => [w.question ?? "", ...w.asks].some(ask => {
       const own = plain(words(ask));
       return own.length === asked.length && asked.every(a => own.some(o => near(o, a))) && own.every(o => asked.some(a => near(o, a)));
     }));
+    const depth = answers(lesson.depths);
+    if (depth) return view({ depth: depth.id }, depth.asWritten ? "Back to the lesson as written." : "The same model and numbers, in different words.");
     const pair = answers(lesson.comparisons), whatIf = answers(lesson.whatIfs);
-    if (pair) return view({ variant: pair.variant }, "Side by side, in the same conditions.");
+    if (pair) return view({ variant: pair.variant, ...(state.scene ? { scene: scene({ hidden: null, frame: null, camera: null }) } : {}) }, "Side by side, in the same conditions.");
     if (whatIf) {
       const preset = whatIf.variant && (state.variant === lesson.variants[0]?.name || state.whatIf?.rows);
       return view(preset ? { variant: whatIf.variant } : { params: whatIf.set }, "Follow it on the left, from cause to effect.");
@@ -78,17 +80,17 @@ export function quickCommand(text, state, lesson) {
 
     // A control and a value inside its own range.
     for (const c of lesson.controls) {
-      const own = [words(c.label), words(c.id)];
+      const called = c.names ?? [c.label], own = [...called.map(words), words(c.id)];
       if (!Number.isFinite(c.min) || !Number.isFinite(c.max)) continue;
       const hit = (m = s.match(/^(?:set |turn |put |change )?(?:the )?(.+?) (?:to |at |up to |down to )?(\d+(?:\.\d+)?|max|maximum|full|min|minimum)(?: ?(?:%|percent|x|to 1))?$/)) ? [m[1], m[2]]
         : (m = s.match(/^(full|max|maximum|minimum|min) (.+)$/)) ? [m[2], m[1]] : null;
       if (!hit) break;
       const name = hit[0].split(" ");
-      if (!own.some(o => name.length <= o.length && name.every(w => o.includes(w))) || (name.length === 1 && lesson.controls.filter(k => words(k.label).includes(name[0])).length > 1)) continue;
+      if (!own.some(o => name.length <= o.length && name.every(w => o.includes(w))) || (name.length === 1 && lesson.controls.filter(k => (k.names ?? [k.label]).some(n => words(n).includes(name[0]))).length > 1)) continue;
       const value = /^(max|full)/.test(hit[1]) ? c.max : /^min/.test(hit[1]) ? c.min : Number(hit[1].replace("%", ""));
       const steps = (value - c.min) / (c.step || 1);
       if (value < c.min || value > c.max || Math.abs(steps - Math.round(steps)) > 1e-6) return null;
-      return view({ params: { [c.id]: value } }, `${c.label}: ${value}${c.unit ?? ""}.`);
+      return view({ params: { [c.id]: value } }, `${called.find(n => name.every(w => words(n).includes(w))) ?? c.label}: ${value}${c.unit ?? ""}.`);
     }
 
     // "Compare it with a fighter jet"

@@ -1,6 +1,6 @@
 // A projection offset keeps the authored camera, lighting, user zoom and
 // geometry intact. Measure the unshifted pose, never a previous correction.
-export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve = 162, guide = null) {
+export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve = 162, guide = null, reading = false) {
   const natural = { scale: 1, x: 0, y: 0 };
   if (!w || !h) return natural;
   const short = w >= 560 && w > h && h <= 500;
@@ -34,24 +34,25 @@ export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve 
   // shots at full magnification and protect just their named, visible parts.
   if (detail && !points.length) return natural;
   const scale = detail ? 1 : Math.max(0.80, Math.min(1, (x1 - x0) / (right - left), (y1 - y0) / (bottom - top)));
-  function offset(start, end, length, min, max, focus) {
+  function offset(start, end, length, min, max, focus, keepStart = false) {
     const project = value => length / 2 + (value - length / 2) * scale;
     let low = min - project(start);
     let high = max - project(end);
     if (detail) low = high = 0;
     // Make only the smallest correction needed. If the overview cannot
     // fit at the minimum scale, balance the remaining crop between edges.
-    let move = low > high ? (low + high) / 2 : Math.max(low, Math.min(0, high));
+    // Bare text on the left has no backing, so there the crop goes to the far edge.
+    let move = low > high ? (keepStart ? low : (low + high) / 2) : Math.max(low, Math.min(0, high));
     if (focus.length) {
       const a = min + 12 - project(Math.min(...focus));
       const b = max - 12 - project(Math.max(...focus));
       if (a <= b) move = Math.max(a, Math.min(move, b));
     }
-    return Math.round(Math.max(-0.12 * length, Math.min(move, 0.12 * length)));
+    return Math.round(Math.max(-0.12 * length, Math.min(move, (keepStart ? 0.2 : 0.12) * length)));
   }
   return {
     scale,
-    x: offset(left, right, w, x0, x1, points.map(p => p.x)),
+    x: offset(left, right, w, x0, x1, points.map(p => p.x), reading),
     y: offset(top, bottom, h, y0, y1, points.map(p => p.y)),
   };
 }
@@ -111,7 +112,8 @@ export function installFraming(studio, plan) {
     const current = studio.steps[step];
     const anchors = (current?.callouts ?? []).slice(0, 2).map(item => stage.projectAnchor?.(item.target));
     if (sample === 0 || sample === 2) reserve = bottomReserve();
-    target = plan(w, h, stage.getSubjectBounds(), anchors, studio.causes?.rect() ?? (current?.tryOut && challenge?.getBoundingClientRect()), reserve, studio.learning?.layout());
+    const text = studio.causes?.rect();
+    target = plan(w, h, stage.getSubjectBounds(), anchors, text ?? (current?.tryOut && challenge?.getBoundingClientRect()), reserve, studio.learning?.layout(), Boolean(text));
   }
   window.addEventListener("resize", resize);
   resize();

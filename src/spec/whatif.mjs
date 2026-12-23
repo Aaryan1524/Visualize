@@ -23,10 +23,11 @@ export function activeWhatIfs(spec, params) {
 export function readChain(spec, whatIf, params, evaluate) {
   const before = evaluate({ ...params, ...startOf(spec, whatIf) }), after = evaluate(params);
   return whatIf.chain.map(link => {
-    const { label, unit } = spec.model.equations.find(e => e.id === link.observe);
+    const { label, unit, plain } = spec.model.equations.find(e => e.id === link.observe);
     const was = formatReading(before[link.observe], unit), now = formatReading(after[link.observe], unit);
-    const changed = was !== now;
-    return { id: link.observe, label, part: link.part, before: was, after: now, changed, text: changed ? link.text : link.still ?? link.text };
+    const changed = was !== now, words = { id: link.observe, label, part: link.part, changed, text: changed ? link.text : link.still ?? link.text };
+    // A depth that leaves this unit out says which way the value moved.
+    return plain ? { ...words, before: "", after: !changed ? "same" : link.moves === "up" ? "goes up" : "goes down" } : { ...words, before: was, after: now };
   });
 }
 

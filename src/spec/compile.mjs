@@ -168,7 +168,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     steps,
     modelSrc,
     engineBundle,
-    answers: Boolean(valid.whatIfs || valid.comparisons || valid.parameters.some(p => p.showWhen)),
+    answers: Boolean(valid.whatIfs || valid.comparisons || valid.depths || valid.parameters.some(p => p.showWhen)),
     spec: {
       buildStatus: strictVisual === true ? "strict" : "preview",
       schema: valid.schema,
@@ -186,6 +186,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       relationships: valid.relationships,
       ...(valid.whatIfs ? { whatIfs: valid.whatIfs } : {}),
       ...(valid.comparisons ? { comparisons: valid.comparisons } : {}),
+      ...(valid.depths ? { depths: valid.depths } : {}),
       parameters: valid.parameters,
       model: valid.model,
       steps: valid.steps.map(({ tryOut }) => tryOut ? { tryOut } : {}),

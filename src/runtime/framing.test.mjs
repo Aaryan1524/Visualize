@@ -26,6 +26,13 @@ test("fit safe overviews minimally and preserve named detail at full magnificati
   assert.ok(shift.x > 40 && shift.y < -32);
 });
 
+test("text beside the model is never covered when the model cannot fit", () => {
+  const wide = { left: -41, right: 1200, top: 100, bottom: 688 }, panel = { right: 312, top: 90, bottom: 420 };
+  const left = f => 640 + (wide.left - 640) * f.scale + f.x;
+  assert.ok(left(planFrame(1280, 800, wide, [], panel)) < 312, "without the rule the model covers it");
+  assert.ok(left(planFrame(1280, 800, wide, [], panel, 162, null, true)) >= 312);
+});
+
 test("existing phone and short landscape projections remain independent of the model", () => {
   assert.equal(planFrame(390, 844, middle).scale, 390 / (1.35 * 844));
   assert.deepEqual(planFrame(844, 390, wide), { x: 0, y: -16, scale: 280 / 390 });

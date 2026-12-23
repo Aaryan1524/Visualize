@@ -1,6 +1,7 @@
 // Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
 import { comparisonIssues } from "./comparison.mjs";
+import { depthIssues } from "./depth.mjs";
 import { whatIfIssues } from "./whatif.mjs";
 import { replayScenarios } from "../validation/guided-scenarios.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
@@ -15,7 +16,7 @@ export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothe
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
 export const SUPPORTED_CAPABILITIES = Object.freeze([
   "expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2",
-  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1", "comparisons-v1",
+  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1", "comparisons-v1", "depths-v1",
 ]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
@@ -329,6 +330,10 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
 
   if (!issues.length && spec.comparisons !== undefined) {
     for (const [path, message] of comparisonIssues(spec, params => evaluateSpecModel(spec, params))) fail("INVALID_COMPARISON", path, message);
+  }
+  if (!issues.length && spec.depths !== undefined) {
+    const run = params => evaluateSpecModel(spec, params);
+    for (const [path, message] of depthIssues(spec, worded => [...whatIfIssues(worded, run), ...comparisonIssues(worded, run)])) fail("INVALID_DEPTH", path, message);
   }
   for (const [i, p] of (Array.isArray(spec.parameters) ? spec.parameters : []).entries()) {
     if (p?.slider !== undefined && p.slider !== false) fail("INVALID_PARAMETER", `$.parameters[${i}].slider`, "slider may only be false.");

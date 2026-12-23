@@ -72,3 +72,18 @@ test("a what-if is recognised in the lesson's own words, and only then", () => {
   assert.deepEqual(say("What if airflow is restricted?", { variant: "fighter" }), { op: "set_view", params: { inletBlockedPct: 30 } }, "keeps the engine you chose");
   for (const text of ["What if half the intake is blocked?", "What if the fan stops?", "Why is airflow restricted at altitude?", "What if airflow is not restricted?"]) assert.equal(say(text), undefined, text);
 });
+
+test("a depth is asked for in plain words", () => {
+  const named = { ...lesson, controls: [{ ...lesson.controls[1], names: ["Bypass ratio", "Air around"] }] };
+  assert.deepEqual(quickCommand("air around to 1", engine(), named), { edits: [{ op: "set_view", params: { bypassRatio: 1 } }], say: "Air around: 1x." });
+  const depths = [
+    { id: "twelve", asks: ["explain it like i m twelve", "make it simpler"] },
+    { id: "curious", asks: ["explain it normally"], asWritten: true },
+    { id: "engineer", asks: ["show me the equations"] },
+  ];
+  const say = text => quickCommand(text, engine(), { ...lesson, depths })?.edits[0];
+  for (const text of ["Explain it like I'm twelve", "explain it like I’m twelve.", "Make it simpler please"]) assert.deepEqual(say(text), { op: "set_view", depth: "twelve" }, text);
+  assert.deepEqual(say("Show me the equations"), { op: "set_view", depth: "engineer" });
+  assert.deepEqual(say("explain it normally"), { op: "set_view", depth: "curious" });
+  assert.equal(say("explain it like a pirate"), undefined);
+});

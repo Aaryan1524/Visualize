@@ -1,11 +1,16 @@
-// Answers beside the model: a what-if as a chain of causes, or two things side by
-// side. Every number comes from the lesson's own model. Bundled only when used.
+// Answers beside the model: a what-if as a chain of causes, two things side by
+// side, or the step in simpler or deeper words. Every number comes from the lesson's own model. Bundled only when used.
+import { collectExprIdentifiers, parseExpr } from "../spec/expr.mjs";
 import { activeComparison, readComparison } from "../spec/comparison.mjs";
-import { activeWhatIfs, readChain } from "../spec/whatif.mjs";
+import { atDepth, fillWords } from "../spec/depth.mjs";
+import { activeWhatIfs, formatReading, readChain } from "../spec/whatif.mjs";
+import { formula, symbol } from "./formula.mjs";
 
 const STEP_MS = 1100;
 
-function installCauses(spec, studio) {
+function installCauses(lesson, studio) {
+  // The lesson as the chosen depth words it. The model never changes.
+  let spec = lesson, depth = null, said = "", explained = null;
   const add = (parent, tag, cls, words) => {
     const node = document.createElement(tag);
     node.className = cls;
@@ -26,6 +31,7 @@ function installCauses(spec, studio) {
   const evaluate = values => studio.evalSim(values).sim;
   const conditional = (spec.parameters ?? []).filter(p => p.showWhen && p.slider !== false)
     .map(p => [p.showWhen, document.querySelector(`[data-control="${p.id}"]`)?.closest(".sd-control")]).filter(([, node]) => node);
+  const dial = document.createElement("div");
   let comparing = null, table = null, shownStep = null;
   let active = null, links = [], rows = [], timers = [], pinned = null, last = {};
 
@@ -83,12 +89,84 @@ function installCauses(spec, studio) {
     read.forEach((row, i) => { ["a", "b"].forEach((side, k) => { table.cells[i][k].textContent = row[side]; table.cells[i][k].className = row.wins === side ? "sd-versus-wins" : ""; }); });
     table.verdict.textContent = verdict;
   }
+  // The step in this depth's words, with its equations typeset when it has them.
+  function explain(step, params, sim) {
+    const { title, narration, show = [] } = spec.steps[step];
+    const words = [title, narration].map(w => fillWords(spec, w, sim));
+    const key = JSON.stringify([depth.id, step, words, show.map(id => sim[id]), params]);
+    if (key === explained) return;
+    explained = key;
+    panel.replaceChildren();
+    add(panel, "p", "sd-causes-question", words[0]);
+    add(panel, "p", "sd-depth-words", words[1]);
+    const named = new Map();
+    for (const id of show) {
+      const equation = spec.model.equations.find(e => e.id === id);
+      const line = add(panel, "div", "sd-formula", ""), math = formula(equation, depth.symbols, spec.model.constants ?? []);
+      line.append(math);
+      const fits = line.clientWidth / math.getBoundingClientRect().width;
+      if (fits < 1) line.style.fontSize = Math.floor(17 * fits * 10) / 10 + "px";
+      const uses = [...collectExprIdentifiers(parseExpr(equation.expr)), id];
+      for (const used of uses) if (depth.symbols[used]) named.set(used, true);
+    }
+    if (!named.size) return;
+    const legend = add(panel, "dl", "sd-legend", "");
+    for (const id of named.keys()) {
+      const item = spec.model.equations.find(e => e.id === id) ?? spec.parameters.find(p => p.id === id) ?? spec.model.constants.find(c => c.id === id);
+      const math = document.createElementNS("http://www.w3.org/1998/Math/MathML", "math");
+      math.append(symbol(depth.symbols[id]));
+      add(legend, "dt", "").append(math);
+      add(legend, "dd", "", item.label);
+      add(legend, "dd", "sd-legend-value", formatReading(id in sim ? Number(sim[id]?.toPrecision(Math.abs(sim[id]) < 1000 ? 3 : 4)) : item.value, item.unit));
+    }
+  }
+  // Every other visible word: captions, callouts, readouts, controls and presets.
+  function reword(sim) {
+    const steps = depth ? spec.steps.map(s => ({ ...s, title: fillWords(spec, s.title, sim), narration: fillWords(spec, s.narration, sim) })) : null;
+    const key = JSON.stringify(steps);
+    if (key === said) return;
+    said = key;
+    studio.setWording(steps && {
+      steps, labels: Object.fromEntries(spec.model.equations.map(e => [e.id, e.label])), parts: Object.fromEntries(spec.entities.map(e => [e.id, e.label])),
+    });
+  }
+  function setDepth(id) {
+    const next = lesson.depths?.find(d => d.id === id && d.steps) ?? null;
+    if (next === depth) return;
+    depth = next;
+    spec = atDepth(lesson, depth?.id);
+    studio.causes.depth = depth?.id ?? null;
+    for (const b of dial.children) b.setAttribute("aria-pressed", String(b.dataset.depth === (depth?.id ?? lesson.depths.find(d => !d.steps).id)));
+    for (const p of spec.parameters) {
+      const text = document.querySelector(`[data-control="${p.id}"]`)?.closest(".sd-control")?.querySelector(".sd-control-label");
+      if (text) text.textContent = p.label;
+    }
+    for (const v of spec.variants ?? []) {
+      const button = document.querySelector(`.sd-variant-btn[data-variant="${v.name}"]`);
+      if (button) button.textContent = v.label;
+    }
+    spec.steps.forEach((s, i) => {
+      const pill = document.querySelector(`.sd-step[data-step="${i}"]`);
+      if (!pill) return;
+      pill.querySelector(".sd-step-name").textContent = s.tab;
+      pill.title = depth ? s.title.replace(/\{.*?\}/g, "") : s.title;
+    });
+    explained = null;
+    if (comparing) { comparing = spec.comparisons.find(c => c.id === comparing.id); buildComparison(comparing); studio.refreshView(); }
+    else if (active) {
+      active = spec.whatIfs.find(w => w.id === active.id);
+      links = readChain(spec, active, studio.state().params, evaluate);
+      build(active);
+      stop();
+    }
+    update();
+  }
   function fill() {
     links.forEach((link, i) => {
       const { item, value, why } = rows[i];
       item.toggleAttribute("data-same", !link.changed);
       value.replaceChildren();
-      if (link.changed) add(value, "span", "sd-cause-was", link.before + " → ");
+      if (link.changed && link.before) add(value, "span", "sd-cause-was", link.before + " → ");
       value.append(link.after);
       why.textContent = link.text;
     });
@@ -104,14 +182,20 @@ function installCauses(spec, studio) {
   }
   function place() {
     const below = challenge && !challenge.hidden && challenge.offsetHeight && !challenge.closest("dialog");
+    panel.style.top = below ? challenge.getBoundingClientRect().bottom + 14 + "px" : "";
+    // Give up the note first, then the explanations, only when there is no room.
+    panel.removeAttribute("data-tight");
     panel.toggleAttribute("data-short", Boolean(below));
-    panel.style.top = below ? challenge.getBoundingClientRect().bottom + 10 + "px" : "";
+    const floor = Math.min(...["sd-tune", "sd-subtitle"].map(id => document.getElementById(id)).concat(document.querySelector(".sd-dock"))
+      .filter(n => n?.offsetWidth && n.getBoundingClientRect().left < panel.getBoundingClientRect().right).map(n => n.getBoundingClientRect().top)) - 10;
+    for (const less of ["data-tight", "data-short"]) if (panel.offsetWidth && panel.getBoundingClientRect().bottom > floor) panel.setAttribute(less, "");
   }
   function update() {
     const { params, step, sim } = studio.state();
     for (const [when, node] of conditional) node.hidden = !globalThis.__specEvalExpr(when, sim);
+    reword(sim);
     const pair = activeComparison(spec, params);
-    if (pair !== comparing) {
+    if (pair?.id !== comparing?.id) {
       comparing = pair;
       stop();
       active = null;
@@ -125,14 +209,14 @@ function installCauses(spec, studio) {
       shownStep = step;
       studio.refreshView();
     }
-    if (pair) { fillComparison(params); place(); return; }
+    if (pair) { explained = null; fillComparison(params); place(); return; }
     // With two at once, follow the one the reader just changed.
     const open = activeWhatIfs(spec, params), was = active;
-    const next = open.find(w => Object.keys(w.set).some(id => params[id] !== last[id])) ?? (open.includes(was) ? was : open[0] ?? null);
+    const next = open.find(w => Object.keys(w.set).some(id => params[id] !== last[id])) ?? (open.find(w => w.id === was?.id) ?? open[0] ?? null);
     last = params;
     active = next;
     links = next ? readChain(spec, next, params, evaluate) : [];
-    if (next !== was) {
+    if (next?.id !== was?.id) {
       timers.forEach(clearTimeout);
       timers = [];
       if (pinned !== null || was) show(null);
@@ -141,13 +225,32 @@ function installCauses(spec, studio) {
       if (next) build(next);
       document.getElementById("studio-canvas").__studioStage?.reframe?.();
     }
-    if (next) fill();
-    if (next && next !== was) calm.matches ? stop() : play();
+    const opening = panel.hidden === Boolean(next || depth);
+    panel.hidden = !next && !depth;
+    if (next) { explained = null; fill(); }
+    else if (depth) explain(step, params, sim);
+    if (opening) document.getElementById("studio-canvas").__studioStage?.reframe?.();
+    if (next && next.id !== was?.id) calm.matches ? stop() : play();
     place();
   }
   if (challenge) new MutationObserver(() => { if (!challenge.hidden) leave(); place(); }).observe(challenge, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => requestAnimationFrame(place)).observe(document.body, { attributes: true, attributeFilter: ["data-controls-open", "data-mode"] });
   addEventListener("resize", place);
+  if (lesson.depths) {
+    dial.className = "sd-depth";
+    dial.setAttribute("role", "group");
+    dial.setAttribute("aria-label", "How deep to explain it");
+    for (const d of lesson.depths) {
+      const button = add(dial, "button", "", d.label);
+      button.type = "button";
+      button.dataset.depth = d.id;
+      button.setAttribute("aria-pressed", String(!d.steps));
+      button.addEventListener("click", () => studio.session ? studio.session.edit({ op: "set_view", depth: d.id }) : setDepth(d.id));
+    }
+    document.querySelector(".sd-brand").append(dial);
+  }
   studio.causes = {
+    depth: null, setDepth, words: () => spec,
     get view() { return comparing && { camera: comparing.camera, callouts: comparing.callouts }; },
     get right() { return panel.offsetWidth ? panel.getBoundingClientRect().right : 0; },
     rect: () => panel.offsetWidth ? panel.getBoundingClientRect() : null,

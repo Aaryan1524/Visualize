@@ -277,6 +277,20 @@ body[data-theme="dark"] .sd-telemetry {
   padding: 6px 12px;
   font: 500 12px/1.2 var(--sans);
 }
+/* One lesson, from age twelve to engineer */
+.sd-depth { display: inline-flex; width: max-content; margin-top: 8px; padding: 2px; gap: 2px; background: var(--ios-track); border: 0.5px solid var(--ios-border); border-radius: 999px; pointer-events: auto; }
+.sd-depth button { cursor: pointer; padding: 6px 11px; font: 500 12px/1 var(--sans); color: var(--ink-2); background: transparent; border: none; border-radius: 999px; }
+.sd-depth button:hover { color: var(--ink); }
+.sd-depth button[aria-pressed="true"] { background: var(--ios-thumb); color: var(--ink); font-weight: 600; box-shadow: var(--ios-thumb-shadow); }
+.sd-causes .sd-depth-words { margin-top: 8px; font: 450 14px/1.5 var(--sans); }
+.sd-formula { margin-top: 14px; font-size: 17px; }
+/* Open captions already say these words. */
+body:has(#sd-subtitle[data-collapsed="false"]) .sd-depth-words { display: none; }
+.sd-formula math { margin: 0; text-align: left; width: max-content; }
+.sd-legend { display: grid; grid-template-columns: max-content 1fr max-content; gap: 5px 10px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--hair); font: 450 12px/1.35 var(--sans); color: var(--ink-2); }
+.sd-legend dt, .sd-legend dd { margin: 0; }
+.sd-legend dt { font-size: 14px; color: var(--ink); }
+.sd-legend-value { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 /* A what-if: each link lights in turn, joined by one line */
 .sd-causes {
   position: fixed;
@@ -347,6 +361,11 @@ body[data-theme="dark"] .sd-telemetry {
 /* These readouts describe one engine only. */
 html[data-comparing] .sd-telemetry { visibility: hidden; }
 .sd-causes[data-short] .sd-cause-why, .sd-causes[data-short] .sd-causes-note { display: none; }
+.sd-causes[data-tight] .sd-causes-note { display: none; }
+.sd-causes[data-tight] .sd-cause-btn { padding-block: 5px; }
+.sd-causes[data-tight] .sd-cause::before { top: 11px; }
+.sd-causes[data-tight] .sd-versus tr.sd-versus-why td { padding-bottom: 4px; }
+.sd-causes[data-short] .sd-legend, .sd-causes[data-short] .sd-formula ~ .sd-formula { display: none; }
 .sd-causes[data-short] .sd-cause-btn { padding-block: 5px; }
 .sd-causes[data-short] .sd-cause::before { top: 11px; }
 .sd-causes-note { padding: 8px 0 0 22px; font: 450 11px/1.35 var(--sans); color: var(--ink-3); }

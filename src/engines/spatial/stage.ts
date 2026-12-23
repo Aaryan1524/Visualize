@@ -543,6 +543,11 @@ export function createStudioStage(
     Array.from(parts.values())
       .filter((p) => p.inferred)
       .map((p) => p.id);
+  /** Parts the scene is keeping out of sight, such as a second machine. */
+  const getAbsentIds = (): string[] =>
+    Array.from(parts.values())
+      .filter((p) => p.object.userData.hiddenBySim)
+      .map((p) => p.id);
   const getCameraPresets = (): string[] => Object.keys(presets);
 
   const _cornerVec = new THREE.Vector3();
@@ -963,6 +968,7 @@ export function createStudioStage(
     setCameraPreset,
     getRegisteredIds,
     getInferredIds,
+    getAbsentIds,
     getCameraPresets,
     getSubjectBounds,
     projectAnchor,

@@ -299,8 +299,16 @@ function validateBaseline(config, overlays, baseline) {
   return { label, variant: baseline.variant, params };
 }
 
+// A depth rewords the lesson. The lesson as written is stored as no depth at all.
+function validateDepth(config, depth) {
+  if (depth === null) return null;
+  const found = (config.spec?.depths ?? []).find(d => d.id === depth);
+  if (!found) throw new SessionError("INVALID_INPUT", "This lesson has no depth " + String(depth) + ".");
+  return found.steps ? depth : null;
+}
+
 function validateViewObject(config, overlays, v) {
-  if (!exactKeys(v, ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"], ["scene"])) {
+  if (!exactKeys(v, ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"], ["scene", "depth"])) {
     throw new SessionError("INVALID_INPUT", "Invalid session view.");
   }
   if (!Number.isSafeInteger(v.step) || v.step < 0 || v.step >= (config.steps?.length ?? 0)) {
@@ -319,6 +327,7 @@ function validateViewObject(config, overlays, v) {
     throw new SessionError("INVALID_INPUT", "Unknown focusEntity " + String(v.focusEntity) + ".");
   }
   if (v.scene !== undefined) validateScene(config, v.scene);
+  if (v.depth !== undefined && validateDepth(config, v.depth) !== v.depth) throw new SessionError("INVALID_INPUT", "view.depth must name a reworded depth.");
   return v;
 }
 
@@ -565,6 +574,7 @@ export function diffSessions(before, after) {
   if (JSON.stringify(before.view.scene ?? null) !== JSON.stringify(after.view.scene ?? null)) {
     viewDiff.scene = { before: before.view.scene ?? null, after: after.view.scene ?? null };
   }
+  if (before.view.depth !== after.view.depth) viewDiff.depth = { before: before.view.depth ?? null, after: after.view.depth ?? null };
   const paramDiff = {};
   const paramKeys = new Set([...Object.keys(before.view.params), ...Object.keys(after.view.params)]);
   for (const k of [...paramKeys].sort()) {
@@ -715,7 +725,7 @@ export function applySessionEdit(config, session, edit, { dryRun = false } = {})
   const next = structuredClone(session);
 
   if (edit.op === "set_view") {
-    if (!exactKeys(edit, ["baseRevision", "op"], ["step", "variant", "mode", "muted", "theme", "params", "focusEntity", "scene"])) {
+    if (!exactKeys(edit, ["baseRevision", "op"], ["step", "variant", "mode", "muted", "theme", "params", "focusEntity", "scene", "depth"])) {
       throw new SessionError("INVALID_INPUT", "Unexpected field in set_view edit.");
     }
     const prevView = structuredClone(session.view);
@@ -746,6 +756,8 @@ export function applySessionEdit(config, session, edit, { dryRun = false } = {})
     const scene = edit.scene !== undefined ? validateScene(config, edit.scene)
       : step === session.view.step ? session.view.scene ?? null : null;
     if (scene) next.view.scene = scene;
+    const depth = edit.depth !== undefined ? validateDepth(config, edit.depth) : session.view.depth;
+    if (depth) next.view.depth = depth;
     beforeDelta = { view: prevView };
     afterDelta = { view: structuredClone(next.view) };
     summary = "Update view";
@@ -942,8 +954,8 @@ export function encodeSessionHash(config, session, { sessionVersion = null, cont
     if (session.view.focusEntity) params.set("focus", session.view.focusEntity);
   }
 
-  // A link cannot carry hidden parts or a framed view.
-  if (session.view.scene) requiresSessionFile = true;
+  // A link cannot carry hidden parts, a framed view or a depth.
+  if (session.view.scene || session.view.depth) requiresSessionFile = true;
   return { hash: params.toString(), linkSupport, requiresSessionFile };
 }
 
