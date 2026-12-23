@@ -174,6 +174,10 @@ export {
 } from "../engines/spatial/currents.ts";
 export { cloth, type Cloth, type ClothOptions } from "../engines/spatial/cloth.ts";
 export {
+  along, EARTH_KM, globe, groundKm, isLand, route, toward,
+  type GlobeOptions, type Place,
+} from "../engines/spatial/globe.ts";
+export {
   cutRevolve,
 } from "../engines/spatial/shells.ts";
 export { tile, lettering, linkArc, type Tile, type TileOptions, type LinkArc } from "../engines/spatial/links.ts";
