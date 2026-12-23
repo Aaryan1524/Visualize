@@ -12,8 +12,10 @@ import {
   buildReviewBrief,
   computeFileSha256,
   computeHtmlSha256,
+  computeModelSha256,
   verifyReviewFile,
 } from "./studio-review.mjs";
+import { embeddedModel } from "../src/compiler/studio-page.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
@@ -374,6 +376,19 @@ describe("scripts/studio-review.mjs fresh-context final verifier gate", () => {
     const stale = verifyReviewFile({ htmlPath, reviewPath, shotsDir });
     assert.equal(stale.ok, false);
     assert.ok(stale.errors.some((e) => /Stale screenshot "step0-dark\.png"/.test(e)));
+  });
+
+  it("hashes and embeds model.mjs the same with CRLF or LF line endings", () => {
+    const dir = join(TMP_ROOT, "model-eol");
+    mkdirSync(dir, { recursive: true });
+    const src = "export function simModel() {\n  return { x: 1 };\n}\n";
+    const lf = join(dir, "lf.mjs");
+    const crlf = join(dir, "crlf.mjs");
+    writeFileSync(lf, src, "utf8");
+    writeFileSync(crlf, src.replace(/\n/g, "\r\n"), "utf8");
+    assert.equal(computeModelSha256(crlf), computeModelSha256(lf));
+    assert.equal(computeModelSha256(lf), computeFileSha256(lf));
+    assert.equal(embeddedModel(src.replace(/\n/g, "\r\n")), embeddedModel(src));
   });
 
   it("detects modelSha256 mismatch when model.mjs changes after review", () => {

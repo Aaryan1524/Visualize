@@ -45,6 +45,11 @@ export function computeFileSha256(filePath) {
   return computeHtmlSha256(readFileSync(resolve(filePath)));
 }
 
+/** Model hash with CRLF read as LF, so the seal survives a checkout with core.autocrlf. */
+export function computeModelSha256(filePath) {
+  return computeHtmlSha256(readFileSync(resolve(filePath), "utf8").replace(/\r\n/g, "\n"));
+}
+
 function inspectShots(shotsDir, htmlMtimeMs) {
   const results = [];
   const warnings = [];
@@ -143,7 +148,7 @@ export function buildReviewBrief({
     if (!existsSync(absModelPath)) {
       warnings.push(`Specified --model file not found: ${absModelPath}`);
     } else {
-      modelSha256 = computeFileSha256(absModelPath);
+      modelSha256 = computeModelSha256(absModelPath);
     }
   }
 
@@ -566,7 +571,7 @@ export function verifyReviewFile(htmlPathOrOpts, reviewPathArg, extraOpts = {}) 
     if (!existsSync(absModel)) {
       errors.push(`Specified --model file not found: ${absModel}`);
     } else {
-      const liveModelSha256 = computeFileSha256(absModel);
+      const liveModelSha256 = computeModelSha256(absModel);
       if (evidenceRequired && isSpec) {
         // Declarative lessons embed a compiled JSON model rather than an
         // inline model.mjs. Check the raw source digest and strict rebuild.

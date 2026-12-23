@@ -76,7 +76,8 @@ function safeScript(src) {
 }
 
 export function embeddedModel(src) {
-  return safeScript(stripExports(src));
+  // CRLF -> LF: the built page must not depend on the checkout's line endings.
+  return safeScript(stripExports(String(src ?? "").replace(/\r\n/g, "\n")));
 }
 
 function stripExports(src) {
