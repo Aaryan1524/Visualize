@@ -84,3 +84,13 @@ test("answerFollowUp grounds entity, dependency, assumption, delta, and claim an
   assert.equal(a5.kind, "evidence");
   assert.match(a5.answer, /knee/);
 });
+
+test("a part answers for itself even when a claim has the same name", () => {
+  const spec = {
+    title: "Zip", intent: "mechanism", relationships: [],
+    entities: [{ id: "wedge", kind: "boundary", label: "Wedge", description: "Splits the two rows." }],
+    claims: [{ id: "wedge", kind: "sourced", text: "A narrow wedge multiplies force.", basis: "Textbook.", entityIds: ["wedge"] }],
+  };
+  assert.match(answerFollowUp(spec, "What does the wedge do?").answer, /Splits the two rows/);
+  assert.match(answerFollowUp(spec, "What is the evidence for the wedge?").answer, /multiplies force/);
+});

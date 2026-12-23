@@ -239,8 +239,12 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   }
 
   // 3. Claim / evidence inquiry
-  const claim = findClaim(spec, qNorm);
-  if (claim || /\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm)) {
+  const asksForEvidence = /\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm);
+  const found = findClaim(spec, qNorm);
+  // A claim may be named after the part it is about. "What does the wedge do?" asks about the part.
+  const sharesPartName = found && (spec.entities ?? []).some(e => e.id === found.id);
+  const claim = sharesPartName && !asksForEvidence ? null : found;
+  if (claim || asksForEvidence) {
     const step = session?.view?.step ?? 0;
     const matched = claim ? [claim] : (spec.claims ?? []).filter(c => !c.steps || c.steps.includes(step));
     if (!matched.length) {

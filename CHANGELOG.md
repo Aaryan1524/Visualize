@@ -15,6 +15,7 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
 - The engine had no cloth. It can now lay out a woven sheet with real thickness that follows a moving edge. The zipper lesson uses it: look inside the slider, wear it out, lose a tooth, or compare it with buttons.
 - An Engineer formula could not use sine or cosine. It can now.
+- Asking what a part does could return a fact that shared its name. The part now answers for itself.
 - The engine could not show a current. It can now run beads along any bent wire at even spacing, and cut a wire open to show electrons darting between atoms. The electricity lesson uses both, with a circuit you can break, short, or wire for two bulbs.
 - A glow in a scene lost its light, or drew a grey box around itself. Both are fixed for every lesson.
 - The unit checker did not know the ohm sign. It now reads Ω.
