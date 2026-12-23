@@ -10,6 +10,7 @@
   "mode": "interactive",
   "requiredCapabilities": [
     "expressions-v1",
+    "conditional-readouts-v1",
     "visual-plan-v1",
     "custom-scene-v1",
     "what-ifs-v1",
@@ -50,16 +51,18 @@
         "bypassRatio",
         "fanSpeed",
         "burnerGlow",
-        "fanPushPct",
-        "corePushPct",
+        "fanShare",
+        "coreShare",
         "airflowPct",
         "turbineGasK",
-        "pushPct"
+        "pushPct",
+        "shaftSpeedPct",
+        "intakeOpenPct"
       ]
     },
     "experiment": {
       "control": "bypassRatio",
-      "observe": "fanPushPct"
+      "observe": "fanShare"
     }
   },
   "entities": [
@@ -222,6 +225,15 @@
       "step": 5,
       "default": 0,
       "unit": "%"
+    },
+    {
+      "id": "turbineJamPct",
+      "label": "Turbine jammed",
+      "min": 0,
+      "max": 100,
+      "step": 10,
+      "default": 0,
+      "unit": "%"
     }
   ],
   "model": {
@@ -233,32 +245,81 @@
       "One shaft links the turbine, compressor and fan.",
       "A blocked intake lets in less air by the same share for the fan and the core. The shaft holds its speed and compression.",
       "The control keeps the fuel steady until the turbine reaches its temperature limit, then cuts it.",
-      "The same share of the fuel's energy always goes into the air's motion."
+      "The same share of the fuel's energy always goes into the air's motion.",
+      "Air flow follows the speed of the shaft, and push follows its square."
     ],
     "equations": [
+      {
+        "id": "turbineSpeedPct",
+        "label": "Turbine speed",
+        "unit": "%",
+        "readout": false,
+        "expr": "100 - turbineJamPct"
+      },
+      {
+        "id": "shaftSpeedPct",
+        "label": "Fan and compressor speed",
+        "unit": "%",
+        "readout": false,
+        "expr": "turbineSpeedPct"
+      },
+      {
+        "id": "intakeOpenPct",
+        "label": "Air entering",
+        "unit": "%",
+        "readout": false,
+        "expr": "100 - inletBlockedPct"
+      },
+      {
+        "id": "airflowPct",
+        "label": "Air through the engine",
+        "unit": "%",
+        "readout": false,
+        "expr": "intakeOpenPct * shaftSpeedPct / 100"
+      },
+      {
+        "id": "fanShare",
+        "label": "Fan share",
+        "unit": "%",
+        "readout": false,
+        "expr": "round(100 * bypassRatio / (bypassRatio + 1.86 + 0.018 * (bypassRatio - 1)))"
+      },
+      {
+        "id": "coreShare",
+        "label": "Core share",
+        "unit": "%",
+        "readout": false,
+        "expr": "100 - fanShare"
+      },
       {
         "id": "fanPushPct",
         "label": "Fan push",
         "unit": "%",
-        "expr": "round(100 * bypassRatio / (bypassRatio + 1.86 + 0.018 * (bypassRatio - 1)))"
+        "expr": "fanShare",
+        "definedWhen": "airflowPct > 0",
+        "unavailable": "none"
       },
       {
         "id": "corePushPct",
         "label": "Core jet",
         "unit": "%",
-        "expr": "100 - fanPushPct"
+        "expr": "coreShare",
+        "definedWhen": "airflowPct > 0",
+        "unavailable": "none"
       },
       {
         "id": "squeezeFactor",
         "label": "Squeeze",
         "unit": "x",
-        "expr": "max(6, round(30 * throttlePct / 100))"
+        "expr": "round(1 + (max(6, round(30 * throttlePct / 100)) - 1) * (shaftSpeedPct / 100) ^ 2)"
       },
       {
         "id": "turbineExtractPct",
         "label": "Power to shaft",
         "unit": "%",
-        "expr": "round(100 * (0.55 + 0.29 * (1 - exp(-0.285 * (bypassRatio - 1)))))"
+        "expr": "round(100 * (0.55 + 0.29 * (1 - exp(-0.285 * (bypassRatio - 1)))))",
+        "definedWhen": "airflowPct > 0",
+        "unavailable": "none"
       },
       {
         "id": "burnerGlow",
@@ -275,13 +336,6 @@
         "expr": "round(0.35 + 0.65 * throttlePct / 100, 2)"
       },
       {
-        "id": "airflowPct",
-        "label": "Air entering",
-        "unit": "%",
-        "readout": false,
-        "expr": "100 - inletBlockedPct"
-      },
-      {
         "id": "compressorExitK",
         "label": "Air leaving the compressor",
         "unit": "K",
@@ -293,7 +347,7 @@
         "label": "Fuel per kg of air",
         "unit": "g/kg",
         "readout": false,
-        "expr": "round(designFuelG * (0.4 + 0.6 * throttlePct / 100) / (airflowPct / 100), 1)"
+        "expr": "round(designFuelG * (0.4 + 0.6 * throttlePct / 100) / (intakeOpenPct / 100), 1)"
       },
       {
         "id": "gasUncutK",
@@ -321,13 +375,14 @@
         "label": "Push",
         "unit": "%",
         "readout": false,
-        "expr": "round(sqrt(airflowPct * fuelFlowPct))"
+        "expr": "round(sqrt(intakeOpenPct * fuelFlowPct) * (airflowPct / intakeOpenPct) ^ 2)"
       }
     ],
     "limits": [
       "The cutaway combines components for clarity. Blade count, proportions and shaft layout are illustrative.",
       "The two presets use a teaching curve. Actual thrust depends on flight conditions and engine design. The sliders do not predict performance for a particular aircraft.",
-      "The blocked intake case is a steady, simplified estimate. Uneven air can also stall a real compressor, which this model leaves out. The fuel, temperature limit and efficiencies are typical round numbers."
+      "The blocked intake case is a steady, simplified estimate. Uneven air can also stall a real compressor, which this model leaves out. The fuel, temperature limit and efficiencies are typical round numbers.",
+      "One shaft joins every rotor here. Many airliner engines use two or three, so a jam can stop one set while another keeps turning."
     ],
     "provenance": {
       "kind": "illustrative",
@@ -388,6 +443,14 @@
         "bypassRatio": 8,
         "inletBlockedPct": 30
       }
+    },
+    {
+      "name": "stopped",
+      "label": "Jammed turbine",
+      "defaults": {
+        "bypassRatio": 8,
+        "turbineJamPct": 100
+      }
     }
   ],
   "whatIfs": [
@@ -411,7 +474,7 @@
       "variant": "blocked",
       "chain": [
         {
-          "observe": "airflowPct",
+          "observe": "intakeOpenPct",
           "part": "fan",
           "moves": "down",
           "text": "The cover hides part of the intake, so less air gets in."
@@ -439,10 +502,59 @@
           "observe": "pushPct",
           "part": "core_flow",
           "moves": "down",
-          "text": "With less air to throw backwards, the engine pushes less."
+          "text": "With less air to throw backwards, the engine pushes less.",
+          "still": "The engine has already stopped, so there is no push left to lose."
         }
       ],
       "note": "A steady, simplified model. A real compressor can also stall."
+    },
+    {
+      "id": "stopped-turbine",
+      "question": "What if the turbine stops?",
+      "asks": [
+        "the turbine stops moving",
+        "one of the turbines stops moving",
+        "the turbine stops turning",
+        "the turbine stops spinning",
+        "the turbine stops working",
+        "the turbine fails",
+        "the turbine breaks",
+        "the turbine jams",
+        "the turbine is jammed",
+        "stop the turbine",
+        "jam the turbine"
+      ],
+      "set": {
+        "turbineJamPct": 100
+      },
+      "variant": "stopped",
+      "chain": [
+        {
+          "observe": "turbineSpeedPct",
+          "part": "turbine",
+          "moves": "down",
+          "text": "The jam holds the turbine back against the hot gas."
+        },
+        {
+          "observe": "shaftSpeedPct",
+          "part": "shaft",
+          "moves": "down",
+          "text": "The same shaft turns the fan and compressor, so they slow with it."
+        },
+        {
+          "observe": "airflowPct",
+          "part": "fan",
+          "moves": "down",
+          "text": "The blades pull in less air. When they stop, none is drawn in."
+        },
+        {
+          "observe": "pushPct",
+          "part": "core_flow",
+          "moves": "down",
+          "text": "Less air leaves the back, so push falls. With none, the fire goes out too."
+        }
+      ],
+      "note": "One shaft here. Airliners often have two or three, so some parts could keep turning."
     }
   ],
   "steps": [
@@ -666,7 +778,7 @@
       "tryOut": {
         "prompt": "Set bypass to 1:1 and raise throttle to at least 90% in Tune.",
         "successText": "At 1:1 bypass and ≥90% throttle, the model assigns 65% of thrust to the core.",
-        "expr": "bypassRatio == 1 && throttlePct >= 90"
+        "expr": "bypassRatio == 1 && throttlePct >= 90 && airflowPct > 0"
       }
     }
   ],
@@ -840,7 +952,8 @@
         "params": {
           "throttlePct": 85,
           "bypassRatio": 8,
-          "inletBlockedPct": 0
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0
         },
         "basis": "8 divided by 9.986 is about 0.801. Round to a whole percent.",
         "checks": [
@@ -862,7 +975,8 @@
         "params": {
           "throttlePct": 90,
           "bypassRatio": 1,
-          "inletBlockedPct": 0
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0
         },
         "basis": "1 divided by 2.86 rounds to 35 percent. The complement is 65.",
         "checks": [
@@ -885,7 +999,8 @@
         "params": {
           "throttlePct": 89,
           "bypassRatio": 1,
-          "inletBlockedPct": 0
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0
         },
         "basis": "The share stays the same but throttle is below the threshold.",
         "checks": [
@@ -908,7 +1023,8 @@
         "params": {
           "throttlePct": 90,
           "bypassRatio": 2,
-          "inletBlockedPct": 0
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0
         },
         "basis": "2 divided by 3.878 rounds to 52 percent. The complement is 48.",
         "checks": [
@@ -931,7 +1047,8 @@
         "params": {
           "throttlePct": 85,
           "bypassRatio": 8,
-          "inletBlockedPct": 30
+          "inletBlockedPct": 30,
+          "turbineJamPct": 0
         },
         "basis": "70% of the air remains. Fuel per kilogram is 24.5 × 0.91 ÷ 0.7 = 31.9 g. Compression of 26 heats the air to 797 K, and NASA's burner equation then gives about 1,919 K. Holding 1,700 K takes 80% of the fuel. The square root of 0.70 × 0.80 is 0.75.",
         "checks": [
@@ -966,7 +1083,8 @@
         "params": {
           "throttlePct": 85,
           "bypassRatio": 8,
-          "inletBlockedPct": 10
+          "inletBlockedPct": 10,
+          "turbineJamPct": 0
         },
         "basis": "90% of the air gives 24.8 g of fuel per kilogram and about 1,675 K, which is under the limit. The fuel stays at 100%, and the square root of 0.9 is 0.95.",
         "checks": [
@@ -982,6 +1100,56 @@
           {
             "field": "pushPct",
             "eq": 95
+          }
+        ]
+      },
+      {
+        "id": "stopped-turbine",
+        "claim": "stopped",
+        "step": 5,
+        "variant": "stopped",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 0,
+          "turbineJamPct": 100
+        },
+        "basis": "One shaft links the rotors. At zero speed it moves no air, compresses by a factor of 1 and leaves no push.",
+        "checks": [
+          {
+            "field": "airflowPct",
+            "eq": 0
+          },
+          {
+            "field": "squeezeFactor",
+            "eq": 1
+          },
+          {
+            "field": "pushPct",
+            "eq": 0
+          }
+        ]
+      },
+      {
+        "id": "half-speed",
+        "claim": "stopped",
+        "step": 5,
+        "variant": "stopped",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 0,
+          "turbineJamPct": 50
+        },
+        "basis": "Half speed moves half the air. Push follows the square of speed, so a quarter is left.",
+        "checks": [
+          {
+            "field": "airflowPct",
+            "eq": 50
+          },
+          {
+            "field": "pushPct",
+            "eq": 25
           }
         ]
       }
@@ -1152,6 +1320,31 @@
           "eq": 75
         }
       ]
+    },
+    {
+      "id": "stopped",
+      "kind": "simulated",
+      "steps": [
+        5
+      ],
+      "text": "If the turbine jams, the compressor and fan slow with it. At a standstill the model has no air flow and no push.",
+      "basis": "The model joins every rotor with one shaft. Air flow follows shaft speed and push follows its square, as in the fan laws.",
+      "checks": [
+        {
+          "field": "turbineJamPct",
+          "eq": 100
+        },
+        {
+          "field": "airflowPct",
+          "eq": 0
+        },
+        {
+          "field": "pushPct",
+          "eq": 0
+        }
+      ],
+      "when": "preset",
+      "variant": "stopped"
     }
   ]
 }

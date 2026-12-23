@@ -121,13 +121,27 @@ try {
     await frame.waitForSelector("#sd-causes", { hidden: true });
     assert.equal((await current()).whatIf, null);
 
+    // The one just asked about shows, even while another is still on. The engine really stops.
+    await live("send", ...view({ params: { inletBlockedPct: 20 } }));
+    await typed("What if one of the turbine stop moving?");
+    await frame.waitForFunction(() => /turbine stops/.test(document.getElementById("sd-causes").textContent));
+    await frame.waitForFunction(() => document.querySelectorAll(".sd-cause[data-on]").length === 4, { timeout: 20_000 });
+    const stopped = await current();
+    assert.deepEqual(stopped.whatIf.links.map(l => l.after), ["0%", "0%", "0%", "0%"]);
+    assert.deepEqual(stopped.readouts.map(r => r.value), ["none", "none", "1x", "none"]);
+    assert.deepEqual(await overlaps(), []);
+    await shot("stopped");
+    await typed("undo");
+    await frame.waitForFunction(() => /intake is blocked/.test(document.getElementById("sd-causes").textContent));
+    await live("send", "--undo", "1");
+
     // Anything else goes to the agent, with the picture and what was already done.
     const question = live("wait");
     await new Promise(resolve => setTimeout(resolve, 400));
     await typed("Why is there a shaft?");
     const heard = await question;
     assert.equal(heard.question, "Why is there a shaft?");
-    assert.deepEqual(heard.alreadyDone, ["Take the casting off", "Put the casing back on", "throttle to 40", "undo", "What if airflow is restricted?", "undo"]);
+    assert.deepEqual(heard.alreadyDone, ["Take the casting off", "Put the casing back on", "throttle to 40", "undo", "What if airflow is restricted?", "undo", "What if one of the turbine stop moving?", "undo"]);
     assert.equal(heard.state.parts.length, all.length);
     assert.equal(heard.lesson.steps.length, 7);
     const hinted = text => page.waitForFunction(want => document.getElementById("reply").dataset.hint === want, {}, text);

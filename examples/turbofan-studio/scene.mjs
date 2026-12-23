@@ -486,6 +486,7 @@ export function mount(canvas, ctx = {}) {
   // Live animation state
   let currentRadialMorph = 1.0;
   let elapsed = 0;
+  let turning = 1;
 
   return {
     engineKind: "A",
@@ -524,15 +525,18 @@ export function mount(canvas, ctx = {}) {
       const bypassRatio = Number(sim.bypassRatio ?? params.bypassRatio ?? 8);
       const fanSpeed = Number(sim.fanSpeed ?? 0.9);
       const burnerGlow = Number(sim.burnerGlow ?? 0.88);
-      const fanPushPct = Number(sim.fanPushPct ?? 80);
-      const corePushPct = Number(sim.corePushPct ?? 20);
-      // Only lessons with a blocked intake supply these.
-      const air = Number(sim.airflowPct ?? 100) / 100;
+      const fanPushPct = Number(sim.fanShare ?? sim.fanPushPct ?? 80);
+      const corePushPct = Number(sim.coreShare ?? sim.corePushPct ?? 20);
+      // Only the lesson with what-ifs supplies these. The rotors take a moment to slow down.
+      const speed = Number(sim.shaftSpeedPct ?? 100) / 100;
+      turning += Math.abs(speed - turning) < 2e-3 ? speed - turning : (speed - turning) * (safeDt > 0 ? 1 - Math.exp(-safeDt * 1.3) : 1);
+      const open = Number(sim.intakeOpenPct ?? 100) / 100;
+      const air = open * turning;
       const push = Number(sim.pushPct ?? 100) / 100;
       const ease = safeDt > 0 ? 1 - Math.exp(-safeDt * 5) : 1;
-      setCover(coveredShare + (1 - air - coveredShare) * (Math.abs(1 - air - coveredShare) < 2e-3 ? 1 : ease));
+      setCover(coveredShare + (1 - open - coveredShare) * (Math.abs(1 - open - coveredShare) < 2e-3 ? 1 : ease));
       const hot = sim.turbineGasK === undefined ? 0 : Math.max(0, Math.min(1, (sim.turbineGasK - 1550) / 150));
-      turbineHeat.intensity += (hot * 9 - turbineHeat.intensity) * ease;
+      turbineHeat.intensity += (hot * 9 * turning - turbineHeat.intensity) * ease;
 
       // Smooth physical nacelle & fan radial morph between 1:1 Fighter (0.76) and 10:1 Ultra (1.05)
       const targetMorph = 0.74 + ((Math.max(1, Math.min(10, bypassRatio)) - 1) / 9) * 0.31;
@@ -544,7 +548,7 @@ export function mount(canvas, ctx = {}) {
       bypassMorph.scale.set(1, currentRadialMorph, currentRadialMorph);
 
       // Spin rotors & shaft continuously from throttle
-      const omegaFan = (1.35 + 2.65 * fanSpeed) * safeDt;
+      const omegaFan = (1.35 + 2.65 * fanSpeed) * turning * safeDt;
       const omegaCore = omegaFan * 1.65;
       frontFan.rotation.x += omegaFan;
       shaftObj.rotation.x += omegaFan;
@@ -555,7 +559,8 @@ export function mount(canvas, ctx = {}) {
       for (let i = 0; i < flameMeshes.length; i++) {
         const flame = flameMeshes[i];
         const flicker = 0.92 + 0.14 * Math.sin(elapsed * 11 + i * 1.7);
-        const intensity = (0.72 + 1.55 * burnerGlow) * flicker;
+        const intensity = (0.72 + 1.55 * burnerGlow) * flicker * turning;
+        flame.visible = turning > 0.02;
         flame.scale.set(0.68 + 0.52 * burnerGlow * flicker, 0.85 + 0.28 * burnerGlow, 0.85 + 0.28 * burnerGlow);
         if (flame.material?.uniforms?.uIntensity) {
           flame.material.uniforms.uIntensity.value = intensity;
@@ -581,9 +586,9 @@ export function mount(canvas, ctx = {}) {
       const isFighterBlast = corePushPct >= 45 || throttlePct >= 92;
       coreJet.update(safeDt, {
         speedScale: 0.8 + 1.15 * coreNorm,
-        intensity: (0.68 + 0.85 * burnerGlow) * (isFighterBlast ? 1.32 : 1.0),
+        intensity: (0.68 + 0.85 * burnerGlow) * (isFighterBlast ? 1.32 : 1.0) * turning,
         lengthScale: (0.76 + 0.34 * Math.min(1.4, coreNorm) * (isFighterBlast ? 1.14 : 1.0)) * (0.35 + 0.65 * push),
-        opacityScale: (0.74 + 0.45 * Math.min(1.3, coreNorm)) * (0.3 + 0.7 * push),
+        opacityScale: (0.74 + 0.45 * Math.min(1.3, coreNorm)) * (0.3 + 0.7 * push) * turning,
       });
 
       stage.render(safeDt);

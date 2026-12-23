@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { evaluateSpecModel } from "./integrators.mjs";
 import { validateSpec } from "./schema.mjs";
-import { activeWhatIf, readChain } from "./whatif.mjs";
+import { activeWhatIfs, readChain } from "./whatif.mjs";
 
 const load = () => JSON.parse(readFileSync(new URL("../../examples/specs/jet-engine.spec.json", import.meta.url), "utf8"));
-const engine = { throttlePct: 85, bypassRatio: 8, inletBlockedPct: 0 };
+const engine = { throttlePct: 85, bypassRatio: 8, inletBlockedPct: 0, turbineJamPct: 0 };
 const run = params => evaluateSpecModel(load(), { ...engine, ...params });
 
 test("a blocked intake follows NASA's burner equation, worked out separately here", () => {
@@ -29,10 +29,13 @@ test("a blocked intake follows NASA's burner equation, worked out separately her
 
 test("a chain compares the same settings with and without the change", () => {
   const spec = load(), evaluate = params => evaluateSpecModel(spec, params);
-  assert.equal(activeWhatIf(spec, engine), null);
-  const read = params => readChain(spec, activeWhatIf(spec, params), params, evaluate);
+  assert.deepEqual(activeWhatIfs(spec, engine), []);
+  const read = params => readChain(spec, activeWhatIfs(spec, params)[0], params, evaluate);
   const links = read({ ...engine, inletBlockedPct: 30 });
   assert.deepEqual(links.map(l => [l.before, l.after]), [["100%", "70%"], ["22.3 g/kg", "31.9 g/kg"], ["1,589 K", "1,919 K"], ["100%", "80%"], ["100%", "75%"]]);
+  const stopped = read({ ...engine, turbineJamPct: 100 });
+  assert.deepEqual(stopped.map(l => l.after), ["0%", "0%", "0%", "0%"]);
+  assert.equal(read({ ...engine, turbineJamPct: 50 }).at(-1).after, "25%");
   const mild = read({ ...engine, inletBlockedPct: 10 })[3];
   assert.equal(mild.changed, false);
   assert.match(mild.text, /stays within the limit/, "an unchanged link never claims a change");
@@ -41,7 +44,7 @@ test("a chain compares the same settings with and without the change", () => {
 test("a chain the model does not support cannot be built", () => {
   const refuse = (change, pattern) => { const spec = load(); change(spec.whatIfs[0], spec); assert.throws(() => validateSpec(spec), pattern); };
   refuse(w => w.chain.reverse(), /fuelFlowPct does not depend on pushPct/);
-  refuse(w => { w.chain[1].observe = "fanPushPct"; }, /fanPushPct does not depend on airflowPct/);
+  refuse(w => { w.chain[1].observe = "fanShare"; }, /fanShare does not depend on intakeOpenPct/);
   refuse(w => { w.chain[2].moves = "down"; }, /gasUncutK moves the other way/);
   refuse(w => { delete w.chain[3].still; }, /fuelFlowPct stays the same here/);
   refuse(w => { w.set.inletBlockedPct = 10; delete w.variant; }, /fuelFlowPct does not change when the reader asks/);

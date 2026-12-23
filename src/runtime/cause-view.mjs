@@ -1,6 +1,6 @@
 // Shows a what-if as a chain of causes. Each number comes from the lesson's own
 // model, with and without the change. Bundled only into lessons that have one.
-import { activeWhatIf, readChain } from "../spec/whatif.mjs";
+import { activeWhatIfs, readChain } from "../spec/whatif.mjs";
 
 const STEP_MS = 1100;
 
@@ -20,7 +20,7 @@ function installCauses(spec, studio) {
   document.body.append(panel);
   const challenge = document.getElementById("sd-challenge");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  let active = null, links = [], rows = [], timers = [], pinned = null;
+  let active = null, links = [], rows = [], timers = [], pinned = null, last = {};
 
   const settled = () => studio.session?.get().view.focusEntity ?? null;
   const show = part => studio.setFocusEntity(part ?? settled());
@@ -78,8 +78,10 @@ function installCauses(spec, studio) {
   }
   function update() {
     const { params } = studio.state();
-    const next = activeWhatIf(spec, params);
-    const was = active;
+    // With two at once, follow the one the reader just changed.
+    const open = activeWhatIfs(spec, params), was = active;
+    const next = open.find(w => Object.keys(w.set).some(id => params[id] !== last[id])) ?? (open.includes(was) ? was : open[0] ?? null);
+    last = params;
     active = next;
     links = next ? readChain(spec, next, params, values => studio.evalSim(values).sim) : [];
     if (next !== was) {

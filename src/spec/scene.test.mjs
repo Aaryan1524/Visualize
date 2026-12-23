@@ -19,7 +19,7 @@ const reason = change => { const spec = load(); change(spec); return assessVisua
 test("the jet engine spec matches the original engine model at every slider position", () => {
   const spec = load();
   for (let throttlePct = 20; throttlePct <= 100; throttlePct++) for (let bypassRatio = 1; bypassRatio <= 10; bypassRatio++) {
-    const actual = evaluateSpecModel(spec, { throttlePct, bypassRatio, inletBlockedPct: 0 });
+    const actual = evaluateSpecModel(spec, { throttlePct, bypassRatio, inletBlockedPct: 0, turbineJamPct: 0 });
     const expected = simulateEngine(VARIANTS.airliner, throttlePct, bypassRatio);
     for (const { id, readout } of spec.model.equations) {
       if (!Object.hasOwn(expected, id)) continue; // Added by the blocked intake what-if.

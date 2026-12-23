@@ -14,9 +14,9 @@ export function formatReading(value, unit = "") {
 
 const startOf = (spec, whatIf) => Object.fromEntries(Object.keys(whatIf.set).map(id => [id, spec.parameters.find(p => p.id === id).default]));
 
-// The what-if these settings are in, or null.
-export function activeWhatIf(spec, params) {
-  return (spec?.whatIfs ?? []).find(w => Object.entries(startOf(spec, w)).some(([id, value]) => params[id] !== value)) ?? null;
+// The what-ifs these settings are in.
+export function activeWhatIfs(spec, params) {
+  return (spec?.whatIfs ?? []).filter(w => Object.entries(startOf(spec, w)).some(([id, value]) => params[id] !== value));
 }
 
 // Compare the same settings with and without the change.
@@ -86,7 +86,7 @@ export function whatIfIssues(spec, evaluate) {
     const found = new Set();
     for (const setting of settings) for (const change of changes) {
       const params = { ...setting, ...change };
-      if (!activeWhatIf({ ...spec, whatIfs: [w] }, params)) continue;
+      if (!activeWhatIfs({ ...spec, whatIfs: [w] }, params).length) continue;
       const before = evaluate({ ...params, ...startOf(spec, w) }), after = evaluate(params);
       readChain(spec, w, params, evaluate).forEach((link, k) => {
         const { moves, still } = w.chain[k], here = `${at}.chain[${k}]`;
