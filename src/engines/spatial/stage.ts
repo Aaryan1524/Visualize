@@ -858,7 +858,8 @@ export function createStudioStage(
         ) {
           tmpColor.setHex(m.material.userData.darkTintHex as number);
         } else {
-          tmpColor.copy(m.baseColor);
+          // A scene may own a colour that changes with the model, such as how full something is.
+          tmpColor.copy((m.material.userData.liveColor as THREE.Color | undefined) ?? m.baseColor);
         }
         if (part.dimWeight > 0.001) {
           tmpColor.lerp(dimTint, part.dimWeight * (m.lockColor ? 0.34 : 0.56));
@@ -868,7 +869,7 @@ export function createStudioStage(
         }
         if (steel > 0) {
           // Keep some of each part's own lightness, so neighbours still read apart.
-          const { r, g, b } = m.baseColor;
+          const { r, g, b } = (m.material.userData.liveColor as THREE.Color | undefined) ?? m.baseColor;
           const light = 0.6 + 0.3 * Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b);
           steelColor.setRGB(light * 0.97, light, light * 1.04);
           if (part.dimWeight > 0.001) steelColor.multiplyScalar(1 - 0.45 * part.dimWeight);
