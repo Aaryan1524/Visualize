@@ -14,6 +14,7 @@
     "visual-plan-v1",
     "custom-scene-v1",
     "what-ifs-v1",
+    "comparisons-v1",
     "session-v1",
     "evidence-v2"
   ],
@@ -44,7 +45,8 @@
         "bypass_cutaway",
         "core_burner",
         "turbine_shaft",
-        "compare"
+        "compare",
+        "versus"
       ],
       "reads": [
         "throttlePct",
@@ -57,7 +59,9 @@
         "turbineGasK",
         "pushPct",
         "shaftSpeedPct",
-        "intakeOpenPct"
+        "intakeOpenPct",
+        "turboprop",
+        "flightKmh"
       ]
     },
     "experiment": {
@@ -134,6 +138,30 @@
       "props": {
         "metric": "corePushPct"
       }
+    },
+    {
+      "id": "propeller",
+      "kind": "rotor",
+      "label": "Propeller",
+      "description": "Moves a very large amount of air, but only a little faster."
+    },
+    {
+      "id": "gearbox",
+      "kind": "stage",
+      "label": "Gearbox",
+      "description": "Lets the big propeller turn much slower than the turbine."
+    },
+    {
+      "id": "prop_core",
+      "kind": "stage",
+      "label": "Turboprop core",
+      "description": "A gas turbine whose power goes almost entirely into the shaft."
+    },
+    {
+      "id": "prop_stream",
+      "kind": "stage",
+      "label": "Propeller stream",
+      "description": "The wide, gentle stream of air behind the propeller."
     }
   ],
   "relationships": [
@@ -206,7 +234,8 @@
       "max": 100,
       "step": 1,
       "default": 85,
-      "unit": "%"
+      "unit": "%",
+      "showWhen": "turboprop == 0"
     },
     {
       "id": "bypassRatio",
@@ -215,7 +244,8 @@
       "max": 10,
       "step": 1,
       "default": 8,
-      "unit": "x"
+      "unit": "x",
+      "showWhen": "turboprop == 0"
     },
     {
       "id": "inletBlockedPct",
@@ -224,7 +254,8 @@
       "max": 60,
       "step": 5,
       "default": 0,
-      "unit": "%"
+      "unit": "%",
+      "showWhen": "turboprop == 0"
     },
     {
       "id": "turbineJamPct",
@@ -233,7 +264,28 @@
       "max": 100,
       "step": 10,
       "default": 0,
-      "unit": "%"
+      "unit": "%",
+      "showWhen": "turboprop == 0"
+    },
+    {
+      "id": "turboprop",
+      "label": "Show the turboprop",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "slider": false
+    },
+    {
+      "id": "flightKmh",
+      "label": "Flight speed",
+      "min": 200,
+      "max": 900,
+      "step": 50,
+      "default": 500,
+      "unit": "km/h",
+      "showWhen": "turboprop > 0"
     }
   ],
   "model": {
@@ -376,6 +428,69 @@
         "unit": "%",
         "readout": false,
         "expr": "round(sqrt(intakeOpenPct * fuelFlowPct) * (airflowPct / intakeOpenPct) ^ 2)"
+      },
+      {
+        "id": "fanOutMs",
+        "label": "Turbofan leaving speed",
+        "unit": "m/s",
+        "readout": false,
+        "expr": "sqrt((flightKmh / 3.6) ^ 2 + 2 * comparePush / (airDensity * 0.7854 * fanDiameter ^ 2))"
+      },
+      {
+        "id": "fanAirKgS",
+        "label": "Turbofan air moved",
+        "unit": "kg/s",
+        "readout": false,
+        "expr": "round(airDensity * 0.7854 * fanDiameter ^ 2 * (flightKmh / 3.6 + fanOutMs) / 2)"
+      },
+      {
+        "id": "fanGainKmh",
+        "label": "Turbofan speed added",
+        "unit": "km/h",
+        "readout": false,
+        "expr": "round(3.6 * fanOutMs - flightKmh)"
+      },
+      {
+        "id": "fanUsefulPct",
+        "label": "Turbofan useful power",
+        "unit": "%",
+        "readout": false,
+        "expr": "round(100 * flightKmh / ((flightKmh + 3.6 * fanOutMs) / 2))"
+      },
+      {
+        "id": "propOutMs",
+        "label": "Turboprop leaving speed",
+        "unit": "m/s",
+        "readout": false,
+        "expr": "sqrt((flightKmh / 3.6) ^ 2 + 2 * comparePush / (airDensity * 0.7854 * propDiameter ^ 2))"
+      },
+      {
+        "id": "propAirKgS",
+        "label": "Turboprop air moved",
+        "unit": "kg/s",
+        "readout": false,
+        "expr": "round(airDensity * 0.7854 * propDiameter ^ 2 * (flightKmh / 3.6 + propOutMs) / 2)"
+      },
+      {
+        "id": "propGainKmh",
+        "label": "Turboprop speed added",
+        "unit": "km/h",
+        "readout": false,
+        "expr": "round(3.6 * propOutMs - flightKmh)"
+      },
+      {
+        "id": "propUsefulPct",
+        "label": "Turboprop useful power",
+        "unit": "%",
+        "readout": false,
+        "expr": "round(100 * flightKmh / ((flightKmh + 3.6 * propOutMs) / 2))"
+      },
+      {
+        "id": "propTipPct",
+        "label": "Propeller tips",
+        "unit": "%",
+        "readout": false,
+        "expr": "round(100 * sqrt(propTipSpin ^ 2 + flightKmh ^ 2) / soundKmh)"
       }
     ],
     "limits": [
@@ -418,6 +533,42 @@
         "label": "Fuel per kilogram of air at full throttle",
         "value": 24.5,
         "unit": "g/kg"
+      },
+      {
+        "id": "comparePush",
+        "label": "Push from each engine",
+        "value": 12000,
+        "unit": "N"
+      },
+      {
+        "id": "airDensity",
+        "label": "Air density at about 7 km",
+        "value": 0.59,
+        "unit": "kg/m^3"
+      },
+      {
+        "id": "soundKmh",
+        "label": "Speed of sound at about 7 km",
+        "value": 1124,
+        "unit": "km/h"
+      },
+      {
+        "id": "fanDiameter",
+        "label": "Fan diameter",
+        "value": 1.3,
+        "unit": "m"
+      },
+      {
+        "id": "propDiameter",
+        "label": "Propeller diameter",
+        "value": 3.9,
+        "unit": "m"
+      },
+      {
+        "id": "propTipSpin",
+        "label": "Propeller tip speed from spinning",
+        "value": 880,
+        "unit": "km/h"
       }
     ]
   },
@@ -450,6 +601,14 @@
       "defaults": {
         "bypassRatio": 8,
         "turbineJamPct": 100
+      }
+    },
+    {
+      "name": "turboprop",
+      "label": "Turboprop",
+      "defaults": {
+        "bypassRatio": 8,
+        "turboprop": 1
       }
     }
   ],
@@ -555,6 +714,79 @@
         }
       ],
       "note": "One shaft here. Airliners often have two or three, so some parts could keep turning."
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "turboprop",
+      "question": "Turbofan or turboprop?",
+      "asks": [
+        "compare with a turboprop",
+        "compare it to a turboprop",
+        "compare it against a turboprop",
+        "turbofan vs turboprop",
+        "turbofan versus turboprop",
+        "turbofan or turboprop",
+        "show me a turboprop",
+        "how is a turboprop different"
+      ],
+      "set": {
+        "turboprop": 1
+      },
+      "variant": "turboprop",
+      "camera": "versus",
+      "callouts": [
+        {
+          "target": "fan",
+          "label": "1.3 m fan in a casing"
+        },
+        {
+          "target": "propeller",
+          "label": "3.9 m open propeller"
+        }
+      ],
+      "a": "Turbofan",
+      "b": "Turboprop",
+      "rows": [
+        {
+          "label": "Air moved",
+          "a": "fanAirKgS",
+          "b": "propAirKgS",
+          "text": "Every second. The propeller reaches nine times the area."
+        },
+        {
+          "label": "Speed added",
+          "a": "fanGainKmh",
+          "b": "propGainKmh",
+          "text": "The same push, so the engine with less air must throw it back faster."
+        },
+        {
+          "label": "Useful power",
+          "a": "fanUsefulPct",
+          "b": "propUsefulPct",
+          "wins": "b",
+          "better": "high",
+          "text": "Faster air carries more energy away. That part does not move the plane.",
+          "holds": "propTipPct < 98",
+          "none": "shock losses"
+        },
+        {
+          "label": "Blade tips",
+          "b": "propTipPct",
+          "text": "Compared with the speed of sound. Open blades meet the full speed of flight.",
+          "none": "in a casing"
+        }
+      ],
+      "verdicts": [
+        {
+          "when": "propTipPct < 98",
+          "text": "At this speed the propeller needs less power for the same push."
+        },
+        {
+          "text": "The propeller tips are near the speed of sound and lose power to it. A fan inside a casing stays efficient at higher speeds."
+        }
+      ],
+      "note": "Both push with 12 kN at about 7 km up, drawn to the same scale. Ideal flow, before losses."
     }
   ],
   "steps": [
@@ -820,6 +1052,33 @@
         "accessed": "2026-12-22",
         "sha256": "e1964a09f1fd583f44b727f0dd7cc2dc0266c5a6fbd9aa742c495a1897b9a7d4",
         "recheckBy": "2027-12-22"
+      },
+      {
+        "id": "turboprop",
+        "title": "NASA Glenn · Turboprop Engine",
+        "location": "How a turboprop works, and why it suits lower speeds",
+        "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbp.html",
+        "accessed": "2026-12-23",
+        "sha256": "7dc2eb0fc35ffe4714e8f6091a0dc265f01ccd80b23556854c4f172f0095f235",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "propeller",
+        "title": "NASA Glenn · Propeller Analysis",
+        "location": "Simple momentum theory",
+        "url": "https://www.grc.nasa.gov/www/k-12/airplane/propanl.html",
+        "accessed": "2026-12-23",
+        "sha256": "abea28945ee42ff050b8fedf3b477fe5b0dce9bf6a4f2c07055e73d6a86080d4",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "fast-propellers",
+        "title": "NASA TM-100929 · Advanced Turboprop Technology",
+        "location": "Introduction, on propellers above Mach 0.6",
+        "url": "https://ntrs.nasa.gov/api/citations/19880015257/downloads/19880015257.txt",
+        "accessed": "2026-12-23",
+        "sha256": "d454fd08730e1d7d266b8fc9fc0cb8f218a07c7c3d64cf9bd5a2d534d7cf4b9d",
+        "recheckBy": "2027-12-23"
       }
     ],
     "coverage": [
@@ -953,7 +1212,9 @@
           "throttlePct": 85,
           "bypassRatio": 8,
           "inletBlockedPct": 0,
-          "turbineJamPct": 0
+          "turbineJamPct": 0,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "8 divided by 9.986 is about 0.801. Round to a whole percent.",
         "checks": [
@@ -976,7 +1237,9 @@
           "throttlePct": 90,
           "bypassRatio": 1,
           "inletBlockedPct": 0,
-          "turbineJamPct": 0
+          "turbineJamPct": 0,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "1 divided by 2.86 rounds to 35 percent. The complement is 65.",
         "checks": [
@@ -1000,7 +1263,9 @@
           "throttlePct": 89,
           "bypassRatio": 1,
           "inletBlockedPct": 0,
-          "turbineJamPct": 0
+          "turbineJamPct": 0,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "The share stays the same but throttle is below the threshold.",
         "checks": [
@@ -1024,7 +1289,9 @@
           "throttlePct": 90,
           "bypassRatio": 2,
           "inletBlockedPct": 0,
-          "turbineJamPct": 0
+          "turbineJamPct": 0,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "2 divided by 3.878 rounds to 52 percent. The complement is 48.",
         "checks": [
@@ -1048,7 +1315,9 @@
           "throttlePct": 85,
           "bypassRatio": 8,
           "inletBlockedPct": 30,
-          "turbineJamPct": 0
+          "turbineJamPct": 0,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "70% of the air remains. Fuel per kilogram is 24.5 × 0.91 ÷ 0.7 = 31.9 g. Compression of 26 heats the air to 797 K, and NASA's burner equation then gives about 1,919 K. Holding 1,700 K takes 80% of the fuel. The square root of 0.70 × 0.80 is 0.75.",
         "checks": [
@@ -1084,7 +1353,9 @@
           "throttlePct": 85,
           "bypassRatio": 8,
           "inletBlockedPct": 10,
-          "turbineJamPct": 0
+          "turbineJamPct": 0,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "90% of the air gives 24.8 g of fuel per kilogram and about 1,675 K, which is under the limit. The fuel stays at 100%, and the square root of 0.9 is 0.95.",
         "checks": [
@@ -1112,7 +1383,9 @@
           "throttlePct": 85,
           "bypassRatio": 8,
           "inletBlockedPct": 0,
-          "turbineJamPct": 100
+          "turbineJamPct": 100,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "One shaft links the rotors. At zero speed it moves no air, compresses by a factor of 1 and leaves no push.",
         "checks": [
@@ -1139,7 +1412,9 @@
           "throttlePct": 85,
           "bypassRatio": 8,
           "inletBlockedPct": 0,
-          "turbineJamPct": 50
+          "turbineJamPct": 50,
+          "turboprop": 0,
+          "flightKmh": 500
         },
         "basis": "Half speed moves half the air. Push follows the square of speed, so a quarter is left.",
         "checks": [
@@ -1150,6 +1425,126 @@
           {
             "field": "pushPct",
             "eq": 25
+          }
+        ]
+      },
+      {
+        "id": "turboprop-500",
+        "claim": "same-push",
+        "step": 0,
+        "variant": "turboprop",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0,
+          "turboprop": 1,
+          "flightKmh": 500
+        },
+        "basis": "Thrust = ½ρA(Ve² − V0²) and air flow = ρA(V0 + Ve)/2, worked out by hand for each diameter.",
+        "checks": [
+          {
+            "field": "fanAirKgS",
+            "eq": 142
+          },
+          {
+            "field": "propAirKgS",
+            "eq": 1020
+          },
+          {
+            "field": "fanGainKmh",
+            "eq": 304
+          },
+          {
+            "field": "propGainKmh",
+            "eq": 42
+          },
+          {
+            "field": "fanUsefulPct",
+            "eq": 77
+          },
+          {
+            "field": "propUsefulPct",
+            "eq": 96
+          },
+          {
+            "field": "propTipPct",
+            "eq": 90
+          }
+        ]
+      },
+      {
+        "id": "turboprop-700",
+        "claim": "propeller-limit",
+        "step": 0,
+        "variant": "turboprop",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0,
+          "turboprop": 1,
+          "flightKmh": 700
+        },
+        "basis": "Tip speed is √(880² + 700²) = 1,124 km/h, the speed of sound used here.",
+        "checks": [
+          {
+            "field": "propTipPct",
+            "eq": 100
+          }
+        ]
+      },
+      {
+        "id": "propeller-mass",
+        "claim": "propeller-air",
+        "step": 0,
+        "variant": "turboprop",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0,
+          "turboprop": 1,
+          "flightKmh": 500
+        },
+        "basis": "12,000 N ÷ 1,020 kg/s is 11.8 m/s, or 42 km/h. 12,000 N ÷ 142 kg/s is 84.5 m/s, or 304 km/h.",
+        "checks": [
+          {
+            "field": "fanAirKgS",
+            "eq": 142
+          },
+          {
+            "field": "propAirKgS",
+            "eq": 1020
+          },
+          {
+            "field": "propGainKmh",
+            "eq": 42
+          }
+        ]
+      },
+      {
+        "id": "propeller-average",
+        "claim": "propeller-theory",
+        "step": 0,
+        "variant": "turboprop",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 0,
+          "turbineJamPct": 0,
+          "turboprop": 1,
+          "flightKmh": 500
+        },
+        "basis": "Air flow = ρA × the average of 138.9 m/s and the leaving speed.",
+        "checks": [
+          {
+            "field": "fanAirKgS",
+            "eq": 142
+          },
+          {
+            "field": "propAirKgS",
+            "eq": 1020
           }
         ]
       }
@@ -1345,6 +1740,114 @@
       ],
       "when": "preset",
       "variant": "stopped"
+    },
+    {
+      "id": "propeller-air",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "when": "preset",
+      "variant": "turboprop",
+      "sources": [
+        "turboprop"
+      ],
+      "text": "A propeller pushes by moving a large mass of air through a small change in speed.",
+      "basis": "The comparison gives both engines the same push, so the larger disk needs the smaller change in speed.",
+      "passages": {
+        "turboprop": "propeller engines develop thrust by moving a large mass of air through a small change in velocity"
+      },
+      "checks": [
+        {
+          "field": "propAirKgS",
+          "eq": 1020
+        },
+        {
+          "field": "fanAirKgS",
+          "eq": 142
+        },
+        {
+          "field": "propGainKmh",
+          "eq": 42
+        }
+      ]
+    },
+    {
+      "id": "propeller-limit",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "when": "preset",
+      "variant": "turboprop",
+      "sources": [
+        "fast-propellers",
+        "nasa"
+      ],
+      "text": "Older propellers lost efficiency quickly above about Mach 0.6. A fan enclosed by its inlet works well at higher speeds.",
+      "basis": "The table stops giving the propeller’s useful power once its tips pass 98% of the speed of sound, at about 660 km/h or Mach 0.59 here.",
+      "passages": {
+        "fast-propellers": "the old turboprops were fuel efficient up to airspeeds of slightly over Mach 0.6",
+        "nasa": "the fan is enclosed by the inlet and is composed of many blades, it can operate efficiently at higher speeds than a simple propeller"
+      },
+      "checks": [
+        {
+          "field": "propTipPct",
+          "min": 90
+        }
+      ]
+    },
+    {
+      "id": "propeller-theory",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "when": "preset",
+      "variant": "turboprop",
+      "sources": [
+        "propeller"
+      ],
+      "text": "The air passes the blades at the average of its speeds before and after.",
+      "basis": "This sets how much air each engine moves for the same push.",
+      "passages": {
+        "propeller": "The airspeed through the propeller disk is simply the average of the free stream and exit velocities"
+      },
+      "checks": [
+        {
+          "field": "propAirKgS",
+          "eq": 1020
+        },
+        {
+          "field": "fanAirKgS",
+          "eq": 142
+        }
+      ]
+    },
+    {
+      "id": "same-push",
+      "kind": "simulated",
+      "steps": [
+        0
+      ],
+      "when": "preset",
+      "variant": "turboprop",
+      "text": "At 500 km/h and the same 12 kN push, the model gives the propeller 96% useful power and the fan 77%.",
+      "basis": "Both use NASA’s simple momentum theory with air of 0.59 kg/m³. Real engines lose more. The diameters, push and tip speed are typical values chosen for the comparison.",
+      "checks": [
+        {
+          "field": "flightKmh",
+          "eq": 500
+        },
+        {
+          "field": "propUsefulPct",
+          "eq": 96
+        },
+        {
+          "field": "fanUsefulPct",
+          "eq": 77
+        }
+      ]
     }
   ]
 }

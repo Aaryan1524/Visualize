@@ -242,8 +242,19 @@ function evalNode(node, scope) {
   throw new ExprError("Unsupported AST node.");
 }
 
+// A model runs the same few expressions many thousands of times, so each is read once.
+const parsed = new Map();
+function parseOnce(src) {
+  let ast = parsed.get(src);
+  if (!ast) {
+    if (parsed.size >= 512) parsed.clear();
+    parsed.set(src, ast = parseExpr(src));
+  }
+  return ast;
+}
+
 export function evaluateExpr(src, scope = {}) {
-  const ast = typeof src === "string" ? parseExpr(src) : src;
+  const ast = typeof src === "string" ? parseOnce(src) : src;
   const val = evalNode(ast, scope);
   if (typeof val === "number" && !Number.isFinite(val)) {
     throw new ExprError("Expression produced a non-finite number.");

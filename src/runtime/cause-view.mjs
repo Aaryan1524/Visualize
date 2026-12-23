@@ -1,5 +1,6 @@
-// Shows a what-if as a chain of causes. Each number comes from the lesson's own
-// model, with and without the change. Bundled only into lessons that have one.
+// Answers beside the model: a what-if as a chain of causes, or two things side by
+// side. Every number comes from the lesson's own model. Bundled only when used.
+import { activeComparison, readComparison } from "../spec/comparison.mjs";
 import { activeWhatIfs, readChain } from "../spec/whatif.mjs";
 
 const STEP_MS = 1100;
@@ -19,7 +20,13 @@ function installCauses(spec, studio) {
   panel.setAttribute("aria-label", "What happens and why");
   document.body.append(panel);
   const challenge = document.getElementById("sd-challenge");
+  // Trying the challenge needs the lesson's own controls, so it closes a comparison.
+  const leave = () => comparing && studio.setSim(Object.fromEntries(Object.keys(comparing.set).map(id => [id, spec.parameters.find(p => p.id === id).default])));
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const evaluate = values => studio.evalSim(values).sim;
+  const conditional = (spec.parameters ?? []).filter(p => p.showWhen && p.slider !== false)
+    .map(p => [p.showWhen, document.querySelector(`[data-control="${p.id}"]`)?.closest(".sd-control")]).filter(([, node]) => node);
+  let comparing = null, table = null, shownStep = null;
   let active = null, links = [], rows = [], timers = [], pinned = null, last = {};
 
   const settled = () => studio.session?.get().view.focusEntity ?? null;
@@ -52,6 +59,30 @@ function installCauses(spec, studio) {
     });
     if (whatIf.note) add(panel, "p", "sd-causes-note", whatIf.note);
   }
+  function buildComparison(c) {
+    panel.replaceChildren();
+    add(panel, "p", "sd-causes-question", c.question);
+    const grid = add(panel, "table", "sd-versus"), head = add(add(grid, "thead", ""), "tr", "");
+    for (const name of ["", c.a, c.b]) add(head, name ? "th" : "td", "", name);
+    const body = add(grid, "tbody", "");
+    table = {
+      cells: c.rows.map(row => {
+        const line = add(body, "tr", "sd-versus-row");
+        add(line, "th", "", row.label).scope = "row";
+        const cells = ["a", "b"].map(side => add(line, "td", ""));
+        const why = add(add(body, "tr", "sd-versus-why"), "td", "", row.text);
+        why.colSpan = 3;
+        return cells;
+      }),
+      verdict: add(panel, "p", "sd-versus-verdict"),
+    };
+    if (c.note) add(panel, "p", "sd-causes-note", c.note);
+  }
+  function fillComparison(params) {
+    const { rows: read, verdict } = readComparison(spec, comparing, params, evaluate);
+    read.forEach((row, i) => { ["a", "b"].forEach((side, k) => { table.cells[i][k].textContent = row[side]; table.cells[i][k].className = row.wins === side ? "sd-versus-wins" : ""; }); });
+    table.verdict.textContent = verdict;
+  }
   function fill() {
     links.forEach((link, i) => {
       const { item, value, why } = rows[i];
@@ -77,13 +108,30 @@ function installCauses(spec, studio) {
     panel.style.top = below ? challenge.getBoundingClientRect().bottom + 10 + "px" : "";
   }
   function update() {
-    const { params } = studio.state();
+    const { params, step, sim } = studio.state();
+    for (const [when, node] of conditional) node.hidden = !globalThis.__specEvalExpr(when, sim);
+    const pair = activeComparison(spec, params);
+    if (pair !== comparing) {
+      comparing = pair;
+      stop();
+      active = null;
+      last = params;
+      panel.hidden = !pair;
+      document.documentElement.toggleAttribute("data-comparing", Boolean(pair));
+      if (pair) buildComparison(pair);
+      studio.refreshView();
+      shownStep = step;
+    } else if (pair && shownStep !== step) {
+      shownStep = step;
+      studio.refreshView();
+    }
+    if (pair) { fillComparison(params); place(); return; }
     // With two at once, follow the one the reader just changed.
     const open = activeWhatIfs(spec, params), was = active;
     const next = open.find(w => Object.keys(w.set).some(id => params[id] !== last[id])) ?? (open.includes(was) ? was : open[0] ?? null);
     last = params;
     active = next;
-    links = next ? readChain(spec, next, params, values => studio.evalSim(values).sim) : [];
+    links = next ? readChain(spec, next, params, evaluate) : [];
     if (next !== was) {
       timers.forEach(clearTimeout);
       timers = [];
@@ -97,15 +145,16 @@ function installCauses(spec, studio) {
     if (next && next !== was) calm.matches ? stop() : play();
     place();
   }
-  if (challenge) new MutationObserver(place).observe(challenge, { attributes: true, attributeFilter: ["hidden"] });
+  if (challenge) new MutationObserver(() => { if (!challenge.hidden) leave(); place(); }).observe(challenge, { attributes: true, attributeFilter: ["hidden"] });
   addEventListener("resize", place);
   studio.causes = {
+    get view() { return comparing && { camera: comparing.camera, callouts: comparing.callouts }; },
     get right() { return panel.offsetWidth ? panel.getBoundingClientRect().right : 0; },
     rect: () => panel.offsetWidth ? panel.getBoundingClientRect() : null,
-    current: () => active && { id: active.id, question: active.question, links: links.map(({ id, label, before, after, text }) => ({ id, label, before, after, why: text })) },
+    current: () => comparing ? { id: comparing.id, question: comparing.question, a: comparing.a, b: comparing.b, ...readComparison(spec, comparing, studio.state().params, evaluate) } : active && { id: active.id, question: active.question, links: links.map(({ id, label, before, after, text }) => ({ id, label, before, after, why: text })) },
   };
   studio.onSim = update;
   update();
 }
 
-if (globalThis.STUDIO_SPEC?.whatIfs && globalThis.__studio) installCauses(globalThis.STUDIO_SPEC, globalThis.__studio);
+if (globalThis.STUDIO_SPEC && globalThis.__studio) installCauses(globalThis.STUDIO_SPEC, globalThis.__studio);

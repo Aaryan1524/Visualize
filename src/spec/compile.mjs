@@ -92,6 +92,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   const displayUnit = unit => valid.model.integrator && unit && unit !== "%" ? " " + unit : unit ?? "";
   const controls = valid.parameters.map(p => ({
     id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
+    ...(p.slider === false ? { hidden: true } : {}), ...(p.showWhen ? { showWhen: p.showWhen } : {}),
   }));
 
   const telemetry = (valid.model.equations ?? []).filter(eq => eq.readout !== false).map(eq => ({
@@ -167,7 +168,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     steps,
     modelSrc,
     engineBundle,
-    whatIfs: Boolean(valid.whatIfs),
+    answers: Boolean(valid.whatIfs || valid.comparisons || valid.parameters.some(p => p.showWhen)),
     spec: {
       buildStatus: strictVisual === true ? "strict" : "preview",
       schema: valid.schema,
@@ -184,6 +185,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       entities: valid.entities,
       relationships: valid.relationships,
       ...(valid.whatIfs ? { whatIfs: valid.whatIfs } : {}),
+      ...(valid.comparisons ? { comparisons: valid.comparisons } : {}),
       parameters: valid.parameters,
       model: valid.model,
       steps: valid.steps.map(({ tryOut }) => tryOut ? { tryOut } : {}),

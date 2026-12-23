@@ -749,6 +749,7 @@ function installLive(config, studio) {
     controls: (config.controls ?? []).map(({ id, label, min, max, step, unit, values }) => ({ id, label, min, max, step, unit, values })),
     variants: (config.variants ?? []).map(({ name, label }) => ({ name, label })),
     whatIfs: (globalThis.STUDIO_SPEC?.whatIfs ?? []).map(({ id, question, asks, set, variant }) => ({ id, question, asks, set, variant })),
+    comparisons: (globalThis.STUDIO_SPEC?.comparisons ?? []).map(({ question, asks, variant }) => ({ question, asks, variant })),
   });
   window.addEventListener("message", event => {
     const data = event.data;

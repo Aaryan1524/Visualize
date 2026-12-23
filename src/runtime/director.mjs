@@ -98,7 +98,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
   let sessionScene = null;
   function applySessionFocus() {
     const step = STEPS[state.step];
-    const ids = sessionFocusEntity ? [sessionFocusEntity] : sessionScene?.frame ?? step?.focus ?? null;
+    const answer = window.__studio?.causes?.view;
+    const ids = sessionFocusEntity ? [sessionFocusEntity] : sessionScene?.frame ?? (answer ? null : step?.focus) ?? null;
     try { controller?.setFocus?.(ids, step?.accents || null); } catch {}
   }
   // </dual-session>
@@ -414,6 +415,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
           ?? entities.find((e) => e.id === target)?.label ?? target,
       })));
     }
+    const answer = window.__studio?.causes?.view;
+    if (answer?.callouts && !sessionScene?.frame) list.splice(0, list.length, ...answer.callouts);
     // </dual-session>
     const NS = "http://www.w3.org/2000/svg";
 
@@ -1224,6 +1227,17 @@ export function directorRuntime(CONFIG, externalSimModel) {
     setFocusEntity: (entityId) => {
       sessionFocusEntity = entityId || null;
       applySessionFocus();
+    },
+    // An open comparison shows its own view. Leaving it returns to the step.
+    refreshView: () => {
+      const answer = window.__studio?.causes?.view, camera = STEPS[state.step]?.camera;
+      if (!sessionScene?.frame && !sessionScene?.camera) {
+        if (answer?.camera) controller?.setCamera?.(answer.camera, undefined);
+        else controller?.setCamera?.(camera?.preset ?? "hero", camera?.zoom ?? 1);
+      }
+      applySessionFocus();
+      rebuildCalloutDom();
+      canvas?.__studioStage?.reframe?.();
     },
     // Hidden parts and a framed view, or null for the authored step.
     setScene: (scene) => {

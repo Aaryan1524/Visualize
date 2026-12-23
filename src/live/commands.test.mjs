@@ -59,8 +59,13 @@ test("anything unclear or beyond the lesson goes to the agent", () => {
 });
 
 test("a what-if is recognised in the lesson's own words, and only then", () => {
+  const comparisons = [{ question: "Turbofan or turboprop?", asks: ["compare with a turboprop"], variant: "turboprop" }];
   const whatIfs = [{ id: "restricted-air", question: "What if the intake is blocked?", asks: ["airflow is restricted", "block the intake"], set: { inletBlockedPct: 30 }, variant: "blocked" }];
-  const say = (text, over) => quickCommand(text, engine(over), { ...lesson, whatIfs })?.edits[0];
+  const say = (text, over) => quickCommand(text, engine(over), { ...lesson, whatIfs, comparisons })?.edits[0];
+  for (const text of ["Compare it with a turboprop", "compare with a turboprop", "Turbofan or turboprop?"]) assert.deepEqual(say(text), { op: "set_view", variant: "turboprop" }, text);
+  assert.equal(say("compare it with a rocket"), undefined);
+  // A what-if asked while two engines are side by side leaves the comparison.
+  assert.deepEqual(say("block the intake", { variant: "turboprop", whatIf: { rows: [] } }), { op: "set_view", variant: "blocked" });
   for (const text of ["What if airflow is restricted?", "what happens when the airflow gets restricted", "Block the intake", "What if the intake is blocked?"]) {
     assert.deepEqual(say(text), { op: "set_view", variant: "blocked" }, text);
   }

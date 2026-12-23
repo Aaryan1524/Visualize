@@ -188,7 +188,7 @@ export function studioPage(o = {}) {
   const controlsHtml = controls
     .map(
       (c) =>
-        `<label class="sd-control"><span class="sd-control-label">${esc(c.label)}</span><input type="range" data-control="${esc(c.id)}" min="${c.values ? 0 : c.min}" max="${c.values ? c.values.length - 1 : c.max}" step="${c.step}" value="${c.values ? 0 : c.min}" aria-label="${esc(c.label)}"><span class="sd-control-val" data-control-val="${esc(c.id)}"></span></label>`,
+        `<label class="sd-control"${c.hidden || c.showWhen ? " hidden" : ""}><span class="sd-control-label">${esc(c.label)}</span><input type="range" data-control="${esc(c.id)}" min="${c.values ? 0 : c.min}" max="${c.values ? c.values.length - 1 : c.max}" step="${c.step}" value="${c.values ? 0 : c.min}" aria-label="${esc(c.label)}"><span class="sd-control-val" data-control-val="${esc(c.id)}"></span></label>`,
     )
     .join("");
 
@@ -217,7 +217,7 @@ export function studioPage(o = {}) {
     config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
     config.mode && `\n${sessionViewBundle()}`,
-    config.mode && o.whatIfs && `\n${causeViewBundle()}`,
+    config.mode && o.answers && `\n${causeViewBundle()}`,
     config.mode && o.spec?.learningLoop && `\n${learningViewBundle()}`,
   ].filter(Boolean).join("");
 

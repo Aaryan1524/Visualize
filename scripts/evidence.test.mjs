@@ -296,7 +296,7 @@ test("CLI, gallery, catalog and MCP agree on signed, incomplete and stale review
   const root = mkdtempSync(join(tmpdir(), "review-parity-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const path of ["src/contracts", "src/validation", "src/evidence", "src/review", "src/sdk", "src/mcp",
-    "src/spec/compatibility.mjs", "src/spec/consistency.mjs", "src/spec/whatif.mjs", "src/spec/expr.mjs", "src/spec/schema.mjs", "src/spec/planning.mjs", "src/spec/capabilities.mjs", "src/spec/concept.mjs", "src/spec/integrators.mjs", "src/spec/components.mjs", "src/spec/followup.mjs",
+    "src/spec/compatibility.mjs", "src/spec/consistency.mjs", "src/spec/whatif.mjs", "src/spec/comparison.mjs", "src/spec/expr.mjs", "src/spec/schema.mjs", "src/spec/planning.mjs", "src/spec/capabilities.mjs", "src/spec/concept.mjs", "src/spec/integrators.mjs", "src/spec/components.mjs", "src/spec/followup.mjs",
     "src/studio/router.mjs", "domains", "scripts/lib/plates.mjs", "scripts/inspect-lesson.mjs"]) {
     cpSync(join(import.meta.dirname, "..", path), join(root, path), { recursive: true });
   }

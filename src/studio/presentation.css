@@ -332,6 +332,20 @@ body[data-theme="dark"] .sd-telemetry {
 .sd-cause-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sd-cause-was { font-weight: 450; color: var(--ink-2); }
 .sd-cause-why { display: block; margin-top: 2px; font: 450 12px/1.4 var(--sans); color: var(--ink-2); }
+.sd-versus { width: 100%; margin-top: 12px; border-collapse: collapse; font: 450 12.5px/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.sd-versus th, .sd-versus td { padding: 7px 0 0; text-align: right; white-space: nowrap; }
+.sd-versus thead th { padding: 0 0 5px 10px; font-weight: 600; color: var(--ink-2); }
+.sd-versus-row th { font-weight: 600; text-align: left; }
+.sd-versus-row td { padding-left: 10px; color: var(--ink-2); }
+.sd-versus-row .sd-versus-wins { font-weight: 700; color: var(--ink); }
+.sd-versus .sd-versus-row > * { border-top: 1px solid var(--hair); }
+.sd-versus + .sd-versus-verdict + .sd-causes-note { padding-left: 0; }
+.sd-versus tr.sd-versus-why td { padding: 1px 0 8px; text-align: left; white-space: normal; font-size: 12px; color: var(--ink-2); }
+.sd-causes .sd-versus-verdict { padding-top: 8px; border-top: 1px solid var(--hair); font: 600 13px/1.4 var(--sans); }
+.sd-causes[data-short] .sd-versus-why { display: none; }
+.sd-control[hidden] { display: none; }
+/* These readouts describe one engine only. */
+html[data-comparing] .sd-telemetry { visibility: hidden; }
 .sd-causes[data-short] .sd-cause-why, .sd-causes[data-short] .sd-causes-note { display: none; }
 .sd-causes[data-short] .sd-cause-btn { padding-block: 5px; }
 .sd-causes[data-short] .sd-cause::before { top: 11px; }

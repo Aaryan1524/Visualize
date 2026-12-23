@@ -6,7 +6,7 @@ import { validateSpec } from "./schema.mjs";
 import { activeWhatIfs, readChain } from "./whatif.mjs";
 
 const load = () => JSON.parse(readFileSync(new URL("../../examples/specs/jet-engine.spec.json", import.meta.url), "utf8"));
-const engine = { throttlePct: 85, bypassRatio: 8, inletBlockedPct: 0, turbineJamPct: 0 };
+const engine = { throttlePct: 85, bypassRatio: 8, inletBlockedPct: 0, turbineJamPct: 0, turboprop: 0, flightKmh: 500 };
 const run = params => evaluateSpecModel(load(), { ...engine, ...params });
 
 test("a blocked intake follows NASA's burner equation, worked out separately here", () => {
