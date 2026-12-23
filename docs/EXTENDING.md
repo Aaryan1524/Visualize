@@ -192,3 +192,34 @@ export async function reviewDesign(spec, request, signal) {
 Set concurrency to 1 for a serial host. The SDK starts no external process or model. Workers must honor cancellation. A failure cancels siblings and prevents integration. Separately scheduled workers can return the same envelope to `joinVisualWork(currentSpec, replies)`. The join requires exactly one text proposal up to 32 KiB per slot and preserves declared order. Stale or duplicate results fail. A digest checks revision consistency only. No worker identity or endorsement is inferred.
 
 One author integrates the results. Re-plan after edits. Build with `node scripts/spec.mjs build <spec.json> --strict-visual --out <new.html>` and verify actual bytes with `node scripts/export-check.mjs <new.html>` and `node scripts/check-studio.mjs <new.html> --all-steps`. Review the prediction, label visibility and unsupported claims independently. Automated probes sample inputs and cannot certify every combination or interpretation.
+
+## Ask what if
+
+A what-if changes one or more controls and shows what follows, one cause at a time. Add `what-ifs-v1` to `requiredCapabilities`:
+
+```json
+"whatIfs": [{
+  "id": "restricted-air",
+  "question": "What if the intake is blocked?",
+  "asks": ["airflow is restricted", "block the intake"],
+  "set": { "inletBlockedPct": 30 },
+  "variant": "blocked",
+  "chain": [
+    { "observe": "airflowPct", "part": "fan", "moves": "down", "text": "Less air gets in." },
+    { "observe": "fuelFlowPct", "part": "combustor", "moves": "down",
+      "text": "The control cuts fuel to protect the turbine.",
+      "still": "The gas stays within the limit, so the fuel stays as it was." }
+  ]
+}]
+```
+
+- `observe` is a model equation. The page shows its value with and without the change, at the reader's own settings.
+- Each link must depend on the link before it through the equations. The first must depend on `set`. The build fails otherwise.
+- `moves` says which way the value goes. The build tries every position of the control, and both ends of the others. If the value goes the other way anywhere, the build fails.
+- `still` explains a link that can stay the same, such as a limit not yet reached.
+- `variant` names a preset with the same settings. It gives readers a button, and the change stays on from step to step.
+- `asks` lists other ways to ask. An open lesson answers those at once.
+
+The chain appears on laptops. Smaller screens show the change in the model without it.
+
+The jet engine lesson is a full example. Its reference test works out NASA's burner equation separately.

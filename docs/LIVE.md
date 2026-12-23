@@ -13,7 +13,7 @@ The lesson needs session support (`--mode interactive` or `studio`, or any spec 
 
 ## Answer a question
 
-The page carries out plain requests by itself, at once: "take the casing off", "only the compressor", "throttle to 50", "compare it with a fighter", "make it silver", "undo". It acts only when it understands the whole sentence. Everything else comes to you.
+The page carries out plain requests by itself, at once: "take the casing off", "only the compressor", "throttle to 50", "compare it with a fighter", "make it silver", "undo", or a [what-if](EXTENDING.md#ask-what-if) the lesson has. It acts only when it understands the whole sentence. Everything else comes to you.
 
 1. Run `wait` in the background. It returns the question with the page's current `state`, the `lesson` (steps, controls, variants) and `alreadyDone`, the requests the page handled since you last looked. It returns `{"closed": true}` when the reader closes the page.
 2. Answer with one command: `send --say "…" --edit '…' --wait`. Run it in the background too. It changes the page, then waits for the next question.

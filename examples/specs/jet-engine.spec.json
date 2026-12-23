@@ -12,6 +12,7 @@
     "expressions-v1",
     "visual-plan-v1",
     "custom-scene-v1",
+    "what-ifs-v1",
     "session-v1",
     "evidence-v2"
   ],
@@ -50,7 +51,10 @@
         "fanSpeed",
         "burnerGlow",
         "fanPushPct",
-        "corePushPct"
+        "corePushPct",
+        "airflowPct",
+        "turbineGasK",
+        "pushPct"
       ]
     },
     "experiment": {
@@ -209,6 +213,15 @@
       "step": 1,
       "default": 8,
       "unit": "x"
+    },
+    {
+      "id": "inletBlockedPct",
+      "label": "Intake blocked",
+      "min": 0,
+      "max": 60,
+      "step": 5,
+      "default": 0,
+      "unit": "%"
     }
   ],
   "model": {
@@ -217,7 +230,10 @@
     "assumptions": [
       "The bypass ratio alone sets the thrust split.",
       "Throttle scales the total push, compression and rotor speed.",
-      "One shaft links the turbine, compressor and fan."
+      "One shaft links the turbine, compressor and fan.",
+      "A blocked intake lets in less air by the same share for the fan and the core. The shaft holds its speed and compression.",
+      "The control keeps the fuel steady until the turbine reaches its temperature limit, then cuts it.",
+      "The same share of the fuel's energy always goes into the air's motion."
     ],
     "equations": [
       {
@@ -257,16 +273,98 @@
         "unit": "",
         "readout": false,
         "expr": "round(0.35 + 0.65 * throttlePct / 100, 2)"
+      },
+      {
+        "id": "airflowPct",
+        "label": "Air entering",
+        "unit": "%",
+        "readout": false,
+        "expr": "100 - inletBlockedPct"
+      },
+      {
+        "id": "compressorExitK",
+        "label": "Air leaving the compressor",
+        "unit": "K",
+        "readout": false,
+        "expr": "intakeK * (1 + (squeezeFactor ^ (0.4 / 1.4) - 1) / 0.87)"
+      },
+      {
+        "id": "fuelPerAirG",
+        "label": "Fuel per kg of air",
+        "unit": "g/kg",
+        "readout": false,
+        "expr": "round(designFuelG * (0.4 + 0.6 * throttlePct / 100) / (airflowPct / 100), 1)"
+      },
+      {
+        "id": "gasUncutK",
+        "label": "Gas would reach",
+        "unit": "K",
+        "readout": false,
+        "expr": "round((compressorExitK + fuelPerAirG / 1000 * 0.99 * fuelHeat / gasHeatCapacity) / (1 + fuelPerAirG / 1000))"
+      },
+      {
+        "id": "fuelFlowPct",
+        "label": "Fuel flow",
+        "unit": "%",
+        "readout": false,
+        "expr": "gasUncutK > turbineLimitK ? round(100 * (turbineLimitK - compressorExitK) / (0.99 * fuelHeat / gasHeatCapacity - turbineLimitK) / (fuelPerAirG / 1000)) : 100"
+      },
+      {
+        "id": "turbineGasK",
+        "label": "Gas at the turbine",
+        "unit": "K",
+        "readout": false,
+        "expr": "min(gasUncutK, turbineLimitK)"
+      },
+      {
+        "id": "pushPct",
+        "label": "Push",
+        "unit": "%",
+        "readout": false,
+        "expr": "round(sqrt(airflowPct * fuelFlowPct))"
       }
     ],
     "limits": [
       "The cutaway combines components for clarity. Blade count, proportions and shaft layout are illustrative.",
-      "The two presets use a teaching curve. Actual thrust depends on flight conditions and engine design. The sliders do not predict performance for a particular aircraft."
+      "The two presets use a teaching curve. Actual thrust depends on flight conditions and engine design. The sliders do not predict performance for a particular aircraft.",
+      "The blocked intake case is a steady, simplified estimate. Uneven air can also stall a real compressor, which this model leaves out. The fuel, temperature limit and efficiencies are typical round numbers."
     ],
     "provenance": {
       "kind": "illustrative",
       "disclosure": "Teaching model. Proportions and thrust shares are illustrative."
-    }
+    },
+    "constants": [
+      {
+        "id": "intakeK",
+        "label": "Intake air temperature",
+        "value": 288.15,
+        "unit": "K"
+      },
+      {
+        "id": "turbineLimitK",
+        "label": "Turbine temperature limit",
+        "value": 1700,
+        "unit": "K"
+      },
+      {
+        "id": "fuelHeat",
+        "label": "Heat released by jet fuel",
+        "value": 43000000,
+        "unit": "J/kg"
+      },
+      {
+        "id": "gasHeatCapacity",
+        "label": "Specific heat of the gas",
+        "value": 1148,
+        "unit": "J/(kg*K)"
+      },
+      {
+        "id": "designFuelG",
+        "label": "Fuel per kilogram of air at full throttle",
+        "value": 24.5,
+        "unit": "g/kg"
+      }
+    ]
   },
   "variants": [
     {
@@ -282,6 +380,69 @@
       "defaults": {
         "bypassRatio": 1
       }
+    },
+    {
+      "name": "blocked",
+      "label": "Blocked intake",
+      "defaults": {
+        "bypassRatio": 8,
+        "inletBlockedPct": 30
+      }
+    }
+  ],
+  "whatIfs": [
+    {
+      "id": "restricted-air",
+      "question": "What if the intake is blocked?",
+      "asks": [
+        "airflow is restricted",
+        "air is restricted",
+        "airflow is blocked",
+        "intake is blocked",
+        "inlet is blocked",
+        "less air gets in",
+        "something blocks the air",
+        "block the intake",
+        "restrict the airflow"
+      ],
+      "set": {
+        "inletBlockedPct": 30
+      },
+      "variant": "blocked",
+      "chain": [
+        {
+          "observe": "airflowPct",
+          "part": "fan",
+          "moves": "down",
+          "text": "The cover hides part of the intake, so less air gets in."
+        },
+        {
+          "observe": "fuelPerAirG",
+          "part": "combustor",
+          "moves": "up",
+          "text": "The burner still gets the same fuel, now with less air."
+        },
+        {
+          "observe": "gasUncutK",
+          "part": "turbine",
+          "moves": "up",
+          "text": "More fuel in each kilogram of air makes hotter gas. The turbine can take 1,700 K."
+        },
+        {
+          "observe": "fuelFlowPct",
+          "part": "combustor",
+          "moves": "down",
+          "text": "That is too hot, so the control cuts fuel to protect the turbine.",
+          "still": "The gas stays within the limit, so the fuel stays as it was."
+        },
+        {
+          "observe": "pushPct",
+          "part": "core_flow",
+          "moves": "down",
+          "text": "With less air to throw backwards, the engine pushes less."
+        }
+      ],
+      "note": "A steady, simplified model. A real compressor can also stall."
     }
   ],
   "steps": [
@@ -529,6 +690,24 @@
         "accessed": "2026-12-12",
         "sha256": "129ee8f5b81618d50d4c151d3769e049140acd1d5b1b26bb2e9f08e67ec1cba1",
         "recheckBy": "2027-12-12"
+      },
+      {
+        "id": "burner",
+        "title": "NASA Glenn · Burner Thermodynamics",
+        "location": "Burner temperature ratio and the maximum burner exit temperature",
+        "url": "https://www.grc.nasa.gov/www/k-12/airplane/burnth.html",
+        "accessed": "2026-12-22",
+        "sha256": "c9b3d5603d9c768d087fa18cbb5546db8acd91d4073fb71a30f76d616a00c696",
+        "recheckBy": "2027-12-22"
+      },
+      {
+        "id": "inlet-test",
+        "title": "NACA RM E54E13 · Unequal air flow from twin inlet ducts",
+        "location": "Summary, page 1 of the report text",
+        "url": "https://ntrs.nasa.gov/api/citations/19930088075/downloads/19930088075.txt",
+        "accessed": "2026-12-22",
+        "sha256": "e1964a09f1fd583f44b727f0dd7cc2dc0266c5a6fbd9aa742c495a1897b9a7d4",
+        "recheckBy": "2027-12-22"
       }
     ],
     "coverage": [
@@ -660,7 +839,8 @@
         "variant": "airliner",
         "params": {
           "throttlePct": 85,
-          "bypassRatio": 8
+          "bypassRatio": 8,
+          "inletBlockedPct": 0
         },
         "basis": "8 divided by 9.986 is about 0.801. Round to a whole percent.",
         "checks": [
@@ -681,7 +861,8 @@
         "variant": "fighter",
         "params": {
           "throttlePct": 90,
-          "bypassRatio": 1
+          "bypassRatio": 1,
+          "inletBlockedPct": 0
         },
         "basis": "1 divided by 2.86 rounds to 35 percent. The complement is 65.",
         "checks": [
@@ -703,7 +884,8 @@
         "variant": "fighter",
         "params": {
           "throttlePct": 89,
-          "bypassRatio": 1
+          "bypassRatio": 1,
+          "inletBlockedPct": 0
         },
         "basis": "The share stays the same but throttle is below the threshold.",
         "checks": [
@@ -725,7 +907,8 @@
         "variant": "fighter",
         "params": {
           "throttlePct": 90,
-          "bypassRatio": 2
+          "bypassRatio": 2,
+          "inletBlockedPct": 0
         },
         "basis": "2 divided by 3.878 rounds to 52 percent. The complement is 48.",
         "checks": [
@@ -739,6 +922,68 @@
           }
         ],
         "accepted": false
+      },
+      {
+        "id": "blocked-hot",
+        "claim": "blocked",
+        "step": 0,
+        "variant": "blocked",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 30
+        },
+        "basis": "70% of the air remains. Fuel per kilogram is 24.5 × 0.91 ÷ 0.7 = 31.9 g. Compression of 26 heats the air to 797 K, and NASA's burner equation then gives about 1,919 K. Holding 1,700 K takes 80% of the fuel. The square root of 0.70 × 0.80 is 0.75.",
+        "checks": [
+          {
+            "field": "airflowPct",
+            "eq": 70
+          },
+          {
+            "field": "fuelPerAirG",
+            "eq": 31.9
+          },
+          {
+            "field": "gasUncutK",
+            "min": 1915,
+            "max": 1923
+          },
+          {
+            "field": "fuelFlowPct",
+            "eq": 80
+          },
+          {
+            "field": "pushPct",
+            "eq": 75
+          }
+        ]
+      },
+      {
+        "id": "blocked-mild",
+        "claim": "blocked",
+        "step": 0,
+        "variant": "blocked",
+        "params": {
+          "throttlePct": 85,
+          "bypassRatio": 8,
+          "inletBlockedPct": 10
+        },
+        "basis": "90% of the air gives 24.8 g of fuel per kilogram and about 1,675 K, which is under the limit. The fuel stays at 100%, and the square root of 0.9 is 0.95.",
+        "checks": [
+          {
+            "field": "gasUncutK",
+            "min": 1671,
+            "max": 1679
+          },
+          {
+            "field": "fuelFlowPct",
+            "eq": 100
+          },
+          {
+            "field": "pushPct",
+            "eq": 95
+          }
+        ]
       }
     ]
   },
@@ -852,6 +1097,61 @@
       ],
       "text": "The cutaway simplifies the flow paths and component shapes.",
       "basis": "Blade count, blade shapes and combustor layout are drawing choices."
+    },
+    {
+      "id": "burner-limit",
+      "kind": "sourced",
+      "steps": [
+        4
+      ],
+      "sources": [
+        "burner"
+      ],
+      "text": "More fuel for each kilogram of air makes the gas hotter, up to a limit set by the turbine material.",
+      "basis": "The blocked intake case uses this NASA energy balance with typical values.",
+      "passages": {
+        "burner": "there is a maximum burner exit temperature Tt4 which is determined by material limits"
+      }
+    },
+    {
+      "id": "uneven-air",
+      "kind": "sourced",
+      "steps": [
+        4
+      ],
+      "sources": [
+        "inlet-test"
+      ],
+      "text": "In a NACA test with one of two intake ducts partly blocked, the engine lost thrust and the starved side of the compressor reached stall at high altitude.",
+      "basis": "The model leaves stall out, so a real engine can lose more push than it shows.",
+      "passages": {
+        "inlet-test": "resulted from the blocked portion of the compressor encountering"
+      }
+    },
+    {
+      "id": "blocked",
+      "kind": "simulated",
+      "steps": [
+        0
+      ],
+      "when": "preset",
+      "variant": "blocked",
+      "text": "With 30% of the intake blocked at 85% throttle, the model keeps 75% of the push.",
+      "basis": "The control cuts fuel to 80% to hold the turbine at 1,700 K. Push follows the square root of air flow times fuel flow, which assumes the same share of fuel energy reaches the air.",
+      "checks": [
+        {
+          "field": "inletBlockedPct",
+          "eq": 30
+        },
+        {
+          "field": "fuelFlowPct",
+          "eq": 80
+        },
+        {
+          "field": "pushPct",
+          "eq": 75
+        }
+      ]
     }
   ]
 }

@@ -71,6 +71,15 @@ function learningViewBundle() {
   return cachedLearningBundle;
 }
 
+let cachedCauseBundle = null;
+function causeViewBundle() {
+  return cachedCauseBundle ??= safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/cause-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+}
+
 function safeScript(src) {
   return String(src ?? "").replace(/<\/(script)/gi, "<\\/$1");
 }
@@ -208,6 +217,7 @@ export function studioPage(o = {}) {
     config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
     config.mode && `\n${sessionViewBundle()}`,
+    config.mode && o.whatIfs && `\n${causeViewBundle()}`,
     config.mode && o.spec?.learningLoop && `\n${learningViewBundle()}`,
   ].filter(Boolean).join("");
 

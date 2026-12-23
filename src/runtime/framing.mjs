@@ -111,7 +111,7 @@ export function installFraming(studio, plan) {
     const current = studio.steps[step];
     const anchors = (current?.callouts ?? []).slice(0, 2).map(item => stage.projectAnchor?.(item.target));
     if (sample === 0 || sample === 2) reserve = bottomReserve();
-    target = plan(w, h, stage.getSubjectBounds(), anchors, current?.tryOut && challenge?.getBoundingClientRect(), reserve, studio.learning?.layout());
+    target = plan(w, h, stage.getSubjectBounds(), anchors, studio.causes?.rect() ?? (current?.tryOut && challenge?.getBoundingClientRect()), reserve, studio.learning?.layout());
   }
   window.addEventListener("resize", resize);
   resize();

@@ -57,3 +57,13 @@ test("anything unclear or beyond the lesson goes to the agent", () => {
   ]) assert.equal(ask(text), null, text);
   assert.equal(ask("make it silver", { canFinish: false }), null);
 });
+
+test("a what-if is recognised in the lesson's own words, and only then", () => {
+  const whatIfs = [{ id: "restricted-air", question: "What if the intake is blocked?", asks: ["airflow is restricted", "block the intake"], set: { inletBlockedPct: 30 }, variant: "blocked" }];
+  const say = (text, over) => quickCommand(text, engine(over), { ...lesson, whatIfs })?.edits[0];
+  for (const text of ["What if airflow is restricted?", "what happens when the airflow gets restricted", "Block the intake", "What if the intake is blocked?"]) {
+    assert.deepEqual(say(text), { op: "set_view", variant: "blocked" }, text);
+  }
+  assert.deepEqual(say("What if airflow is restricted?", { variant: "fighter" }), { op: "set_view", params: { inletBlockedPct: 30 } }, "keeps the engine you chose");
+  for (const text of ["What if half the intake is blocked?", "What if the fan stops?", "Why is airflow restricted at altitude?", "What if airflow is not restricted?"]) assert.equal(say(text), undefined, text);
+});
