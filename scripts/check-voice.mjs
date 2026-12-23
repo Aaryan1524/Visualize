@@ -48,6 +48,13 @@ try {
     s.setFocusEntity = id => { if (id) log.push({ part: id }); focus(id); };
     let last = null;
     const moved = window.__moved = {};
+    // A recording is noted as it starts to play. Looking once per frame would miss a short one.
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const now = s.speech.now;
+      if (now?.recorded) log.push({ said: last = now.text, heard: true, step: s.currentStep });
+      return play.call(this);
+    };
     (function watch() {
       const now = s.speech.now, text = now?.text ?? null;
       if (s.state().playing) for (const [id, v] of Object.entries(s.state().params)) (moved[id] ??= {})[v] = true;
