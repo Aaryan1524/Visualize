@@ -34,6 +34,11 @@ try {
   const p = await browser.newPage(), errors = [];
   p.on("pageerror", e => errors.push(e.message));
   p.setDefaultTimeout(20_000);
+  // This check follows words and controls, never pixels. A machine without a graphics card needs longer
+  // to paint one frame than a tone lasts, so the scene runs as usual and only the painting is left out.
+  await p.evaluateOnNewDocument(() => {
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) WebGL2RenderingContext.prototype[name] = () => {};
+  });
   await p.setViewport({ width: 1280, height: 800 });
   await p.goto(pathToFileURL(page).href);
   await p.waitForFunction(() => window.__studio?.speech);
