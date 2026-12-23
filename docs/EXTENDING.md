@@ -197,6 +197,25 @@ mesh.morphTargetInfluences[0] = weight(leftMl / fullMl);
 
 Keep `cell` near 0.06 and walls at least 0.1 thick, or thin walls get holes. See [the heartbeat](../examples/specs/heartbeat.scene.mjs).
 
+### Draw a travelling wave
+
+`waveSource` remembers what a source has done. `medium` fills a space with grains, and each grain repeats what the source did when the wave now reaching it set out. Change the pitch and new waves follow the old ones outward, as they do in life.
+
+```js
+const source = waveSource(reach, slowestSpeed);
+const air = medium({ count: 9000, min: [0, -1, -1], max: [reach, 1, 0], color: 0x9db4cc, squeezed: 0x1f4fc4 });
+// each frame
+source.advance(dt, { frequency, speed, amplitude });
+air.follow(source);
+```
+
+- Give frequency and speed in the clock and lengths of the drawing. One wave is then `speed / frequency` long.
+- `source.at(distance)` gives the movement and the squeeze at one place. Use it to move an eardrum, a float or a marker.
+- `slowestSpeed` is the lowest speed you will ever pass, in drawn units. It sets how much history is kept.
+- `cutRevolve` turns an outline half way round the x axis and closes the cut, for speakers, bells and lenses.
+
+See [the sound lesson](../examples/specs/sound.scene.mjs).
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.
@@ -275,6 +294,16 @@ This records every sentence the lesson can say: steps, what-ifs, comparisons and
 - Each reading level needs its own cues, because its words come in a different order.
 
 Run `pnpm check:voice`. It plays the whole lesson in Chrome.
+
+### Play the note you show
+
+A lesson about sound can be heard. Require `tone-v1` and name two values of the model, one in Hz and one in dB:
+
+```json
+"tone": { "hz": "pitchHz", "db": "heardDb" }
+```
+
+The page plays a pure tone for a moment when either value changes, and at a cue such as `{ "say": "the note A", "hear": true }`. It drops under the voice, follows the Sound button, and stays silent at 0 dB and below. Quiet and loud are closer together than in life, so say so in the lesson.
 
 ## Compare two things
 

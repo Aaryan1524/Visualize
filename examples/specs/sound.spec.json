@@ -1,0 +1,2555 @@
+{
+  "schema": "visualize.spec/1",
+  "schemaVersion": "1.0",
+  "id": "sound",
+  "title": "How Sound Travels",
+  "about": "See and hear a note travel from a speaker to your ear.",
+  "intent": "explain",
+  "domain": "general",
+  "engine": "A",
+  "mode": "interactive",
+  "requiredCapabilities": [
+    "expressions-v1",
+    "visual-plan-v1",
+    "custom-scene-v1",
+    "what-ifs-v1",
+    "comparisons-v1",
+    "depths-v1",
+    "tone-v1",
+    "session-v1",
+    "evidence-v2"
+  ],
+  "mechanism": {
+    "source": "vibrating cone",
+    "medium": "air",
+    "wave": "longitudinal pressure wave",
+    "receiver": "ear"
+  },
+  "tone": {
+    "hz": "pitchHz",
+    "db": "heardDb"
+  },
+  "visual": {
+    "shortTitle": "Sound",
+    "question": "How does a sound get from a speaker to your ear?",
+    "view": "scene",
+    "strategy": "literal",
+    "why": "Seeing the air bunch up and pass the push along shows what a graph of a wave cannot.",
+    "alternatives": [
+      {
+        "strategy": "mathematical",
+        "reason": "A pressure graph is exact but looks as if the air moves up and down. It is shown above the air instead."
+      }
+    ],
+    "scene": {
+      "cameras": [
+        "hero",
+        "speaker",
+        "ear",
+        "versus"
+      ],
+      "reads": [
+        "pitchHz",
+        "speed",
+        "wavelengthM",
+        "loudnessDb",
+        "distanceM",
+        "airPct",
+        "slowX",
+        "water",
+        "waterSpeedNow"
+      ]
+    },
+    "experiment": {
+      "control": "pitchHz",
+      "observe": "wavelengthM"
+    }
+  },
+  "entities": [
+    {
+      "id": "speaker",
+      "kind": "stage",
+      "label": "Speaker",
+      "description": "A box with a magnet at the back. Cut in half here so you can see inside."
+    },
+    {
+      "id": "cone",
+      "kind": "stage",
+      "label": "Cone",
+      "description": "A stiff paper cone. The magnet and coil shake it back and forth."
+    },
+    {
+      "id": "air",
+      "kind": "stage",
+      "label": "Air",
+      "description": "Each ball stands for a huge number of air molecules. Blue shows where the air is squeezed."
+    },
+    {
+      "id": "tracer",
+      "kind": "stage",
+      "label": "Bits of air to follow",
+      "description": "Each gold ball rocks around its post and never leaves."
+    },
+    {
+      "id": "pressure",
+      "kind": "stage",
+      "label": "Air pressure",
+      "description": "High where the air is squeezed, low where it is thin.",
+      "props": {
+        "metric": "speed"
+      }
+    },
+    {
+      "id": "one_wave",
+      "kind": "stage",
+      "label": "One wave",
+      "description": "The distance from one squeeze to the next. The scale below has a long tick at every metre.",
+      "props": {
+        "metric": "wavelengthM"
+      }
+    },
+    {
+      "id": "outer_ear",
+      "kind": "boundary",
+      "label": "Outer ear",
+      "description": "Gathers sound into the ear canal. Drawn larger than life."
+    },
+    {
+      "id": "eardrum",
+      "kind": "stage",
+      "label": "Eardrum",
+      "description": "A thin skin that moves with the air.",
+      "props": {
+        "metric": "heardDb"
+      }
+    },
+    {
+      "id": "ear_bones",
+      "kind": "stage",
+      "label": "Ear bones",
+      "description": "Three tiny bones that carry the movement inwards."
+    },
+    {
+      "id": "inner_ear",
+      "kind": "stage",
+      "label": "Inner ear",
+      "description": "A fluid-filled spiral that turns movement into nerve signals."
+    },
+    {
+      "id": "water",
+      "kind": "stage",
+      "label": "The same sound in water",
+      "description": "The same speaker, note and ear, under water."
+    }
+  ],
+  "relationships": [
+    {
+      "from": "speaker",
+      "to": "cone",
+      "kind": "drives",
+      "label": "shakes"
+    },
+    {
+      "from": "cone",
+      "to": "air",
+      "kind": "drives",
+      "label": "squeezes"
+    },
+    {
+      "from": "air",
+      "to": "eardrum",
+      "kind": "drives",
+      "label": "pushes"
+    },
+    {
+      "from": "outer_ear",
+      "to": "eardrum",
+      "kind": "surrounds",
+      "label": "leads to"
+    },
+    {
+      "from": "eardrum",
+      "to": "ear_bones",
+      "kind": "drives",
+      "label": "moves"
+    },
+    {
+      "from": "ear_bones",
+      "to": "inner_ear",
+      "kind": "drives",
+      "label": "shakes"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "pitchHz",
+      "label": "Pitch",
+      "min": 110,
+      "max": 880,
+      "step": 55,
+      "default": 440,
+      "unit": "Hz"
+    },
+    {
+      "id": "loudnessDb",
+      "label": "Loudness",
+      "min": 40,
+      "max": 90,
+      "step": 10,
+      "default": 60,
+      "unit": "dB"
+    },
+    {
+      "id": "distanceM",
+      "label": "Distance",
+      "min": 2,
+      "max": 4,
+      "step": 0.5,
+      "default": 2,
+      "unit": "m"
+    },
+    {
+      "id": "tempC",
+      "label": "Temperature",
+      "min": 20,
+      "max": 40,
+      "step": 5,
+      "default": 20,
+      "unit": "°C",
+      "showWhen": "water == 0"
+    },
+    {
+      "id": "slowX",
+      "label": "Slow motion",
+      "min": 200,
+      "max": 1000,
+      "step": 100,
+      "default": 400,
+      "unit": "x"
+    },
+    {
+      "id": "airPct",
+      "label": "Air left",
+      "min": 0,
+      "max": 100,
+      "step": 100,
+      "default": 100,
+      "unit": "%",
+      "slider": false
+    },
+    {
+      "id": "water",
+      "label": "Show it in water",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "slider": false
+    }
+  ],
+  "model": {
+    "id": "physics/sound-teaching",
+    "version": "1.0.0",
+    "assumptions": [
+      "One steady, pure tone from a small source.",
+      "Sound spreads evenly in all directions with no walls and no loss in the air.",
+      "Loudness is set one metre from the speaker.",
+      "Speed depends only on air temperature.",
+      "Removing the air removes the sound completely."
+    ],
+    "equations": [
+      {
+        "id": "speed",
+        "label": "Speed of sound",
+        "unit": "m/s",
+        "expr": "round(speedAtZero * sqrt((tempC + zeroK) / zeroK))"
+      },
+      {
+        "id": "periodMs",
+        "label": "One shake takes",
+        "unit": "ms",
+        "readout": false,
+        "expr": "round(1000 / pitchHz, 2)"
+      },
+      {
+        "id": "wavelengthM",
+        "label": "One wave",
+        "unit": "m",
+        "expr": "round(speed * periodMs / 1000, 2)"
+      },
+      {
+        "id": "arrivalMs",
+        "label": "Time to reach you",
+        "unit": "ms",
+        "readout": false,
+        "expr": "round(distanceM / speed * 1000, 1)"
+      },
+      {
+        "id": "sourceDb",
+        "label": "One metre away",
+        "unit": "dB",
+        "readout": false,
+        "expr": "loudnessDb"
+      },
+      {
+        "id": "distanceNow",
+        "label": "Distance now",
+        "unit": "m",
+        "readout": false,
+        "expr": "distanceM"
+      },
+      {
+        "id": "airShare",
+        "label": "Air left",
+        "unit": "%",
+        "readout": false,
+        "expr": "airPct"
+      },
+      {
+        "id": "sourceX",
+        "label": "Strength one metre away",
+        "unit": "x",
+        "readout": false,
+        "expr": "round(pow(10, loudnessDb / 10) * airShare / 100)"
+      },
+      {
+        "id": "spreadX",
+        "label": "Area it has spread over",
+        "unit": "x",
+        "readout": false,
+        "expr": "round(distanceM * distanceM / (oneMetre * oneMetre), 2)"
+      },
+      {
+        "id": "earX",
+        "label": "Strength at your ear",
+        "unit": "x",
+        "readout": false,
+        "expr": "round(sourceX / spreadX)"
+      },
+      {
+        "id": "heardDb",
+        "label": "At your ear",
+        "unit": "dB",
+        "expr": "round(10 * log10(max(1, earX)))"
+      },
+      {
+        "id": "waterSpeedNow",
+        "label": "Speed in water",
+        "unit": "m/s",
+        "readout": false,
+        "expr": "waterSpeed"
+      },
+      {
+        "id": "waterWaveM",
+        "label": "One wave in water",
+        "unit": "m",
+        "readout": false,
+        "expr": "round(waterSpeed * periodMs / 1000, 2)"
+      },
+      {
+        "id": "waterArrivalMs",
+        "label": "Time in water",
+        "unit": "ms",
+        "readout": false,
+        "expr": "round(distanceM / waterSpeed * 1000, 1)"
+      },
+      {
+        "id": "waterPitch",
+        "label": "Note in water",
+        "unit": "Hz",
+        "readout": false,
+        "expr": "pitchHz"
+      },
+      {
+        "id": "airPitch",
+        "label": "Note in air",
+        "unit": "Hz",
+        "readout": false,
+        "expr": "pitchHz"
+      }
+    ],
+    "constants": [
+      {
+        "id": "speedAtZero",
+        "label": "Speed of sound in air at 0 °C",
+        "value": 331,
+        "unit": "m/s"
+      },
+      {
+        "id": "zeroK",
+        "label": "0 °C above absolute zero",
+        "value": 273,
+        "unit": "°C"
+      },
+      {
+        "id": "oneMetre",
+        "label": "Distance where loudness is set",
+        "value": 1,
+        "unit": "m"
+      },
+      {
+        "id": "waterSpeed",
+        "label": "Speed of sound in fresh water at 20 °C",
+        "value": 1480,
+        "unit": "m/s"
+      }
+    ],
+    "provenance": {
+      "kind": "illustrative",
+      "disclosure": "Textbook formulas for a pure tone in open air."
+    },
+    "limits": [
+      "No echoes, wind or rooms.",
+      "How loud a sound seems also depends on its pitch and on the listener. The model gives only the physical level.",
+      "Decibels are not compared between air and water."
+    ]
+  },
+  "variants": [
+    {
+      "name": "rest",
+      "label": "In air",
+      "defaults": {
+        "distanceM": 2,
+        "tempC": 20,
+        "airPct": 100,
+        "water": 0
+      }
+    },
+    {
+      "name": "far",
+      "label": "Far away",
+      "defaults": {
+        "distanceM": 4,
+        "tempC": 20,
+        "airPct": 100,
+        "water": 0
+      }
+    },
+    {
+      "name": "noair",
+      "label": "No air",
+      "defaults": {
+        "distanceM": 2,
+        "tempC": 20,
+        "airPct": 0,
+        "water": 0
+      }
+    },
+    {
+      "name": "hot",
+      "label": "Hot air",
+      "defaults": {
+        "distanceM": 2,
+        "tempC": 40,
+        "airPct": 100,
+        "water": 0
+      }
+    },
+    {
+      "name": "water",
+      "label": "In water",
+      "defaults": {
+        "distanceM": 2,
+        "tempC": 20,
+        "airPct": 100,
+        "water": 1
+      }
+    }
+  ],
+  "whatIfs": [
+    {
+      "id": "no-air",
+      "question": "What if there is no air?",
+      "asks": [
+        "there is no air",
+        "there was no air",
+        "you take the air away",
+        "i take the air away",
+        "it is in space",
+        "we are in space",
+        "this was in space",
+        "there is a vacuum",
+        "you remove the air"
+      ],
+      "set": {
+        "airPct": 0
+      },
+      "variant": "noair",
+      "chain": [
+        {
+          "observe": "airShare",
+          "part": "air",
+          "moves": "down",
+          "text": "The cone still shakes, but there is nothing in front of it to squeeze."
+        },
+        {
+          "observe": "sourceX",
+          "part": "pressure",
+          "moves": "down",
+          "text": "With nothing to pass the push along, no wave leaves the speaker."
+        },
+        {
+          "observe": "heardDb",
+          "part": "eardrum",
+          "moves": "down",
+          "text": "The eardrum never moves, so you hear nothing at all."
+        }
+      ],
+      "note": "This is why space is silent. The dial stops at 0 decibels, the quietest sound people can hear."
+    },
+    {
+      "id": "twice-as-far",
+      "question": "What if you stand twice as far away?",
+      "asks": [
+        "you stand twice as far away",
+        "i stand twice as far away",
+        "i move away",
+        "i move further away",
+        "i am further away",
+        "you double the distance",
+        "the ear is further away"
+      ],
+      "set": {
+        "distanceM": 4
+      },
+      "variant": "far",
+      "chain": [
+        {
+          "observe": "spreadX",
+          "part": "air",
+          "moves": "up",
+          "text": "Sound spreads out in all directions, so at twice the distance it covers four times the area."
+        },
+        {
+          "observe": "earX",
+          "part": "outer_ear",
+          "moves": "down",
+          "text": "Your ear catches only a quarter of the strength it caught before.",
+          "still": "With no air, nothing reaches your ear at any distance."
+        },
+        {
+          "observe": "heardDb",
+          "part": "eardrum",
+          "moves": "down",
+          "text": "In decibels that is a drop of just 6, so it sounds a little quieter.",
+          "still": "It was already too quiet to hear."
+        }
+      ],
+      "note": "True outdoors. In a room, sound also bounces off the walls and fades more slowly."
+    },
+    {
+      "id": "hot-day",
+      "question": "What if the air is hotter?",
+      "asks": [
+        "the air is hotter",
+        "it is hotter",
+        "it is a hot day",
+        "the air is warm",
+        "it gets hot",
+        "the temperature goes up"
+      ],
+      "set": {
+        "tempC": 40
+      },
+      "variant": "hot",
+      "chain": [
+        {
+          "observe": "speed",
+          "part": "pressure",
+          "moves": "up",
+          "text": "In hot air the molecules move faster, so they pass the push along sooner."
+        },
+        {
+          "observe": "wavelengthM",
+          "part": "one_wave",
+          "moves": "up",
+          "text": "Each squeeze gets a little further before the next one starts, so the waves are slightly longer.",
+          "still": "The change is too small to show at this pitch."
+        }
+      ],
+      "note": "The note stays the same, because the cone still shakes at the same rate."
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "water",
+      "question": "How does sound travel in water?",
+      "asks": [
+        "compare it with water",
+        "compare air and water",
+        "compare it to water",
+        "how does sound travel in water",
+        "show it under water",
+        "what about under water",
+        "what happens under water",
+        "is sound faster in water"
+      ],
+      "set": {
+        "water": 1
+      },
+      "variant": "water",
+      "camera": "versus",
+      "callouts": [
+        {
+          "target": "speaker",
+          "label": "In air"
+        },
+        {
+          "target": "water",
+          "label": "In water"
+        }
+      ],
+      "a": "Air",
+      "b": "Water",
+      "rows": [
+        {
+          "label": "Speed",
+          "a": "speed",
+          "b": "waterSpeedNow",
+          "text": "Water is much harder to squeeze than air, so it passes a push along faster."
+        },
+        {
+          "label": "Time to reach you",
+          "a": "arrivalMs",
+          "b": "waterArrivalMs",
+          "wins": "b",
+          "better": "low",
+          "text": "The sound covers the same distance in far less time."
+        },
+        {
+          "label": "One wave",
+          "a": "wavelengthM",
+          "b": "waterWaveM",
+          "text": "Each squeeze gets further before the next one starts."
+        },
+        {
+          "label": "Note",
+          "a": "airPitch",
+          "b": "waterPitch",
+          "text": "The cone shakes at the same rate, so the note does not change."
+        }
+      ],
+      "verdicts": [
+        {
+          "text": "Water carries the same note over four times as fast, in longer waves."
+        }
+      ],
+      "note": "Fresh water at 20 °C. Both sounds are slowed down by the same amount."
+    }
+  ],
+  "learningLoop": {
+    "observe": "One metre away this note is 60 dB. At your ear, two metres away, it is 54 dB.",
+    "predict": "Now the ear moves twice as far away, to four metres. Decide how loud the note is there before you see it.",
+    "predictChoice": {
+      "prompt": "The distance doubles from two metres to four. What does the meter at your ear read?",
+      "options": [
+        "Half of 54, about 27 dB",
+        "A little less, about 48 dB",
+        "The same, 54 dB"
+      ],
+      "correctIndex": 1,
+      "whyNot": [
+        "Decibels do not work like a ruler. Half the number is far less than half the sound. Twice the distance takes away only 6.",
+        null,
+        "The sound has spread over four times the area by then, so each ear catches less of it."
+      ],
+      "explanation": "It reads 48 dB. Four times the area leaves a quarter of the strength, which is a drop of 6 decibels."
+    },
+    "manipulate": "Set Distance to 3 metres in Tune, then to 4. Watch the level at your ear.",
+    "discover": "At 2 metres it is 54 dB, at 3 it is 50 and at 4 it is 48. The first step back costs the most.",
+    "explain": "Sound spreads in all directions. Twice the distance means four times the area, so a quarter of the strength reaches you.",
+    "test": "Make each wave at least 2 metres long. Use Pitch in Tune.",
+    "transfer": "Now put the same speaker under water and play the same note.",
+    "transferChoice": {
+      "prompt": "Sound travels over four times as fast in water. What happens to the note and its waves?",
+      "options": [
+        "The note gets higher",
+        "The waves get longer",
+        "Nothing changes at all"
+      ],
+      "correctIndex": 1,
+      "whyNot": [
+        "The note depends on how fast the cone shakes, and that has not changed.",
+        null,
+        "The note is the same, but each squeeze now travels much further before the next one leaves."
+      ],
+      "explanation": "Each wave grows from 0.78 metres to 3.36. The note stays at 440 hertz."
+    }
+  },
+  "learningChecks": {
+    "version": 1,
+    "stages": {
+      "observe": "here",
+      "predict": "far",
+      "manipulate": "third",
+      "discover": "third",
+      "explain": "far-again",
+      "test": "low-note",
+      "transfer": "in-water"
+    },
+    "scenarios": [
+      {
+        "id": "here",
+        "step": "Louder sound squeezes harder",
+        "preset": "rest",
+        "checks": [
+          {
+            "field": "heardDb",
+            "eq": 54,
+            "unit": "dB"
+          }
+        ]
+      },
+      {
+        "id": "far",
+        "step": "Louder sound squeezes harder",
+        "preset": "far",
+        "before": "here",
+        "checks": [
+          {
+            "field": "heardDb",
+            "eq": 48,
+            "unit": "dB"
+          }
+        ],
+        "choiceChecks": [
+          "heardDb < 30",
+          "heardDb > 45 && heardDb < 51",
+          "heardDb == 54"
+        ]
+      },
+      {
+        "id": "third",
+        "step": "Louder sound squeezes harder",
+        "preset": "rest",
+        "params": {
+          "distanceM": 3
+        },
+        "checks": [
+          {
+            "field": "heardDb",
+            "eq": 50,
+            "unit": "dB"
+          }
+        ]
+      },
+      {
+        "id": "far-again",
+        "step": "Louder sound squeezes harder",
+        "preset": "far",
+        "checks": [
+          {
+            "field": "spreadX",
+            "eq": 16,
+            "unit": "x"
+          },
+          {
+            "field": "heardDb",
+            "eq": 48,
+            "unit": "dB"
+          }
+        ]
+      },
+      {
+        "id": "low-note",
+        "step": "Make a wave longer than you",
+        "preset": "rest",
+        "params": {
+          "pitchHz": 165
+        },
+        "checks": [
+          {
+            "field": "wavelengthM",
+            "eq": 2.08,
+            "unit": "m"
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "high-note",
+        "step": "Make a wave longer than you",
+        "preset": "rest",
+        "params": {
+          "pitchHz": 220
+        },
+        "checks": [
+          {
+            "field": "wavelengthM",
+            "eq": 1.56,
+            "unit": "m"
+          }
+        ],
+        "accepted": false
+      },
+      {
+        "id": "in-water",
+        "step": "Louder sound squeezes harder",
+        "preset": "water",
+        "before": "here",
+        "checks": [
+          {
+            "field": "waterWaveM",
+            "eq": 3.36,
+            "unit": "m"
+          },
+          {
+            "field": "waterPitch",
+            "eq": 440,
+            "unit": "Hz"
+          }
+        ],
+        "choiceChecks": [
+          "waterPitch > airPitch",
+          "waterWaveM > wavelengthM && waterPitch == airPitch",
+          "waterWaveM == wavelengthM"
+        ]
+      }
+    ]
+  },
+  "depths": [
+    {
+      "id": "twelve",
+      "label": "Age 12",
+      "asks": [
+        "explain it like i am twelve",
+        "explain it like i m twelve",
+        "explain it like i m 12",
+        "explain it like i am 12",
+        "explain it to a twelve year old",
+        "explain it simply",
+        "explain it more simply",
+        "make it simpler",
+        "simpler",
+        "explain it to a kid",
+        "explain it like i m a kid",
+        "explain it like i m five",
+        "explain it like i m ten"
+      ],
+      "avoid": [
+        "molecule",
+        "molecules",
+        "frequency",
+        "wavelength",
+        "amplitude",
+        "hertz",
+        "intensity",
+        "cochlea",
+        "compression",
+        "medium",
+        "octave",
+        "decibels"
+      ],
+      "sentenceWords": 16,
+      "units": [
+        "%",
+        "m",
+        "m/s",
+        "ms",
+        "Hz",
+        "dB",
+        "x",
+        "°C"
+      ],
+      "labels": {
+        "pitchHz": "Pitch",
+        "loudnessDb": "Loudness",
+        "distanceM": "Distance",
+        "tempC": "Temperature",
+        "slowX": "Slow motion",
+        "rest": "In air",
+        "far": "Far away",
+        "noair": "No air",
+        "hot": "Hot air",
+        "water": "In water",
+        "speed": "Speed",
+        "wavelengthM": "One wave",
+        "heardDb": "At your ear",
+        "arrivalMs": "Time to reach you",
+        "airShare": "Air left",
+        "sourceX": "Push near the speaker",
+        "spreadX": "Area it covers",
+        "earX": "Push at your ear"
+      },
+      "parts": {
+        "speaker": {
+          "label": "Speaker",
+          "description": "A box that makes sound. Cut in half so you can see inside."
+        },
+        "cone": {
+          "label": "Cone",
+          "description": "A stiff paper cone that shakes back and forth."
+        },
+        "air": {
+          "label": "Air",
+          "description": "Each ball stands for lots and lots of air. Blue means squeezed."
+        },
+        "tracer": {
+          "label": "Bits of air to follow",
+          "description": "Each gold ball rocks around its post and never leaves."
+        },
+        "pressure": {
+          "label": "Squeeze line",
+          "description": "High where the air is squeezed, low where it is thin."
+        },
+        "one_wave": {
+          "label": "One wave",
+          "description": "From one squeeze to the next. The long ticks below are metres."
+        },
+        "outer_ear": {
+          "label": "Outer ear",
+          "description": "Catches sound. Drawn bigger than a real one."
+        },
+        "eardrum": {
+          "label": "Eardrum",
+          "description": "A thin skin that shakes with the air."
+        },
+        "ear_bones": {
+          "label": "Ear bones",
+          "description": "Three tiny bones that pass the shaking on."
+        },
+        "inner_ear": {
+          "label": "Inner ear",
+          "description": "A little snail shape that tells your brain about the sound."
+        },
+        "water": {
+          "label": "The same sound in water",
+          "description": "The same speaker, note and ear, under water."
+        }
+      },
+      "answers": {
+        "no-air": {
+          "question": "What if there is no air?",
+          "chain": [
+            {
+              "text": "The cone still shakes, but there is nothing for it to squeeze."
+            },
+            {
+              "text": "Nothing can pass the push along, so no sound leaves."
+            },
+            {
+              "text": "Your eardrum never moves. You hear nothing at all."
+            }
+          ],
+          "note": "That is why space is silent. The meter stops at 0."
+        },
+        "twice-as-far": {
+          "question": "What if you stand twice as far away?",
+          "chain": [
+            {
+              "text": "Sound spreads out in every direction, so now it covers four times the area."
+            },
+            {
+              "text": "Your ear catches only a quarter of the push.",
+              "still": "With no air, nothing gets to your ear."
+            },
+            {
+              "text": "The meter drops by just 6, so it sounds a little quieter.",
+              "still": "It was already too quiet to hear."
+            }
+          ],
+          "note": "This is for outdoors. In a room, sound bounces off the walls too."
+        },
+        "hot-day": {
+          "question": "What if the air is hotter?",
+          "chain": [
+            {
+              "text": "In hot air the tiny bits move faster, so they pass the push on sooner."
+            },
+            {
+              "text": "Each squeeze gets a bit further before the next one starts. So each wave is a bit longer.",
+              "still": "The change is too small to show here."
+            }
+          ],
+          "note": "The note stays the same, because the cone shakes just as fast."
+        },
+        "water": {
+          "question": "How does sound travel in water?",
+          "a": "Air",
+          "b": "Water",
+          "callouts": [
+            "In air",
+            "In water"
+          ],
+          "rows": [
+            {
+              "label": "Speed",
+              "text": "Water is much harder to squeeze, so it passes a push on faster."
+            },
+            {
+              "label": "Time to reach you",
+              "text": "The sound gets to you much sooner."
+            },
+            {
+              "label": "One wave",
+              "text": "Each squeeze gets further before the next one starts."
+            },
+            {
+              "label": "Note",
+              "text": "The cone shakes just as fast, so the note is the same."
+            }
+          ],
+          "verdicts": [
+            "Water carries the same note over four times as fast, in longer waves."
+          ],
+          "note": "Both sounds are slowed down by the same amount."
+        }
+      },
+      "guide": {
+        "observe": "One metre from the speaker the meter says 60 dB. At your ear, two metres away, it says 54.",
+        "predict": "Now move the ear twice as far away. What will the meter say?",
+        "predictChoice": {
+          "prompt": "You go from two metres to four. What does the meter at your ear say?",
+          "options": [
+            "Half as much, about 27 dB",
+            "A little less, about 48 dB",
+            "The same, 54 dB"
+          ],
+          "whyNot": [
+            "This meter does not work like a ruler. Going twice as far takes away only 6.",
+            null,
+            "The sound has spread out more by then, so your ear catches less of it."
+          ],
+          "explanation": "It says 48. The sound covers four times the area, so your ear gets a quarter of the push."
+        },
+        "manipulate": "Set Distance to 3 metres in Tune, then to 4. Watch the meter at your ear.",
+        "discover": "It says 54 at 2 metres, 50 at 3 and 48 at 4. The first step back costs the most.",
+        "explain": "Sound spreads out in every direction. Go twice as far and it has to cover four times the area.",
+        "test": "Make each wave at least 2 metres long. Use Pitch in Tune.",
+        "transfer": "Now put the speaker under water and play the same note.",
+        "transferChoice": {
+          "prompt": "Sound is over four times as fast in water. What happens to the note and its waves?",
+          "options": [
+            "The note gets higher",
+            "The waves get longer",
+            "Nothing changes"
+          ],
+          "whyNot": [
+            "The note depends on how fast the cone shakes. That is still the same.",
+            null,
+            "The note is the same. But each squeeze gets much further before the next one leaves."
+          ],
+          "explanation": "Each wave grows from 0.78 metres to 3.36, but you hear the same note."
+        }
+      },
+      "steps": [
+        {
+          "tab": "Push",
+          "title": "A speaker pushes air",
+          "narration": "This is a speaker, cut in half. When the cone moves forward, it squeezes the air. When it moves back, the air gets thin again.",
+          "callouts": [
+            "Cone",
+            "Air"
+          ],
+          "cues": [
+            {
+              "say": "the cone",
+              "part": "cone"
+            },
+            {
+              "say": "squeezes the air",
+              "part": "air"
+            },
+            {
+              "say": "moves back",
+              "part": "cone"
+            }
+          ]
+        },
+        {
+          "tab": "Travel",
+          "title": "The push moves, the air stays",
+          "narration": "Squeezed air pushes the air next to it, like people in a queue. Now watch one gold ball. It rocks back and forth, but it never leaves its post.",
+          "callouts": [
+            "Rocks in place",
+            "The squeeze line"
+          ],
+          "cues": [
+            {
+              "say": "Squeezed air",
+              "part": "air"
+            },
+            {
+              "say": "one gold ball",
+              "part": "tracer"
+            }
+          ]
+        },
+        {
+          "tab": "Pitch",
+          "title": "Shake faster for a higher note",
+          "narration": "Listen to this note. The cone shakes 440 times every second. Make it shake twice as fast and the note goes up. The waves get shorter too.",
+          "callouts": [
+            "Shakes 440 times a second",
+            "One wave"
+          ],
+          "cues": [
+            {
+              "say": "this note",
+              "hear": true
+            },
+            {
+              "say": "The cone",
+              "part": "cone"
+            },
+            {
+              "say": "twice as fast",
+              "set": {
+                "pitchHz": 880
+              }
+            },
+            {
+              "say": "The waves",
+              "part": "one_wave"
+            }
+          ]
+        },
+        {
+          "tab": "Speed",
+          "title": "High and low notes race and tie",
+          "narration": "All notes travel at the same speed, about 343 metres every second. So a band sounds right even from far away. One wave of this note is 0.78 metres long.",
+          "callouts": [
+            "One wave",
+            "Moves at 343 m/s"
+          ],
+          "cues": [
+            {
+              "say": "the same speed",
+              "part": "pressure"
+            },
+            {
+              "say": "One wave",
+              "part": "one_wave"
+            }
+          ]
+        },
+        {
+          "tab": "Loud",
+          "title": "Louder means a harder squeeze",
+          "narration": "One metre away, the meter says 60. The sound spreads out as it goes, so at your ear it says 54. A louder sound squeezes harder, but it is not faster.",
+          "callouts": [
+            "Your ear",
+            "Harder squeeze, louder sound"
+          ],
+          "cues": [
+            {
+              "say": "spreads out",
+              "part": "air"
+            },
+            {
+              "say": "your ear",
+              "part": "outer_ear"
+            },
+            {
+              "say": "squeezes harder",
+              "set": {
+                "loudnessDb": 90
+              }
+            }
+          ]
+        },
+        {
+          "tab": "Ear",
+          "title": "Your eardrum copies the cone",
+          "narration": "The waves go into your ear and push on your eardrum. It shakes just like the cone does. Three tiny bones pass the shaking on, and your inner ear tells your brain.",
+          "callouts": [
+            "Eardrum",
+            "Inner ear"
+          ],
+          "cues": [
+            {
+              "say": "your eardrum",
+              "part": "eardrum"
+            },
+            {
+              "say": "Three tiny bones",
+              "part": "ear_bones"
+            },
+            {
+              "say": "your inner ear",
+              "part": "inner_ear"
+            }
+          ]
+        },
+        {
+          "tab": "Your turn",
+          "title": "Make a wave longer than you",
+          "narration": "Long waves make low notes. The lowest note here has waves longer than you are tall. Can you make each wave at least two metres long?",
+          "callouts": [
+            "One wave",
+            "Squeezes"
+          ],
+          "prompt": "Make each wave at least 2 metres long. Use Pitch in Tune.",
+          "success": "Each wave is now at least two metres long, and the note is low.",
+          "cues": [
+            {
+              "say": "Long waves",
+              "part": "one_wave"
+            },
+            {
+              "say": "The lowest note",
+              "part": "cone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "curious",
+      "label": "Curious",
+      "asks": [
+        "explain it normally",
+        "the normal version",
+        "the normal explanation",
+        "back to normal",
+        "as it was"
+      ]
+    },
+    {
+      "id": "engineer",
+      "label": "Engineer",
+      "asks": [
+        "explain it like an engineer",
+        "the engineer version",
+        "more technical",
+        "show me the equations",
+        "show me the maths",
+        "give me the details",
+        "go deeper"
+      ],
+      "labels": {
+        "pitchHz": "Frequency",
+        "loudnessDb": "Source level",
+        "distanceM": "Distance",
+        "tempC": "Temperature",
+        "slowX": "Time scale",
+        "speed": "Speed of sound",
+        "periodMs": "Period",
+        "wavelengthM": "Wavelength",
+        "heardDb": "Level at the ear",
+        "arrivalMs": "Delay",
+        "sourceX": "Source intensity",
+        "spreadX": "Area ratio",
+        "earX": "Received intensity"
+      },
+      "symbols": {
+        "pitchHz": "f",
+        "speed": "c",
+        "periodMs": "T",
+        "wavelengthM": "lambda",
+        "tempC": "theta",
+        "loudnessDb": "L_1",
+        "distanceM": "r",
+        "heardDb": "L_r",
+        "sourceX": "J_1",
+        "spreadX": "A_r",
+        "earX": "J_r",
+        "airShare": "a",
+        "arrivalMs": "t_d"
+      },
+      "answers": {
+        "no-air": {
+          "question": "What if the air is removed?",
+          "chain": [
+            {
+              "text": "The diaphragm still moves, but there is no medium in front of it."
+            },
+            {
+              "text": "Sound is a disturbance of matter. With no matter there is no pressure wave and no radiated intensity."
+            },
+            {
+              "text": "Intensity at the eardrum is zero. The display stops at the hearing threshold, 0 dB."
+            }
+          ],
+          "note": "In practice air thins out gradually and the level falls with it. This shows only the end point."
+        },
+        "twice-as-far": {
+          "question": "What if the distance doubles?",
+          "chain": [
+            {
+              "text": "A spherical wavefront has an area proportional to the square of the distance."
+            },
+            {
+              "text": "The same power over four times the area leaves a quarter of the intensity.",
+              "still": "With no medium there is no intensity at any distance."
+            },
+            {
+              "text": "On the decibel scale, a quarter of the intensity is 6 dB less.",
+              "still": "The level is already at the hearing threshold."
+            }
+          ],
+          "note": "Free field with no reflections and no absorption in the air."
+        },
+        "hot-day": {
+          "question": "What if the air temperature rises?",
+          "chain": [
+            {
+              "text": "Speed scales with the square root of absolute temperature."
+            },
+            {
+              "text": "Wavelength is speed times period, so it grows in the same proportion.",
+              "still": "The change is below the rounding of the display."
+            }
+          ],
+          "note": "Frequency is set by the source and does not change."
+        },
+        "water": {
+          "question": "How does sound travel in water?",
+          "a": "Air",
+          "b": "Water",
+          "callouts": [
+            "Air",
+            "Water"
+          ],
+          "rows": [
+            {
+              "label": "Speed of sound",
+              "text": "Water is far stiffer. That outweighs its higher density."
+            },
+            {
+              "label": "Delay",
+              "text": "Delay is distance over speed."
+            },
+            {
+              "label": "Wavelength",
+              "text": "Wavelength is speed times period."
+            },
+            {
+              "label": "Frequency",
+              "text": "The source sets the frequency in both."
+            }
+          ],
+          "verdicts": [
+            "Speed and wavelength rise by the same factor, just over four, at constant frequency."
+          ],
+          "note": "Fresh water at 20 °C. Levels are not compared, because decibel references differ in water."
+        }
+      },
+      "guide": {
+        "observe": "The level is 60 dB at one metre and 54 dB at the ear, two metres away.",
+        "predict": "Move the ear to four metres in a free field. Work out the level first.",
+        "predictChoice": {
+          "prompt": "The distance doubles from two metres to four. What is the level at the ear?",
+          "options": [
+            "About 27 dB",
+            "About 48 dB",
+            "54 dB, unchanged"
+          ],
+          "whyNot": [
+            "Level is logarithmic. Halving the number would mean a far larger loss than a quarter of the intensity.",
+            null,
+            "Intensity falls with the square of distance, so the level has to fall as well."
+          ],
+          "explanation": "The level is 48 dB. A quarter of the intensity is a drop of about 6 dB."
+        },
+        "manipulate": "Set Distance to 3 metres in Tune, then to 4. Compare the level at the ear.",
+        "discover": "54 dB at 2 metres, 50 at 3 and 48 at 4. The loss per metre shrinks with distance.",
+        "explain": "Intensity is power over area, and the area of a sphere grows with the square of its radius.",
+        "test": "Reach a wavelength of at least 2 metres. Use Frequency in Tune.",
+        "transfer": "Apply the same relations to fresh water at the same frequency.",
+        "transferChoice": {
+          "prompt": "Sound is just over four times as fast in water. What changes for a 440 hertz source?",
+          "options": [
+            "The frequency rises",
+            "The wavelength rises",
+            "Neither changes"
+          ],
+          "whyNot": [
+            "The source sets the frequency. The medium does not change it.",
+            null,
+            "Frequency is fixed and speed is not, so wavelength has to change."
+          ],
+          "explanation": "Wavelength grows from 0.78 metres to 3.36 at a constant 440 hertz."
+        }
+      },
+      "steps": [
+        {
+          "tab": "Source",
+          "title": "A diaphragm drives the pressure",
+          "narration": "The voice coil drives the diaphragm. Moving forward, it compresses the air in front. Moving back, it leaves a rarefaction.",
+          "callouts": [
+            "Diaphragm",
+            "Air"
+          ],
+          "cues": [
+            {
+              "say": "the diaphragm",
+              "part": "cone"
+            },
+            {
+              "say": "compresses the air",
+              "part": "air"
+            },
+            {
+              "say": "a rarefaction",
+              "part": "pressure"
+            }
+          ]
+        },
+        {
+          "tab": "Propagation",
+          "title": "Sound in air is longitudinal",
+          "narration": "Each layer of air drives the next, so the disturbance propagates. The gold markers oscillate about fixed positions, parallel to the direction of travel. There is no net transport of air.",
+          "callouts": [
+            "Particle motion",
+            "Gauge pressure"
+          ],
+          "cues": [
+            {
+              "say": "Each layer",
+              "part": "air"
+            },
+            {
+              "say": "gold markers",
+              "part": "tracer"
+            }
+          ]
+        },
+        {
+          "tab": "Frequency",
+          "title": "The source sets the frequency",
+          "narration": "This tone is 440 hertz. The diaphragm sets that frequency. Double it and the pitch rises one octave, while the period and the wavelength halve.",
+          "callouts": [
+            "440 Hz source",
+            "Wavelength"
+          ],
+          "show": [
+            "periodMs"
+          ],
+          "cues": [
+            {
+              "say": "This tone",
+              "hear": true
+            },
+            {
+              "say": "The diaphragm",
+              "part": "cone"
+            },
+            {
+              "say": "Double it",
+              "set": {
+                "pitchHz": 880
+              }
+            },
+            {
+              "say": "the wavelength",
+              "part": "one_wave"
+            }
+          ]
+        },
+        {
+          "tab": "Speed",
+          "title": "Speed depends on the medium",
+          "narration": "At room temperature the speed of sound in air is 343 metres per second. It is nearly independent of frequency. Wavelength is speed times period, here 0.78 metres.",
+          "callouts": [
+            "Wavelength",
+            "343 m/s"
+          ],
+          "show": [
+            "speed",
+            "wavelengthM"
+          ],
+          "cues": [
+            {
+              "say": "the speed of sound",
+              "part": "pressure"
+            },
+            {
+              "say": "Wavelength",
+              "part": "one_wave"
+            }
+          ]
+        },
+        {
+          "tab": "Level",
+          "title": "Intensity falls with distance squared",
+          "narration": "The level is 60 decibels at one metre. Intensity falls with the square of distance, so at two metres it is 54. A higher level means a larger pressure amplitude, at the same speed.",
+          "callouts": [
+            "Receiver",
+            "Pressure amplitude"
+          ],
+          "show": [
+            "earX"
+          ],
+          "cues": [
+            {
+              "say": "Intensity falls",
+              "part": "air"
+            },
+            {
+              "say": "two metres",
+              "part": "outer_ear"
+            },
+            {
+              "say": "larger pressure amplitude",
+              "set": {
+                "loudnessDb": 90
+              }
+            }
+          ]
+        },
+        {
+          "tab": "Receiver",
+          "title": "The middle ear drives the cochlea",
+          "narration": "Pressure in the canal drives the eardrum. The middle ear turns that into mechanical vibration and applies it to the cochlea. There it becomes nerve impulses.",
+          "callouts": [
+            "Eardrum",
+            "Cochlea"
+          ],
+          "cues": [
+            {
+              "say": "the eardrum",
+              "part": "eardrum"
+            },
+            {
+              "say": "The middle ear",
+              "part": "ear_bones"
+            },
+            {
+              "say": "the cochlea",
+              "part": "inner_ear"
+            }
+          ]
+        },
+        {
+          "tab": "Your turn",
+          "title": "Reach a 2 metre wavelength",
+          "narration": "At a fixed speed, wavelength is inversely proportional to frequency. The lowest frequency here gives the longest wave. Find one that reaches at least two metres.",
+          "callouts": [
+            "Wavelength",
+            "Gauge pressure"
+          ],
+          "show": [
+            "wavelengthM"
+          ],
+          "prompt": "Reach a wavelength of at least 2 metres. Use Frequency in Tune.",
+          "success": "The wavelength is at least 2 metres.",
+          "cues": [
+            {
+              "say": "wavelength",
+              "part": "one_wave"
+            },
+            {
+              "say": "The lowest frequency",
+              "part": "cone"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "tab": "Push",
+      "title": "A speaker pushes air",
+      "narration": "This is a speaker, cut in half. Its cone moves forward and squeezes the air in front of it. Then it moves back and leaves the air thin.",
+      "camera": {
+        "preset": "speaker",
+        "zoom": 1.0
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "cone",
+          "label": "Cone"
+        },
+        {
+          "target": "air",
+          "label": "Air"
+        }
+      ],
+      "cues": [
+        {
+          "say": "Its cone",
+          "part": "cone"
+        },
+        {
+          "say": "squeezes the air",
+          "part": "air"
+        },
+        {
+          "say": "moves back",
+          "part": "cone"
+        }
+      ]
+    },
+    {
+      "tab": "Travel",
+      "title": "The push travels, the air stays",
+      "narration": "Squeezed air pushes on the air beside it, so the squeeze moves on. Now watch one gold ball. It rocks back and forth, and always comes back to its post.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1.0
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "tracer",
+          "label": "Rocks in place"
+        },
+        {
+          "target": "pressure",
+          "label": "Air pressure"
+        }
+      ],
+      "cues": [
+        {
+          "say": "Squeezed air",
+          "part": "air"
+        },
+        {
+          "say": "one gold ball",
+          "part": "tracer"
+        }
+      ]
+    },
+    {
+      "tab": "Pitch",
+      "title": "Faster shaking makes a higher note",
+      "narration": "This is the note A. The cone shakes 440 times each second. Shake it twice as fast and the note jumps up an octave. The waves get shorter too.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1.0
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "cone",
+          "label": "Shakes 440 times a second"
+        },
+        {
+          "target": "one_wave",
+          "label": "One wave"
+        }
+      ],
+      "cues": [
+        {
+          "say": "the note A",
+          "hear": true
+        },
+        {
+          "say": "The cone",
+          "part": "cone"
+        },
+        {
+          "say": "twice as fast",
+          "set": {
+            "pitchHz": 880
+          }
+        },
+        {
+          "say": "The waves",
+          "part": "one_wave"
+        }
+      ]
+    },
+    {
+      "tab": "Speed",
+      "title": "High and low notes arrive together",
+      "narration": "High and low notes travel at the same speed, about 343 metres each second. That is why a band sounds in time from far away. At that speed, each wave of this note is 0.78 metres long.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1.0
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "one_wave",
+          "label": "One wave"
+        },
+        {
+          "target": "pressure",
+          "label": "Moves at 343 m/s"
+        }
+      ],
+      "cues": [
+        {
+          "say": "the same speed",
+          "part": "pressure"
+        },
+        {
+          "say": "each wave",
+          "part": "one_wave"
+        }
+      ]
+    },
+    {
+      "tab": "Loud",
+      "title": "Louder sound squeezes harder",
+      "narration": "One metre from the speaker, this note is 60 decibels. Sound weakens as it spreads out, so at two metres it is 54. A louder sound squeezes the air harder, but it travels no faster.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1.0
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "outer_ear",
+          "label": "Your ear"
+        },
+        {
+          "target": "air",
+          "label": "Harder squeeze, louder sound"
+        }
+      ],
+      "cues": [
+        {
+          "say": "spreads out",
+          "part": "air"
+        },
+        {
+          "say": "two metres",
+          "part": "outer_ear"
+        },
+        {
+          "say": "squeezes the air harder",
+          "set": {
+            "loudnessDb": 90
+          }
+        }
+      ]
+    },
+    {
+      "tab": "Ear",
+      "title": "Your eardrum copies the cone",
+      "narration": "The waves run into your ear and push on the eardrum. It copies the cone, push for push. Three tiny bones pass the movement to the inner ear, which turns it into signals for your brain.",
+      "camera": {
+        "preset": "ear",
+        "zoom": 1.75
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "eardrum",
+          "label": "Eardrum"
+        },
+        {
+          "target": "inner_ear",
+          "label": "Inner ear"
+        }
+      ],
+      "cues": [
+        {
+          "say": "the eardrum",
+          "part": "eardrum"
+        },
+        {
+          "say": "Three tiny bones",
+          "part": "ear_bones"
+        },
+        {
+          "say": "the inner ear",
+          "part": "inner_ear"
+        }
+      ]
+    },
+    {
+      "tab": "Your turn",
+      "title": "Make a wave longer than you",
+      "narration": "Long waves make low notes. The lowest note here has waves longer than you are tall. Try to stretch each wave to at least two metres.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1.0
+      },
+      "sim": {
+        "slowX": 400
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "one_wave",
+          "label": "One wave"
+        },
+        {
+          "target": "pressure",
+          "label": "Squeezes"
+        }
+      ],
+      "tryOut": {
+        "prompt": "Make each wave at least 2 metres long. Use Pitch in Tune.",
+        "successText": "Each wave is now at least two metres long, and the note is low.",
+        "expr": "wavelengthM >= 2"
+      },
+      "cues": [
+        {
+          "say": "Long waves",
+          "part": "one_wave"
+        },
+        {
+          "say": "The lowest note",
+          "part": "cone"
+        }
+      ]
+    }
+  ],
+  "evidence": {
+    "version": 2,
+    "sources": [
+      {
+        "id": "waves",
+        "title": "OpenStax University Physics 1 · Sound Waves",
+        "url": "https://openstax.org/books/university-physics-volume-1/pages/17-1-sound-waves",
+        "location": "Speakers, compressions and the motion of air",
+        "accessed": "2026-12-23",
+        "sha256": "2dbbb8aaade146d80a4e979933632abd9ef4cf1c9e0ac7ae0bc1302ec641c445",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "speed",
+        "title": "OpenStax University Physics 1 · Speed of Sound",
+        "url": "https://openstax.org/books/university-physics-volume-1/pages/17-2-speed-of-sound",
+        "location": "Speed in air and water, temperature and frequency",
+        "accessed": "2026-12-23",
+        "sha256": "45228c91ea6eaeacc13effaedfaee6205bd023934b0e02a537f2bd11548a2b06",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "intensity",
+        "title": "OpenStax University Physics 1 · Sound Intensity",
+        "url": "https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity",
+        "location": "Spreading, decibels and the ear",
+        "accessed": "2026-12-23",
+        "sha256": "b3d11b8226418ec8cce21db47738f6244e0d31fc7c91aca3c9a135abee139c56",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "a440",
+        "title": "Wikipedia · A440 (pitch standard)",
+        "url": "https://en.wikipedia.org/wiki/A440_(pitch_standard)",
+        "location": "Opening paragraph",
+        "accessed": "2026-12-23",
+        "sha256": "36528f6a0c8a3c5bf45081b72982ac6bb61b24b7b1230e501739bb57f04f12d1",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "octave",
+        "title": "Wikipedia · Octave",
+        "url": "https://en.wikipedia.org/wiki/Octave",
+        "location": "Explanation and definition",
+        "accessed": "2026-12-23",
+        "sha256": "871136ee7f51546796a72eeb7238b3c61e4d4b8fdb6e99599621c230e5f2de57",
+        "recheckBy": "2027-12-23"
+      }
+    ],
+    "coverage": [
+      {
+        "title": [
+          "source"
+        ],
+        "narration": [
+          "source"
+        ],
+        "callout.0": [
+          "source",
+          "drawing"
+        ],
+        "callout.1": [
+          "source",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "in-place",
+          "source"
+        ],
+        "narration": [
+          "in-place",
+          "source"
+        ],
+        "callout.0": [
+          "in-place",
+          "source",
+          "drawing"
+        ],
+        "callout.1": [
+          "in-place",
+          "source",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "note",
+          "wave-length"
+        ],
+        "narration": [
+          "note",
+          "wave-length"
+        ],
+        "callout.0": [
+          "note",
+          "wave-length",
+          "drawing"
+        ],
+        "callout.1": [
+          "note",
+          "wave-length",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "air-speed",
+          "same-speed",
+          "wave-length"
+        ],
+        "narration": [
+          "air-speed",
+          "same-speed",
+          "wave-length"
+        ],
+        "callout.0": [
+          "air-speed",
+          "same-speed",
+          "wave-length",
+          "drawing"
+        ],
+        "callout.1": [
+          "air-speed",
+          "same-speed",
+          "wave-length",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "level",
+          "spreading"
+        ],
+        "narration": [
+          "level",
+          "spreading"
+        ],
+        "callout.0": [
+          "level",
+          "spreading",
+          "drawing"
+        ],
+        "callout.1": [
+          "level",
+          "spreading",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "hearing"
+        ],
+        "narration": [
+          "hearing"
+        ],
+        "callout.0": [
+          "hearing",
+          "drawing"
+        ],
+        "callout.1": [
+          "hearing",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "goal",
+          "wave-length"
+        ],
+        "narration": [
+          "goal",
+          "wave-length"
+        ],
+        "callout.0": [
+          "goal",
+          "wave-length",
+          "drawing"
+        ],
+        "callout.1": [
+          "goal",
+          "wave-length",
+          "drawing"
+        ],
+        "prompt": [
+          "goal"
+        ],
+        "success": [
+          "goal"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "id": "rest",
+        "claim": "wave-length",
+        "step": 3,
+        "variant": "rest",
+        "params": {
+          "pitchHz": 440,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "331 × √(293/273) = 342.9 m/s, shown as 343. One shake is 1/440 s = 2.27 ms. 343 × 0.00227 = 0.78 m.",
+        "checks": [
+          {
+            "field": "airPitch",
+            "eq": 440
+          },
+          {
+            "field": "speed",
+            "eq": 343
+          },
+          {
+            "field": "wavelengthM",
+            "eq": 0.78
+          }
+        ]
+      },
+      {
+        "id": "level",
+        "claim": "level",
+        "step": 4,
+        "variant": "rest",
+        "params": {
+          "pitchHz": 440,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "10 × log10(4) = 6.02, so 60 − 6 = 54 dB.",
+        "checks": [
+          {
+            "field": "sourceDb",
+            "eq": 60
+          },
+          {
+            "field": "distanceNow",
+            "eq": 2
+          },
+          {
+            "field": "heardDb",
+            "eq": 54
+          }
+        ]
+      },
+      {
+        "id": "silent",
+        "claim": "silence",
+        "step": 0,
+        "variant": "noair",
+        "params": {
+          "pitchHz": 440,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 0,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "No air leaves nothing to squeeze, so the strength is 0.",
+        "checks": [
+          {
+            "field": "sourceX",
+            "eq": 0
+          },
+          {
+            "field": "heardDb",
+            "eq": 0
+          }
+        ]
+      },
+      {
+        "id": "far",
+        "claim": "far",
+        "step": 4,
+        "variant": "far",
+        "params": {
+          "pitchHz": 440,
+          "loudnessDb": 60,
+          "distanceM": 4,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "(4 m ÷ 1 m)² = 16. 10 × log10(16) = 12.04, so 60 − 12 = 48 dB.",
+        "checks": [
+          {
+            "field": "spreadX",
+            "eq": 16
+          },
+          {
+            "field": "heardDb",
+            "eq": 48
+          }
+        ]
+      },
+      {
+        "id": "hot",
+        "claim": "hot",
+        "step": 3,
+        "variant": "hot",
+        "params": {
+          "pitchHz": 440,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 40,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "331 × √(313/273) = 354.4 m/s. × 2.27 ms = 0.80 m.",
+        "checks": [
+          {
+            "field": "speed",
+            "eq": 354
+          },
+          {
+            "field": "wavelengthM",
+            "eq": 0.8
+          }
+        ]
+      },
+      {
+        "id": "water",
+        "claim": "water-wave",
+        "step": 3,
+        "variant": "water",
+        "params": {
+          "pitchHz": 440,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 1
+        },
+        "basis": "1480 × 0.00227 = 3.36 m. 2 m ÷ 1480 m/s = 1.35 ms.",
+        "checks": [
+          {
+            "field": "waterWaveM",
+            "eq": 3.36
+          },
+          {
+            "field": "waterArrivalMs",
+            "eq": 1.4
+          }
+        ]
+      },
+      {
+        "id": "low",
+        "claim": "goal",
+        "step": 6,
+        "variant": "rest",
+        "params": {
+          "pitchHz": 165,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "One shake at 165 Hz is 6.06 ms. × 343 m/s = 2.08 m.",
+        "checks": [
+          {
+            "field": "wavelengthM",
+            "eq": 2.08
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "lowest",
+        "claim": "goal",
+        "step": 6,
+        "variant": "rest",
+        "params": {
+          "pitchHz": 110,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "One shake at 110 Hz is 9.09 ms. × 343 m/s = 3.12 m.",
+        "checks": [
+          {
+            "field": "wavelengthM",
+            "eq": 3.12
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "not-low",
+        "claim": "goal",
+        "step": 6,
+        "variant": "rest",
+        "params": {
+          "pitchHz": 220,
+          "loudnessDb": 60,
+          "distanceM": 2,
+          "tempC": 20,
+          "airPct": 100,
+          "slowX": 400,
+          "water": 0
+        },
+        "basis": "One shake at 220 Hz is 4.55 ms. × 343 m/s = 1.56 m.",
+        "checks": [
+          {
+            "field": "wavelengthM",
+            "eq": 1.56
+          }
+        ],
+        "accepted": false
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "source",
+      "kind": "sourced",
+      "steps": [
+        0,
+        1
+      ],
+      "text": "A speaker cone squeezes and thins the air in front of it. Those changes move out as a wave.",
+      "basis": "The drawn air repeats what the cone did a moment earlier.",
+      "sources": [
+        "waves"
+      ],
+      "passages": {
+        "waves": "compressing and expanding the surrounding air, creating slightly higher and lower local pressures"
+      }
+    },
+    {
+      "id": "in-place",
+      "kind": "sourced",
+      "steps": [
+        1
+      ],
+      "text": "The air rocks about one place, in line with the direction the sound travels.",
+      "basis": "Each gold ball moves only by the wave at its own post.",
+      "sources": [
+        "waves"
+      ],
+      "passages": {
+        "waves": "The air molecules oscillate in simple harmonic motion about their equilibrium positions"
+      }
+    },
+    {
+      "id": "note",
+      "kind": "sourced",
+      "steps": [
+        2
+      ],
+      "text": "The note A above middle C is 440 Hz, and doubling the frequency raises a note by one octave.",
+      "basis": "The page plays the same frequency that it shows.",
+      "sources": [
+        "a440",
+        "octave"
+      ],
+      "passages": {
+        "a440": "the musical pitch corresponding to an audio frequency of 440 Hz",
+        "octave": "An octave is the interval between one musical pitch and another with double or half its frequency"
+      }
+    },
+    {
+      "id": "same-speed",
+      "kind": "sourced",
+      "steps": [
+        3
+      ],
+      "text": "Sound of any audible pitch travels at nearly the same speed in air.",
+      "basis": "The model uses one speed for every pitch.",
+      "sources": [
+        "speed"
+      ],
+      "passages": {
+        "speed": "its speed is nearly independent of the frequency"
+      }
+    },
+    {
+      "id": "air-speed",
+      "kind": "sourced",
+      "steps": [
+        3
+      ],
+      "text": "Sound travels at 343 m/s in air at 20.0 °C.",
+      "basis": "The model uses the same formula as the source.",
+      "sources": [
+        "speed"
+      ],
+      "passages": {
+        "speed": "whereas at 20.0 °C 20.0 °C , it is 343 m/s"
+      }
+    },
+    {
+      "id": "wave-length",
+      "kind": "simulated",
+      "steps": [
+        2,
+        3,
+        6
+      ],
+      "text": "At 440 Hz in air at 20 °C, one wave is 0.78 m long.",
+      "basis": "343 m/s times 2.27 ms.",
+      "when": "preset",
+      "variant": "rest",
+      "checks": [
+        {
+          "field": "airPitch",
+          "eq": 440
+        },
+        {
+          "field": "speed",
+          "eq": 343
+        },
+        {
+          "field": "wavelengthM",
+          "eq": 0.78
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "kind": "simulated",
+      "steps": [
+        4
+      ],
+      "text": "A sound of 60 dB at 1 m is 54 dB at 2 m.",
+      "basis": "A quarter of the strength is 6 dB less.",
+      "when": "preset",
+      "variant": "rest",
+      "checks": [
+        {
+          "field": "sourceDb",
+          "eq": 60
+        },
+        {
+          "field": "distanceNow",
+          "eq": 2
+        },
+        {
+          "field": "heardDb",
+          "eq": 54
+        }
+      ]
+    },
+    {
+      "id": "spreading",
+      "kind": "sourced",
+      "steps": [
+        4
+      ],
+      "text": "Twice as far from the source, sound has a quarter of the intensity.",
+      "basis": "The model spreads the sound over a sphere, with no walls.",
+      "sources": [
+        "intensity"
+      ],
+      "passages": {
+        "intensity": "when you double the distance, the intensity decreases to one quarter"
+      }
+    },
+    {
+      "id": "hearing",
+      "kind": "sourced",
+      "steps": [
+        5
+      ],
+      "text": "The outer ear carries sound to the eardrum. The middle ear passes the vibration to the inner ear.",
+      "basis": "The parts are drawn in order, much larger than life.",
+      "sources": [
+        "intensity"
+      ],
+      "passages": {
+        "intensity": "The middle ear converts sound into mechanical vibrations and applies these vibrations to the cochlea"
+      }
+    },
+    {
+      "id": "goal",
+      "kind": "simulated",
+      "steps": [
+        6
+      ],
+      "text": "In the model, a wave reaches 2 m only at 165 Hz or lower.",
+      "basis": "Wavelength is speed divided by frequency.",
+      "when": "success",
+      "checks": [
+        {
+          "field": "wavelengthM",
+          "min": 2
+        }
+      ]
+    },
+    {
+      "id": "silence",
+      "kind": "simulated",
+      "steps": [
+        0
+      ],
+      "text": "With no air, nothing reaches the ear.",
+      "basis": "No matter, so nothing is squeezed.",
+      "when": "preset",
+      "variant": "noair",
+      "checks": [
+        {
+          "field": "sourceX",
+          "eq": 0
+        },
+        {
+          "field": "heardDb",
+          "eq": 0
+        }
+      ]
+    },
+    {
+      "id": "matter",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "Sound is a disturbance of matter, so it cannot cross empty space.",
+      "basis": "The model removes the air completely.",
+      "sources": [
+        "waves"
+      ],
+      "passages": {
+        "waves": "The physical phenomenon of sound is a disturbance of matter that is transmitted from its source outward"
+      }
+    },
+    {
+      "id": "far",
+      "kind": "simulated",
+      "steps": [
+        4
+      ],
+      "text": "At 4 m the level is 48 dB.",
+      "basis": "16 times the area of 1 m leaves 1/16 of the strength, about 12 dB less.",
+      "when": "preset",
+      "variant": "far",
+      "checks": [
+        {
+          "field": "spreadX",
+          "eq": 16
+        },
+        {
+          "field": "heardDb",
+          "eq": 48
+        }
+      ]
+    },
+    {
+      "id": "hot",
+      "kind": "simulated",
+      "steps": [
+        3
+      ],
+      "text": "At 40 °C sound travels at 354 m/s and the waves are 0.8 m long.",
+      "basis": "331 m/s times the square root of 313/273.",
+      "when": "preset",
+      "variant": "hot",
+      "checks": [
+        {
+          "field": "speed",
+          "eq": 354
+        },
+        {
+          "field": "wavelengthM",
+          "eq": 0.8
+        }
+      ]
+    },
+    {
+      "id": "warm-source",
+      "kind": "sourced",
+      "steps": [
+        3
+      ],
+      "text": "Sound travels faster in warmer air.",
+      "basis": "The speed follows the square root of absolute temperature.",
+      "sources": [
+        "speed"
+      ],
+      "passages": {
+        "speed": "the speed of sound in air and other gases should depend on the square root of temperature"
+      }
+    },
+    {
+      "id": "water-speed",
+      "kind": "sourced",
+      "steps": [
+        3
+      ],
+      "text": "In a table of speeds in metres per second, fresh water is 1480. Water is hard to compress, so sound is faster in it.",
+      "basis": "The comparison uses this speed.",
+      "sources": [
+        "speed"
+      ],
+      "passages": {
+        "speed": "Water, fresh 1480"
+      }
+    },
+    {
+      "id": "water-wave",
+      "kind": "simulated",
+      "steps": [
+        3
+      ],
+      "text": "In water the same note has waves 3.36 m long.",
+      "basis": "1480 m/s times 2.27 ms.",
+      "when": "preset",
+      "variant": "water",
+      "checks": [
+        {
+          "field": "waterWaveM",
+          "eq": 3.36
+        },
+        {
+          "field": "waterArrivalMs",
+          "eq": 1.4
+        }
+      ]
+    },
+    {
+      "id": "drawing",
+      "kind": "illustrative",
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "text": "The scene is slowed down hundreds of times. Waves and distances share one scale, but the speaker, ear and movements are drawn much larger than life.",
+      "basis": "Real air moves far less than the width of a hair. The fading with distance is drawn more gently than in life, and quiet and loud tones are played closer together."
+    }
+  ]
+}

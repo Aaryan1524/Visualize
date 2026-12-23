@@ -194,6 +194,8 @@ function numbers(text) {
   const unit = /(?:%|°[CF]?|[kmMGTP]?W|[kmMGTP]?B(?:\/s)?|[kMG]?Hz|[kMG]?Pa|(?:mm|cm|km|m)(?:\/s(?:²|\^2)?|\/h|²|³)?|[µμunm]?s|min|h|[µμumk]?g|(?:second|minute|hour|meter|metre|kilogram|gram)s?|percent)(?![\p{L}\p{N}])/u;
   const amount = /(?<![\p{L}\d])[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+−-]?\d+)?/u;
   const pattern = new RegExp("(" + amount.source + ")(?:\\s*(" + unit.source + "))?", "gu");
-  return [...String(text).matchAll(pattern)].map(([, value, suffix = ""]) =>
+  // A voice says "343 metres each second" where a table prints 343 m/s.
+  const spoken = String(text).replace(/\b(kilomet|met)(?:re|er)s? (?:per|each|every|an?) (second|hour)\b/g, (_, length, time) => (length === "met" ? "m" : "km") + "/" + time[0]);
+  return [...spoken.matchAll(pattern)].map(([, value, suffix = ""]) =>
     value.replaceAll("−", "-").replaceAll(",", "") + (aliases[suffix.replace(/s$/, "")] ?? suffix));
 }

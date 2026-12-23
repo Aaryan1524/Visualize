@@ -156,3 +156,14 @@ export {
   bloodCellGeometry,
   cellStream,
 } from "../engines/spatial/cells.ts";
+export {
+  type WaveSource,
+  waveSource,
+  type MediumOptions,
+  type Medium,
+  medium,
+  liveCurve,
+} from "../engines/spatial/waves.ts";
+export {
+  cutRevolve,
+} from "../engines/spatial/shells.ts";

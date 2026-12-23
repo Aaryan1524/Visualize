@@ -145,6 +145,7 @@ export function normalizeStudioConfig(o = {}) {
     steps,
     telemetry,
     voice: o.voice ?? null,
+    ...(o.tone ? { tone: { hz: String(o.tone.hz), db: String(o.tone.db) } } : {}),
     ...(o.inferredNote ? { inferredNote: String(o.inferredNote) } : {}),
     ...(o.evidence ? { evidence: o.evidence } : {}),
     ...(o.spec && typeof o.spec === "object" ? { spec: o.spec } : {}),

@@ -43,7 +43,7 @@ export function voiceFor(spec, recorded) {
   return { voice: { voice: recorded?.voice ?? null, lines }, missing };
 }
 
-// A cue shows a part, or moves a control, at the moment the voice reaches a phrase.
+// A cue shows a part, moves a control or plays the note, at the moment the voice reaches a phrase.
 export function cueIssues(spec) {
   const issues = [], taken = new Set([...list(spec.whatIfs), ...list(spec.comparisons)].flatMap(w => Object.keys(w.set ?? {})));
   const check = (step, at) => {
@@ -55,8 +55,9 @@ export function cueIssues(spec) {
       const found = typeof cue?.say === "string" && cue.say.trim() ? String(step.narration).indexOf(cue.say, from) : -1;
       if (found < 0) { fail(`“${cue?.say}” is not in the narration, or not in this order.`); continue; }
       from = found + 1;
-      const extra = Object.keys(cue).find(k => !["say", "part", "set"].includes(k));
-      if (extra || (cue.part === undefined) === (cue.set === undefined)) fail("A cue needs say, and either part or set.");
+      const extra = Object.keys(cue).find(k => !["say", "part", "set", "hear"].includes(k));
+      if (extra || ["part", "set", "hear"].filter(k => cue[k] !== undefined).length !== 1) fail("A cue needs say, and one of part, set or hear.");
+      if (cue.hear !== undefined && (cue.hear !== true || !spec.tone)) fail("hear may only be true, in a lesson with a tone.");
       if (cue.part !== undefined && !spec.entities.some(e => e.id === cue.part)) fail("Unknown part " + cue.part + ".");
       for (const [id, value] of Object.entries(cue.set ?? {})) {
         const p = spec.parameters.find(x => x.id === id);

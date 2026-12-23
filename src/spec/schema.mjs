@@ -17,7 +17,7 @@ export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothe
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
 export const SUPPORTED_CAPABILITIES = Object.freeze([
   "expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2",
-  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1", "comparisons-v1", "depths-v1",
+  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1", "comparisons-v1", "depths-v1", "tone-v1",
 ]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
@@ -340,6 +340,12 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
   if (!issues.length && spec.depths !== undefined) {
     const run = params => evaluateSpecModel(spec, params);
     for (const [path, message] of depthIssues(spec, worded => [...whatIfIssues(worded, run), ...comparisonIssues(worded, run)])) fail("INVALID_DEPTH", path, message);
+  }
+  if (!issues.length && spec.tone !== undefined) {
+    const units = Object.fromEntries([...spec.parameters, ...spec.model.equations].map(x => [x.id, x.unit])), t = spec.tone;
+    if (!spec.requiredCapabilities?.includes("tone-v1")) fail("INVALID_TONE", "$.tone", "Require tone-v1 to use tone.");
+    if (!isObj(t) || Object.keys(t).some(k => k !== "hz" && k !== "db")) fail("INVALID_TONE", "$.tone", "tone takes hz and db, each the id of a model value.");
+    else for (const [key, unit] of [["hz", "Hz"], ["db", "dB"]]) if (units[t[key]] !== unit) fail("INVALID_TONE", "$.tone." + key, `Name a value measured in ${unit}.`);
   }
   if (!issues.length) for (const [path, message] of cueIssues(spec)) fail("INVALID_CUE", path, message);
   for (const [i, p] of (Array.isArray(spec.parameters) ? spec.parameters : []).entries()) {

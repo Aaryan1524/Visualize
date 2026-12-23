@@ -24,8 +24,9 @@ function tone(seconds) {
   for (let i = 0; i < n; i++) wav[44 + i] = 128 + Math.round(30 * Math.sin(i / 3));
   return { duration: seconds, type: "audio/wav", audio: wav.toString("base64") };
 }
-const clip = tone(0.45);
-const voice = { voice: "tone", lines: Object.fromEntries(spokenSentences(spec).map(s => [s, clip])) };
+// A slider takes a moment to move, so a sentence that moves one lasts longer.
+const clip = tone(0.45), long = tone(1.3), moves = [spec, ...(spec.depths ?? [])].flatMap(d => d.steps ?? []).flatMap(s => (s.cues ?? []).filter(c => c.set).map(c => c.say));
+const voice = { voice: "tone", lines: Object.fromEntries(spokenSentences(spec).map(s => [s, moves.some(m => s.includes(m)) ? long : clip])) };
 const dir = mkdtempSync(join(tmpdir(), "vz-voice-")), page = join(dir, "lesson.html");
 writeFileSync(page, compileSpecToStudio(spec, { voice, scenePath: existsSync(scene) ? scene : null }));
 
@@ -45,6 +46,8 @@ try {
     const moved = window.__moved = {};
     (function watch() {
       const now = s.speech.now, text = now?.text ?? null;
+      const note = s.tone?.now;
+      if (note && note.level > 0.002) (window.__notes ??= []).push({ hz: note.hz, step: s.currentStep, narrating: s.speech.narrating });
       if (s.state().playing) for (const [id, v] of Object.entries(s.state().params)) (moved[id] ??= {})[v] = true;
       if (text !== last) { last = text; if (text) log.push({ said: text, heard: now.recorded, step: s.currentStep }); }
       requestAnimationFrame(watch);
@@ -70,6 +73,30 @@ try {
     assert.ok(moved[id].some(v => (v - own) * (to - own) > 0), `${id} moves towards ${to} as the voice asks, reached ${moved[id]}`);
   };
   assert.deepEqual((await state()).params, await p.evaluate(() => { const s = window.__studio, step = s.steps[s.currentStep]; return { ...s.state().params, ...STUDIO_CONFIG.variants[0].defaults, ...step.sim }; }), "narration puts the controls back");
+
+  if (spec.tone) {
+    // The note is heard where the voice asks for it, and it is the note the model shows.
+    const { hz, db } = spec.tone, notes = () => p.evaluate(() => (window.__notes ?? []).splice(0));
+    const heard = await notes(), asked = steps.flatMap((s, i) => s.cues?.some(c => c.hear) ? [i] : []);
+    for (const i of asked) assert.ok(heard.some(n => n.step === i && n.narrating && n.hz === spec.parameters.find(x => x.id === hz)?.default), "step " + (i + 1) + " plays its note");
+    const quiet = () => p.waitForFunction(() => !window.__studio.tone.now);
+    await quiet();
+    const own = spec.parameters.find(x => x.id === hz);
+    if (own) {
+      await p.evaluate((k, v) => window.__studio.setSim({ [k]: v }), hz, own.max);
+      await p.waitForFunction(v => window.__studio.tone.now?.hz === v && window.__studio.tone.now.level > 0.005, {}, own.max);
+      await quiet();
+    }
+    await notes();
+    await p.evaluate(() => { document.getElementById("sd-sound-btn").click(); });
+    await p.evaluate((k, v) => window.__studio.setSim({ [k]: v }), hz, own?.min);
+    await new Promise(r => setTimeout(r, 300));
+    assert.deepEqual(await notes(), [], "a muted page plays no note");
+    await p.evaluate(() => { document.getElementById("sd-sound-btn").click(); window.__studio.speech.stop(); });
+    const silent = await p.evaluate(id => STUDIO_CONFIG.variants.find(v => { window.__studio.setVariant(v.name); return window.__studio.state().sim[id] === 0; })?.name, db);
+    if (silent) { await quiet(); await notes(); await p.evaluate(() => window.__studio.tone.play(0.3)); await new Promise(r => setTimeout(r, 350)); assert.deepEqual(await notes(), [], "a sound nobody could hear is not played"); }
+    await p.evaluate(() => { window.__studio.setVariant(STUDIO_CONFIG.variants[0].name); window.__studio.seekStep(0); window.__studio.speech.stop(); });
+  }
 
   // A reader who takes the slider keeps it.
   const glide = steps.findIndex(s => s.cues?.some(c => c.set));

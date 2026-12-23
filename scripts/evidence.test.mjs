@@ -256,6 +256,11 @@ test("coverage includes labels, variant scripts and numbers on the specific line
   assert.throws(() => validateEvidence(c), /unaccounted number 55/);
   c.steps[0].narrationByVariant.default = "Double two to get 4.";
   checkLesson(c);
+  // A spoken speed is a speed, and not a length.
+  c.steps[0].narrationByVariant.default = "Double two to get 4. Sound moves 343 metres each second.";
+  assert.throws(() => validateEvidence(c), /unaccounted number 343m\/s/);
+  c.evidence.claims.find(x => x.id === "four").basis += " 343 m/s.";
+  validateEvidence(c);
 });
 
 test("reference cases must be reachable and cover both sides of a challenge", () => {

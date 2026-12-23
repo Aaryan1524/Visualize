@@ -119,6 +119,7 @@ function installSpeech(config, studio) {
         while (cues.length && character >= cues[0].at) {
           const cue = cues.shift();
           if (cue.part) studio.setFocusEntity(cue.part);
+          else if (cue.hear) studio.tone?.play(2.2);
           else glide(cue.set, moved);
         }
       },
