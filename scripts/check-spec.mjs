@@ -24,7 +24,7 @@ const CASES = [
   { name: "electricity", param: { cells: 4, bulbOhm: 20 }, ask: "What does switch do?", expectText: /gap in the loop/i, drawn: { cells: 4, currentA: 0.3 }, shown: { batteryV: 6, currentA: 0.3, bulbW: 1.8 } },
   { name: "zipper", param: { closedMm: 30, wallDeg: 14 }, ask: "What does wedge do?", expectText: /splits the two rows/i, drawn: { closedMm: 30, wallDeg: 14 }, shown: { rowPushN: 10, channelMm: 11 } },
   { name: "attention", param: { sharp: 1 }, ask: "What does pond do?", expectText: /drawn in blue/i, drawn: { dogPct: 58.3 }, shown: { dogPct: 58.3, pondPct: 21.4 } },
-  { name: "cache", param: { items: 6, places: 4 }, ask: "What does chip do?", expectText: /waits for each answer/i, drawn: { items: 6, hitPct: 0 }, shown: { hitPct: 0, avgNs: 100 } },
+  { name: "cache", param: { items: 6, places: 4 }, ask: "What does chip do?", expectText: /waits for each answer/i, drawn: { items: 6, hitPct: 0 }, shown: { hitPct: 0, avgNs: 100 }, stillPreset: "off" },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.
@@ -300,9 +300,20 @@ try {
     }
     await input.focus();
     await page.keyboard.press("Home");
-    const minimum = await inspect();
+    let minimum = await inspect();
     await page.keyboard.press("End");
-    const maximum = await inspect();
+    let maximum = await inspect();
+    if (c.stillPreset) {
+      // The second preset switches off the very thing the slider acts on. It must change nothing there, and work elsewhere.
+      assert.equal(minimum.params[c.stillPreset], 1);
+      assert.equal(minimum.sim[observe], maximum.sim[observe], c.name + " experiment should be still");
+      await page.evaluate(() => window.__studio.setVariant(STUDIO_CONFIG.variants[0].name));
+      await input.focus();
+      await page.keyboard.press("Home");
+      minimum = await inspect();
+      await page.keyboard.press("End");
+      maximum = await inspect();
+    }
     assert.notEqual(minimum.params[control], maximum.params[control]);
     assert.notEqual(minimum.sim[observe], maximum.sim[observe], c.name + " experiment is inert");
     assert.notDeepEqual(minimum.visual, maximum.visual);
