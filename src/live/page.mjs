@@ -92,7 +92,8 @@ function client(quickCommand) {
     if (event.source !== frame.contentWindow || data?.schema !== "visualize.live/1") return;
     if (data.id === "ready") { opened(); return; }
     const done = calls.get(data.id);
-    if (!done) return;
+    // The id comes from the lesson. Call only what this page put there itself.
+    if (typeof done !== "function") return;
     calls.delete(data.id);
     show(data.state);
     done(data);
