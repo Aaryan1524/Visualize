@@ -196,10 +196,11 @@ export function createStudioStage(
         }
         const anyObj = obj as THREE.Object3D & {
           isPoints?: boolean;
+          isSprite?: boolean;
           isLine?: boolean;
           isLine2?: boolean;
         };
-        if (anyObj.isPoints || anyObj.isLine || anyObj.isLine2) {
+        if (anyObj.isPoints || anyObj.isSprite || anyObj.isLine || anyObj.isLine2) {
           obj.visible = false;
           cache.push(obj);
           return;
@@ -882,7 +883,7 @@ export function createStudioStage(
         if (part.focusWeight > 0.001 && !m.lockColor) {
           m.material.emissive.copy(accentColor);
           m.material.emissiveIntensity = part.focusWeight * 0.16 * (1 - steel);
-        } else {
+        } else if (!m.material.userData.glows) {
           m.material.emissive.copy(blackColor);
           m.material.emissiveIntensity = 0;
         }

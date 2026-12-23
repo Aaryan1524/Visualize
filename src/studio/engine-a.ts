@@ -169,5 +169,9 @@ export {
   type BlackHole, type BlackHoleState,
 } from "../engines/spatial/lensing.ts";
 export {
+  chargeFlow, conductor, wirePath,
+  type ChargeFlow, type Conductor,
+} from "../engines/spatial/currents.ts";
+export {
   cutRevolve,
 } from "../engines/spatial/shells.ts";

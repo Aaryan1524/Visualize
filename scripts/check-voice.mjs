@@ -103,7 +103,9 @@ try {
   }
 
   // A reader who takes the slider keeps it.
-  const glide = steps.findIndex(s => s.cues?.some(c => c.set));
+  // Pick one the voice does not send to its end, so the reader's choice is a different one.
+  const short = s => { const [id, to] = Object.entries(s.cues?.find(c => c.set)?.set ?? {})[0] ?? []; return id && to !== spec.parameters.find(x => x.id === id).max; };
+  const glide = steps.some(short) ? steps.findIndex(short) : steps.findIndex(s => s.cues?.some(c => c.set));
   if (glide >= 0) {
     const [id] = Object.keys(spec.steps[glide].cues.find(c => c.set).set), own = spec.parameters.find(x => x.id === id);
     await p.evaluate(i => { window.__studio.seekStep(i); }, glide);

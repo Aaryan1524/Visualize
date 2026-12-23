@@ -133,6 +133,8 @@ export function formatDimension(dims) {
 function normalizeUnitString(raw) {
   return String(raw ?? "")
     .trim()
+    // Both the Greek letter and the ohm sign.
+    .replace(/[\u03a9\u2126]/g, "ohm")
     .replaceAll("²", "^2")
     .replaceAll("³", "^3")
     .replaceAll("⁻¹", "^-1")
