@@ -23,6 +23,14 @@ export function chromePath() {
   return found;
 }
 
+// On macOS, Chrome starts Google's updater after about 30 seconds. The updater inherits Chrome's
+// output pipes and outlives it, so a longer check would pass and then never exit.
+export function releasePipes(browser) {
+  const chrome = browser.process();
+  chrome?.once("exit", () => { for (const pipe of chrome.stdio) pipe?.destroy(); });
+  return browser;
+}
+
 export async function launch({ webgl = false } = {}) {
   const args = ["--allow-file-access-from-files", "--font-render-hinting=none"];
   // Forcing ANGLE on SVG-only tests slows animation frames on shared runners.
@@ -37,11 +45,11 @@ export async function launch({ webgl = false } = {}) {
     );
   }
   try {
-    return await puppeteer.launch({
+    return releasePipes(await puppeteer.launch({
       executablePath: chromePath(),
       headless: true,
       args,
-    });
+    }));
   } catch (e) {
     // Agent sandboxes (Codex's, for one) stop Chrome from starting; the error alone does not say so.
     const hint = "Chrome could not start. If this runs inside an agent's sandbox, run this command outside it " +

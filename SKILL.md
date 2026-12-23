@@ -76,7 +76,7 @@ node <skill>/scripts/studio-review.mjs brief dist/<slug>.html --shots <folder>/s
 Dispatch **both** disjoint read-only verifiers in parallel with zero shared build context (prefer a distinct model family or `pro` tier: Claude Code `Agent`, Codex `spawn_agent` with `fork_turns="none"`, Antigravity `invoke_subagent` with `research` + `Model: "pro"`):
 - **Verifier 1 (Concept, Evidence & Physics Auditor):** inspects `model.mjs`, `STUDIO_CONFIG`, `evidence`, and `step0-light.png` / `mid-focus.png`. Derives real-world constraints first, audits source meaning/scope/counterexamples (`claimChecks`), checks every step (`stepChecks`) and reference case (`caseChecks`), and verifies 3D physical layout fidelity.
 - **Verifier 2 (Visual Design Director):** inspects **only** the 4 fresh PNGs (`step0-light.png`, `step0-dark.png`, `mid-focus.png`, `final-step.png`) — zero code bias.
-- **Fix loop:** Any `blockers[]` triggers targeted fix → final rebuild → fresh shots → both reviews (`max_rounds = 2`). Stop after round 2 if blockers remain, report them, and leave the lesson unreviewed.
+- **Fix loop:** Any `blockers[]` triggers targeted fix → final rebuild → fresh shots → both reviews (`max_rounds = 2`). If blockers remain after round 2, stop: give the user the lesson as an unreviewed draft, list the open blockers and ask whether to continue. Run another round only if they say yes. `verify` accepts a later round, with a note, once no blockers remain.
 
 ### 5. Seal Review Gate & Deliver
 Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and run:

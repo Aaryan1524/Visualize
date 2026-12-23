@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   CHECK_STAMP_FILE,
   EXPECTED_SHOTS,
+  EXTRA_ROUND_NOTE,
   MAX_REVIEW_ROUNDS,
   buildReviewBrief,
   computeFileSha256,
@@ -428,7 +429,7 @@ describe("scripts/studio-review.mjs fresh-context final verifier gate", () => {
     assert.ok(afterModelEdit.errors.some((e) => /Stale or mismatched modelSha256/i.test(e)));
   });
 
-  it("emits circuit breaker warning when round exceeds max_rounds (2)", () => {
+  it("accepts a round past max_rounds (2) with a note, but never with open blockers", () => {
     assert.equal(MAX_REVIEW_ROUNDS, 2);
     const dir = join(TMP_ROOT, "round-warning");
     mkdirSync(dir, { recursive: true });
@@ -455,7 +456,18 @@ describe("scripts/studio-review.mjs fresh-context final verifier gate", () => {
 
     const res = verifyReviewFile(htmlPath, reviewPath);
     assert.equal(res.ok, true);
-    assert.ok(res.warnings.some((w) => /exceeds max_rounds \(2\)/i.test(w)));
+    assert.ok(res.warnings.some((w) => /exceeds max_rounds \(2\)/i.test(w) && w.includes(EXTRA_ROUND_NOTE)));
+
+    const record = JSON.parse(readFileSync(reviewPath, "utf8"));
+    record.visual = { status: "fail", summary: "bent line", blockers: ["Line passes through the spool"], nits: [] };
+    writeFileSync(reviewPath, JSON.stringify(record), "utf8");
+    assert.equal(verifyReviewFile(htmlPath, reviewPath).ok, false);
+
+    // Both guides must say what an agent does when round 2 ends with blockers.
+    for (const guide of ["SKILL.md", "references/studio-qa.md"]) {
+      const text = readFileSync(join(import.meta.dirname, "..", guide), "utf8");
+      assert.match(text, /If blockers remain after round 2, stop: .*Run another round only if they say yes/, guide);
+    }
   });
 
   it("rejects missing or invalid JSON review files", () => {

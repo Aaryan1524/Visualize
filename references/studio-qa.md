@@ -31,7 +31,7 @@ node scripts/studio-review.mjs brief dist/<slug>.html --shots <dir>/shots --mode
 Dispatch **both** read-only verifiers in parallel with zero build context (prefer a distinct model family or `pro` tier):
 - **Verifier 1 (Concept, Evidence & Physics Auditor):** inspects `model.mjs`, `STUDIO_CONFIG`, `evidence`, and `step0-light.png` / `mid-focus.png`. Returns `verifiedFacts[]`, `claimChecks`, `stepChecks`, `caseChecks`, `blockers[]`, and `nits[]`.
 - **Verifier 2 (Visual Design Director):** inspects **only** the 4 fresh PNGs (zero code bias). Grades silhouette/proportions, mechanical joints, HUD/callout clearance, and Light/Dark contrast.
-- **Fix loop (`max_rounds = 2`):** Any `blockers[]` triggers targeted fix → rebuild (re-record audio if narration changed) → fresh `--evidence --shots` → re-verify both. Stop after round 2 if blockers remain and keep the file unreviewed.
+- **Fix loop (`max_rounds = 2`):** Any `blockers[]` triggers targeted fix → rebuild (re-record audio if narration changed) → fresh `--evidence --shots` → re-verify both. If blockers remain after round 2, stop: give the user the lesson as an unreviewed draft, list the open blockers and ask whether to continue. Run another round only if they say yes. `verify` accepts a later round, with a note, once no blockers remain.
 
 ## 3. Seal Review Gate
 
@@ -48,6 +48,7 @@ A Commons submission needs this final review record, and the maintainer reviews 
 | Symptom | Likely Root Cause | One-Step Fix |
 | :--- | :--- | :--- |
 | Subject overlaps bottom subtitle / dock | Camera `target[1]` too high or `zoom` too tight | Lower `target[1]` slightly negative (Engine A) and reduce `zoom` by `0.08–0.12`. |
+| `label … keeps moving` warning | Anchor sits on a spinning or travelling part | Fine if the label names a part that visibly travels, such as a piston, and stays readable. Otherwise register the anchor on a still part, such as the housing. |
 | Callout crosses geometry or HUD | Auto-side placed chip across parts | Set explicit `place: "top"\|"bottom"\|"left"\|"right"` and anchor on outer surface (Engine C: max 1 outer-margin callout). |
 | Part ignores `group.visible = false` | `stage.render()` overwrites root reveal visibility | Set `obj.userData.hiddenBySim = true` or toggle a child group inside the registered root. |
 | Variants look identical or reset when stepping | Used `id` instead of `name`, or put variant key in `step.sim` | Use `variants[].name` (`studioPage` now throws on `id`) and keep variant keys out of `step.sim`. |
