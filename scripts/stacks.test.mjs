@@ -92,7 +92,7 @@ test("the copy a maintainer opens keeps a submission inside the sandbox", () => 
   const page = reviewCopy({ _login: "someone", title: "<b>T</b>" }, `<html><head></head><body>"</iframe><script>top.x=1</script>&amp;</body></html>`);
   assert.equal(page.match(/<iframe/g).length, 1);
   assert.equal(page.match(/<\/iframe>/g).length, 1);
-  assert.doesNotMatch(page, /<script|<b>T/);
+  assert.ok(!page.toLowerCase().includes("<script") && !page.includes("<b>T"));
   assert.match(page, /sandbox="allow-scripts allow-pointer-lock"/);
   assert.match(page, /Content-Security-Policy/);
 });
