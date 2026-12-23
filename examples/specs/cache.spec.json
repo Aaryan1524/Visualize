@@ -1,0 +1,2608 @@
+{
+  "schema": "visualize.spec/1",
+  "schemaVersion": "1.0",
+  "id": "cache",
+  "title": "How a Cache Saves a Chip from Waiting",
+  "about": "See why a tiny memory beside the chip makes everything fast, and when it fails.",
+  "intent": "explain",
+  "domain": "general",
+  "engine": "A",
+  "mode": "interactive",
+  "requiredCapabilities": [
+    "expressions-v1",
+    "visual-plan-v1",
+    "custom-scene-v1",
+    "what-ifs-v1",
+    "comparisons-v1",
+    "depths-v1",
+    "session-v1",
+    "evidence-v2"
+  ],
+  "mechanism": {
+    "source": "requests from the chip",
+    "path": "a small memory close by",
+    "effect": "short waits",
+    "control": "what fits"
+  },
+  "visual": {
+    "shortTitle": "The cache",
+    "question": "How can a tiny memory make a whole computer faster?",
+    "view": "scene",
+    "strategy": "structural",
+    "why": "Chip, cache and main memory stand at their relative distances, and a simulated cache decides which way each request takes.",
+    "alternatives": [
+      {
+        "strategy": "mathematical",
+        "reason": "A chart of hit rates shows the cliff but not why it happens."
+      }
+    ],
+    "scene": {
+      "cameras": [
+        "hero",
+        "versus"
+      ],
+      "reads": [
+        "view",
+        "items",
+        "places",
+        "hitPct",
+        "off",
+        "once",
+        "stale",
+        "cells"
+      ]
+    },
+    "experiment": {
+      "control": "items",
+      "observe": "hitPct"
+    }
+  },
+  "entities": [
+    {
+      "id": "chip",
+      "kind": "stage",
+      "label": "Chip",
+      "description": "Asks for one thing after another, and waits for each answer.",
+      "props": {
+        "metric": "avgNs"
+      }
+    },
+    {
+      "id": "cache",
+      "kind": "stage",
+      "label": "Cache",
+      "description": "A small, fast memory beside the chip. It keeps copies of what was used last.",
+      "props": {
+        "metric": "placesOn"
+      }
+    },
+    {
+      "id": "memory",
+      "kind": "stage",
+      "label": "Main memory",
+      "description": "Large and slow. Everything is kept here.",
+      "props": {
+        "metric": "repeatPct"
+      }
+    },
+    {
+      "id": "fast",
+      "kind": "stage",
+      "label": "The short way",
+      "description": "From the cache to the chip.",
+      "props": {
+        "metric": "hitPct"
+      }
+    },
+    {
+      "id": "slow",
+      "kind": "stage",
+      "label": "The long way",
+      "description": "From main memory. It is as wide as the share of requests that must go there."
+    },
+    {
+      "id": "history",
+      "kind": "stage",
+      "label": "The last requests",
+      "description": "Green was found in the cache. Orange had to come from main memory."
+    },
+    {
+      "id": "cache_bit",
+      "kind": "stage",
+      "label": "One bit of cache",
+      "description": "Six transistors hold a single bit.",
+      "props": {
+        "metric": "cacheParts"
+      }
+    },
+    {
+      "id": "memory_bit",
+      "kind": "stage",
+      "label": "One bit of main memory",
+      "description": "One transistor and a tiny store of charge hold a single bit.",
+      "props": {
+        "metric": "memoryParts"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "from": "memory",
+      "to": "slow",
+      "kind": "flows-to",
+      "label": "sends"
+    },
+    {
+      "from": "slow",
+      "to": "cache",
+      "kind": "flows-to",
+      "label": "fills"
+    },
+    {
+      "from": "cache",
+      "to": "fast",
+      "kind": "flows-to",
+      "label": "sends"
+    },
+    {
+      "from": "fast",
+      "to": "chip",
+      "kind": "flows-to",
+      "label": "answers"
+    },
+    {
+      "from": "chip",
+      "to": "history",
+      "kind": "drives",
+      "label": "adds to"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "items",
+      "label": "Things in use",
+      "min": 2,
+      "max": 8,
+      "step": 1,
+      "default": 3,
+      "unit": ""
+    },
+    {
+      "id": "places",
+      "label": "Places in the cache",
+      "min": 2,
+      "max": 8,
+      "step": 1,
+      "default": 4,
+      "unit": ""
+    },
+    {
+      "id": "view",
+      "label": "What is drawn",
+      "min": 1,
+      "max": 2,
+      "step": 1,
+      "default": 2,
+      "unit": "",
+      "slider": false
+    },
+    {
+      "id": "off",
+      "label": "No cache",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "slider": false
+    },
+    {
+      "id": "once",
+      "label": "Nothing twice",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "slider": false
+    },
+    {
+      "id": "stale",
+      "label": "Original changed",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "slider": false
+    },
+    {
+      "id": "cells",
+      "label": "Show single bits",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "slider": false
+    }
+  ],
+  "model": {
+    "id": "computing/cache-teaching",
+    "version": "1.0.0",
+    "assumptions": [
+      "The program asks for the same things in turn, around and around.",
+      "The cache throws out what was used longest ago.",
+      "The numbers count requests after the first round.",
+      "A hit takes 1 ns and a miss takes 100 ns."
+    ],
+    "equations": [
+      {
+        "id": "placesOn",
+        "label": "Places in use for copies",
+        "unit": "",
+        "readout": false,
+        "expr": "off > 0 ? 0 : places"
+      },
+      {
+        "id": "repeatPct",
+        "label": "Requests for something it had before",
+        "unit": "%",
+        "readout": false,
+        "expr": "once > 0 ? 0 : 100"
+      },
+      {
+        "id": "fits",
+        "label": "Do all the things fit",
+        "unit": "",
+        "readout": false,
+        "expr": "items <= placesOn ? 1 : 0"
+      },
+      {
+        "id": "hitPct",
+        "label": "Found in the cache",
+        "unit": "%",
+        "expr": "fits * repeatPct"
+      },
+      {
+        "id": "missPct",
+        "label": "Fetched from main memory",
+        "unit": "%",
+        "readout": false,
+        "expr": "fullPct - hitPct"
+      },
+      {
+        "id": "avgNs",
+        "label": "Average wait",
+        "unit": "ns",
+        "expr": "round((hitPct * hitNs + missPct * memNs) / fullPct, 1)"
+      },
+      {
+        "id": "speedUp",
+        "label": "Compared with no cache",
+        "unit": "x",
+        "expr": "round(memNs / avgNs, 1)"
+      },
+      {
+        "id": "newValues",
+        "label": "New values in main memory",
+        "unit": "",
+        "readout": false,
+        "expr": "stale > 0 ? 1 : 0"
+      },
+      {
+        "id": "oldCopies",
+        "label": "Copies out of date",
+        "unit": "",
+        "readout": false,
+        "expr": "placesOn > 0 ? newValues : 0"
+      },
+      {
+        "id": "cacheNs",
+        "label": "Wait for the cache",
+        "unit": "ns",
+        "readout": false,
+        "expr": "hitNs"
+      },
+      {
+        "id": "memoryNs",
+        "label": "Wait for main memory",
+        "unit": "ns",
+        "readout": false,
+        "expr": "memNs"
+      },
+      {
+        "id": "cacheParts",
+        "label": "Transistors for one bit of cache",
+        "unit": "",
+        "readout": false,
+        "expr": "6"
+      },
+      {
+        "id": "memoryParts",
+        "label": "Transistors for one bit of main memory",
+        "unit": "",
+        "readout": false,
+        "expr": "1"
+      },
+      {
+        "id": "cacheRoom",
+        "label": "Room in the cache drawn here",
+        "unit": "",
+        "readout": false,
+        "expr": "places"
+      },
+      {
+        "id": "memoryRoom",
+        "label": "Room in the main memory drawn here",
+        "unit": "",
+        "readout": false,
+        "expr": "36"
+      }
+    ],
+    "constants": [
+      {
+        "id": "hitNs",
+        "label": "Wait for the cache",
+        "value": 1,
+        "unit": "ns"
+      },
+      {
+        "id": "memNs",
+        "label": "Wait for main memory",
+        "value": 100,
+        "unit": "ns"
+      },
+      {
+        "id": "fullPct",
+        "label": "All requests",
+        "value": 100,
+        "unit": "%"
+      }
+    ],
+    "provenance": {
+      "kind": "illustrative",
+      "disclosure": "The rules are standard. The waiting times are round numbers from the typical range."
+    },
+    "limits": [
+      "Real programs repeat things less neatly, so their hit rate falls gradually and not all at once.",
+      "Real chips have several caches, one behind another.",
+      "Real caches move whole blocks and often fetch the next one early."
+    ]
+  },
+  "variants": [
+    {
+      "name": "rest",
+      "label": "With cache",
+      "defaults": {
+        "off": 0,
+        "once": 0,
+        "stale": 0,
+        "cells": 0
+      }
+    },
+    {
+      "name": "off",
+      "label": "No cache",
+      "defaults": {
+        "off": 1,
+        "once": 0,
+        "stale": 0,
+        "cells": 0
+      }
+    },
+    {
+      "name": "once",
+      "label": "Always new",
+      "defaults": {
+        "off": 0,
+        "once": 1,
+        "stale": 0,
+        "cells": 0
+      }
+    },
+    {
+      "name": "stale",
+      "label": "Changed",
+      "defaults": {
+        "off": 0,
+        "once": 0,
+        "stale": 1,
+        "cells": 0
+      }
+    },
+    {
+      "name": "cells",
+      "label": "One bit",
+      "defaults": {
+        "off": 0,
+        "once": 0,
+        "stale": 0,
+        "cells": 1
+      }
+    }
+  ],
+  "whatIfs": [
+    {
+      "id": "off",
+      "question": "What if there is no cache?",
+      "asks": [
+        "there is no cache",
+        "there was no cache",
+        "you remove the cache",
+        "i remove the cache",
+        "the cache is gone",
+        "you turn off the cache",
+        "the cache is broken",
+        "you switch the cache off",
+        "we had no cache"
+      ],
+      "set": {
+        "off": 1
+      },
+      "variant": "off",
+      "chain": [
+        {
+          "observe": "placesOn",
+          "part": "cache",
+          "moves": "down",
+          "text": "There is nowhere close by to keep a copy."
+        },
+        {
+          "observe": "hitPct",
+          "part": "history",
+          "moves": "down",
+          "text": "So every request has to go to main memory.",
+          "still": "The cache was not finding anything here anyway."
+        },
+        {
+          "observe": "avgNs",
+          "part": "chip",
+          "moves": "up",
+          "text": "The chip waits 100 times longer for each answer.",
+          "still": "So the wait is as long as before."
+        }
+      ],
+      "note": "The program still gives the right result. A cache changes only how fast it runs."
+    },
+    {
+      "id": "once",
+      "question": "What if it never needs the same thing twice?",
+      "asks": [
+        "it never needs the same thing twice",
+        "it never asks for the same thing twice",
+        "everything is new",
+        "it always needs something new",
+        "the program never repeats",
+        "nothing is used twice",
+        "it reads a long file once",
+        "it streams a film"
+      ],
+      "set": {
+        "once": 1
+      },
+      "variant": "once",
+      "chain": [
+        {
+          "observe": "repeatPct",
+          "part": "memory",
+          "moves": "down",
+          "text": "The program walks through main memory and never comes back."
+        },
+        {
+          "observe": "hitPct",
+          "part": "cache",
+          "moves": "down",
+          "text": "The cache is full of copies that nobody asks for again.",
+          "still": "There were no hits to lose."
+        },
+        {
+          "observe": "avgNs",
+          "part": "chip",
+          "moves": "up",
+          "text": "Every answer has to come the long way.",
+          "still": "Every answer came the long way before, too."
+        }
+      ],
+      "note": "Real caches fetch the neighbours too, which helps when a program reads things in order. This one does not."
+    },
+    {
+      "id": "stale",
+      "question": "What if the original changes?",
+      "asks": [
+        "the original changes",
+        "the data changes",
+        "the memory changes",
+        "something changes in main memory",
+        "another program changes it",
+        "the copy is old",
+        "the copy is out of date",
+        "the cache is out of date",
+        "the cache is wrong",
+        "the cache is stale"
+      ],
+      "set": {
+        "stale": 1
+      },
+      "variant": "stale",
+      "chain": [
+        {
+          "observe": "newValues",
+          "part": "memory",
+          "moves": "up",
+          "text": "Another part of the computer writes a new value for A."
+        },
+        {
+          "observe": "oldCopies",
+          "part": "cache",
+          "moves": "up",
+          "text": "The copy of A in the cache is now out of date, and the chip would read the old value.",
+          "still": "With no cache there is no copy, so nothing can get out of date."
+        }
+      ],
+      "note": "Real systems have rules that replace such copies or throw them out."
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cells",
+      "question": "Why not make all memory as fast as the cache?",
+      "asks": [
+        "why not make all memory as fast",
+        "why not make all memory a cache",
+        "why is main memory slow",
+        "why is the cache so small",
+        "why not use a bigger cache",
+        "compare the cache with main memory",
+        "compare it with main memory",
+        "how is a cache different from memory",
+        "what is the difference between cache and memory"
+      ],
+      "set": {
+        "cells": 1
+      },
+      "variant": "cells",
+      "camera": "versus",
+      "callouts": [
+        {
+          "target": "cache_bit",
+          "label": "One bit of cache"
+        },
+        {
+          "target": "memory_bit",
+          "label": "One bit of memory"
+        }
+      ],
+      "a": "Cache",
+      "b": "Main memory",
+      "rows": [
+        {
+          "label": "Wait for an answer",
+          "a": "cacheNs",
+          "b": "memoryNs",
+          "wins": "a",
+          "better": "low",
+          "text": "The cache is on the chip. Main memory is further away."
+        },
+        {
+          "label": "Transistors for one bit",
+          "a": "cacheParts",
+          "b": "memoryParts",
+          "wins": "b",
+          "better": "low",
+          "text": "A bit of cache takes up more of the chip, so it costs more."
+        },
+        {
+          "label": "Room in this picture",
+          "a": "cacheRoom",
+          "b": "memoryRoom",
+          "wins": "b",
+          "better": "high",
+          "text": "In a real computer the gap is far larger."
+        }
+      ],
+      "verdicts": [
+        {
+          "text": "Fast memory takes more parts for every bit, so there is only a little of it. A cache puts that little where it helps most."
+        }
+      ],
+      "note": "The bits are drawn hugely enlarged. The gold can stands for a tiny store of charge."
+    }
+  ],
+  "learningLoop": {
+    "observe": "The program goes around 3 things. The cache has 4 places, and the average wait is 1 ns.",
+    "predict": "Now the program goes around 5 things. The cache still has 4 places. Decide what happens before you see it.",
+    "predictChoice": {
+      "prompt": "The program needs 5 things, and 4 fit. What happens to the average wait?",
+      "options": [
+        "It stays at 1 ns",
+        "It rises to about 20 ns",
+        "It rises to 100 ns"
+      ],
+      "correctIndex": 2,
+      "whyNot": [
+        "One thing no longer fits, so something is always missing.",
+        "That would be right if 4 of 5 requests were hits. But the missing thing pushes out the next one.",
+        null
+      ],
+      "explanation": "Every request is now a miss. Each thing is thrown out just before it is needed again."
+    },
+    "manipulate": "Set Things in use to 4 in Tune, then to 5. Watch the strip at the bottom.",
+    "discover": "With 4 things, every request is a hit. With 5 things, not a single one is.",
+    "explain": "The cache throws out what was used longest ago. When a program goes around in turn, that is exactly what it needs next.",
+    "test": "Bring the average wait below 2 ns. Use Things in use or Places in the cache in Tune.",
+    "transfer": "A video player reads a long film from start to end, and never goes back.",
+    "transferChoice": {
+      "prompt": "The player never needs the same piece twice. How much does this cache help?",
+      "options": [
+        "It makes most pieces fast",
+        "It helps for the first 4 pieces",
+        "It does not help"
+      ],
+      "correctIndex": 2,
+      "whyNot": [
+        "Only a second request can find a copy, and there is no second request.",
+        "The first pieces have to come from main memory as well.",
+        null
+      ],
+      "explanation": "No piece is asked for twice, so no request is a hit. The average wait stays at 100 ns."
+    }
+  },
+  "learningChecks": {
+    "version": 1,
+    "stages": {
+      "observe": "here",
+      "predict": "five",
+      "manipulate": "four",
+      "discover": "five-again",
+      "explain": "five-again",
+      "test": "solved",
+      "transfer": "film"
+    },
+    "scenarios": [
+      {
+        "id": "here",
+        "step": "Why it works anyway",
+        "preset": "rest",
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 1,
+            "unit": "ns"
+          },
+          {
+            "field": "hitPct",
+            "eq": 100,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "id": "five",
+        "step": "Why it works anyway",
+        "preset": "rest",
+        "params": {
+          "items": 5
+        },
+        "before": "here",
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 100,
+            "unit": "ns"
+          }
+        ],
+        "choiceChecks": [
+          "avgNs < 2",
+          "avgNs > 10 && avgNs < 50",
+          "avgNs > 90"
+        ]
+      },
+      {
+        "id": "four",
+        "step": "Why it works anyway",
+        "preset": "rest",
+        "params": {
+          "items": 4
+        },
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 100,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "id": "five-again",
+        "step": "Why it works anyway",
+        "preset": "rest",
+        "params": {
+          "items": 5
+        },
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 0,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "id": "solved",
+        "step": "Get rid of the wait",
+        "preset": "rest",
+        "params": {
+          "items": 5,
+          "places": 5
+        },
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 1,
+            "unit": "ns"
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "solved-too",
+        "step": "Get rid of the wait",
+        "preset": "rest",
+        "params": {
+          "items": 4
+        },
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 1,
+            "unit": "ns"
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "unsolved",
+        "step": "Get rid of the wait",
+        "preset": "rest",
+        "params": {
+          "items": 5
+        },
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 100,
+            "unit": "ns"
+          }
+        ],
+        "accepted": false
+      },
+      {
+        "id": "film",
+        "step": "The second time is quick",
+        "preset": "once",
+        "before": "here",
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 0,
+            "unit": "%"
+          },
+          {
+            "field": "avgNs",
+            "eq": 100,
+            "unit": "ns"
+          }
+        ],
+        "choiceChecks": [
+          "hitPct > 50",
+          "hitPct > 0 && hitPct <= 50",
+          "hitPct < 1"
+        ]
+      }
+    ]
+  },
+  "depths": [
+    {
+      "id": "twelve",
+      "label": "Age 12",
+      "asks": [
+        "explain it like i am twelve",
+        "explain it like i m twelve",
+        "explain it like i m 12",
+        "explain it like i am 12",
+        "explain it to a twelve year old",
+        "explain it simply",
+        "explain it more simply",
+        "make it simpler",
+        "simpler",
+        "explain it to a kid",
+        "explain it like i m a kid",
+        "explain it like i m five",
+        "explain it like i m ten"
+      ],
+      "avoid": [
+        "latency",
+        "evict",
+        "evicted",
+        "eviction",
+        "working set",
+        "locality",
+        "thrashing",
+        "coherence",
+        "policy",
+        "bandwidth",
+        "SRAM",
+        "DRAM"
+      ],
+      "sentenceWords": 16,
+      "units": [
+        "ns",
+        "%",
+        "x",
+        ""
+      ],
+      "labels": {
+        "items": "Things in use",
+        "places": "Places in the cache",
+        "rest": "With cache",
+        "off": "No cache",
+        "once": "Always new",
+        "stale": "Changed",
+        "cells": "One bit",
+        "hitPct": "Found in the cache",
+        "avgNs": "Average wait",
+        "speedUp": "Faster than no cache",
+        "placesOn": "Places for copies",
+        "repeatPct": "Asked for again",
+        "newValues": "New values",
+        "oldCopies": "Old copies"
+      },
+      "parts": {
+        "chip": {
+          "label": "Chip",
+          "description": "Asks for one thing after another, and waits for each one."
+        },
+        "cache": {
+          "label": "Cache",
+          "description": "A small, fast memory next to the chip. It keeps copies."
+        },
+        "memory": {
+          "label": "Main memory",
+          "description": "Big and slow. Everything is kept here."
+        },
+        "fast": {
+          "label": "The short way",
+          "description": "From the cache to the chip."
+        },
+        "slow": {
+          "label": "The long way",
+          "description": "All the way from main memory. A wide arc means many trips."
+        },
+        "history": {
+          "label": "The last requests",
+          "description": "Green was found in the cache. Orange came from far away."
+        },
+        "cache_bit": {
+          "label": "One bit of cache",
+          "description": "It needs six tiny switches."
+        },
+        "memory_bit": {
+          "label": "One bit of main memory",
+          "description": "It needs one tiny switch and a tiny store of charge."
+        }
+      },
+      "answers": {
+        "off": {
+          "question": "What if there is no cache?",
+          "chain": [
+            {
+              "text": "There is no place close by for a copy."
+            },
+            {
+              "text": "So every request goes all the way to main memory.",
+              "still": "The cache found nothing here anyway."
+            },
+            {
+              "text": "The chip waits 100 times longer for each answer.",
+              "still": "So the wait is just as long as before."
+            }
+          ],
+          "note": "The program still gets the right answer. It just takes much longer."
+        },
+        "once": {
+          "question": "What if it never needs the same thing twice?",
+          "chain": [
+            {
+              "text": "The program walks through main memory and never comes back."
+            },
+            {
+              "text": "The cache is full of copies that nobody wants again.",
+              "still": "There were no hits to lose."
+            },
+            {
+              "text": "Every answer comes the long way.",
+              "still": "Every answer came the long way before, too."
+            }
+          ],
+          "note": "Real caches also fetch the next few things. That helps when you read in order."
+        },
+        "stale": {
+          "question": "What if the original changes?",
+          "chain": [
+            {
+              "text": "Something else in the computer writes a new value for A."
+            },
+            {
+              "text": "The copy of A in the cache is now old. The chip would read the wrong value.",
+              "still": "With no cache there is no copy. So nothing can get old."
+            }
+          ],
+          "note": "Real computers have rules to swap old copies or throw them away."
+        },
+        "cells": {
+          "question": "Why not make all memory as fast as the cache?",
+          "a": "Cache",
+          "b": "Main memory",
+          "callouts": [
+            "One bit of cache",
+            "One bit of memory"
+          ],
+          "rows": [
+            {
+              "label": "Wait for an answer",
+              "text": "The cache is on the chip. Main memory is further away."
+            },
+            {
+              "label": "Tiny switches for one bit",
+              "text": "More switches take more space and cost more."
+            },
+            {
+              "label": "Room in this picture",
+              "text": "In a real computer the difference is far bigger."
+            }
+          ],
+          "verdicts": [
+            "Fast memory needs more parts, so there is only a little of it. A cache puts it where it helps most."
+          ],
+          "note": "The bits are drawn much, much bigger than they are. The gold can holds a tiny charge."
+        }
+      },
+      "guide": {
+        "observe": "The program uses 3 things in turn. The cache has 4 places. The average wait is 1 ns.",
+        "predict": "Now the program uses 5 things in turn. The cache still has 4 places. What do you think will happen?",
+        "predictChoice": {
+          "prompt": "The program needs 5 things, and 4 fit. What happens to the average wait?",
+          "options": [
+            "It stays at 1 ns",
+            "It rises to about 20 ns",
+            "It rises to 100 ns"
+          ],
+          "whyNot": [
+            "One thing does not fit any more. So something is always missing.",
+            "That sounds fair. But the missing thing pushes out the very next one.",
+            null
+          ],
+          "explanation": "Every request is a miss now. Each thing is thrown out just before it is needed."
+        },
+        "manipulate": "Set Things in use to 4 in Tune, then to 5. Watch the strip at the bottom.",
+        "discover": "With 4 things, every request is a hit. With 5 things, not even one is.",
+        "explain": "The cache throws out what was used longest ago. But when you go around in turn, you need that one next.",
+        "test": "Bring the average wait below 2 ns. Use Things in use or Places in the cache in Tune.",
+        "transfer": "A video player reads a long film from start to end. It never goes back.",
+        "transferChoice": {
+          "prompt": "The player never needs the same piece twice. How much does this cache help?",
+          "options": [
+            "It makes most pieces fast",
+            "It helps for the first 4 pieces",
+            "It does not help"
+          ],
+          "whyNot": [
+            "A copy only helps when you ask again. The player never does.",
+            "The first pieces come from main memory, too.",
+            null
+          ],
+          "explanation": "Nothing is asked for twice, so there are no hits. The average wait stays at 100 ns."
+        }
+      },
+      "steps": [
+        {
+          "tab": "Wait",
+          "title": "A fast chip, a slow memory",
+          "narration": "A chip can do something new every nanosecond. That is a billionth of a second! Its main memory is big, but an answer takes about 100 nanoseconds. Without help, the chip would mostly wait. The small memory between them is that help.",
+          "callouts": [
+            "Asks",
+            "Answers slowly"
+          ],
+          "cues": [
+            {
+              "say": "A chip",
+              "part": "chip"
+            },
+            {
+              "say": "Its main memory",
+              "part": "memory"
+            },
+            {
+              "say": "Without help",
+              "part": "slow"
+            },
+            {
+              "say": "The small memory",
+              "part": "cache"
+            }
+          ]
+        },
+        {
+          "tab": "Copy",
+          "title": "Keep a copy close by",
+          "narration": "So there is a small, fast memory right next to the chip. It is called a cache. The first time, a thing comes all the way from main memory. A copy stays in the cache.",
+          "callouts": [
+            "Keeps copies",
+            "The first trip"
+          ],
+          "cues": [
+            {
+              "say": "a small, fast memory",
+              "part": "cache"
+            },
+            {
+              "say": "all the way from main memory",
+              "part": "slow"
+            },
+            {
+              "say": "A copy stays",
+              "part": "cache"
+            }
+          ]
+        },
+        {
+          "tab": "Hit",
+          "title": "The second time is quick",
+          "narration": "Programs ask for the same things again and again. Now the copies are close, so an answer takes only 1 nanosecond. Finding a copy is called a hit. Going to main memory is called a miss.",
+          "callouts": [
+            "1 ns",
+            "Last requests"
+          ],
+          "cues": [
+            {
+              "say": "the copies",
+              "part": "cache"
+            },
+            {
+              "say": "an answer",
+              "part": "fast"
+            },
+            {
+              "say": "called a hit",
+              "part": "history"
+            },
+            {
+              "say": "called a miss",
+              "part": "slow"
+            }
+          ]
+        },
+        {
+          "tab": "Full",
+          "title": "When the cache is full",
+          "narration": "This cache has 4 places. Give the program a fourth thing to use, and it still fits. Give it a fifth, and something has to go. The cache throws out what was used longest ago.",
+          "callouts": [
+            "Room for copies",
+            "Things in use"
+          ],
+          "cues": [
+            {
+              "say": "4 places",
+              "part": "cache"
+            },
+            {
+              "say": "a fourth thing",
+              "set": {
+                "items": 4
+              }
+            },
+            {
+              "say": "a fifth",
+              "set": {
+                "items": 5
+              }
+            },
+            {
+              "say": "throws out",
+              "part": "cache"
+            }
+          ]
+        },
+        {
+          "tab": "Too many",
+          "title": "One thing too many",
+          "narration": "Look at the requests now. The program uses 5 things in turn. Each one is thrown out just before it is needed again. Every request is a miss. The cache is full, but it does not help.",
+          "callouts": [
+            "Last requests",
+            "The long way"
+          ],
+          "cues": [
+            {
+              "say": "the requests",
+              "part": "history"
+            },
+            {
+              "say": "thrown out",
+              "part": "cache"
+            },
+            {
+              "say": "Every request is a miss",
+              "part": "slow"
+            }
+          ]
+        },
+        {
+          "tab": "Habit",
+          "title": "Why it works anyway",
+          "narration": "Luckily, most programs have habits. They stay with a few things for a while, and then move on. When those things fit, a small cache is almost as good as a big, fast memory.",
+          "callouts": [
+            "In use",
+            "Copies held"
+          ],
+          "cues": [
+            {
+              "say": "a few things",
+              "part": "memory"
+            },
+            {
+              "say": "those things fit",
+              "part": "cache"
+            },
+            {
+              "say": "a small cache",
+              "part": "fast"
+            }
+          ]
+        },
+        {
+          "tab": "Your turn",
+          "title": "Get rid of the wait",
+          "narration": "The program uses 5 things in turn, and the cache has 4 places. Every request takes 100 nanoseconds. Bring the average wait below 2 nanoseconds. There is more than one way.",
+          "callouts": [
+            "Things in use",
+            "Room for copies"
+          ],
+          "prompt": "Bring the average wait below 2 ns. Use Things in use or Places in the cache in Tune.",
+          "success": "Now everything the program uses fits in the cache.",
+          "cues": [
+            {
+              "say": "5 things",
+              "part": "memory"
+            },
+            {
+              "say": "the cache has 4 places",
+              "part": "cache"
+            },
+            {
+              "say": "Every request",
+              "part": "history"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "curious",
+      "label": "Curious",
+      "asks": [
+        "explain it normally",
+        "the normal version",
+        "the normal explanation",
+        "back to normal",
+        "as it was"
+      ]
+    },
+    {
+      "id": "engineer",
+      "label": "Engineer",
+      "asks": [
+        "explain it like an engineer",
+        "the engineer version",
+        "more technical",
+        "show me the equations",
+        "show me the maths",
+        "give me the details",
+        "go deeper"
+      ],
+      "labels": {
+        "items": "Working set",
+        "places": "Cache lines",
+        "hitPct": "Hit rate",
+        "avgNs": "Average access time",
+        "speedUp": "Speedup",
+        "placesOn": "Usable lines",
+        "repeatPct": "Temporal reuse",
+        "newValues": "Writes to memory",
+        "oldCopies": "Stale lines"
+      },
+      "symbols": {
+        "items": "W",
+        "places": "S",
+        "hitPct": "h",
+        "missPct": "m",
+        "avgNs": "t_a",
+        "speedUp": "k",
+        "fits": "f",
+        "repeatPct": "r",
+        "placesOn": "S_c"
+      },
+      "answers": {
+        "off": {
+          "question": "What if the cache is disabled?",
+          "chain": [
+            {
+              "text": "No lines are available to hold copies."
+            },
+            {
+              "text": "Every access goes to main memory.",
+              "still": "The hit rate was already at zero."
+            },
+            {
+              "text": "The average access time rises to the full memory latency.",
+              "still": "The average access time was already the full memory latency."
+            }
+          ],
+          "note": "Correctness does not depend on the cache. Only latency does."
+        },
+        "once": {
+          "question": "What if there is no temporal reuse?",
+          "chain": [
+            {
+              "text": "The access stream is a single pass over memory."
+            },
+            {
+              "text": "Lines are filled and evicted without ever being read again.",
+              "still": "The hit rate was already at zero."
+            },
+            {
+              "text": "Each access costs the full memory latency.",
+              "still": "Each access already cost the full memory latency."
+            }
+          ],
+          "note": "Real caches load whole lines and prefetch, so a sequential pass still benefits from spatial locality. This model leaves that out."
+        },
+        "stale": {
+          "question": "What if memory is written behind the cache?",
+          "chain": [
+            {
+              "text": "Another core or device writes a new value for A."
+            },
+            {
+              "text": "The cached line for A is now stale, and a read would return the old value.",
+              "still": "With the cache disabled there is no line to go stale."
+            }
+          ],
+          "note": "Coherence protocols invalidate or update such lines."
+        },
+        "cells": {
+          "question": "How do the memory cells compare?",
+          "a": "SRAM",
+          "b": "DRAM",
+          "callouts": [
+            "SRAM cell",
+            "DRAM cell"
+          ],
+          "rows": [
+            {
+              "label": "Access latency",
+              "text": "The cache is on the die, and DRAM is a separate chip."
+            },
+            {
+              "label": "Transistors per bit",
+              "text": "DRAM pairs its transistor with a capacitor, which has to be refreshed."
+            },
+            {
+              "label": "Capacity drawn here",
+              "text": "Real capacities differ by several orders of magnitude."
+            }
+          ],
+          "verdicts": [
+            "SRAM trades density and cost for speed, so it is used in small amounts close to the core."
+          ],
+          "note": "The cells are schematic and hugely enlarged."
+        }
+      },
+      "guide": {
+        "observe": "The working set is 3 and the cache holds 4 lines. The average access time is 1 ns.",
+        "predict": "The working set grows to 5 with a cyclic access pattern and LRU replacement. Estimate the average access time first.",
+        "predictChoice": {
+          "prompt": "A cyclic working set of 5 meets 4 lines. What is the average access time?",
+          "options": [
+            "It stays at 1 ns",
+            "It rises to about 20 ns",
+            "It rises to 100 ns"
+          ],
+          "whyNot": [
+            "The working set exceeds the capacity, so there must be misses.",
+            "That assumes 4 hits out of 5. LRU always evicts the line that is needed next.",
+            null
+          ],
+          "explanation": "The hit rate falls to zero. This is thrashing, and it sets in at one line over capacity."
+        },
+        "manipulate": "Set Working set to 4 in Tune, then to 5. Watch the access history.",
+        "discover": "At 4, every access hits. At 5, every access misses.",
+        "explain": "In a cyclic pattern, the least recently used line is always the next one needed. LRU makes the worst choice every time.",
+        "test": "Bring the average access time below 2 ns. Use Working set or Cache lines in Tune.",
+        "transfer": "A player streams a long file in a single pass, with no reuse.",
+        "transferChoice": {
+          "prompt": "There is no temporal reuse. How much does this cache help?",
+          "options": [
+            "Most accesses hit",
+            "The first 4 accesses hit",
+            "It does not help"
+          ],
+          "whyNot": [
+            "A hit needs an earlier access to the same item.",
+            "Those are compulsory misses.",
+            null
+          ],
+          "explanation": "Without reuse the hit rate is zero, and the average access time is 100 ns."
+        }
+      },
+      "steps": [
+        {
+          "tab": "Latency",
+          "title": "The memory gap",
+          "narration": "A core can start new work every nanosecond, but a read from main memory takes about 100 nanoseconds. Without a cache, the core would stall on almost every load. The small memory between them prevents that.",
+          "callouts": [
+            "Core",
+            "High latency"
+          ],
+          "cues": [
+            {
+              "say": "A core",
+              "part": "chip"
+            },
+            {
+              "say": "main memory",
+              "part": "memory"
+            },
+            {
+              "say": "would stall",
+              "part": "slow"
+            },
+            {
+              "say": "The small memory",
+              "part": "cache"
+            }
+          ]
+        },
+        {
+          "tab": "Fill",
+          "title": "A miss fills a line",
+          "narration": "A cache is a small, fast memory on the same die. The first access to an item is a compulsory miss. The item travels from main memory, and a copy fills a line in the cache.",
+          "callouts": [
+            "Holds copies",
+            "Compulsory miss"
+          ],
+          "cues": [
+            {
+              "say": "a small, fast memory",
+              "part": "cache"
+            },
+            {
+              "say": "travels from main memory",
+              "part": "slow"
+            },
+            {
+              "say": "a copy fills",
+              "part": "cache"
+            }
+          ]
+        },
+        {
+          "tab": "Hit",
+          "title": "Temporal locality",
+          "narration": "Programs reuse recent data. This is temporal locality. A later access finds the line in the cache, which is a hit and takes 1 nanosecond. The hit rate is the share of accesses that do.",
+          "callouts": [
+            "1 ns",
+            "Last requests"
+          ],
+          "show": [
+            "hitPct"
+          ],
+          "cues": [
+            {
+              "say": "the line in the cache",
+              "part": "cache"
+            },
+            {
+              "say": "a hit",
+              "part": "fast"
+            },
+            {
+              "say": "The hit rate",
+              "part": "history"
+            }
+          ]
+        },
+        {
+          "tab": "Evict",
+          "title": "Capacity and replacement",
+          "narration": "This cache holds 4 lines. Raise the working set to a fourth item, and it still fits. A fifth forces an eviction. Under LRU, the line that has gone unused longest is replaced.",
+          "callouts": [
+            "Cache lines",
+            "Working set"
+          ],
+          "cues": [
+            {
+              "say": "4 lines",
+              "part": "cache"
+            },
+            {
+              "say": "a fourth item",
+              "set": {
+                "items": 4
+              }
+            },
+            {
+              "say": "A fifth",
+              "set": {
+                "items": 5
+              }
+            },
+            {
+              "say": "is replaced",
+              "part": "cache"
+            }
+          ]
+        },
+        {
+          "tab": "Thrash",
+          "title": "One line over capacity",
+          "narration": "The program now cycles through 5 items. LRU always evicts the item that is needed next, so every access is a miss. This is thrashing. The cache is full and contributes nothing.",
+          "callouts": [
+            "Access history",
+            "Memory path"
+          ],
+          "show": [
+            "avgNs"
+          ],
+          "cues": [
+            {
+              "say": "cycles through",
+              "part": "history"
+            },
+            {
+              "say": "always evicts",
+              "part": "cache"
+            },
+            {
+              "say": "every access is a miss",
+              "part": "slow"
+            }
+          ]
+        },
+        {
+          "tab": "Locality",
+          "title": "Why small caches work",
+          "narration": "Typical programs work on a few items for a while and then move to others. As long as that working set fits, a small cache gives nearly the latency of a large, fast memory.",
+          "callouts": [
+            "Working set",
+            "Lines held"
+          ],
+          "show": [
+            "speedUp"
+          ],
+          "cues": [
+            {
+              "say": "a few items",
+              "part": "memory"
+            },
+            {
+              "say": "that working set fits",
+              "part": "cache"
+            },
+            {
+              "say": "a small cache",
+              "part": "fast"
+            }
+          ]
+        },
+        {
+          "tab": "Your turn",
+          "title": "Stop the thrashing",
+          "narration": "A cyclic working set of 5 meets a cache of 4 lines, and every access takes 100 nanoseconds. Bring the average access time below 2 nanoseconds. There is more than one way.",
+          "callouts": [
+            "Working set",
+            "Cache lines"
+          ],
+          "show": [
+            "avgNs"
+          ],
+          "prompt": "Bring the average access time below 2 ns. Use Working set or Cache lines in Tune.",
+          "success": "The working set now fits in the cache.",
+          "cues": [
+            {
+              "say": "working set of 5",
+              "part": "memory"
+            },
+            {
+              "say": "a cache of 4 lines",
+              "part": "cache"
+            },
+            {
+              "say": "every access",
+              "part": "history"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "tab": "Wait",
+      "title": "A fast chip, a slow memory",
+      "narration": "A chip can do something new every nanosecond, which is a billionth of a second. Its main memory is large, but an answer from there takes about 100 nanoseconds. Without help, the chip would mostly wait. The small memory between them is that help.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 2,
+        "items": 3
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "chip",
+          "label": "Asks"
+        },
+        {
+          "target": "memory",
+          "label": "Answers slowly"
+        }
+      ],
+      "cues": [
+        {
+          "say": "A chip",
+          "part": "chip"
+        },
+        {
+          "say": "Its main memory",
+          "part": "memory"
+        },
+        {
+          "say": "Without help",
+          "part": "slow"
+        },
+        {
+          "say": "The small memory",
+          "part": "cache"
+        }
+      ]
+    },
+    {
+      "tab": "Copy",
+      "title": "Keep a copy close by",
+      "narration": "So there is a small, fast memory right beside the chip, called a cache. The first time a thing is needed, it comes all the way from main memory. A copy stays in the cache.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 1,
+        "items": 3
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "cache",
+          "label": "Keeps copies"
+        },
+        {
+          "target": "slow",
+          "label": "The first trip"
+        }
+      ],
+      "cues": [
+        {
+          "say": "a small, fast memory",
+          "part": "cache"
+        },
+        {
+          "say": "all the way from main memory",
+          "part": "slow"
+        },
+        {
+          "say": "A copy stays",
+          "part": "cache"
+        }
+      ]
+    },
+    {
+      "tab": "Hit",
+      "title": "The second time is quick",
+      "narration": "Programs ask for the same things again and again. Now the copies are close by, so each answer takes only 1 nanosecond. Finding a copy is called a hit. Having to go to main memory is called a miss.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 2,
+        "items": 3
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "fast",
+          "label": "1 ns"
+        },
+        {
+          "target": "history",
+          "label": "Last requests"
+        }
+      ],
+      "cues": [
+        {
+          "say": "the copies",
+          "part": "cache"
+        },
+        {
+          "say": "each answer",
+          "part": "fast"
+        },
+        {
+          "say": "called a hit",
+          "part": "history"
+        },
+        {
+          "say": "called a miss",
+          "part": "slow"
+        }
+      ]
+    },
+    {
+      "tab": "Full",
+      "title": "When the cache is full",
+      "narration": "The cache in this picture has 4 places. Give the program a fourth thing to use, and it still fits. Give it a fifth, and something has to go. The cache throws out what was used longest ago.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 2,
+        "items": 3
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "cache",
+          "label": "Room for copies"
+        },
+        {
+          "target": "memory",
+          "label": "Things in use"
+        }
+      ],
+      "cues": [
+        {
+          "say": "4 places",
+          "part": "cache"
+        },
+        {
+          "say": "a fourth thing",
+          "set": {
+            "items": 4
+          }
+        },
+        {
+          "say": "a fifth",
+          "set": {
+            "items": 5
+          }
+        },
+        {
+          "say": "throws out",
+          "part": "cache"
+        }
+      ]
+    },
+    {
+      "tab": "Too many",
+      "title": "One thing too many",
+      "narration": "Look at the requests now. The program goes around 5 things in turn, and each one is thrown out just before it is needed again. Every request is a miss. The cache is full, and it does not help at all.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 2,
+        "items": 5
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "history",
+          "label": "Last requests"
+        },
+        {
+          "target": "slow",
+          "label": "The long way"
+        }
+      ],
+      "cues": [
+        {
+          "say": "the requests",
+          "part": "history"
+        },
+        {
+          "say": "thrown out",
+          "part": "cache"
+        },
+        {
+          "say": "Every request is a miss",
+          "part": "slow"
+        }
+      ]
+    },
+    {
+      "tab": "Habit",
+      "title": "Why it works anyway",
+      "narration": "Luckily, most programs have habits. They stay with a few things for a while, and only then move on to others. As long as those few things fit, a small cache does the work of a large, fast memory.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 2,
+        "items": 3
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "memory",
+          "label": "In use"
+        },
+        {
+          "target": "cache",
+          "label": "Copies held"
+        }
+      ],
+      "cues": [
+        {
+          "say": "a few things",
+          "part": "memory"
+        },
+        {
+          "say": "those few things fit",
+          "part": "cache"
+        },
+        {
+          "say": "a small cache",
+          "part": "fast"
+        }
+      ]
+    },
+    {
+      "tab": "Your turn",
+      "title": "Get rid of the wait",
+      "narration": "The program goes around 5 things, and the cache has 4 places. Every request takes 100 nanoseconds. Bring the average wait below 2 nanoseconds. There is more than one way to do it.",
+      "camera": {
+        "preset": "hero",
+        "zoom": 1
+      },
+      "sim": {
+        "view": 2,
+        "items": 5
+      },
+      "focus": [],
+      "callouts": [
+        {
+          "target": "memory",
+          "label": "Things in use"
+        },
+        {
+          "target": "cache",
+          "label": "Room for copies"
+        }
+      ],
+      "tryOut": {
+        "prompt": "Bring the average wait below 2 ns. Use Things in use or Places in the cache in Tune.",
+        "successText": "Now everything the program uses fits in the cache.",
+        "expr": "avgNs < 2"
+      },
+      "cues": [
+        {
+          "say": "5 things",
+          "part": "memory"
+        },
+        {
+          "say": "the cache has 4 places",
+          "part": "cache"
+        },
+        {
+          "say": "Every request",
+          "part": "history"
+        }
+      ]
+    }
+  ],
+  "evidence": {
+    "version": 2,
+    "sources": [
+      {
+        "id": "cpu",
+        "title": "Wikipedia · CPU cache",
+        "url": "https://en.wikipedia.org/wiki/CPU_cache",
+        "location": "Introduction",
+        "accessed": "2026-12-23",
+        "sha256": "f4e5eb77e625ea05192aecd8c54ece1b734eb5ecbdb949235c12e6fb803e9d88",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "cache",
+        "title": "Wikipedia · Cache (computing)",
+        "url": "https://en.wikipedia.org/wiki/Cache_(computing)",
+        "location": "Introduction and operation",
+        "accessed": "2026-12-23",
+        "sha256": "d2118147d65ccb495873b54ecc8a5a1c465e28f708d8c2db4a51ad80d8a761f9",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "policy",
+        "title": "Wikipedia · Cache replacement policies",
+        "url": "https://en.wikipedia.org/wiki/Cache_replacement_policies",
+        "location": "LRU and MRU",
+        "accessed": "2026-12-23",
+        "sha256": "9e34df9965b7806995538674301e2b09db71cf482acd2d10d586c3a28e7f58ec",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "locality",
+        "title": "Wikipedia · Locality of reference",
+        "url": "https://en.wikipedia.org/wiki/Locality_of_reference",
+        "location": "Introduction",
+        "accessed": "2026-12-23",
+        "sha256": "711b5d06b4eba026fccee1be9364d23e729b02688e64d1f0b51411d6220849e9",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "sram",
+        "title": "Wikipedia · Static random-access memory",
+        "url": "https://en.wikipedia.org/wiki/Static_random-access_memory",
+        "location": "Design",
+        "accessed": "2026-12-23",
+        "sha256": "987a4b06532760324631669f6571e5f4d7389f222f3a1d11fb7057132e3b63a5",
+        "recheckBy": "2027-12-23"
+      },
+      {
+        "id": "dram",
+        "title": "Wikipedia · Dynamic random-access memory",
+        "url": "https://en.wikipedia.org/wiki/Dynamic_random-access_memory",
+        "location": "Introduction",
+        "accessed": "2026-12-23",
+        "sha256": "226de95c48390dd6959a6c3b678bd5cea1e78fa07b4a7532fa6dc29eb7305054",
+        "recheckBy": "2027-12-23"
+      }
+    ],
+    "coverage": [
+      {
+        "title": [
+          "what",
+          "slow-memory",
+          "speeds",
+          "no-cache"
+        ],
+        "narration": [
+          "what",
+          "slow-memory",
+          "speeds",
+          "no-cache"
+        ],
+        "callout.0": [
+          "what",
+          "slow-memory",
+          "speeds",
+          "no-cache",
+          "drawing"
+        ],
+        "callout.1": [
+          "what",
+          "slow-memory",
+          "speeds",
+          "no-cache",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "what",
+          "hit-miss"
+        ],
+        "narration": [
+          "what",
+          "hit-miss"
+        ],
+        "callout.0": [
+          "what",
+          "hit-miss",
+          "drawing"
+        ],
+        "callout.1": [
+          "what",
+          "hit-miss",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "hit-miss",
+          "habit",
+          "speeds",
+          "fits"
+        ],
+        "narration": [
+          "hit-miss",
+          "habit",
+          "speeds",
+          "fits"
+        ],
+        "callout.0": [
+          "hit-miss",
+          "habit",
+          "speeds",
+          "fits",
+          "drawing"
+        ],
+        "callout.1": [
+          "hit-miss",
+          "habit",
+          "speeds",
+          "fits",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "lru",
+          "drawing"
+        ],
+        "narration": [
+          "lru",
+          "drawing"
+        ],
+        "callout.0": [
+          "lru",
+          "drawing",
+          "drawing"
+        ],
+        "callout.1": [
+          "lru",
+          "drawing",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "lru",
+          "cycle",
+          "too-many"
+        ],
+        "narration": [
+          "lru",
+          "cycle",
+          "too-many"
+        ],
+        "callout.0": [
+          "lru",
+          "cycle",
+          "too-many",
+          "drawing"
+        ],
+        "callout.1": [
+          "lru",
+          "cycle",
+          "too-many",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "habit",
+          "what",
+          "fits"
+        ],
+        "narration": [
+          "habit",
+          "what",
+          "fits"
+        ],
+        "callout.0": [
+          "habit",
+          "what",
+          "fits",
+          "drawing"
+        ],
+        "callout.1": [
+          "habit",
+          "what",
+          "fits",
+          "drawing"
+        ]
+      },
+      {
+        "title": [
+          "goal",
+          "too-many",
+          "speeds"
+        ],
+        "narration": [
+          "goal",
+          "too-many",
+          "speeds"
+        ],
+        "callout.0": [
+          "goal",
+          "too-many",
+          "speeds",
+          "drawing"
+        ],
+        "callout.1": [
+          "goal",
+          "too-many",
+          "speeds",
+          "drawing"
+        ],
+        "prompt": [
+          "goal"
+        ],
+        "success": [
+          "goal"
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "id": "rest",
+        "claim": "fits",
+        "step": 5,
+        "variant": "rest",
+        "params": {
+          "view": 2,
+          "items": 3,
+          "places": 4,
+          "off": 0,
+          "once": 0,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "All 3 things fit in 4 places, so every wait is 1 ns.",
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 100
+          },
+          {
+            "field": "avgNs",
+            "eq": 1
+          },
+          {
+            "field": "speedUp",
+            "eq": 100
+          }
+        ]
+      },
+      {
+        "id": "toomany",
+        "claim": "too-many",
+        "step": 4,
+        "variant": "rest",
+        "params": {
+          "view": 2,
+          "items": 5,
+          "places": 4,
+          "off": 0,
+          "once": 0,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "Around 5 things with 4 places, the oldest copy is always the next one needed.",
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 0
+          },
+          {
+            "field": "avgNs",
+            "eq": 100
+          },
+          {
+            "field": "speedUp",
+            "eq": 1
+          }
+        ]
+      },
+      {
+        "id": "off",
+        "claim": "no-cache",
+        "step": 0,
+        "variant": "off",
+        "params": {
+          "view": 2,
+          "items": 3,
+          "places": 4,
+          "off": 1,
+          "once": 0,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "No places, so every request takes 100 ns.",
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 0
+          },
+          {
+            "field": "avgNs",
+            "eq": 100
+          }
+        ]
+      },
+      {
+        "id": "once",
+        "claim": "new-only",
+        "step": 2,
+        "variant": "once",
+        "params": {
+          "view": 2,
+          "items": 3,
+          "places": 4,
+          "off": 0,
+          "once": 1,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "No request repeats.",
+        "checks": [
+          {
+            "field": "hitPct",
+            "eq": 0
+          },
+          {
+            "field": "avgNs",
+            "eq": 100
+          }
+        ]
+      },
+      {
+        "id": "stale",
+        "claim": "one-old",
+        "step": 1,
+        "variant": "stale",
+        "params": {
+          "view": 1,
+          "items": 3,
+          "places": 4,
+          "off": 0,
+          "once": 0,
+          "stale": 1,
+          "cells": 0
+        },
+        "basis": "One new value and one copy of the old one.",
+        "checks": [
+          {
+            "field": "oldCopies",
+            "eq": 1
+          }
+        ]
+      },
+      {
+        "id": "cells",
+        "claim": "cells-count",
+        "step": 0,
+        "variant": "cells",
+        "params": {
+          "view": 2,
+          "items": 3,
+          "places": 4,
+          "off": 0,
+          "once": 0,
+          "stale": 0,
+          "cells": 1
+        },
+        "basis": "Six posts against one, four trays against six rows of six tiles.",
+        "checks": [
+          {
+            "field": "cacheParts",
+            "eq": 6
+          },
+          {
+            "field": "memoryParts",
+            "eq": 1
+          },
+          {
+            "field": "cacheRoom",
+            "eq": 4
+          },
+          {
+            "field": "memoryRoom",
+            "eq": 36
+          }
+        ]
+      },
+      {
+        "id": "solved",
+        "claim": "goal",
+        "step": 6,
+        "variant": "rest",
+        "params": {
+          "view": 2,
+          "items": 5,
+          "places": 5,
+          "off": 0,
+          "once": 0,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "5 things in 5 places all fit.",
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 1
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "solved-too",
+        "claim": "goal",
+        "step": 6,
+        "variant": "rest",
+        "params": {
+          "view": 2,
+          "items": 4,
+          "places": 4,
+          "off": 0,
+          "once": 0,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "4 things in 4 places all fit.",
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 1
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "unsolved",
+        "claim": "goal",
+        "step": 6,
+        "variant": "rest",
+        "params": {
+          "view": 2,
+          "items": 5,
+          "places": 4,
+          "off": 0,
+          "once": 0,
+          "stale": 0,
+          "cells": 0
+        },
+        "basis": "5 things do not fit in 4 places.",
+        "checks": [
+          {
+            "field": "avgNs",
+            "eq": 100
+          }
+        ],
+        "accepted": false
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "what",
+      "kind": "sourced",
+      "steps": [
+        0,
+        1,
+        5
+      ],
+      "text": "A cache is a smaller, faster memory close to the processor that keeps copies of data that is used often.",
+      "basis": "The drawing puts it between the chip and main memory.",
+      "sources": [
+        "cpu"
+      ],
+      "passages": {
+        "cpu": "A cache is a smaller, faster memory, located closer to a processor core, which stores copies of the data from frequently used main memory locations"
+      }
+    },
+    {
+      "id": "slow-memory",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "Main memory can be tens to hundreds of times slower than the cache.",
+      "basis": "The lesson uses 1 ns and 100 ns.",
+      "sources": [
+        "cpu"
+      ],
+      "passages": {
+        "cpu": "main memory which may be tens to hundreds of times slower to access"
+      }
+    },
+    {
+      "id": "speeds",
+      "kind": "illustrative",
+      "steps": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "text": "An answer takes 1 ns from the cache and 100 ns from main memory.",
+      "basis": "Round numbers, chosen within the range given by the source. Real times differ from chip to chip."
+    },
+    {
+      "id": "hit-miss",
+      "kind": "sourced",
+      "steps": [
+        1,
+        2,
+        4
+      ],
+      "text": "A request that finds its data in the cache is a hit, and one that does not is a miss.",
+      "basis": "The strip shows a simulated cache at work.",
+      "sources": [
+        "cache"
+      ],
+      "passages": {
+        "cache": "A cache hit occurs when the requested data can be found in a cache, while a cache miss occurs when it cannot"
+      }
+    },
+    {
+      "id": "lru",
+      "kind": "sourced",
+      "steps": [
+        3,
+        4
+      ],
+      "text": "This kind of cache throws out the least recently used item first.",
+      "basis": "Real caches often use a cheaper rule that comes close.",
+      "sources": [
+        "policy"
+      ],
+      "passages": {
+        "policy": "Discards least recently used items first"
+      }
+    },
+    {
+      "id": "cycle",
+      "kind": "sourced",
+      "steps": [
+        4,
+        6
+      ],
+      "text": "When data is scanned around and around, throwing out the newest item gives more hits than throwing out the oldest.",
+      "basis": "The lesson shows the loop that is worst for this rule.",
+      "sources": [
+        "policy"
+      ],
+      "passages": {
+        "policy": "repeated scans over large datasets (also known as cyclic access patterns), MRU cache algorithms have more hits than LRU"
+      }
+    },
+    {
+      "id": "habit",
+      "kind": "sourced",
+      "steps": [
+        2,
+        5
+      ],
+      "text": "Programs tend to use the same memory again within a short time.",
+      "basis": "The model repeats a fixed set of things in turn.",
+      "sources": [
+        "locality"
+      ],
+      "passages": {
+        "locality": "Temporal locality refers to the reuse of specific data and/or resources within a relatively small time duration"
+      }
+    },
+    {
+      "id": "fits",
+      "kind": "simulated",
+      "steps": [
+        2,
+        5
+      ],
+      "text": "With 3 things and 4 places, every request is a hit and takes 1 ns.",
+      "basis": "Counted after the first round.",
+      "when": "preset",
+      "variant": "rest",
+      "checks": [
+        {
+          "field": "hitPct",
+          "eq": 100
+        },
+        {
+          "field": "avgNs",
+          "eq": 1
+        }
+      ]
+    },
+    {
+      "id": "too-many",
+      "kind": "simulated",
+      "steps": [
+        4,
+        6
+      ],
+      "text": "With 5 things and 4 places, no request is a hit, and each takes 100 ns.",
+      "basis": "A test runs the simulated cache and finds the same.",
+      "when": "preset",
+      "variant": "rest",
+      "checks": [
+        {
+          "field": "hitPct",
+          "eq": 0
+        },
+        {
+          "field": "avgNs",
+          "eq": 100
+        }
+      ]
+    },
+    {
+      "id": "goal",
+      "kind": "simulated",
+      "steps": [
+        6
+      ],
+      "text": "The average wait drops below 2 ns as soon as everything fits.",
+      "basis": "It is 1 ns when every request is a hit.",
+      "when": "success",
+      "checks": [
+        {
+          "field": "avgNs",
+          "max": 2
+        }
+      ]
+    },
+    {
+      "id": "no-cache",
+      "kind": "simulated",
+      "steps": [
+        0
+      ],
+      "text": "Without a cache, every request takes 100 ns.",
+      "basis": "Nothing is found close by.",
+      "when": "preset",
+      "variant": "off",
+      "checks": [
+        {
+          "field": "hitPct",
+          "eq": 0
+        },
+        {
+          "field": "avgNs",
+          "eq": 100
+        }
+      ]
+    },
+    {
+      "id": "new-only",
+      "kind": "simulated",
+      "steps": [
+        2
+      ],
+      "text": "If nothing is needed twice, no request is a hit.",
+      "basis": "Only a repeated request can find a copy.",
+      "when": "preset",
+      "variant": "once",
+      "checks": [
+        {
+          "field": "hitPct",
+          "eq": 0
+        },
+        {
+          "field": "avgNs",
+          "eq": 100
+        }
+      ]
+    },
+    {
+      "id": "stale",
+      "kind": "sourced",
+      "steps": [
+        1
+      ],
+      "text": "If something else changes main memory, the copy in the cache can be out of date.",
+      "basis": "The model marks one copy.",
+      "sources": [
+        "cache"
+      ],
+      "passages": {
+        "cache": "in which case the copy in the cache may become out-of-date or stale"
+      }
+    },
+    {
+      "id": "one-old",
+      "kind": "simulated",
+      "steps": [
+        1
+      ],
+      "text": "After one change in main memory, one copy is out of date.",
+      "basis": "One new value, one copy.",
+      "when": "preset",
+      "variant": "stale",
+      "checks": [
+        {
+          "field": "oldCopies",
+          "eq": 1
+        }
+      ]
+    },
+    {
+      "id": "cells",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "A bit of main memory needs one transistor and a capacitor. A bit of cache usually needs six transistors.",
+      "basis": "The drawing shows the parts, not their real layout.",
+      "sources": [
+        "sram",
+        "dram"
+      ],
+      "passages": {
+        "sram": "A typical SRAM cell is made up of six MOSFETs",
+        "dram": "only one transistor and a capacitor are required per bit, compared to four or six transistors in SRAM"
+      }
+    },
+    {
+      "id": "cells-count",
+      "kind": "simulated",
+      "steps": [
+        0
+      ],
+      "text": "The picture compares 6 transistors with 1, and 4 places with 36.",
+      "basis": "Counted from the drawing.",
+      "when": "preset",
+      "variant": "cells",
+      "checks": [
+        {
+          "field": "cacheParts",
+          "eq": 6
+        },
+        {
+          "field": "memoryParts",
+          "eq": 1
+        },
+        {
+          "field": "cacheRoom",
+          "eq": 4
+        },
+        {
+          "field": "memoryRoom",
+          "eq": 36
+        }
+      ]
+    },
+    {
+      "id": "drawing",
+      "kind": "illustrative",
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "text": "Real caches hold thousands of pieces, and real memories hold billions. The picture shows 4 and 36.",
+      "basis": "A miss is drawn about three times as slow as a hit. In the model it is 100 times as slow."
+    }
+  ]
+}

@@ -289,6 +289,8 @@ arc.update(dt, 1.6); // Beads run from start to end. A negative speed turns them
 
 See [the attention lesson](../examples/specs/attention.scene.mjs).
 
+When the subject is a process with rules, run the real rules in the scene instead of drawing their result. [The cache lesson](../examples/specs/cache.scene.mjs) does this, and [its test](../examples/specs/cache.scene.test.mjs) checks that the formula on the page agrees with the running process.
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.
