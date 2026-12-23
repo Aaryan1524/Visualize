@@ -104,11 +104,11 @@ export function knownSceneParts(config) {
 }
 
 // What the viewer sees beyond the authored step: hidden parts, and either parts
-// to frame or an authored camera. It replaces the step's own reveal and camera.
+// to frame or an authored camera, and an optional finish. It replaces the step's own reveal and camera.
 function validateScene(config, scene) {
   if (scene === null) return null;
-  if (!exactKeys(scene, [], ["hidden", "frame", "camera"]) || !Object.keys(scene).length) {
-    throw new SessionError("INVALID_INPUT", "scene accepts hidden, frame and camera.");
+  if (!exactKeys(scene, [], ["hidden", "frame", "camera", "finish"]) || !Object.keys(scene).length) {
+    throw new SessionError("INVALID_INPUT", "scene accepts hidden, frame, camera and finish.");
   }
   const parts = knownSceneParts(config);
   const clean = {};
@@ -130,6 +130,10 @@ function validateScene(config, scene) {
     const cameras = [...new Set((config.steps ?? []).map(s => s.camera?.preset).filter(Boolean))];
     if (!cameras.includes(scene.camera)) throw new SessionError("INVALID_INPUT", "scene.camera must be one of: " + cameras.join(", ") + ".");
     clean.camera = scene.camera;
+  }
+  if (scene.finish !== undefined) {
+    if (scene.finish !== "steel") throw new SessionError("INVALID_INPUT", "scene.finish must be steel.");
+    clean.finish = scene.finish;
   }
   return clean;
 }

@@ -719,6 +719,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     const clamped = Math.max(0, Math.min(STEPS.length - 1, Number(k) || 0));
     // <dual-session>
     sessionScene = null;
+    canvas?.__studioStage?.setFinish?.(null);
     // </dual-session>
     state.step = clamped;
     stepStartTime = performance.now();
@@ -1230,6 +1231,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
       const unknown = [...(scene?.hidden ?? []), ...(scene?.frame ?? [])].find((id) => !parts.includes(id));
       if (unknown) throw new Error("This view has no part " + unknown + ".");
       if (scene?.frame && !stage?.frameParts) throw new Error("This view cannot frame parts.");
+      if (scene?.finish && !stage?.setFinish) throw new Error("This view cannot change its finish.");
       const step = STEPS[state.step];
       const moved = sessionScene?.frame || sessionScene?.camera;
       sessionScene = scene || null;
@@ -1237,6 +1239,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
       if (scene?.frame) stage.frameParts(scene.frame);
       else if (scene?.camera) controller.setCamera?.(scene.camera, 1);
       else if (moved) controller.setCamera?.(step?.camera?.preset ?? "hero", step?.camera?.zoom ?? 1);
+      stage?.setFinish?.(scene?.finish ?? null);
       applySessionFocus();
       rebuildCalloutDom();
       stage?.reframe?.();

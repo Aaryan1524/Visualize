@@ -24,6 +24,7 @@ Put everything that belongs together in one `set_view`, so one Undo reverses it.
 | Take the casing off | `{"op":"set_view","scene":{"hidden":["nacelle","core_casing"]}}` |
 | Only the compressor | `{"op":"set_view","scene":{"hidden":[every other part],"frame":["compressor"]}}` |
 | Show me the burner | `{"op":"set_view","scene":{"camera":"core_burner"}}` |
+| Make it bare metal | `{"op":"set_view","theme":"dark","scene":{"finish":"steel"}}` |
 | Put it back | `{"op":"set_view","scene":null}` or `--undo 1` |
 | What if…? | `{"op":"set_baseline","label":"Before"}`, then `{"op":"set_view","params":{"bypassRatio":1}}` |
 

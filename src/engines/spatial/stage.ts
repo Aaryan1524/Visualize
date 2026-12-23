@@ -37,6 +37,8 @@ interface MaterialEntry {
   baseColor: THREE.Color;
   baseOpacity: number;
   baseTransparent: boolean;
+  baseMetalness: number;
+  baseRoughness: number;
   isFlame: boolean;
   isFlowRibbon: boolean;
   isGlass: boolean;
@@ -238,6 +240,9 @@ export function createStudioStage(
   const parts = new Map<string, RegisteredPart>();
   const claimedMaterials = new Set<THREE.Material>();
   let focusedIds: Set<string> | null = null;
+  let steelTarget = 0;
+  let steel = 0;
+  const steelColor = new THREE.Color();
   let focusAccentOverrides: Record<string, AccentKey> = {};
 
   // Scratch colors & vectors (avoid allocations per frame)
@@ -418,6 +423,8 @@ export function createStudioStage(
                 typeof targetMat.userData.baseTransparent === "boolean"
                   ? targetMat.userData.baseTransparent
                   : targetMat.transparent,
+              baseMetalness: targetMat.metalness ?? 0,
+              baseRoughness: targetMat.roughness ?? 1,
               isFlame: Boolean(
                 child.userData.isFlame || targetMat.userData.isFlame,
               ),
@@ -587,6 +594,10 @@ export function createStudioStage(
     goToCamera(initialCameraName);
   };
 
+  const setFinish = (finish: "steel" | null): void => {
+    steelTarget = finish === "steel" ? 1 : 0;
+  };
+
   const frameParts = (ids: string[]): void => {
     root.updateMatrixWorld(true);
     const box = new THREE.Box3();
@@ -677,6 +688,10 @@ export function createStudioStage(
 
     // Update progressive reveal + dim & illuminate per registered part
     const dimTint = currentTheme === "dark" ? dimTargetDark : dimTargetLight;
+
+    const steelMoving = steel !== steelTarget;
+    steel += (steelTarget - steel) * ease;
+    if (Math.abs(steelTarget - steel) < 0.004) steel = steelTarget;
 
     for (const part of parts.values()) {
       // Reveal glide
@@ -794,13 +809,25 @@ export function createStudioStage(
           tmpColor.lerp(dimTint, part.dimWeight * (m.lockColor ? 0.34 : 0.56));
         }
         if (part.focusWeight > 0.001 && !m.lockColor) {
-          tmpColor.lerp(accentColor, part.focusWeight * 0.66);
+          tmpColor.lerp(accentColor, part.focusWeight * 0.66 * (1 - steel));
+        }
+        if (steel > 0) {
+          // Keep some of each part's own lightness, so neighbours still read apart.
+          const { r, g, b } = m.baseColor;
+          const light = 0.42 + 0.34 * Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+          steelColor.setRGB(light * 0.97, light, light * 1.04);
+          if (part.dimWeight > 0.001) steelColor.multiplyScalar(1 - 0.45 * part.dimWeight);
+          tmpColor.lerp(steelColor, steel);
+        }
+        if (steel > 0 || steelMoving) {
+          m.material.metalness = m.baseMetalness + (0.8 - m.baseMetalness) * steel;
+          m.material.roughness = m.baseRoughness + (0.36 - m.baseRoughness) * steel;
         }
         m.material.color.copy(tmpColor);
 
         if (part.focusWeight > 0.001 && !m.lockColor) {
           m.material.emissive.copy(accentColor);
-          m.material.emissiveIntensity = part.focusWeight * 0.16;
+          m.material.emissiveIntensity = part.focusWeight * 0.16 * (1 - steel);
         } else {
           m.material.emissive.copy(blackColor);
           m.material.emissiveIntensity = 0;
@@ -872,6 +899,7 @@ export function createStudioStage(
     goToCamera,
     resetCamera,
     frameParts,
+    setFinish,
     setCameraPreset,
     getRegisteredIds,
     getInferredIds,

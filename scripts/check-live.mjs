@@ -125,6 +125,23 @@ try {
     assert.match(await page.$eval("#changes", n => n.textContent), /Fan push 80% → 35%/);
     await shot("compare");
 
+    // The finish changes the solid parts and comes back exactly.
+    const metal = () => frame.evaluate(() => {
+      const found = [];
+      document.getElementById("studio-canvas").__studioStage.scene.getObjectByName("part_shaft").traverse(o => { if (o.material?.metalness !== undefined) found.push([o.material.metalness, o.material.color.getHex()]); });
+      return found[0];
+    });
+    await settle();
+    const clay = await metal();
+    await live("send", ...view({ theme: "dark", scene: { finish: "steel" } }));
+    await settle();
+    assert.ok((await metal())[0] > 0.75);
+    await shot("steel");
+    await live("send", "--undo", "1");
+    await settle();
+    assert.deepEqual(await metal(), clay);
+    compared.state.revision = (await live("state")).state.revision;
+
     // Bad requests change nothing and say why.
     for (const [bad, reason] of [
       [{ op: "set_view", scene: { hidden: ["wings"] } }, /must list parts from: .*nacelle/],

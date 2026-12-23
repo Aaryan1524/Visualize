@@ -297,6 +297,6 @@ test("hidden parts and a framed view are checked, undoable and dropped on a new 
   for (const [scene, reason] of [
     [{}, /accepts hidden/], [{ hidden: ["wing"] }, /must list parts/], [{ hidden: ["fan", "fan"] }, /must list parts/],
     [{ hidden: all }, /at least one part/], [{ hidden: ["fan"], frame: ["fan"] }, /while it is hidden/], [{ frame: [] }, /at least one part/],
-    [{ frame: ["fan"], camera: "hero" }, /not both/], [{ camera: "moon" }, /one of: hero/], [{ code: "alert(1)" }, /accepts hidden/],
+    [{ frame: ["fan"], camera: "hero" }, /not both/], [{ camera: "moon" }, /one of: hero/], [{ finish: "spacex" }, /must be steel/], [{ code: "alert(1)" }, /accepts hidden/],
   ]) assert.throws(() => set(start, { scene }), reason, JSON.stringify(scene));
 });

@@ -79,6 +79,8 @@ export interface StudioStage {
   resetCamera(): void;
   /** Glide to a view that fits these parts, keeping the current viewing direction. */
   frameParts(ids: string[]): void;
+  /** Glide every solid part to bare steel, or back to its authored colours. */
+  setFinish(finish: "steel" | null): void;
   setCameraPreset(name: string, config: CameraPresetConfig): void;
   getRegisteredIds(): string[];
   getInferredIds(): string[];
