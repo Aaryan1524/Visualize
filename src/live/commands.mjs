@@ -69,7 +69,12 @@ export function quickCommand(text, state, lesson) {
       const own = plain(words(ask));
       return own.length === asked.length && asked.every(a => own.some(o => near(o, a))) && own.every(o => asked.some(a => near(o, a)));
     }));
-    const depth = answers(lesson.depths);
+    // "Like I'm 10" and "to a five year old" mean the wording for a child, whichever age it names.
+    const child = list => {
+      const m = list.join(" ").match(/^(?:explain|say|teach|tell)(?: me)?(?: (?:it|this|that))?(?: (?:to|like|as if))? (?:(?:i am|i m|im) )?(?:an? )?(?:(\d+|five|six|seven|eight|nine|ten|eleven|twelve|thirteen)(?: years? old)?|kid|child)$/);
+      return Boolean(m) && !(Number(m[1]) > 13);
+    };
+    const depth = answers(lesson.depths) || (child(s.split(" ")) && lesson.depths?.find(d => d.asks.some(ask => child(words(ask)))));
     if (depth) return view({ depth: depth.id }, depth.asWritten ? "Back to the lesson as written." : "The same model and numbers, in different words.");
     const pair = answers(lesson.comparisons), whatIf = answers(lesson.whatIfs);
     if (pair) return view({ variant: pair.variant, ...(state.scene ? { scene: scene({ hidden: null, frame: null, camera: null }) } : {}) }, "Side by side, in the same conditions.");

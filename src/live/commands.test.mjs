@@ -85,5 +85,6 @@ test("a depth is asked for in plain words", () => {
   for (const text of ["Explain it like I'm twelve", "explain it like I’m twelve.", "Make it simpler please"]) assert.deepEqual(say(text), { op: "set_view", depth: "twelve" }, text);
   assert.deepEqual(say("Show me the equations"), { op: "set_view", depth: "engineer" });
   assert.deepEqual(say("explain it normally"), { op: "set_view", depth: "curious" });
-  assert.equal(say("explain it like a pirate"), undefined);
+  for (const text of ["Explain like i am 10", "explain it to a 7 year old", "Explain this like I'm five", "explain it to a child"]) assert.deepEqual(say(text), { op: "set_view", depth: "twelve" }, text);
+  for (const text of ["explain it like a pirate", "explain it like I'm 40"]) assert.equal(say(text), undefined, text);
 });
