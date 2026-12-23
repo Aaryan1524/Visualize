@@ -165,5 +165,9 @@ export {
   liveCurve,
 } from "../engines/spatial/waves.ts";
 export {
+  blackHole, CATCH, lightBeam, lightPath, traceLight,
+  type BlackHole, type BlackHoleState,
+} from "../engines/spatial/lensing.ts";
+export {
   cutRevolve,
 } from "../engines/spatial/shells.ts";

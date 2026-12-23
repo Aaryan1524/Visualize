@@ -407,6 +407,11 @@ test("each wrong answer has its own reason", () => {
 });
 
 test("an answer runs from the state its question describes", () => {
+  const drawn = load("queue-latency"), own = drawn.parameters.find((p) => p.step > 0), at = guidedMoves(drawn).predict.after.step;
+  drawn.steps[at].sim = { ...drawn.steps[at].sim, [own.id]: own.max };
+  drawn.variants = drawn.variants?.map((v) => ({ ...v, defaults: Object.fromEntries(Object.entries(v.defaults ?? {}).filter(([k]) => k !== own.id)) }));
+  for (const c of drawn.learningChecks.scenarios) delete c.params?.[own.id];
+  assert.equal(guidedMoves(drawn).predict.before.params[own.id], own.max, "a question keeps what its step sets");
   const s = load("queue-latency"), { predict, transfer } = guidedMoves(s);
   assert.deepEqual([predict.before.params.arrival, predict.after.params.arrival], [60, 90]);
   assert.deepEqual([transfer.before.params, transfer.after.params], [{ arrival: 90, capacity: 100 }, { arrival: 90, capacity: 120 }]);

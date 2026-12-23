@@ -68,10 +68,14 @@ try {
   for (const [i, step] of steps.entries()) assert.ok(played.some(e => e.step === i && e.heard), "step " + (i + 1) + " was not heard");
   const shown = played.filter(e => e.part).map(e => e.part), due = steps.flatMap(s => (s.cues ?? []).filter(c => c.part).map(c => c.part));
   assert.deepEqual(shown, due, "parts light up as they are named");
-  for (const step of steps) for (const c of step.cues ?? []) for (const [id, to] of Object.entries(c.set ?? {})) {
-    const own = spec.parameters.find(x => x.id === id).default;
-    assert.ok(moved[id].some(v => (v - own) * (to - own) > 0), `${id} moves towards ${to} as the voice asks, reached ${moved[id]}`);
-  };
+  for (const step of steps) {
+    // A second cue on the same slider starts from where the first one left it.
+    const at = { ...Object.fromEntries(spec.parameters.map(x => [x.id, x.default])), ...step.sim };
+    for (const c of step.cues ?? []) for (const [id, to] of Object.entries(c.set ?? {})) {
+      assert.ok(moved[id].some(v => (v - at[id]) * (to - at[id]) > 0), `${id} moves towards ${to} as the voice asks, reached ${moved[id]}`);
+      at[id] = to;
+    }
+  }
   assert.deepEqual((await state()).params, await p.evaluate(() => { const s = window.__studio, step = s.steps[s.currentStep]; return { ...s.state().params, ...STUDIO_CONFIG.variants[0].defaults, ...step.sim }; }), "narration puts the controls back");
 
   if (spec.tone) {

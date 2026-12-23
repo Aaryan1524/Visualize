@@ -216,6 +216,26 @@ air.follow(source);
 
 See [the sound lesson](../examples/specs/sound.scene.mjs).
 
+### Bend light around a black hole
+
+`blackHole` fills the background of a stage. For every pixel it follows one ray of light backwards, around the hole, to the gas or the sky it came from. Turn the camera and the picture changes as it would in life.
+
+```js
+const hole = blackHole({ axis: [0.13, 0.98, 0] });
+stage.root.add(hole.mesh);
+part.add(hole.extent); // tells the page how big the subject is
+// each frame
+hole.update(dt, { size: 0.46, bend: 1, gas: 1, night, camera: stage.camera });
+```
+
+- Distances are in horizon radii, and `size` is how long one is drawn.
+- `bend` goes from 0, where light flies straight, to 1, as in life. In between is a morph, not physics.
+- `farSide`, `edgeMark` and `shadowMark` point out the back of the gas, the true edge and the dark patch.
+- `lightPath(aim, reach)` gives the path of one ray, and `lightBeam` draws it.
+- It is for a hole that does not spin, seen from far away with the stage's parallel view.
+
+See [the black hole lesson](../examples/specs/black-hole.scene.mjs).
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.

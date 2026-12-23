@@ -7,10 +7,13 @@ const el = (tag, ...kids) => { const n = document.createElementNS(NS, tag); n.ap
 const op = s => el("mo", s), num = v => el("mn", String(Number(v.toPrecision(6))));
 const level = n => n.kind === "bin" ? { "+": 1, "-": 1, "*": 2, "/": 4, "^": 3 }[n.op] : n.kind === "unary" ? 1 : 4;
 
-// "F_fan" is F with the subscript "fan".
+const GREEK = { alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", eta: "η", theta: "θ", kappa: "κ", lambda: "λ", mu: "μ", nu: "ν", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", omega: "ω" };
+export const letter = name => Object.hasOwn(GREEK, name) ? GREEK[name] : name;
+
+// "F_fan" is F with the subscript "fan". "lambda" is λ.
 export function symbol(name) {
   const [main, sub] = name.split("_");
-  return sub ? el("msub", el("mi", main), el("mtext", sub)) : el("mi", main);
+  return sub ? el("msub", el("mi", letter(main)), el("mtext", sub)) : el("mi", letter(main));
 }
 
 export function formula(equation, symbols, constants) {
@@ -34,7 +37,8 @@ export function formula(equation, symbols, constants) {
     if (n.op === "*") {
       // A leading minus reads as part of the product.
       const left = n.left.kind === "unary" ? draw(n.left) : wrap(n.left, 2), right = wrap(n.right, 2);
-      return n.right.kind === "lit" ? el("mrow", left, op("×"), right) : el("mrow", left, op("\u2062"), right);
+      const number = n.right.kind === "lit" || (n.right.kind === "id" && !symbols[n.right.name]);
+      return number ? el("mrow", left, op("×"), right) : el("mrow", left, op("\u2062"), right);
     }
     return el("mrow", draw(n.left), op(n.op === "-" ? "−" : "+"), wrap(n.right, n.op === "-" ? 2 : 1));
   }

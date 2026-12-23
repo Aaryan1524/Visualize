@@ -134,6 +134,7 @@ async function look(html, out) {
 
   async function shootPictures() {
     const page = await open(browsers[0]), list = [];
+    const own = config.themeDefault === "dark" ? "dark" : "light", other = own === "dark" ? "light" : "dark";
     const spec = config.spec ?? {}, first = config.variants[0].name, steps = config.steps;
     let before = null;
     async function take(id, about, set, { step = null, size = [1280, 800] } = {}) {
@@ -156,7 +157,7 @@ async function look(html, out) {
       }
       list.push({ id, about, ...facts, settings: await page.evaluate(() => JSON.stringify(window.__studio.state().params)) });
     }
-    const go = (step, variant = first, theme = "light", depth = null) => ({
+    const go = (step, variant = first, theme = own, depth = null) => ({
       args: [step, variant, theme, depth],
       run: (s, v, t, d) => {
         const x = window.__studio;
@@ -164,7 +165,7 @@ async function look(html, out) {
       },
     });
     for (let i = 0; i < steps.length; i++) await take("step-" + (i + 1), steps[i].title, go(i, steps[i].variant ?? first), { step: i });
-    await take("dark", "The opening in dark mode", go(0, steps[0].variant ?? first, "dark"));
+    await take(other, `The opening in ${other} mode`, go(0, steps[0].variant ?? first, other));
     const task = Math.max(0, steps.findIndex(s => s.tryOut));
     await page.evaluate(go(0).run, ...go(task, steps[task].variant ?? first).args);
     await take("busy", "Sliders and captions open in a short window", {
@@ -174,7 +175,7 @@ async function look(html, out) {
     for (const w of [...(spec.whatIfs ?? []), ...(spec.comparisons ?? [])]) if (w.variant) {
       await take("answer-" + w.id, w.question, { ...go(0, w.variant), wait: () => [...document.querySelectorAll(".sd-cause")].every(n => n.hasAttribute("data-on")) });
     }
-    for (const d of (spec.depths ?? []).filter(d => d.steps)) await take("depth-" + d.id, "Explained for: " + d.label, go(Math.min(1, steps.length - 1), first, "light", d.id));
+    for (const d of (spec.depths ?? []).filter(d => d.steps)) await take("depth-" + d.id, "Explained for: " + d.label, go(Math.min(1, steps.length - 1), first, own, d.id));
     for (const kind of ["predict", "transfer"]) {
       const choice = spec.learningLoop?.[kind + "Choice"];
       if (!choice) continue;
@@ -183,7 +184,7 @@ async function look(html, out) {
         x.causes?.setDepth?.(null); x.setMode("studio"); x.learning.toggle(true);
         x.learning[index === null ? "goTo" : stage === "predict" ? "selectPredict" : "selectTransfer"](index ?? (stage === "predict" ? 1 : x.learning.state().stageCount - 1));
       } });
-      await page.evaluate(() => window.__studio.setTheme("light"));
+      await page.evaluate(t => window.__studio.setTheme(t), own);
       await take("guide-" + kind, choice.prompt, act(kind, null));
       await take("guide-" + kind + "-wrong", "The same question, answered wrongly", act(kind, choice.correctIndex ? 0 : 1));
       list.at(-1).still = list.at(-1).settings === list.at(-2).settings;

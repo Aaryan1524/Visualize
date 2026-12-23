@@ -20,6 +20,7 @@ const CASES = [
   { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, drawn: { fanShare: 35 }, shown: { fanPushPct: 35 } },
   { name: "heartbeat", param: { heartRate: 150 }, ask: "What does pacemaker do?", expectText: /beat/i, drawn: { beatsPerMin: 150, fullMl: 78.3 }, shown: { outputL: 6.3 } },
   { name: "sound", param: { pitchHz: 220, distanceM: 4 }, ask: "What does eardrum do?", expectText: /thin skin/i, drawn: { pitchHz: 220, distanceM: 4, speed: 343 }, shown: { wavelengthM: 1.56, heardDb: 48 } },
+  { name: "black-hole", param: { massSuns: 5, clockR: 1.5 }, ask: "What does explorer do?", expectText: /feet first/i, drawn: { massSuns: 5, clockR: 1.5, gasPct: 100 }, shown: { radiusKm: 14.75, farHours: 1.73 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.
@@ -287,6 +288,12 @@ try {
     }
     const { control, observe } = spec.visual.experiment;
     const input = await page.$('input[data-control="' + control + '"]');
+    // A step may hide sliders it does not use. Try the experiment on the first step that shows it.
+    const shows = () => page.$eval('input[data-control="' + control + '"]', n => n.getClientRects().length > 0);
+    for (let step = 2; !(await shows()); step++) {
+      assert.ok(step < spec.steps.length, c.name + " never shows its experiment");
+      await page.evaluate(n => window.__studio.seekStep(n), step);
+    }
     await input.focus();
     await page.keyboard.press("Home");
     const minimum = await inspect();

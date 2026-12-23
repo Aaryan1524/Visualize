@@ -141,17 +141,19 @@ export function guidedMoves(spec) {
   if (checks?.version !== 1) return null;
   const defaults = Object.fromEntries(spec.parameters.map((p) => [p.id, p.default]));
   const find = (id) => checks.scenarios.find((s) => s.id === id);
-  const view = (s) => ({
-    step: spec.steps.findIndex((x) => x.title.trim() === s.step.trim()),
+  // A step can set controls of its own, such as what the scene draws. Start from those.
+  const stepOf = (s) => spec.steps.findIndex((x) => x.title.trim() === s.step.trim());
+  const view = (s, step = stepOf(s)) => ({
+    step,
     variant: s.preset ?? spec.variants?.[0]?.name,
-    params: { ...defaults, ...spec.variants?.find((v) => v.name === s.preset)?.defaults, ...s.params },
+    params: { ...defaults, ...spec.steps[step]?.sim, ...spec.variants?.find((v) => v.name === s.preset)?.defaults, ...s.params },
   });
   const moves = { observe: view(find(checks.stages.observe)) };
   for (const stage of ["predict", "transfer"]) {
     if (!spec.learningLoop?.[stage + "Choice"]) continue;
     const after = find(checks.stages[stage]);
     const before = find(after.before ?? checks.stages.observe);
-    moves[stage] = { before: { ...view(before), step: view(after).step }, after: view(after), watch: after.checks.map((c) => c.field) };
+    moves[stage] = { before: view(before, stepOf(after)), after: view(after), watch: after.checks.map((c) => c.field) };
   }
   return moves;
 }
@@ -193,7 +195,7 @@ export function replayScenarios(spec) {
     const target = matches[0];
     const variant = spec.variants?.find((v) => v.name === preset);
     check(preset === undefined || variant, id + " preset");
-    const base = { ...defaults, ...variant?.defaults };
+    const base = { ...defaults, ...target.sim, ...variant?.defaults };
     check(
       record(params) &&
         Object.keys(params).every((k) => Object.hasOwn(defaults, k)),
@@ -246,7 +248,7 @@ export function replayScenarios(spec) {
     const scenario = results.get(links[stage]);
     check(scenario && spec.learningLoop[stage]?.trim(), stage + " scenario");
     if (stage === "observe") {
-      const opening = openingSettings(spec);
+      const opening = { ...openingSettings(spec), ...spec.steps.find((s) => s.title.trim() === scenario.data.step.trim())?.sim };
       check(
         spec.parameters.every((p) => scenario.settings[p.id] === opening[p.id]),
         "observation. Use the settings the page opens with",
