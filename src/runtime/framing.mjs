@@ -117,6 +117,7 @@ export function installFraming(studio, plan) {
   resize();
   if (!stage.getSubjectBounds || !stage.render) return;
   document.getElementById("sd-reset-btn")?.addEventListener("click", restart);
+  stage.reframe = restart;
   stage.controls?.addEventListener("start", () => { manual = true; });
 
   // Advance on the stage clock, including skipped-draw QA frames. Limit

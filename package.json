@@ -37,6 +37,7 @@
     "session": "node scripts/session.mjs",
     "check:session": "node scripts/check-session.mjs",
     "spec": "node scripts/spec.mjs",
+    "check:live": "node scripts/check-live.mjs",
     "check:spec": "node scripts/check-spec.mjs",
     "check:review-viewer": "node scripts/check-review-viewer.mjs",
     "quality": "node scripts/domain-quality.mjs",

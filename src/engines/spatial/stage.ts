@@ -37,6 +37,8 @@ interface MaterialEntry {
   baseColor: THREE.Color;
   baseOpacity: number;
   baseTransparent: boolean;
+  baseMetalness: number;
+  baseRoughness: number;
   isFlame: boolean;
   isFlowRibbon: boolean;
   isGlass: boolean;
@@ -48,6 +50,7 @@ interface MaterialEntry {
 
 interface EdgeEntry {
   material: THREE.LineBasicMaterial;
+  baseColor: THREE.Color;
   baseOpacity: number;
 }
 
@@ -67,6 +70,11 @@ interface RegisteredPart {
   wasRevealing: boolean;
   focusWeight: number;
   dimWeight: number;
+  /** 1 when solid, near 0 while drawn as an outline. */
+  solid: number;
+  /** Seconds before this part builds back, and its place from left to right. */
+  buildDelay: number;
+  buildOrder: number;
   targetAccentHex: number;
 }
 
@@ -238,6 +246,14 @@ export function createStudioStage(
   const parts = new Map<string, RegisteredPart>();
   const claimedMaterials = new Set<THREE.Material>();
   let focusedIds: Set<string> | null = null;
+  // Outline mode shown while an answer is being prepared.
+  const OUTLINE_SOLID = 0.1;
+  let working = false;
+  let workClock = 0;
+  const outlineColor = new THREE.Color();
+  let steelTarget = 0;
+  let steel = 0;
+  const steelColor = new THREE.Color();
   let focusAccentOverrides: Record<string, AccentKey> = {};
 
   // Scratch colors & vectors (avoid allocations per frame)
@@ -418,6 +434,8 @@ export function createStudioStage(
                 typeof targetMat.userData.baseTransparent === "boolean"
                   ? targetMat.userData.baseTransparent
                   : targetMat.transparent,
+              baseMetalness: targetMat.metalness ?? 0,
+              baseRoughness: targetMat.roughness ?? 1,
               isFlame: Boolean(
                 child.userData.isFlame || targetMat.userData.isFlame,
               ),
@@ -480,6 +498,7 @@ export function createStudioStage(
         }
         edgeEntries.push({
           material: edgeMat,
+          baseColor: edgeMat.color.clone(),
           baseOpacity:
             typeof edgeMat.userData.baseOpacity === "number"
               ? edgeMat.userData.baseOpacity
@@ -510,6 +529,9 @@ export function createStudioStage(
       wasRevealing: false,
       focusWeight: 0,
       dimWeight: 0,
+      solid: working ? OUTLINE_SOLID : 1,
+      buildDelay: 0,
+      buildOrder: 0,
       targetAccentHex: ACCENT_TOKENS[accent],
     };
 
@@ -587,6 +609,73 @@ export function createStudioStage(
     goToCamera(initialCameraName);
   };
 
+  const setFinish = (finish: "steel" | null): void => {
+    steelTarget = finish === "steel" ? 1 : 0;
+  };
+
+  const setWorking = (on: boolean): void => {
+    if (on === working) return;
+    working = on;
+    // Build back from left to right as the reader sees it.
+    root.updateMatrixWorld(true);
+    const at = new THREE.Vector3();
+    const ordered = Array.from(parts.values())
+      .map((part) => {
+        if (part.anchor) at.copy(part.anchor).applyMatrix4(part.object.matrixWorld);
+        else part.object.getWorldPosition(at);
+        return { part, x: at.project(camera).x };
+      })
+      .sort((a, b) => a.x - b.x);
+    ordered.forEach(({ part }, i) => {
+      part.buildOrder = i / Math.max(1, ordered.length - 1);
+      part.buildDelay = on ? 0 : i * Math.min(0.16, 1.5 / ordered.length);
+    });
+    if (on) workClock = 0;
+  };
+
+  const frameParts = (ids: string[]): void => {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    for (const id of ids) {
+      const part = parts.get(id);
+      if (part) box.expandByObject(part.object);
+    }
+    if (box.isEmpty()) {
+      console.error(`[engine-a] Nothing to frame in "${ids.join(", ")}"`);
+      return;
+    }
+    const target = box.getCenter(new THREE.Vector3());
+    const toCamera = camera.position.clone().sub(controls.target).normalize();
+    const right = new THREE.Vector3().crossVectors(camera.up, toCamera).normalize();
+    const up = new THREE.Vector3().crossVectors(toCamera, right);
+    // Leave the page controls clear: about 72% of the width and 70% of the height.
+    const fillX = 0.72;
+    const fillY = 0.7;
+    let distance = camera.position.distanceTo(controls.target);
+    let zoom = 1;
+    const corner = new THREE.Vector3();
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(target);
+      return [Math.abs(corner.dot(right)), Math.abs(corner.dot(up)), corner.dot(toCamera)] as const;
+    });
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const { width, height } = getViewportSize();
+      const tanX = tanY * (width / Math.max(1, height));
+      distance = Math.max(...corners.map(([x, y, z]) => z + Math.max(x / (tanX * fillX), y / (tanY * fillY))));
+      distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, distance));
+    } else {
+      const spanX = Math.max(...corners.map(([x]) => x));
+      const spanY = Math.max(...corners.map(([, y]) => y));
+      zoom = Math.min((camera.right * fillX) / spanX, (camera.top * fillY) / spanY, 6);
+    }
+    cameraTransition = {
+      targetPos: target.clone().addScaledVector(toCamera, distance),
+      targetLookAt: target,
+      targetZoom: zoom,
+    };
+  };
+
   const projectAnchor = (id: string): ProjectedAnchor | null => {
     const part = parts.get(id);
     if (!part) return null;
@@ -635,7 +724,23 @@ export function createStudioStage(
     // Update progressive reveal + dim & illuminate per registered part
     const dimTint = currentTheme === "dark" ? dimTargetDark : dimTargetLight;
 
+    if (working) workClock += safeDt;
+    outlineColor.setHex(currentTheme === "dark" ? 0x9fc2ff : 0x2b4a7a);
+    const steelMoving = steel !== steelTarget;
+    steel += (steelTarget - steel) * ease;
+    if (Math.abs(steelTarget - steel) < 0.004) steel = steelTarget;
+
     for (const part of parts.values()) {
+      // A soft light passes along the outlines while an answer is being prepared.
+      const along = working ? ((workClock * 0.45) % 1.4) - 0.2 - part.buildOrder : 9;
+      const pulse = Math.exp(-along * along * 26);
+      if (part.buildDelay > 0) part.buildDelay -= safeDt;
+      else {
+        const solidTarget = working ? OUTLINE_SOLID + 0.24 * pulse : 1;
+        part.solid += (solidTarget - part.solid) * ease * (working ? 0.7 : 0.6);
+        if (!working && part.solid > 0.996) part.solid = 1;
+      }
+
       // Reveal glide
       part.revealAlpha += (part.revealTarget - part.revealAlpha) * ease;
       if (Math.abs(part.revealTarget - part.revealAlpha) < 0.004) {
@@ -645,7 +750,8 @@ export function createStudioStage(
       const isVisible =
         part.revealAlpha > 0.01 && !part.object.userData.hiddenBySim;
       part.object.visible = isVisible;
-      part.object.userData.revealAlpha = part.revealAlpha;
+      const shown = part.revealAlpha * part.solid;
+      part.object.userData.revealAlpha = shown;
 
       if (part.revealAlpha < 0.999) {
         part.wasRevealing = true;
@@ -669,7 +775,8 @@ export function createStudioStage(
       const focusOpacityScale = 1 - 0.72 * part.dimWeight;
       part.object.userData.focusOpacityScale = focusOpacityScale;
       for (const sub of part.dynamicSubgroups) {
-        sub.userData.revealAlpha = part.revealAlpha;
+        // Thinner air keeps bare metal crisp behind it.
+        sub.userData.revealAlpha = shown * (1 - 0.45 * steel);
         sub.userData.focusOpacityScale = focusOpacityScale;
       }
 
@@ -683,7 +790,7 @@ export function createStudioStage(
             typeof sm.userData.baseOpacity === "number"
               ? (sm.userData.baseOpacity as number)
               : 0.92;
-          uOpacity.value = baseOp * part.revealAlpha * (1 - 0.65 * part.dimWeight);
+          uOpacity.value = baseOp * shown * (1 - 0.65 * part.dimWeight);
         }
       }
 
@@ -692,7 +799,7 @@ export function createStudioStage(
       for (const m of part.materials) {
         if (m.isFlame) {
           m.material.opacity =
-            m.baseOpacity * part.revealAlpha * (1 - 0.65 * part.dimWeight);
+            m.baseOpacity * shown * (1 - 0.65 * part.dimWeight);
           continue;
         }
         if (m.isFlowRibbon || m.isMistCone) {
@@ -718,7 +825,7 @@ export function createStudioStage(
           m.material.opacity = Math.min(
             0.85,
             m.baseOpacity *
-              part.revealAlpha *
+              shown *
               (1 + 0.22 * part.focusWeight) *
               (1 - 0.45 * part.dimWeight),
           );
@@ -734,7 +841,7 @@ export function createStudioStage(
           m.material.transparent = true;
           m.material.opacity = Math.min(
             0.96,
-            effBaseOpacity * part.revealAlpha * focusOpacityScale,
+            effBaseOpacity * shown * focusOpacityScale,
           );
           continue;
         }
@@ -751,21 +858,38 @@ export function createStudioStage(
           tmpColor.lerp(dimTint, part.dimWeight * (m.lockColor ? 0.34 : 0.56));
         }
         if (part.focusWeight > 0.001 && !m.lockColor) {
-          tmpColor.lerp(accentColor, part.focusWeight * 0.66);
+          tmpColor.lerp(accentColor, part.focusWeight * 0.66 * (1 - steel));
+        }
+        if (steel > 0) {
+          // Keep some of each part's own lightness, so neighbours still read apart.
+          const { r, g, b } = m.baseColor;
+          const light = 0.6 + 0.3 * Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+          steelColor.setRGB(light * 0.97, light, light * 1.04);
+          if (part.dimWeight > 0.001) steelColor.multiplyScalar(1 - 0.45 * part.dimWeight);
+          tmpColor.lerp(steelColor, steel);
+        }
+        if (steel > 0 || steelMoving) {
+          m.material.metalness = m.baseMetalness + (0.88 - m.baseMetalness) * steel;
+          m.material.roughness = m.baseRoughness + (0.24 - m.baseRoughness) * steel;
         }
         m.material.color.copy(tmpColor);
 
         if (part.focusWeight > 0.001 && !m.lockColor) {
           m.material.emissive.copy(accentColor);
-          m.material.emissiveIntensity = part.focusWeight * 0.16;
+          m.material.emissiveIntensity = part.focusWeight * 0.16 * (1 - steel);
         } else {
           m.material.emissive.copy(blackColor);
           m.material.emissiveIntensity = 0;
         }
+        if (steel > 0) {
+          // Lift metal that faces the dark floor, so it still reads as silver.
+          m.material.emissive.lerp(steelColor, steel);
+          m.material.emissiveIntensity += (0.13 - m.material.emissiveIntensity) * steel;
+        }
 
         // Keep dimmed solid hardware strictly opaque (zero WebGL alpha-sorting shimmer);
         // only enable transparency during progressive reveal fade-in/out.
-        const finalOpacity = m.baseOpacity * part.revealAlpha;
+        const finalOpacity = m.baseOpacity * shown;
         const needsTransparent = m.baseTransparent || finalOpacity < 0.995;
         if (m.material.transparent !== needsTransparent) {
           m.material.transparent = needsTransparent;
@@ -789,6 +913,11 @@ export function createStudioStage(
             (ARCHITECTURAL_EDGE_DIM_OPACITY - targetEdgeOpacity) *
               part.dimWeight;
         }
+        const outline = 1 - part.solid;
+        if (outline > 0) {
+          targetEdgeOpacity += (0.5 + 0.5 * pulse - targetEdgeOpacity) * outline;
+          e.material.color.copy(e.baseColor).lerp(outlineColor, outline);
+        } else if (!e.material.color.equals(e.baseColor)) e.material.color.copy(e.baseColor);
         e.material.opacity = targetEdgeOpacity * part.revealAlpha;
       }
     }
@@ -828,6 +957,9 @@ export function createStudioStage(
     setReveal,
     goToCamera,
     resetCamera,
+    frameParts,
+    setFinish,
+    setWorking,
     setCameraPreset,
     getRegisteredIds,
     getInferredIds,

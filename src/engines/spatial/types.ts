@@ -77,6 +77,12 @@ export interface StudioStage {
   setReveal(ids: string[] | null): void;
   goToCamera(preset: string, zoom?: number): void;
   resetCamera(): void;
+  /** Glide to a view that fits these parts, keeping the current viewing direction. */
+  frameParts(ids: string[]): void;
+  /** Glide every solid part to bare steel, or back to its authored colours. */
+  setFinish(finish: "steel" | null): void;
+  /** Draw the model as moving outlines while an answer is prepared, then build it back. */
+  setWorking(on: boolean): void;
   setCameraPreset(name: string, config: CameraPresetConfig): void;
   getRegisteredIds(): string[];
   getInferredIds(): string[];
