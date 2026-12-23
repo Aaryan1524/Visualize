@@ -197,7 +197,7 @@ try {
     } else if (c.scene) {
       // The picture is drawn from the same numbers the reader sees.
       for (const id of spec.visual.scene.reads) assert.equal(v.state[id], changed.sim[id], c.name + " drew a different " + id);
-      assert.equal(v.state.fanPushPct, 35);
+      assert.deepEqual([v.state.fanShare, changed.sim.fanPushPct], [35, 35]);
     } else if (c.name === "pid-control") {
       assert.ok(v.overshootPct > start.visual.overshootPct);
       assert.equal(changed.sim.settlingS, null);

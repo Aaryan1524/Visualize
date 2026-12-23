@@ -5,7 +5,7 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 ## Unreleased
 
 - An open page could not respond to a follow-up. The reader had to wait for a new build. `scripts/live.mjs` now lets the agent hide parts, frame one, change values and compare on the page that is already open, and lets the reader ask from the page. See [LIVE.md](docs/LIVE.md).
-- A lesson could not show why a change matters. A spec can now ask [a what-if](docs/EXTENDING.md#ask-what-if) and show the chain from cause to effect. A chain only builds if every link depends on the one before it in the model. The jet engine shows a blocked intake.
+- A lesson could not show why a change matters. A spec can now ask [a what-if](docs/EXTENDING.md#ask-what-if) and show the chain from cause to effect. A chain only builds if every link depends on the one before it in the model. The jet engine shows a blocked intake and a jammed turbine.
 - Even "take the casing off" waited for the agent. The page now does plain requests at once, and sends the rest on. While the agent works, the model turns to outlines and then builds back in front of the reader, also when the lesson itself was rebuilt.
 - A spec lesson could only use the built-in views, so a detailed 3D model had to give up the shared model, undo and follow-ups. A spec can now [bring its own scene](docs/EXTENDING.md#bring-your-own-scene). The jet engine is the first.
 - The jet engine's shaft label circled the page because it was pinned to the spinning shaft. It now stays on the visible length of shaft (#47).
