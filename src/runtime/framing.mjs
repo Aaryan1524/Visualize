@@ -1,6 +1,6 @@
 // A projection offset keeps the authored camera, lighting, user zoom and
 // geometry intact. Measure the unshifted pose, never a previous correction.
-export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve = 162, guide = null, reading = false) {
+export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve = 162, guide = null, reading = false, ceiling = 92) {
   const natural = { scale: 1, x: 0, y: 0 };
   if (!w || !h) return natural;
   const short = w >= 560 && w > h && h <= 500;
@@ -12,7 +12,7 @@ export function planFrame(w, h, bounds, anchors = [], challenge = null, reserve 
 
   // A guided lesson recenters the model vertically, so reserve the challenge
   // column even when the original projection clears it.
-  const y0 = guide ? guide.top + 4 : 92;
+  const y0 = guide ? guide.top + 4 : ceiling;
   const y1 = h - Math.min(reserve, 0.32 * h);
   const x0 = challenge && challenge.right > 0 && (guide || (top < challenge.bottom && bottom > challenge.top))
     ? Math.min(w * 0.3, challenge.right + 14) : 18;
@@ -112,8 +112,11 @@ export function installFraming(studio, plan) {
     const current = studio.steps[step];
     const anchors = (current?.callouts ?? []).slice(0, 2).map(item => stage.projectAnchor?.(item.target));
     if (sample === 0 || sample === 2) reserve = bottomReserve();
-    const text = studio.causes?.rect();
-    target = plan(w, h, stage.getSubjectBounds(), anchors, text ?? (current?.tryOut && challenge?.getBoundingClientRect()), reserve, studio.learning?.layout(), Boolean(text));
+    const text = studio.causes?.rect(), bounds = stage.getSubjectBounds();
+    // The depth buttons hang below the title, so a model that reaches under them starts lower.
+    const dial = document.querySelector(".sd-depth")?.getBoundingClientRect();
+    const ceiling = dial?.width && bounds?.left < dial.right ? dial.bottom + 8 : 92;
+    target = plan(w, h, bounds, anchors, text ?? (current?.tryOut && challenge?.getBoundingClientRect()), reserve, studio.learning?.layout(), Boolean(text), ceiling);
   }
   window.addEventListener("resize", resize);
   resize();

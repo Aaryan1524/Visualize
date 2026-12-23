@@ -39,6 +39,15 @@ test("existing phone and short landscape projections remain independent of the m
   assert.deepEqual(planFrame(0, 0, wide), natural);
 });
 
+test("a model that reaches under the depth buttons starts below them", () => {
+  const tall = { left: 40, right: 1000, top: 80, bottom: 560 }, top = ceiling => {
+    const { scale, y } = planFrame(1280, 800, tall, [], null, 162, null, false, ceiling);
+    return 400 + (tall.top - 400) * scale + y;
+  };
+  assert.ok(top(118) >= 118);
+  assert.ok(top(92) < 118);
+});
+
 for (const kind of ["orthographic", "perspective"]) {
   test(kind + " framing is bounded, ignores manual navigation and never accumulates", () => {
     const w = 1280, h = 720;
@@ -71,7 +80,7 @@ for (const kind of ["orthographic", "perspective"]) {
     const previous = { window: globalThis.window, document: globalThis.document };
     try {
       globalThis.window = new EventTarget();
-      globalThis.document = { getElementById: id => nodes[id] };
+      globalThis.document = { getElementById: id => nodes[id], querySelector: () => null };
       installFraming(studio, planFrame);
       const settle = () => { for (let i = 0; i < 48; i++) stage.render(0.08); };
       settle();

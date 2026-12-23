@@ -198,6 +198,7 @@ function installCauses(lesson, studio) {
     if (pair?.id !== comparing?.id) {
       comparing = pair;
       stop();
+      show(pinned = null);
       active = null;
       last = params;
       panel.hidden = !pair;

@@ -1381,7 +1381,7 @@
       },
       "callouts": [
         {
-          "target": "bypass_flow",
+          "target": "fan",
           "label": "Fan contribution"
         },
         {

@@ -357,7 +357,7 @@ body:has(#sd-subtitle[data-collapsed="false"]) .sd-depth-words { display: none; 
 .sd-versus tr.sd-versus-why td { padding: 1px 0 8px; text-align: left; white-space: normal; font-size: 12px; color: var(--ink-2); }
 .sd-causes .sd-versus-verdict { padding-top: 8px; border-top: 1px solid var(--hair); font: 600 13px/1.4 var(--sans); }
 .sd-causes[data-short] .sd-versus-why { display: none; }
-.sd-control[hidden] { display: none; }
+.sd-control[hidden] { display: none !important; }
 /* These readouts describe one engine only. */
 html[data-comparing] .sd-telemetry { visibility: hidden; }
 .sd-causes[data-short] .sd-cause-why, .sd-causes[data-short] .sd-causes-note { display: none; }
