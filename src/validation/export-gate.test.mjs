@@ -138,3 +138,14 @@ test("preview and pre-status spec pages cannot pass validated export", () => {
     assert.equal(validateExportArtifact(html.replaceAll('"buildStatus":"preview",', '')).ok, false);
   }
 });
+
+test("script end tags that browsers accept cannot hide a network call", () => {
+  const call = 'fetch("https://evil.example/x")';
+  for (const end of ["</script >", "</script\n>", "</SCRIPT/>", "</script extra>"]) {
+    // Closed by a loose tag, and hidden inside what looks like one long JSON block.
+    for (const body of [`<script>${call}${end}`, `<script type="application/json">{}${end}<script>${call}</script>`]) {
+      const { errors } = validateExportArtifact("<!doctype html><body>" + body + "</body>");
+      assert.ok(errors.some(e => e.code === "EXTERNAL_SCRIPT_NETWORK_CALL"), JSON.stringify(body));
+    }
+  }
+});

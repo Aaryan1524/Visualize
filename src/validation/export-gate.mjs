@@ -10,7 +10,7 @@ export const EXPORT_RECEIPT_SCHEMA = "visualize.export-receipt/1";
 const EXTERNAL_ASSET_RE = /<(?:script|link|img|iframe|audio|video|source|object|embed|image)\b[^>]*(?:src|href|data|srcset)\s*=\s*(?:["']\s*[^"']*(?:https?:)?\/\/|(?:https?:)?\/\/)/i;
 const META_REFRESH_RE = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*(?:https?:)?\/\//i;
 const EXTERNAL_CSS_RE = /(?:@import\s+(?:url\s*\(\s*)?["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\/)/i;
-const SCRIPT_BLOCK_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+const SCRIPT_BLOCK_RE = /<script\b([^>]*)>([\s\S]*?)<\/script(?=[\s/>])[^>]*>/gi;
 const SCRIPT_NET_CALL_RE = /(?:\b(?:fetch|sendBeacon)\s*\(\s*["'`](?:https?:)?\/\/|\bnew\s+(?:WebSocket|EventSource)\s*\(\s*["'`](?:wss?|https?):\/\/|\.open\s*\(\s*["'`](?:GET|POST|PUT|DELETE|PATCH|HEAD)["'`]\s*,\s*["'`](?:https?:)?\/\/)/i;
 const PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 const TOKEN_PATTERNS = [
@@ -34,7 +34,7 @@ function hasInlineScriptNetworkCall(html) {
 }
 
 function extractCodebaseReport(html) {
-  const m = /<script\s+id="data"\s+type="application\/json">([\s\S]*?)<\/script>/i.exec(html);
+  const m = /<script\s+id="data"\s+type="application\/json">([\s\S]*?)<\/script(?=[\s/>])[^>]*>/i.exec(html);
   if (!m) return null;
   try {
     const parsed = JSON.parse(m[1]);
