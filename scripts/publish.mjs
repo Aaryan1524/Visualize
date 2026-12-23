@@ -57,7 +57,7 @@ if (!isVisualizeLesson(html)) die(`dist/${slug}.html isn't a finished Visualize 
 if (Buffer.byteLength(html) > MAX_LESSON_BYTES) die(`dist/${slug}.html is over 25 MB, the Commons limit.`);
 
 const review = join(project, "review.json");
-let config, signedAuthor, approved;
+let config, signedAuthor, approved, signed = false;
 try {
   config = extractStudioConfigFromHtml(html);
   checkPlateIdentity(config, slug);
@@ -80,12 +80,14 @@ try {
         spec: JSON.parse(readFileSync(modelPath, "utf8")),
         recordBytes: Buffer.from(JSON.stringify(result.review)),
         author: arg("--author") ?? undefined,
+        signatures: "optional",
       });
       if (!receipt.ok) throw Error(receipt.errors.map(e => e.message).join(" "));
       signedAuthor = result.review.publicationAuthor;
     }
     const proof = checkReviewRecord(readFileSync(lesson),result.review);
-    if (!proof.authenticated) throw Error("Two trusted reviewer signatures required.");
+    // The maintainer reviews the pull request. Signatures only add the expert label.
+    signed = proof.authenticated;
     approved = proof.approved;
   }
 }
@@ -111,7 +113,7 @@ if (!dry) {
   } catch { die("the GitHub CLI isn't signed in. Run: gh auth login"); }
 }
 
-if (approved && login !== "your-github") {
+if (approved?.length && login !== "your-github") {
   const [conflict] = reviewerConflicts(approved, login);
   if (conflict) die(conflict.message);
 }
@@ -238,8 +240,15 @@ const body = [
   "", `> ${plate.summary}`, "",
   `- Prompt: \`/visualize ${plate.prompt}\``,
   `- ${steps.length} steps${plate.voiced ? ", narrated" : ""}; ${plate.stage.toUpperCase()} stage`,
-  "- Review record included for the final lesson",
-  "", "Published with `/visualize publish`. The Commons check will open the lesson in a browser and confirm it before merge.",
+  `- Review record included for the final lesson${signed ? ", signed by two registered reviewers" : ""}`,
+  "", "### For the maintainer",
+  "The Commons check opens the lesson in a browser. Once it passes, download **lessons-to-review** from its run page, open the file and check:",
+  "- [ ] The first view makes the idea clear without instructions",
+  "- [ ] The facts and numbers agree with the sources under Evidence",
+  "- [ ] Every step, control and challenge does what its text says",
+  "- [ ] The author may share everything in it",
+  "", "Merging publishes the lesson. If it isn't ready, say what to change on this pull request.",
+  "", "Published with `/visualize publish`.",
 ].join("\n");
 sh("gh", ["pr", "create", "--repo", UPSTREAM, "--head", `${own ? "" : `${login}:`}${branch}`, "--title", `Commons: ${plate.title}`, "--body", body]);
 rmSync(work, { recursive: true, force: true });

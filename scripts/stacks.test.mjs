@@ -8,7 +8,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkReviewRecord } from "../src/review/review-record.mjs";
-import { ROOT, SITE, sha256, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, reviewFor, isVisualizeLesson } from "./lib/plates.mjs";
+import { communityReview } from "../src/review/status.mjs";
+import { ROOT, SITE, sha256, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, reviewFor, isVisualizeLesson, reviewCopy } from "./lib/plates.mjs";
 
 test("taxonomy: unique ids and three-letter codes", () => {
   const { raw } = loadTaxonomy();
@@ -73,6 +74,27 @@ test("the Reviewed badge needs a passing review for this lesson, kept inside gal
       assert.equal(reviewFor(p).reviewed, true, p.slug);
     }
   }
+});
+
+test("a merged community lesson keeps an honest label and never stops the site over a date", () => {
+  const label = (status, integrity = "matched") => communityReview({ status, integrity, authenticated: status === "authenticated" })?.label;
+  assert.equal(label("unsigned"), "Community · reviewed by maintainer");
+  assert.equal(label("authenticated"), "Community · expert verified");
+  for (const status of ["expired", "revoked"]) assert.equal(label(status), "Community · reviewed by maintainer");
+  assert.equal(label("source_due"), "Community · sources due");
+  assert.equal(label("invalid"), "Community · review needs a recheck");
+  // a different file from the one reviewed is never published
+  assert.equal(label("changed", "changed"), undefined);
+  assert.equal(label("missing", "missing"), undefined);
+});
+
+test("the copy a maintainer opens keeps a submission inside the sandbox", () => {
+  const page = reviewCopy({ _login: "someone", title: "<b>T</b>" }, `<html><head></head><body>"</iframe><script>top.x=1</script>&amp;</body></html>`);
+  assert.equal(page.match(/<iframe/g).length, 1);
+  assert.equal(page.match(/<\/iframe>/g).length, 1);
+  assert.ok(!page.toLowerCase().includes("<script") && !page.includes("<b>T"));
+  assert.match(page, /sandbox="allow-scripts allow-pointer-lock"/);
+  assert.match(page, /Content-Security-Policy/);
 });
 
 test("lesson steps parse, escaped quotes included", () => {

@@ -36,4 +36,10 @@ jobs:
         working-directory: pr
         run: git diff --no-renames --name-only "origin/${{ github.base_ref }}...HEAD" > "$RUNNER_TEMP/changed.txt"
       - name: Check the plates
-        run: node base/scripts/check-commons.mjs --site pr/gallery --author "${{ github.event.pull_request.user.login }}" --files "$RUNNER_TEMP/changed.txt"
+        run: node base/scripts/check-commons.mjs --site pr/gallery --author "${{ github.event.pull_request.user.login }}" --files "$RUNNER_TEMP/changed.txt" --save "$RUNNER_TEMP/lessons"
+      # The maintainer opens this copy to review the lesson. It is sandboxed and offline, as on the site.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lessons-to-review
+          path: ${{ runner.temp }}/lessons
+          if-no-files-found: ignore

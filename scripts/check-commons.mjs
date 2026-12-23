@@ -8,12 +8,14 @@
 // A plate passes when: its catalogue card is valid; its lesson was built by Visualize; it is at
 // most 25 MB; it opens in a real browser with no errors and no network requests (lessons work
 // offline, so any request is either a bug or a tracker); and its preview is 760 × 460.
-// Submissions require a current author-supplied review for the exact final HTML.
+// Submissions require a current author-supplied review for the exact final HTML. The maintainer who
+// merges the pull request approves it. Signatures are optional, and any that are present must be valid.
+//   --save <dir>   also write a sandboxed, offline copy of each passing lesson for the maintainer to open
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SITE, GITHUB_LOGIN, loadTaxonomy, loadPlates, validatePlate, isVisualizeLesson, lessonSteps, reviewFor, offlineLesson } from "./lib/plates.mjs";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { SITE, GITHUB_LOGIN, reviewCopy, loadTaxonomy, loadPlates, validatePlate, isVisualizeLesson, lessonSteps, reviewFor, offlineLesson } from "./lib/plates.mjs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./lib/browser.mjs";
 import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
@@ -28,6 +30,7 @@ const author = arg("--author");
 // --site: check another checkout's gallery (CI runs this script from main against the pull request's files)
 const site = arg("--site") ? resolve(arg("--site")) : SITE;
 const filesArg = arg("--files");
+const saveDir = arg("--save");
 const failures = [];
 const report = [];
 
@@ -75,10 +78,10 @@ for (const p of community) {
     catch (err) { bad.push(where + ": " + err.message); }
   }
   const review = reviewFor(p, site);
-  if (!review.authenticated) {
+  if (!["unsigned", "authenticated"].includes(review.status)) {
     bad.push(where + ": " + review.why.replace(/[\r\n|]/g, " "));
-  } else {
-    // Whatever kind of page it is, nobody approves their own lesson.
+  } else if (review.approved.length) {
+    // Whatever kind of page it is, nobody signs their own lesson.
     for (const { message } of reviewerConflicts(review.approved, p._login)) {
       const line = where + ": " + message;
       if (!bad.includes(line)) bad.push(line);
@@ -148,15 +151,19 @@ for (const p of community) {
     if (network.length) bad.push(`${where}: the lesson tried to load ${network.length} thing(s) from the network, first: ${network[0]}. Lessons must work offline.`);
     await page.close();
   }
+  if (!bad.length && saveDir) {
+    mkdirSync(saveDir, { recursive: true });
+    writeFileSync(join(saveDir, `${p._login}--${p.slug}.html`), reviewCopy(p, readFileSync(lessonFile, "utf8")));
+  }
   failures.push(...bad);
-  report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.reviewed ? "Reviewed" : `not reviewed (${review.why.replace(/[\r\n|]/g, " ")})`} |`);
+  report.push(`| ${bad.length ? "✗" : "✓"} | \`${p._login}/${p.slug}\` | ${p.title.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ")} | ${p.wing} / ${p.shelf} | ${steps} | ${review.authenticated ? "Expert verified" : review.status === "unsigned" ? "Needs the maintainer's review" : `Record rejected (${review.why.replace(/[\r\n|]/g, " ")})`} |`);
 }
 await browser?.close();
 
 const summary = [
   `### The Commons intake check`,
-  community.length ? `| | Plate | Title | Shelf | Steps | Badge |\n|---|---|---|---|---|---|\n${report.join("\n")}` : "_No community plates in this change._",
-  failures.length ? `\n**${failures.length} problem(s) to fix:**\n${failures.map((f) => `- ${f}`).join("\n")}` : `\nAll clear. Once merged, ${community.length === 1 ? "this plate is" : "these plates are"} live on the next site build.`,
+  community.length ? `| | Plate | Title | Shelf | Steps | Review |\n|---|---|---|---|---|---|\n${report.join("\n")}` : "_No community plates in this change._",
+  failures.length ? `\n**${failures.length} problem(s) to fix:**\n${failures.map((f) => `- ${f}`).join("\n")}` : `\nThe automated checks pass. They can't judge whether a lesson is true or clear, so the maintainer reviews it next. Merging publishes it.`,
 ].join("\n");
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");

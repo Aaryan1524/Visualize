@@ -11,6 +11,7 @@ For code changes, use the [task map](AGENTS.md) and [compatibility checks](docs/
 | Report a figure that looks wrong, says something false or teaches badly | [Figure problem](https://github.com/Aaryan1524/Visualize/issues/new?template=figure-problem.yml): this is the most useful report there is |
 | Report a crash, a failing check or a broken install | [Bug report](https://github.com/Aaryan1524/Visualize/issues/new?template=bug-report.yml) |
 | Ask for a new part, a new kind of concept or a feature | [Feature request](https://github.com/Aaryan1524/Visualize/issues/new?template=feature-request.yml) |
+| Share a lesson you built | [Publish a community lesson](#publish-a-community-lesson) |
 | Ask a question or show something you made | [Discussions](https://github.com/Aaryan1524/Visualize/discussions) |
 | Report a security problem | Privately, as in [SECURITY.md](SECURITY.md), never in a public issue |
 
@@ -34,9 +35,22 @@ To try your copy as a skill, link it into your agent's skills folder as `visuali
 
 For a Studio lesson, use [evidence.json](references/evidence.md) and the [final review procedure](references/studio-qa.md). Use the model for internal consistency and independent references for external correctness. Report a discrepancy with the step, preset, exact control values, what you expected and the supporting source. Include only public or redacted information. See the [reliability plan](docs/RELIABILITY.md) for priorities.
 
-The older scene and Drawing rules below apply to those pipelines.
+## Publish a community lesson
+
+Build and review the lesson as usual, then ask your agent to run `/visualize publish <slug>`. It shows a dry run first, then opens a pull request that adds only your own folder, `gallery/commons/<you>/<slug>/`. To take on a [lesson request](https://github.com/Aaryan1524/Visualize/issues), comment on the issue so nobody builds it twice.
+
+1. **The Commons check runs.** It opens the lesson in a browser and confirms that it starts without errors, works offline, has evidence for every step, stays under 25 MB and includes a review record for that exact file. The result says what to fix.
+2. **The maintainer reviews it.** They look for a clear first view, facts and numbers that agree with the cited sources, and steps, controls and challenges that do what they say. You must have the right to share everything in it.
+3. **You get an answer on the pull request.** Either it is merged, or you are told what to change. There is no fixed turnaround.
+4. **Merging publishes it.** The site rebuilds and credits you. The card says “Community · reviewed by maintainer”.
+
+If you change the lesson, repeat the final review and update the pull request, because the record covers one exact file. Two signatures from [registered reviewers](trust/README.md) are optional and change the label to “Community · expert verified”.
+
+**For the maintainer:** when the check passes, download `lessons-to-review` from its run page and open the file. It holds the submitted lesson, sandboxed and offline as it will be on the site.
 
 ## The rules that keep figures good
+
+These rules apply to the older scene and Drawing pipelines.
 
 These come from real failures. Each one has a check behind it, or a reason it cannot have one yet.
 

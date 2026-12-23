@@ -2,6 +2,12 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased — community lessons
+
+- No community lesson could be published. Each one needed signatures from two registered reviewers, and none are registered. The maintainer’s review and merge is now the approval, and the card says so. Signatures are optional and earn an “expert verified” label. Invalid signatures and an author’s own signature are still rejected.
+- One community lesson with an overdue source or an expired signature would have stopped the whole site from publishing. It now stays up with a label that says what is due.
+- The path from submission to the gallery was undocumented. [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-community-lesson) lists what is checked and by whom, and the Commons check gives the maintainer a sandboxed copy to open.
+
 ## Unreleased — signed spec lessons
 
 - A signed lesson opened in the review viewer as an empty page under “Signed review verified”, because it inherited a policy that blocks scripts. The viewer now runs the exact verified bytes, and `pnpm check:review-viewer` opens them in a browser.

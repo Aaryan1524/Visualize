@@ -41,7 +41,7 @@ Merge both passing verdicts into `<dir>/review.json` (`"reviewer": "independent"
 node scripts/studio-review.mjs verify dist/<slug>.html --review <dir>/review.json --shots <dir>/shots --model <dir>/model.mjs --evidence
 ```
 
-For public Commons submission, reviews must be Ed25519-signed by two registered human reviewers ([trust/README.md](../trust/README.md)). Finish the usage timer after QA: `node scripts/studio-usage.mjs finish <dir> --artifact dist/<slug>.html`.
+A Commons submission needs this final review record, and the maintainer reviews the lesson before merging it. Ed25519 signatures from two registered human reviewers ([trust/README.md](../trust/README.md)) are optional and earn an “expert verified” label. Finish the usage timer after QA: `node scripts/studio-usage.mjs finish <dir> --artifact dist/<slug>.html`.
 
 ## 4. Fast Failure-Recovery Triage
 
