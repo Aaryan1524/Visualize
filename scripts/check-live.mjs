@@ -77,6 +77,15 @@ try {
     await page.type("#ask", "Take the casing off");
     await page.keyboard.press("Enter");
     assert.deepEqual(await question, { ok: true, question: "Take the casing off" });
+    // Until the answer arrives the page says it is being worked on, not that nobody heard.
+    await page.waitForFunction(() => document.getElementById("ask").value === "");
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal(await page.$eval("#reply", n => n.dataset.hint), "“Take the casing off” Working on it…");
+    // A second question while the agent is busy must not look unheard.
+    await page.type("#ask", "Only the compressor");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("reply").dataset.hint === "“Only the compressor” Working on it…");
+    assert.deepEqual(await live("wait"), { ok: true, question: "Only the compressor" });
     const before = await live("state");
     assert.equal(before.lesson.steps.length, 7);
     const all = before.state.parts.map(p => p.id);

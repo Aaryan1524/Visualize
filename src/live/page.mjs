@@ -25,14 +25,15 @@ function client() {
   const $ = id => document.getElementById(id);
   const frame = $("lesson");
   const waiting = new Set();
-  let ready = false, last = null, busy = false, listening = false;
+  let ready = false, last = null, asked = null, met = false, listening = false;
   const post = (path, body) => fetch(location.pathname + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const toLesson = message => {
     waiting.add(message.id);
     frame.contentWindow.postMessage({ schema: "visualize.live/1", ...message }, "*");
   };
   function hint() {
-    $("reply").dataset.hint = !ready ? "Opening the lesson…" : busy ? "Working on it…"
+    $("reply").dataset.hint = !ready ? "Opening the lesson…"
+      : asked && met ? "“" + asked + "” Working on it…"
       : listening ? "Ask a question, or say what to show, hide or change." : "Your agent is not listening yet. Your question will wait here.";
   }
   function show(state) {
@@ -61,8 +62,8 @@ function client() {
   });
   const events = new EventSource(location.pathname + "/events");
   events.addEventListener("command", event => toLesson(JSON.parse(event.data)));
-  events.addEventListener("say", event => { busy = false; $("reply").textContent = JSON.parse(event.data); hint(); });
-  events.addEventListener("listening", event => { listening = JSON.parse(event.data); hint(); });
+  events.addEventListener("say", event => { asked = null; $("reply").textContent = JSON.parse(event.data); hint(); });
+  events.addEventListener("listening", event => { listening = JSON.parse(event.data); met ||= listening; hint(); });
   events.addEventListener("replaced", () => { events.close(); ready = false; $("reply").textContent = "This lesson is open in another tab."; $("ask").disabled = $("send").disabled = $("undo").disabled = true; });
   events.addEventListener("error", () => { if (events.readyState === EventSource.CLOSED) $("reply").textContent = "The live link closed. The lesson still works."; });
   $("form").addEventListener("submit", async event => {
@@ -73,7 +74,9 @@ function client() {
     if (!res?.ok) { $("reply").textContent = "The live link closed. Ask your agent to open it again."; return; }
     $("ask").value = "";
     $("reply").textContent = "";
-    busy = listening;
+    // The agent stops listening while it works, so once met, it has this or gets it next.
+    asked = text;
+    met ||= (await res.json()).heard;
     hint();
   });
   $("undo").addEventListener("click", () => { $("reply").textContent = ""; toLesson({ id: "page-undo-" + (last?.revision ?? 0), action: "undo" }); });

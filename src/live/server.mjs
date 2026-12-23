@@ -133,10 +133,14 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
         else if (action === "/result") pending.get(body.id)?.resolve(body);
         else if (action === "/ask") {
           const text = clean(body.text, 500);
-          if (!settleWaiter({ question: text })) {
+          // Tell the page whether the agent has it. The agent stops listening the moment
+          // it hears a question, so the page cannot work this out for itself.
+          const heard = settleWaiter({ question: text });
+          if (!heard) {
             if (questions.length >= 20) throw Error("Too many questions are waiting.");
             questions.push(text);
           }
+          return send(res, 200, { heard });
         } else return res.writeHead(404).end();
         return send(res, 200, {});
       }

@@ -90,9 +90,9 @@ test("questions reach a waiting agent, queue when nobody waits, and end when the
   const next = s.agent("/wait").then(r => r.json());
   await new Promise(r => setTimeout(r, 30));
   assert.equal((await s.agent("/wait")).status, 409);
-  await s.page("/ask", { text: " Take the casing off " });
+  assert.deepEqual(await (await s.page("/ask", { text: " Take the casing off " })).json(), { heard: true });
   assert.deepEqual(await next, { question: "Take the casing off" });
-  await s.page("/ask", { text: "Only the compressor" });
+  assert.deepEqual(await (await s.page("/ask", { text: "Only the compressor" })).json(), { heard: false });
   assert.deepEqual(await (await s.agent("/wait")).json(), { question: "Only the compressor" });
   const last = s.agent("/wait").then(r => r.json());
   await new Promise(r => setTimeout(r, 30));
