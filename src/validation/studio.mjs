@@ -55,6 +55,27 @@ export function checkCalloutChromeOverlap(callouts, chromeRects, tolerance = 2) 
 }
 
 /**
+ * Finds labels that never settle. `samples` holds the callout boxes at successive
+ * moments of one step. A small idle sway is fine; a label crossing the page is not.
+ */
+export function driftingCallouts(samples, limit = 40) {
+  const paths = new Map();
+  for (const boxes of samples ?? []) {
+    for (const box of Array.isArray(boxes) ? boxes : []) {
+      if (!Number.isFinite(box?.x) || !Number.isFinite(box?.y)) continue;
+      const key = box.target ?? box.label;
+      if (!paths.has(key)) paths.set(key, { label: box.label ?? box.target ?? "", xs: [], ys: [] });
+      paths.get(key).xs.push(box.x);
+      paths.get(key).ys.push(box.y);
+    }
+  }
+  const spread = (values) => Math.max(...values) - Math.min(...values);
+  return [...paths.values()]
+    .map(({ label, xs, ys }) => ({ label, distance: Math.round(Math.hypot(spread(xs), spread(ys))) }))
+    .filter(({ distance }) => distance > limit);
+}
+
+/**
  * Pre-review HUD clearance linter for 3D subjects: checks whether a projected
  * 3D subject bounding box intrudes into visible Director chrome (`subtitle`,
  * `dock`, `challenge`, `top`) beyond `tolerance` pixels on both axes.

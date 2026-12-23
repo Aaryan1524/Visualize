@@ -12,6 +12,9 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - Ordinary spec builds now show Preview and fail export. Use `--strict-visual` and [review the resulting HTML](docs/EXTENDING.md#review-a-strict-build). Language comparisons no longer veto a renderer. Meaning and data origin always require human review.
 - A new guided lesson needed its text registered in the engine. Guides are now data in the spec, checked against the model and the page as it opens. See [GUIDED.md](docs/GUIDED.md) and the queue and compound growth lessons.
 - The guide card covered the end of the growth chart, and long axis labels ran under the challenge card. Every view now stays clear of both, and `pnpm check:spec` checks it at four laptop sizes.
+- A label pinned to a spinning part circled the page, and the Studio check judged only one instant of it. The check now samples each step over time and names any label that will not hold still (#47).
+- On macOS, a browser check longer than about 30 seconds passed and then never exited, because Google's updater kept Chrome's output pipes open. Checks now release them when Chrome closes.
+- The fix loop had no exit after round 2, and the guides disagreed with `studio-review.mjs`. All three now give one rule: stop, hand over an unreviewed draft with its blockers, and continue only if the user says so (#44).
 - Strict challenges require passing and failing examples across all views. Strict guided lessons require registered text and replay references. The two pilots include references for both question stages and the intervention.
 
 ## Unreleased — visualize.spec/1 compatibility

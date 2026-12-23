@@ -27,6 +27,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_SCRIPT = resolve(HERE, "studio-review.mjs");
 
 export const MAX_REVIEW_ROUNDS = 2;
+// One rule for both commands. SKILL.md and references/studio-qa.md tell agents the same thing.
+export const EXTRA_ROUND_NOTE = `Agents stop after round ${MAX_REVIEW_ROUNDS} and report open blockers. Continue only if the user asked for another round. The record passes once no blockers remain.`;
 export const CHECK_STAMP_FILE = ".studio-check.json";
 
 export { EXPECTED_SHOTS };
@@ -169,7 +171,7 @@ export function buildReviewBrief({
 
   if (reviewRound > MAX_REVIEW_ROUNDS) {
     warnings.push(
-      `Circuit breaker warning: round ${reviewRound} exceeds max_rounds (${MAX_REVIEW_ROUNDS}). Fix only genuine blockers and avoid infinite nit-picking loops.`,
+      `Round ${reviewRound} exceeds max_rounds (${MAX_REVIEW_ROUNDS}). ${EXTRA_ROUND_NOTE}`,
     );
   }
 
@@ -550,7 +552,7 @@ export function verifyReviewFile(htmlPathOrOpts, reviewPathArg, extraOpts = {}) 
       errors.push(`Invalid "round": expected positive integer (got ${JSON.stringify(review.round)}).`);
     } else if (review.round > MAX_REVIEW_ROUNDS) {
       warnings.push(
-        `Circuit breaker note: review round ${review.round} exceeds max_rounds (${MAX_REVIEW_ROUNDS}). Stop iterating on polish and ship once blockers are zero.`,
+        `Round ${review.round} exceeds max_rounds (${MAX_REVIEW_ROUNDS}). ${EXTRA_ROUND_NOTE}`,
       );
     }
   }

@@ -6,11 +6,25 @@ import {
   checkSubjectHudClearance,
   checkVariantOverrideConflict,
   computeVariantKeys,
+  driftingCallouts,
   isBadTelemetryValue,
   parseArgs,
   parseStudioConfigFromHtml,
   shouldUseHardwareGpu,
 } from "./check-studio.mjs";
+
+describe("check-studio — labels that never settle", () => {
+  const at = (x, y, target = "shaft") => ({ target, label: target, x, y, w: 90, h: 29 });
+  it("reports a label circling with its part, and ignores a still or gently swaying one", () => {
+    const circling = [[at(435, 291)], [at(456, 262)], [at(696, 263)], [at(438, 428)]];
+    assert.deepEqual(driftingCallouts(circling), [{ label: "shaft", distance: 309 }]);
+    assert.deepEqual(driftingCallouts([[at(100, 100)], [at(108, 96)], [at(100, 100)]]), []);
+    assert.deepEqual(driftingCallouts([[at(100, 100), at(5, 5, "still")], [at(300, 100), at(5, 5, "still")]]).map((d) => d.label), ["shaft"]);
+  });
+  it("copes with labels that are missing in some samples", () => {
+    assert.deepEqual(driftingCallouts([undefined, [], [at(10, 10)], [{ target: "x" }]]), []);
+  });
+});
 
 describe("check-studio — Telemetry Hygiene (isBadTelemetryValue)", () => {
   it("catches blank, whitespace-only, question-mark placeholders, and NaN/undefined/Infinity", () => {

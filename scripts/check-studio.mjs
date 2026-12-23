@@ -16,7 +16,7 @@ import { requireCurrent } from "../src/evidence/source-proof.mjs";
 import { auditStates, checkLesson, replayCases } from "../src/validation/evidence-check.mjs";
 import { checkLaptop } from "./lib/check-laptop.mjs";
 import { checkPresentation } from "./lib/check-presentation.mjs";
-import { chromePath } from "./lib/browser.mjs";
+import { chromePath, releasePipes } from "./lib/browser.mjs";
 
 import {
   BAD_VALUE_RE,
@@ -27,6 +27,7 @@ import {
   computeVariantKeys,
   checkVariantOverrideConflict,
   auditStepMeta,
+  driftingCallouts,
 } from "../src/validation/studio.mjs";
 export * from "../src/validation/studio.mjs";
 export const CHECK_STAMP_FILE = ".studio-check.json";
@@ -86,19 +87,19 @@ async function launchStudioChrome() {
   ];
   const tryGpu = shouldUseHardwareGpu();
   try {
-    return await puppeteer.launch({
+    return releasePipes(await puppeteer.launch({
       executablePath: chromePath(),
       headless: true,
       args: tryGpu ? baseArgs : [...baseArgs, ...swArgs],
-    });
+    }));
   } catch (e) {
     if (tryGpu && !process.argv.includes("--gpu")) {
       try {
-        return await puppeteer.launch({
+        return releasePipes(await puppeteer.launch({
           executablePath: chromePath(),
           headless: true,
           args: [...baseArgs, ...swArgs],
-        });
+        }));
       } catch {
         // fall through to primary error message below
       }
@@ -219,7 +220,7 @@ async function restoreInitialState(page, defaultVariant) {
   await settleFrames(page, 4);
 }
 
-async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfig, phone }) {
+async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfig, phone, firstViewport }) {
   const failures = [];
   const warnings = [];
   const savedShots = [];
@@ -554,6 +555,25 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
         const hudHits = checkSubjectHudClearance(liveDiag.subjectBounds, chromeRects, { tolerance: 18 });
         for (const h of hudHits) {
           warnings.push(`[${vp.label}] step ${k}: ${h.message}`);
+        }
+      }
+
+      // A label pinned to a spinning part never settles, so one measurement can miss a collision.
+      // The anchor is the same at every size, so sample one viewport.
+      if (firstViewport && Array.isArray(state.callouts) && state.callouts.length) {
+        const samples = [state.callouts];
+        for (let i = 0; i < 4; i++) {
+          // Older pages have no virtual clock, so let real time pass.
+          samples.push(await page.evaluate(async () => {
+            if (window.__studio.settle) window.__studio.settle(9, 0.08);
+            else await new Promise((done) => setTimeout(done, 250));
+            return window.__studio.state().callouts;
+          }));
+        }
+        for (const { label, distance } of driftingCallouts(samples)) {
+          warnings.push(
+            `[${vp.label}] step ${k}: label "${label}" keeps moving (${distance}px) after the step settles. Check that it stays readable and clear of the player, or point it at a part that stays still.`,
+          );
         }
       }
 
@@ -914,6 +934,7 @@ async function main() {
       const res = await auditViewport(browser, url, vp, {
         shotsDir: i === 0 && shotsDir ? resolve(shotsDir) : null,
         allSteps: i === 0 && allSteps,
+        firstViewport: i === 0,
         phone: phones[i],
         parsedConfig,
       });
