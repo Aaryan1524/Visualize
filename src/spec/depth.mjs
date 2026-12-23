@@ -78,7 +78,7 @@ export function canTypeset(node) {
   if (node.kind === "id") return true;
   if (node.kind === "unary") return node.op === "-" && canTypeset(node.arg);
   if (node.kind === "bin") return ["+", "-", "*", "/", "^"].includes(node.op) && canTypeset(node.left) && canTypeset(node.right);
-  return node.kind === "call" && ["round", "sqrt", "exp", "min", "max"].includes(node.name) && node.args.every(canTypeset);
+  return node.kind === "call" && ["round", "sqrt", "exp", "sin", "cos", "min", "max"].includes(node.name) && node.args.every(canTypeset);
 }
 
 // Every problem as [path, message]. `checkAnswers` reruns the what-if and

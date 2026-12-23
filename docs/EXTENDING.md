@@ -256,6 +256,21 @@ wire.update(dt, { drift: speed / 2, heat: 0.2 });
 
 See [the electricity lesson](../examples/specs/electricity.scene.mjs).
 
+### Lay out cloth
+
+`cloth` makes one woven sheet. You say where every point goes, as often as you like.
+
+```js
+const sheet = cloth({ along: 90, across: 10, color: 0x35517f, thread: 0x8fa9cf, repeat: [40, 7], thickness: 0.1 });
+sheet.lay((u, v, out) => out.set(u * 10, 0.05 * Math.sin(u * 9), v * 2)); // u runs along, v across
+```
+
+- It has two faces and closed edges, so it casts a shadow and can be seen from the side.
+- The page frames the subject by its size, and that follows each new layout.
+- It is a picture of cloth. It does not simulate weight, folds or stretch.
+
+In close views, show a shorter piece rather than a bigger one. A model that fills the page ends up behind the words. See [the zipper lesson](../examples/specs/zipper.scene.mjs).
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.

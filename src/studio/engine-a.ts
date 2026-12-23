@@ -172,6 +172,7 @@ export {
   chargeFlow, conductor, wirePath,
   type ChargeFlow, type Conductor,
 } from "../engines/spatial/currents.ts";
+export { cloth, type Cloth, type ClothOptions } from "../engines/spatial/cloth.ts";
 export {
   cutRevolve,
 } from "../engines/spatial/shells.ts";

@@ -22,6 +22,7 @@ const CASES = [
   { name: "sound", param: { pitchHz: 220, distanceM: 4 }, ask: "What does eardrum do?", expectText: /thin skin/i, drawn: { pitchHz: 220, distanceM: 4, speed: 343 }, shown: { wavelengthM: 1.56, heardDb: 48 } },
   { name: "black-hole", param: { massSuns: 5, clockR: 1.5 }, ask: "What does explorer do?", expectText: /feet first/i, drawn: { massSuns: 5, clockR: 1.5, gasPct: 100 }, shown: { radiusKm: 14.75, farHours: 1.73 } },
   { name: "electricity", param: { cells: 4, bulbOhm: 20 }, ask: "What does switch do?", expectText: /gap in the loop/i, drawn: { cells: 4, currentA: 0.3 }, shown: { batteryV: 6, currentA: 0.3, bulbW: 1.8 } },
+  { name: "zipper", param: { closedMm: 30, wallDeg: 14 }, ask: "What does wedge do?", expectText: /splits the two rows/i, drawn: { closedMm: 30, wallDeg: 14 }, shown: { rowPushN: 10, channelMm: 11 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.

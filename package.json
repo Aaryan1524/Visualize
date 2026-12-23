@@ -38,7 +38,7 @@
     "check:session": "node scripts/check-session.mjs",
     "spec": "node scripts/spec.mjs",
     "check:live": "node scripts/check-live.mjs",
-    "check:voice": "node scripts/check-voice.mjs && node scripts/check-voice.mjs examples/specs/heartbeat.spec.json && node scripts/check-voice.mjs examples/specs/sound.spec.json && node scripts/check-voice.mjs examples/specs/black-hole.spec.json && node scripts/check-voice.mjs examples/specs/electricity.spec.json",
+    "check:voice": "node scripts/check-voice.mjs && node scripts/check-voice.mjs examples/specs/heartbeat.spec.json && node scripts/check-voice.mjs examples/specs/sound.spec.json && node scripts/check-voice.mjs examples/specs/black-hole.spec.json && node scripts/check-voice.mjs examples/specs/electricity.spec.json && node scripts/check-voice.mjs examples/specs/zipper.spec.json",
     "check:spec": "node scripts/check-spec.mjs",
     "check:review-viewer": "node scripts/check-review-viewer.mjs",
     "quality": "node scripts/domain-quality.mjs",

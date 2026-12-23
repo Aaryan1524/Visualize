@@ -13,6 +13,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - A lesson had one voice for everyone. It can now be worded for [different readers](docs/EXTENDING.md#word-a-lesson-for-different-readers), from age twelve to engineer, with the same model and the same numbers.
 - Spec lessons were silent, and their Sound button turned on with nothing to play. They now [speak](docs/EXTENDING.md#give-the-lesson-a-voice) every step, what-if, comparison and guide answer at every reading level. Parts light up and sliders move as the voice names them. The agent’s live answers are spoken too. A lesson with no recording hides the button.
 - Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
+- The engine had no cloth. It can now lay out a woven sheet with real thickness that follows a moving edge. The zipper lesson uses it: look inside the slider, wear it out, lose a tooth, or compare it with buttons.
+- An Engineer formula could not use sine or cosine. It can now.
 - The engine could not show a current. It can now run beads along any bent wire at even spacing, and cut a wire open to show electrons darting between atoms. The electricity lesson uses both, with a circuit you can break, short, or wire for two bulbs.
 - A glow in a scene lost its light, or drew a grey box around itself. Both are fixed for every lesson.
 - The unit checker did not know the ohm sign. It now reads Ω.
