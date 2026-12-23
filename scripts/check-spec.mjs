@@ -17,7 +17,8 @@ const CASES = [
   { name: "gear-pair", param: { driverTeeth: 12, drivenTeeth: 48 }, ask: "What does driven do?", expectText: /opposite/i },
   { name: "transformer-attention", param: { temperature: 0.25 }, ask: "What should I predict?", expectText: /Temperature/i },
   { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /integral|diverge/i },
-  { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, scene: true },
+  { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, drawn: { fanShare: 35 }, shown: { fanPushPct: 35 } },
+  { name: "heartbeat", param: { heartRate: 150 }, ask: "What does pacemaker do?", expectText: /beat/i, drawn: { beatsPerMin: 150, fullMl: 78.3 }, shown: { outputL: 6.3 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.
@@ -131,7 +132,7 @@ try {
   for (const c of own.length ? [] : CASES) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", c.name + ".spec.json"), "utf8"));
     const htmlPath = join(tmp, c.name + ".html");
-    const scenePath = c.scene ? join(ROOT, "examples/specs", c.name + ".scene.mjs") : null;
+    const scenePath = c.drawn ? join(ROOT, "examples/specs", c.name + ".scene.mjs") : null;
     writeFileSync(htmlPath, compileSpecToStudio(spec, { strictVisual: true, scenePath }));
     const url = pathToFileURL(htmlPath).href;
 
@@ -196,10 +197,11 @@ try {
       assert.ok(v.peakWeight > start.visual.peakWeight);
       assert.ok(v.entropy < start.visual.entropy);
       assert.ok(Math.abs(v.weights.reduce((a, b) => a + b, 0) - 1) <= 0.03);
-    } else if (c.scene) {
+    } else if (c.drawn) {
       // The picture is drawn from the same numbers the reader sees.
       for (const id of spec.visual.scene.reads) assert.equal(v.state[id], changed.sim[id], c.name + " drew a different " + id);
-      assert.deepEqual([v.state.fanShare, changed.sim.fanPushPct], [35, 35]);
+      for (const [id, value] of Object.entries(c.drawn)) assert.equal(v.state[id], value, c.name + " " + id);
+      for (const [id, value] of Object.entries(c.shown)) assert.equal(changed.sim[id], value, c.name + " " + id);
     } else if (c.name === "pid-control") {
       assert.ok(v.overshootPct > start.visual.overshootPct);
       assert.equal(changed.sim.settlingS, null);

@@ -25,6 +25,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 | Review the spatial cache experiment | `examples/lru-studio/{recency-frame,spatial,build}.mjs` | `node --test examples/lru-studio/spatial.test.mjs` and check the `--spatial --mode interactive` export with `--evidence` |
 | Route or scaffold | `src/studio/router.mjs`, `scripts/new-studio.mjs`, `scripts/lib/projects.mjs` | `node --test src/studio/router.test.mjs scripts/new-studio.test.mjs scripts/lib/projects.test.mjs` |
 | 3D geometry, materials, lighting or camera | `src/engines/spatial/` | `node --test src/engines/spatial/*.test.ts src/studio/engine-a*.test.ts` |
+| Soft, hollow or living shapes, and blood cells | [Guide](docs/EXTENDING.md#draw-something-soft-and-hollow), `src/engines/spatial/{tissue,cells}.ts`, `examples/specs/heartbeat.scene.mjs` | `node --test src/engines/spatial/tissue.test.ts`, then `pnpm check:spec` |
 | Diagram layout, motion or gestures | `src/engines/diagram/` | `node --test src/engines/diagram/*.test.ts src/studio/engine-c.test.ts` |
 | Fit a 3D model around laptop controls | `src/runtime/framing.mjs` | `node --test src/runtime/framing.test.mjs`, compare a close-up and a challenge in both views |
 | Keyboard camera controls and wheel zoom | `src/runtime/navigation.mjs`, `src/engines/diagram/navigation.ts` | `node --test src/engines/diagram/navigation.test.ts`, then `pnpm check:studio` |

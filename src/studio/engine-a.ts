@@ -135,3 +135,24 @@ export {
 export {
   createStudioStage,
 } from "../engines/spatial/stage.ts";
+export {
+  type Field,
+  type Displace,
+  type TissueOptions,
+  type TissuePiece,
+  ellipsoidField,
+  tubeField,
+  blendFields,
+  grown,
+  without,
+  squeezeAround,
+  weightForVolume,
+  buildTissue,
+  rideTissue,
+} from "../engines/spatial/tissue.ts";
+export {
+  type CellStreamOptions,
+  type CellStream,
+  bloodCellGeometry,
+  cellStream,
+} from "../engines/spatial/cells.ts";

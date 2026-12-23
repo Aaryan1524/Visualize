@@ -93,7 +93,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     ? valid.variants.map(v => ({ name: v.name, label: v.label || v.name, defaults: { ...defaults, ...(v.defaults ?? {}) } }))
     : [{ name: "default", label: "Default", defaults }];
 
-  const displayUnit = unit => valid.model.integrator && unit && unit !== "%" ? " " + unit : unit ?? "";
+  // A unit in letters needs a space, such as 130 mL. A lone x, as in 8x, does not.
+  const displayUnit = unit => unit && unit !== "%" && (valid.model.integrator || /^[a-z]/i.test(unit) && unit !== "x") ? " " + unit : unit ?? "";
   const controls = valid.parameters.map(p => ({
     id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
     ...(p.slider === false ? { hidden: true } : {}), ...(p.showWhen ? { showWhen: p.showWhen } : {}),

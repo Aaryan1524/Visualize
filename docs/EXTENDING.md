@@ -173,6 +173,30 @@ The command loads `<name>.scene.mjs` beside the spec, or the file you name with 
 
 A scene is code that runs in the reader's browser. Read it before you build or share it. No check can tell that a shape is right, so compare each part and motion with the sources during review.
 
+### Draw something soft and hollow
+
+Boxes and lathed parts suit machines. For a heart, a stomach or a pipe that bulges, describe the shape as a formula that is negative inside, and let the engine build and cut it. These come from `src/studio/engine-a.ts`:
+
+```js
+const blood = ellipsoidField([0, 0, 0], [1, 1.4, 1]);
+const squeeze = squeezeAround([0, 0, 0], [1, 1.4, 1], 0, 0.7);
+const pieces = buildTissue({
+  solid: grown(blood, 0.4), hollow: blood,
+  min: [-2, -2, -2], max: [2, 2],
+  regions: [{ id: "chamber", near: () => 0 }],
+  morphs: [squeeze],
+});
+const weight = weightForVolume(blood, squeeze, [-1, -1.4, -1], [1, 1.4, 1]);
+mesh.morphTargetInfluences[0] = weight(leftMl / fullMl);
+```
+
+- `buildTissue` cuts everything in front of z = 0 and closes the cut, so the wall's thickness shows. Each region becomes its own part.
+- `squeezeAround` shrinks the hollow and keeps the wall's volume, so muscle thickens as it squeezes.
+- `weightForVolume` turns a volume from the model into the amount to squeeze. The picture then shows the number on screen.
+- `cellStream` fills connected sections with cells, each standing for a set volume. Move volume from one section to the next with `advance`. Negative amounts run backwards, and `backColor` marks what came back.
+
+Keep `cell` near 0.06 and walls at least 0.1 thick, or thin walls get holes. See [the heartbeat](../examples/specs/heartbeat.scene.mjs).
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.

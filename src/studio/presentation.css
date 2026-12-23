@@ -1163,7 +1163,7 @@ body[data-narrating] #sd-learn-card { visibility: hidden; }
     padding-inline: 0;
     border-radius: 10px;
   }
-  body:has(#sd-learn) .sd-control-val { text-align: center; }
+  body:has(#sd-learn) .sd-control-val { text-align: center; white-space: nowrap; width: max-content; justify-self: center; letter-spacing: -0.04em; }
   .sd-learn-card {
     max-height: calc(100dvh - var(--sd-top-height, 130px) - 172px);
     padding: 10px 12px;

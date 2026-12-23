@@ -22,6 +22,7 @@ const UNIT_TABLE = Object.freeze({
   slots: u(ZERO, 1),
   req: u(ZERO, 1),
   requests: u(ZERO, 1),
+  beats: u(ZERO, 1),
   deg: u(ZERO, Math.PI / 180),
   "°": u(ZERO, Math.PI / 180),
   rad: u(ZERO, 1),
@@ -40,6 +41,9 @@ const UNIT_TABLE = Object.freeze({
   au: u([1, 0, 0, 0, 0, 0, 0], 1.495978707e11),
   "r⊕": u([1, 0, 0, 0, 0, 0, 0], 6.371e6),
   r_earth: u([1, 0, 0, 0, 0, 0, 0], 6.371e6),
+  // Volume (SI base: m^3)
+  l: u([3, 0, 0, 0, 0, 0, 0], 1e-3),
+  ml: u([3, 0, 0, 0, 0, 0, 0], 1e-6),
   // Mass (SI base: kg)
   kg: u([0, 1, 0, 0, 0, 0, 0], 1),
   g: u([0, 1, 0, 0, 0, 0, 0], 0.001),
