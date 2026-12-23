@@ -31,6 +31,7 @@ async function withLesson(browser, name, check) {
   writeFileSync(html, built);
   const server = spawn(process.execPath, [join(ROOT, "scripts/live.mjs"), "open", html, "--no-browser"], { env, stdio: ["ignore", "pipe", "inherit"] });
   const page = await browser.newPage();
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 8_000);
   try {
     const url = await new Promise((resolve, reject) => {
       server.stdout.on("data", data => { const found = String(data).match(/http:\S+/); if (found) resolve(found[0]); });
@@ -71,29 +72,53 @@ try {
     };
     const shot = async name => { if (shots) { await settle(); await page.screenshot({ path: join(shots, name + ".png") }); } };
 
-    // The reader asks on the page, the agent hears it, answers, and the picture changes.
-    const question = live("wait");
-    await page.waitForFunction(() => /Ask a question/.test(document.getElementById("reply").dataset.hint));
-    await page.type("#ask", "Take the casing off");
-    await page.keyboard.press("Enter");
-    assert.deepEqual(await question, { ok: true, question: "Take the casing off" });
-    // Until the answer arrives the page says it is being worked on, not that nobody heard.
-    await page.waitForFunction(() => document.getElementById("ask").value === "");
-    await new Promise(resolve => setTimeout(resolve, 200));
-    assert.equal(await page.$eval("#reply", n => n.dataset.hint), "“Take the casing off” Working on it…");
-    // A second question while the agent is busy must not look unheard.
-    await page.type("#ask", "Only the compressor");
-    await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.getElementById("reply").dataset.hint === "“Only the compressor” Working on it…");
-    assert.deepEqual(await live("wait"), { ok: true, question: "Only the compressor" });
-    const before = await live("state");
-    assert.equal(before.lesson.steps.length, 7);
-    const all = before.state.parts.map(p => p.id);
-    const off = await live("send", "--say", "The casing is off.", ...view({ scene: { hidden: ["nacelle", "core_casing"] } }));
-    assert.deepEqual(off.state.parts.filter(p => p.hidden).map(p => p.id), ["nacelle", "core_casing"]);
-    await page.waitForFunction(() => document.getElementById("reply").textContent === "The casing is off.");
+    const current = async () => (await live("state")).state;
+    const solid = () => frame.evaluate(() => {
+      let least = 1;
+      document.getElementById("studio-canvas").__studioStage.scene.getObjectByName("part_shaft").traverse(o => { if (o.material?.metalness !== undefined) least = Math.min(least, o.material.opacity); });
+      return least;
+    });
+    const typed = async text => { await page.type("#ask", text); await page.keyboard.press("Enter"); };
+    const replied = text => page.waitForFunction(want => document.getElementById("reply").textContent === want, {}, text);
+    const all = (await current()).parts.map(p => p.id);
+
+    // Plain requests need no agent. Nobody is listening here.
+    await typed("Take the casting off");
+    await replied("Bypass cowling and Core casing are off.");
     assert.deepEqual((await shown()).parts.sort(), all.filter(id => !["nacelle", "core_casing"].includes(id)).sort());
     await shot("casing");
+    await typed("Put the casing back on");
+    await replied("Bypass cowling and Core casing are back.");
+    assert.equal((await current()).scene, null);
+    await typed("throttle to 40");
+    await frame.waitForFunction(() => window.__studio.state().params.throttlePct === 40);
+    await typed("undo");
+    await frame.waitForFunction(() => window.__studio.state().params.throttlePct === 85);
+
+    // Anything else goes to the agent, with the picture and what was already done.
+    const question = live("wait");
+    await new Promise(resolve => setTimeout(resolve, 400));
+    await typed("Why is there a shaft?");
+    const heard = await question;
+    assert.equal(heard.question, "Why is there a shaft?");
+    assert.deepEqual(heard.alreadyDone, ["Take the casting off", "Put the casing back on", "throttle to 40", "undo"]);
+    assert.equal(heard.state.parts.length, all.length);
+    assert.equal(heard.lesson.steps.length, 7);
+    const hinted = text => page.waitForFunction(want => document.getElementById("reply").dataset.hint === want, {}, text);
+    await hinted("“Why is there a shaft?” Working on it…");
+    await settle();
+    assert.ok(await solid() < 0.5, "the engine is drawn as outlines while the agent works");
+    await shot("working");
+    await live("send", "--progress", "Tracing the shaft…");
+    await hinted("“Why is there a shaft?” Tracing the shaft…");
+    // A second question while the agent is busy must not look unheard.
+    await typed("And the turbine?");
+    await hinted("“And the turbine?” Working on it…");
+    assert.equal((await live("wait")).question, "And the turbine?");
+    await live("send", "--say", "The turbine turns the fan through it.");
+    await replied("The turbine turns the fan through it.");
+    await frame.evaluate(() => window.__studio.settle(90, 0.08));
+    assert.equal(await solid(), 1, "and is solid again with the answer");
 
     const only = { hidden: all.filter(id => id !== "compressor"), frame: ["compressor"] };
     await live("send", ...view({ scene: only }));
@@ -117,11 +142,11 @@ try {
     await page.click("#undo");
     assert.equal(await page.$eval("#reply", n => n.textContent), "", "words about the old picture are gone");
     await frame.waitForFunction(() => window.__studio.state().params.throttlePct === 85);
-    assert.deepEqual((await live("send", "--undo", "2")).state.scene, null);
+    assert.equal((await live("send", "--undo", "1")).scene ?? null, null);
     assert.deepEqual((await shown()).parts.sort(), [...all].sort());
 
     const compared = await live("send", ...edit({ op: "set_baseline", label: "Airliner" }), ...view({ params: { bypassRatio: 1 } }));
-    assert.equal(compared.state.readouts.find(r => r.id === "fanPushPct").value, "35%");
+    assert.equal(compared.readouts.find(r => r.id === "fanPushPct").value, "35%");
     assert.match(await page.$eval("#changes", n => n.textContent), /Fan push 80% → 35%/);
     await shot("compare");
 
@@ -140,7 +165,7 @@ try {
     await live("send", "--undo", "1");
     await settle();
     assert.deepEqual(await metal(), clay);
-    compared.state.revision = (await live("state")).state.revision;
+    const { revision } = await current();
 
     // Bad requests change nothing and say why.
     for (const [bad, reason] of [
@@ -151,7 +176,7 @@ try {
       const answer = await live("send", "--say", "Never shown", ...edit(bad));
       assert.match(answer.refused, reason);
     }
-    assert.equal((await live("state")).state.revision, compared.state.revision);
+    assert.equal((await current()).revision, revision);
     assert.doesNotMatch(await page.$eval("#reply", n => n.textContent), /Never shown/);
 
     // The reader moving on returns to the authored picture.
@@ -161,7 +186,12 @@ try {
     assert.equal(moved.step, 5);
     assert.equal(moved.scene, null);
     assert.ok((await shown()).parts.includes("turbine"));
-    console.log("live: passed · jet engine question, answer, hide, frame, compare, undo and refusals");
+    // A rebuilt lesson replaces this one in the same tab and keeps the settings.
+    await live("send", ...view({ step: 0, theme: "dark", params: { bypassRatio: 3 }, scene: { hidden: ["fan"] } }));
+    await run(process.execPath, [join(ROOT, "scripts/live.mjs"), "open", join(tmp, "jet-engine.html")], { env });
+    const kept = await current();
+    assert.deepEqual([kept.theme, kept.params.bypassRatio, kept.scene, kept.canUndo], ["dark", 3, { hidden: ["fan"] }, true]);
+    console.log("live: passed · jet engine instant requests, outlines, swap, question, answer, frame, compare, undo and refusals");
   });
 
   // A flat chart has no parts to frame. It must refuse and stay as it was.

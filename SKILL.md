@@ -31,7 +31,7 @@ For a silent walkthrough, keep Studio and captions. Pass `muted: true` to `open_
 
 ## Follow-ups on an open lesson
 
-When the user asks to see a finished lesson differently ("take the casing off", "only the compressor", "what if…"), change the open page instead of rebuilding it. Run `node <skill>/scripts/live.mjs open <lesson.html>` in the background, then `wait` for questions and `send` changes. Follow [docs/LIVE.md](docs/LIVE.md). Rebuild only when the lesson lacks the part, control or fact the question needs.
+When the user asks to see a finished lesson differently ("take the casing off", "only the compressor", "what if…"), change the open page instead of rebuilding it. Run `node <skill>/scripts/live.mjs open <lesson.html>` in the background, then `wait` for questions and answer each with `send --say … --edit … --wait`. Before a longer change, `send --progress` a short note. A rebuilt lesson replaces the open one with `open`. Follow [docs/LIVE.md](docs/LIVE.md). Rebuild only when the lesson lacks the part, control or fact the question needs.
 
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 

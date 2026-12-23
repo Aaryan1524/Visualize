@@ -91,12 +91,30 @@ test("questions reach a waiting agent, queue when nobody waits, and end when the
   await new Promise(r => setTimeout(r, 30));
   assert.equal((await s.agent("/wait")).status, 409);
   assert.deepEqual(await (await s.page("/ask", { text: " Take the casing off " })).json(), { heard: true });
-  assert.deepEqual(await next, { question: "Take the casing off" });
+  assert.deepEqual(await next, { question: "Take the casing off", state: { revision: 1 } });
+  await s.page("/handled", { text: "undo" });
   assert.deepEqual(await (await s.page("/ask", { text: "Only the compressor" })).json(), { heard: false });
-  assert.deepEqual(await (await s.agent("/wait")).json(), { question: "Only the compressor" });
+  assert.deepEqual(await (await s.agent("/wait")).json(), { question: "Only the compressor", alreadyDone: ["undo"], state: { revision: 1 } }, "the agent learns what the page did without it");
   const last = s.agent("/wait").then(r => r.json());
   await new Promise(r => setTimeout(r, 30));
   page.close();
   assert.deepEqual(await last, { closed: true });
   assert.deepEqual(await (await s.agent("/wait")).json(), { closed: true });
+});
+
+test("a rebuilt lesson takes over the open page, and only the agent can send one", async t => {
+  const s = await start(t);
+  const html = { method: "POST", body: Buffer.from("<p>new</p>") };
+  assert.equal((await s.agent("/swap", {})).status, 400, "nothing is open");
+  const page = await connect(s);
+  assert.equal((await fetch(s.url + "/swap", { ...html, headers: { Origin: s.origin } })).status, 400, "the page cannot replace the lesson");
+  assert.ok(!page.seen.some(([name]) => name === "swap"));
+  const swap = fetch(s.origin + "/swap", { ...html, headers: { Authorization: "Bearer " + s.live.agentKey } });
+  await new Promise(r => setTimeout(r, 40));
+  const [, path] = page.seen.find(([name]) => name === "swap");
+  assert.equal((await (await s.agent("/page")).json()).open, false);
+  await s.page("/ready", {});
+  assert.equal((await swap).status, 200);
+  assert.equal(await (await fetch(s.origin + path)).text(), "<p>new</p>");
+  page.close();
 });

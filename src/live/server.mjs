@@ -6,6 +6,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { livePage } from "./page.mjs";
 
 const MAX_BODY = 64 * 1024;
+export const MAX_LESSON = 25 * 1024 * 1024;
 const secret = () => randomBytes(24).toString("base64url");
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const clean = (value, max) => {
@@ -13,21 +14,25 @@ const clean = (value, max) => {
   return value.trim();
 };
 
-async function readBody(req) {
+async function readBytes(req, limit) {
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw Error("Request too large.");
+    if (size > limit) throw Error("Request too large.");
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  return Buffer.concat(chunks);
 }
+const readBody = async req => JSON.parse((await readBytes(req, MAX_BODY)).toString("utf8") || "{}");
 
 export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_000 }) {
-  const page = "/" + secret(), lesson = "/" + secret(), agentKey = secret();
+  const page = "/" + secret(), agentKey = secret();
+  let lesson = "/" + secret();
   const pending = new Map();
   const questions = [];
+  // What the page did by itself since the agent last looked.
+  let handled = [], onReady = null;
   let events = null, ready = false, waiter = null, opened = false, graceTimer = null;
 
   const emit = (name, data) => events?.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -35,8 +40,9 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
     if (!waiter) return false;
     const { res } = waiter;
     waiter = null;
-    send(res, 200, value);
     emit("listening", false);
+    if (value.question) withState(value.question).then(body => send(res, 200, body));
+    else send(res, 200, value);
     return true;
   }
   function send(res, status, body) {
@@ -49,6 +55,14 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
     clearTimeout(graceTimer);
     // A reload reconnects well within this.
     graceTimer = setTimeout(() => { if (!events) { opened = false; settleWaiter({ closed: true }); } }, graceMs);
+  }
+  // Send the picture along with the question, so the agent can answer in one step.
+  async function withState(question) {
+    const did = handled;
+    handled = [];
+    let seen = {};
+    try { const { state, lesson: about } = await command({ action: "state" }); seen = { state, lesson: about }; } catch {}
+    return { question, ...(did.length ? { alreadyDone: did } : {}), ...seen };
   }
   function command(body) {
     if (!ready) return Promise.reject(Error("The lesson page is not open."));
@@ -63,7 +77,7 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
 
   async function agentRequest(req, res, path) {
     if (req.method === "GET" && path === "/wait") {
-      if (questions.length) return send(res, 200, { question: questions.shift() });
+      if (questions.length) return send(res, 200, await withState(questions.shift()));
       if (!opened && !events && graceTimer) return send(res, 200, { closed: true });
       if (waiter) return send(res, 409, { error: "Another command is already waiting for a question." });
       waiter = { res };
@@ -71,10 +85,26 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
       res.on("close", () => { if (waiter?.res === res) { waiter = null; emit("listening", false); } });
       return;
     }
+    if (req.method === "GET" && path === "/page") return send(res, 200, { open: ready });
+    if (req.method === "POST" && path === "/swap") {
+      const bytes = await readBytes(req, MAX_LESSON);
+      if (!ready) throw Error("The lesson page is not open.");
+      html = bytes;
+      lesson = "/" + secret();
+      ready = false;
+      const loaded = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error("The new lesson did not open.")), timeoutMs * 2);
+        onReady = () => { clearTimeout(timer); resolve(); };
+      });
+      emit("swap", lesson);
+      await loaded;
+      return send(res, 200, { swapped: true });
+    }
     if (req.method !== "POST" || path !== "/send") return send(res, 404, { error: "Unknown request." });
-    const { edits = [], undo = 0, say } = await readBody(req);
+    const { edits = [], undo = 0, say, progress } = await readBody(req);
     if (!Array.isArray(edits) || edits.length > 8 || !Number.isSafeInteger(undo) || undo < 0 || undo > 32) throw Error("Send up to 8 edits.");
     const words = say === undefined ? null : clean(say, 400);
+    const note = progress === undefined ? null : clean(progress, 120);
     const actions = [...Array(undo).fill({ action: "undo" }), ...edits.map(edit => ({ action: "edit", edit }))];
     let result = null;
     for (const [i, action] of actions.entries()) {
@@ -83,7 +113,8 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
     }
     result = await command({ action: "state" });
     // Say it only once the picture shows it, and drop words about an older picture.
-    if (words || actions.length) emit("say", words ?? "");
+    if (note) emit("progress", note);
+    else if (words || actions.length) emit("say", words ?? "");
     send(res, 200, { state: result.state, lesson: result.lesson });
   }
 
@@ -129,7 +160,8 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
       if (req.method === "POST" && req.url.startsWith(page + "/") && req.headers.origin === origin) {
         const body = await readBody(req);
         const action = req.url.slice(page.length);
-        if (action === "/ready") ready = true;
+        if (action === "/ready") { ready = true; onReady?.(); onReady = null; }
+        else if (action === "/handled") handled = [...handled.slice(-9), clean(body.text, 500)];
         else if (action === "/result") pending.get(body.id)?.resolve(body);
         else if (action === "/ask") {
           const text = clean(body.text, 500);

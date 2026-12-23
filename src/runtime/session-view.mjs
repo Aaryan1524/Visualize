@@ -722,13 +722,22 @@ function installLive(config, studio) {
   function describe() {
     const session = studio.session.get();
     const { view, baseline } = session;
-    const names = new Map((globalThis.STUDIO_SPEC?.entities ?? []).map(e => [e.id, e.label]));
+    const entities = new Map((globalThis.STUDIO_SPEC?.entities ?? []).map(e => [e.id, e]));
+    const callouts = config.steps.flatMap(s => s.callouts ?? []);
+    const stage = document.getElementById("studio-canvas")?.__studioStage;
     const parts = studio.diagnostics().registeredIds ?? [];
     const hidden = view.scene?.hidden ?? parts.filter(id => config.steps[view.step].reveal && !config.steps[view.step].reveal.includes(id));
     return {
       revision: session.revision, title: config.title, theme: view.theme,
       step: view.step, stepTitle: config.steps[view.step].title, variant: view.variant, params: view.params,
-      parts: parts.map(id => ({ id, label: names.get(id) ?? id, hidden: hidden.includes(id) })),
+      parts: parts.map(id => {
+        const entity = entities.get(id), label = entity?.label ?? id.replace(/[-_]/g, " ");
+        return {
+          id, label, hidden: hidden.includes(id), kind: entity?.kind, description: entity?.description,
+          names: [...new Set([label, id.replace(/[-_]/g, " "), ...callouts.filter(c => c.target === id).map(c => c.label)])],
+        };
+      }),
+      canFinish: Boolean(stage?.setFinish),
       scene: view.scene ?? null, readouts: readouts(base(session, view)),
       baseline: baseline && { label: baseline.label, params: baseline.params, readouts: readouts(base(session, baseline)) },
       canUndo: session.history.past.length > 0,
@@ -747,7 +756,10 @@ function installLive(config, studio) {
     try {
       if (data.action === "edit") studio.session.edit({ ...data.edit, baseRevision: undefined });
       else if (data.action === "undo" || data.action === "redo") studio.session[data.action]();
-      else if (data.action !== "state") throw Error("Unknown live action.");
+      else if (data.action === "working") {
+        // Outlines move. Leave the picture alone for readers who asked for less motion.
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.getElementById("studio-canvas")?.__studioStage?.setWorking?.(Boolean(data.on));
+      } else if (data.action !== "state") throw Error("Unknown live action.");
       reply({ ok: true, state: describe(), ...(data.action === "state" ? { lesson: lesson() } : {}) });
     } catch (error) {
       // The session accepted it but the picture could not show it. Take it back.

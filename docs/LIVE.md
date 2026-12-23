@@ -13,9 +13,14 @@ The lesson needs session support (`--mode interactive` or `studio`, or any spec 
 
 ## Answer a question
 
-1. Run `state` once to learn the part IDs, control ranges and cameras.
-2. Run `wait` in the background. It returns `{"question": "…"}`, or `{"closed": true}` when the reader closes the page.
-3. Send one change that answers the question, with a sentence or two in `--say`. Run `wait` again.
+The page carries out plain requests by itself, at once: "take the casing off", "only the compressor", "throttle to 50", "compare it with a fighter", "make it silver", "undo". It acts only when it understands the whole sentence. Everything else comes to you.
+
+1. Run `wait` in the background. It returns the question with the page's current `state`, the `lesson` (steps, controls, variants) and `alreadyDone`, the requests the page handled since you last looked. It returns `{"closed": true}` when the reader closes the page.
+2. Answer with one command: `send --say "…" --edit '…' --wait`. Run it in the background too. It changes the page, then waits for the next question.
+
+While you work, the model turns to moving outlines. It builds back, part by part, when your answer arrives. For anything longer than a few seconds, say what you are doing with `send --progress "Polishing the metal…"`. The outlines stop after three minutes without news from you.
+
+To rebuild the lesson for a new part, control or look, build it and run `open` with the new file. The open page takes it in the same tab, keeps the reader's settings and assembles it in front of them. Undo history starts again.
 
 Put everything that belongs together in one `set_view`, so one Undo reverses it.
 
