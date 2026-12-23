@@ -96,6 +96,8 @@ async function look(html, out) {
     await page.setViewport({ width: 1280, height: 800 });
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__studio && document.getElementById("studio-canvas"), { timeout: 30_000 });
+    // Pictures need no voice, and an answer read aloud takes far longer to finish.
+    await page.evaluate(() => { if (window.__studio.state().soundOn) document.getElementById("sd-sound-btn").click(); });
     return page;
   };
   const settle = (page, frames = 60) => page.evaluate(async n => { window.__studio.settle(n, 0.08); await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, frames);

@@ -20,6 +20,8 @@ if (git("status", "--porcelain").trim()) throw Error("Commit first. The audit mu
 const out = join(ROOT, "dist/audits", name);
 if (existsSync(out)) throw Error(out + " exists. Choose a new name, such as " + name + "-2, so the earlier audit stays as it was.");
 mkdirSync(out, { recursive: true });
+let done = false;
+process.on("exit", () => { if (!done) rmSync(out, { recursive: true, force: true }); });
 
 const head = git("rev-parse", "HEAD").trim(), base = git("merge-base", values.base, "HEAD").trim();
 // Recordings are megabytes of base64. The auditor listens to them in the lesson.
@@ -29,7 +31,7 @@ let lesson = "";
 if (values.lesson) {
   copyFileSync(resolve(values.lesson), join(out, "lesson.html"));
   lesson = createHash("sha256").update(readFileSync(resolve(values.lesson))).digest("hex");
-  execFileSync(process.execPath, [join(ROOT, "scripts/critique.mjs"), "look", resolve(values.lesson), "--out", join(out, "look")], { cwd: ROOT, stdio: "ignore" });
+  execFileSync(process.execPath, [join(ROOT, "scripts/critique.mjs"), "look", resolve(values.lesson), "--out", join(out, "look")], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
   mkdirSync(join(out, "pictures"));
   const round = join(out, "look/round-1");
   for (const f of readdirSync(round).filter(f => f.endsWith(".png"))) cpSync(join(round, f), join(out, "pictures", f));
@@ -66,4 +68,5 @@ ${values.lesson ? "- `lesson.html`: open it in a browser with the sound on. It w
 
 For each problem: how serious it is (blocker, should fix, small), where it is, how to reproduce it, and what you expected. Give evidence for each one. Separate what you confirmed from what you suspect. List what you could not check. End with one line: **pass**, **pass with fixes** or **fail**.
 `);
+done = true;
 console.log("Audit folder ready: " + out);
