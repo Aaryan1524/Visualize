@@ -377,8 +377,13 @@ export function mount(canvas, ctx = {}) {
     tone: "graphite",
     collars: 4,
   });
-  stage.registerPart("shaft", shaftObj, {
-    anchor: [0.15, -0.14, 0.26],
+  // The group stays still while the shaft spins inside it, so the label does not circle the page.
+  const shaftPart = new THREE.Group();
+  shaftPart.name = "part_shaft";
+  shaftPart.add(shaftObj);
+  stage.registerPart("shaft", shaftPart, {
+    // On the bare length of shaft between the compressor and the turbines.
+    anchor: [0.72, 0.05, 0.14],
     accent: "orange",
   });
 

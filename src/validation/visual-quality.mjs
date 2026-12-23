@@ -88,6 +88,8 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
     }
   }
 
+  if (plan.view === "scene") advise("CUSTOM_SCENE", "This lesson runs its own scene code. Read the code, and compare each part, motion and proportion with the declared facts.");
+
   // 4. Synthetic input disclosure (never present synthetic weights/traces as measured fact)
   if (spec?.visual?.syntheticInputs || spec?.concept?.syntheticInputs || plan.view === "weights") {
     const source = spec?.model?.provenance;

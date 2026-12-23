@@ -7,6 +7,7 @@ const questions = {
   flow: "Is there one server, FIFO service and no admission limit?",
   weights: "Are the single query and generated scalar example labelled as simplifications?",
   curve: "Do the series share units and a scale, and where did each input come from?",
+  scene: "Does the custom scene show the declared mechanism, with every part in its real place and nothing implied that the model does not compute?",
   topology: "Is static structure the objective, or does the explanation depend on motion or time?",
 };
 

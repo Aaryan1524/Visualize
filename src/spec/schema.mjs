@@ -13,7 +13,7 @@ export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothe
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
 export const SUPPORTED_CAPABILITIES = Object.freeze([
   "expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2",
-  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1",
+  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1",
 ]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
@@ -169,6 +169,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
           declaredVars.add(eq.id);
           return;
         }
+        if (eq.readout !== undefined && typeof eq.readout !== "boolean") fail("INVALID_EQUATION", p + ".readout", "readout must be true or false.");
         if (eq.output !== undefined) fail("INVALID_INTEGRATOR_OUTPUT", p, "An output requires an integrator.");
         try {
           const ast = parseExpr(eq.expr);

@@ -102,6 +102,7 @@ Use `visualCapabilities()` in the Node SDK to inspect trusted views. A component
 | `feedback` | Engine A 3D actuator carriage, error vector bar, P/I/D force bars and RK4 step-response curve | Single authoritative `pid-second-order-v1` RK4 integrator shared across 3D, plot, telemetry, challenge and follow-up |
 | `curve` | Engine C two readouts on a shared axis | Equal units, at most 201 samples, hover previews and click commits |
 | `topology` | Engine C directed links | Static containment or dependencies only |
+| `scene` | Your own Engine A scene | Declared parts, cameras and the model values the scene reads |
 
 Run `exploreRepresentations(concept)` before choosing a renderer. Use `representationContracts()` from `src/sdk/index.mjs` to inspect what each view assumes. Record facts under `concept.mechanism`. For example, a pair of external spur gears on fixed shafts can declare the following when the model uses these units.
 
@@ -149,6 +150,28 @@ Strict compilation (`compileSpecToStudio(spec, { strictVisual: true })`) enforce
 Declare `visual-plan-v1`, a `visual.question`, `view`, `strategy`, `why` and at least one distinct alternative. Explain the spatial alternative for an Engine C choice. Bind each dynamic view role to a distinct entity, parameter or equation ID. Give an `experiment` with a `control` and an `observe` field. Use `step.variant` for preset values. Use `step.sim` only for independent inputs. For a readout with a limited domain, require `conditional-readouts-v1`, a boolean `definedWhen` expression and an `unavailable` label. Outside its domain the result is null and cannot be used as a numeric input.
 
 Run `node scripts/spec.mjs plan <spec.json>`. A ready plan is eligible for prototyping. `needs-design` means revise the bindings or design a new view. `legacy` allows preview builds for earlier specs and explicit `layered-diagram-v1` diagrams. Strict builds reject both and check dimensions and numerical boundaries. Unsupported renderer IDs cannot load modules. For a new representation add the mechanism facts in `src/spec/concept.mjs`, the view capabilities in `src/spec/capabilities.mjs` and check both through `src/spec/planning.mjs`, the view in `src/spec/views/`, the allowlist entry in `src/spec/compile.mjs` and a browser case in `scripts/check-spec.mjs`. Keep calculations with the domain model. Check all marks against it.
+
+### Bring your own scene
+
+Use `"view": "scene"` when no built-in view shows the mechanism. The lesson keeps the shared model, evidence, undo and follow-up answers, and your scene draws it. `examples/specs/jet-engine.spec.json` with `examples/specs/jet-engine.scene.mjs` is a working pair.
+
+1. Require `visual-plan-v1` and `custom-scene-v1`, use engine `A`, and declare the mechanism facts.
+2. List the cameras your steps use and every model value the scene reads under `visual.scene`. The experiment must observe one of those values.
+3. Register exactly one scene part per entity, with the same IDs.
+4. Steps may set `camera`, `reveal` and `accents`. A step cannot focus on or label a part it hides. Without `camera`, a step uses the first one listed.
+5. Give a model value that only drives animation `"readout": false`, so learners do not see it.
+
+```json
+"scene": { "cameras": ["hero", "core_burner"], "reads": ["fanSpeed", "burnerGlow"] }
+```
+
+```sh
+node scripts/spec.mjs build examples/specs/jet-engine.spec.json --strict-visual --out dist/jet-engine.html
+```
+
+The command loads `<name>.scene.mjs` beside the spec, or the file you name with `--scene`. A spec cannot name code to run. Export `mount(canvas, ctx)` and import `src/studio/engine-a.ts` only. The scene's `update(dt, sim)` receives the declared values, and the page stops if the scene reads anything else, or if its parts or cameras differ from the spec.
+
+A scene is code that runs in the reader's browser. Read it before you build or share it. No check can tell that a shape is right, so compare each part and motion with the sources during review.
 
 ### Host integration
 
