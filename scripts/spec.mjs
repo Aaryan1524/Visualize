@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Local CLI for declarative visualize.spec/1 authoring, validation, follow-up Q&A, and HTML compilation.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { planVisualWork } from "../src/spec/orchestration.mjs";
@@ -17,10 +17,10 @@ const USAGE = [
   "node scripts/spec.mjs edit <spec.json> --op <op> --json <patch> [--dry-run] [--out new.spec.json]",
   "node scripts/spec.mjs ask <spec.json> --question <text> [--session session.json]",
   "node scripts/spec.mjs explore <concept-or-spec.json>",
-  "node scripts/spec.mjs review <spec.json> <strict.html>",
+  "node scripts/spec.mjs review <spec.json> <strict.html> [--scene scene.mjs]",
   "node scripts/spec.mjs quality <spec.json>",
   "node scripts/spec.mjs plan <spec.json>",
-  "node scripts/spec.mjs build <spec.json> [--strict-visual] --out <new.html>",
+  "node scripts/spec.mjs build <spec.json> [--strict-visual] [--scene scene.mjs] --out <new.html>",
 ].join("\n");
 
 function readJson(file, limit = 512 * 1024) {
@@ -29,11 +29,19 @@ function readJson(file, limit = 512 * 1024) {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file)));
 }
 
+// A custom scene sits beside its spec as <name>.scene.mjs unless --scene names it.
+function sceneFor(spec, file, chosen) {
+  if (spec?.visual?.view !== "scene") return chosen ?? null;
+  const scene = chosen ?? file.replace(/(\.spec)?\.json$/, ".scene.mjs");
+  if (!existsSync(scene)) throw Error("Scene module not found: " + scene + ". Name it with --scene.");
+  return scene;
+}
+
 function main() {
   const str = { type: "string" };
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { "strict-visual": { type:"boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, out: str, help: { type: "boolean", short: "h" } },
+    options: { "strict-visual": { type:"boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, scene: str, out: str, help: { type: "boolean", short: "h" } },
   });
   if (values.help || positionals.length < 2) return console.log(USAGE);
   const [cmd, file] = positionals;
@@ -46,7 +54,7 @@ function main() {
 
   if (cmd === "review") {
     if (!positionals[2]) throw Error("Supply the exact strict HTML file for review.");
-    const expected = Buffer.from(compileSpecToStudio(spec, {strictVisual:true}));
+    const expected = Buffer.from(compileSpecToStudio(spec, {strictVisual:true, scenePath:sceneFor(spec,file,values.scene)}));
     if (statSync(positionals[2]).size !== expected.length || !readFileSync(positionals[2]).equals(expected)) {
       throw Error("Review HTML differs from the strict build. Check the spec and compiler revision.");
     }
@@ -103,7 +111,7 @@ function main() {
 
   if (cmd === "build") {
     if (!values.out || !values.out.endsWith(".html")) throw new Error("Specify --out <new.html>.");
-    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"] });
+    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"], scenePath: sceneFor(spec, file, values.scene) });
     console.error(values["strict-visual"] ? "Review pending. Run spec.mjs review with the spec and built HTML before publication." : "Preview only. Use --strict-visual for export.");
     if (!spec.visual) console.error("Legacy diagram. Add a visual plan before release.");
     mkdirSync(dirname(values.out), { recursive: true });

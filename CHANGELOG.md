@@ -2,6 +2,11 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## Unreleased
+
+- A spec lesson could only use the built-in views, so a detailed 3D model had to give up the shared model, undo and follow-ups. A spec can now [bring its own scene](docs/EXTENDING.md#bring-your-own-scene). The jet engine is the first.
+- The jet engine's shaft label circled the page because it was pinned to the spinning shaft. It now stays on the visible length of shaft (#47).
+
 ## [5.0.0-beta] (2026-12-22) — Lessons as Data, Guided Learning & Community Publishing
 
 A lesson can now be written as data and built, checked and changed without writing scene code. This is a beta: spec lessons can use only the built-in views, and an open page does not yet respond to follow-up requests by itself. Existing v4 lessons, imports and commands keep working.

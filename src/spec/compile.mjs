@@ -1,5 +1,6 @@
 // Compiles a validated visualize.spec/1 JSON into a standalone offline dual-view HTML page.
-import { dirname } from "node:path";
+import { createHash } from "node:crypto";
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 import { checkSpecDimensions } from "../evidence/dimensions.mjs";
@@ -36,6 +37,31 @@ function specRuntimeBundle(view) {
   return runtime;
 }
 
+// The scene is code, so it comes from the caller and never from the spec. It may use
+// the public 3D engine and its own files, and nothing else from this repository.
+const SRC = resolve(HERE, "..");
+function sceneBundle(scenePath) {
+  const { outputFiles, metafile } = buildSync({
+    stdin: { contents: `
+      import { mount } from ${JSON.stringify(resolve(scenePath))};
+      import { adaptScene, installSceneModel } from "./scene.mjs";
+      installSceneModel(globalThis.STUDIO_SPEC);
+      globalThis.STUDIO_SCENE = adaptScene(mount, globalThis.STUDIO_SPEC);`,
+    resolveDir: HERE, sourcefile: "scene-runtime.mjs" },
+    bundle: true, write: false, platform: "browser", format: "iife", absWorkingDir: resolve(SRC, ".."),
+    target: "es2022", minify: true, legalComments: "none", metafile: true,
+  });
+  for (const [file, { imports }] of Object.entries(metafile.inputs)) {
+    const from = relative(SRC, resolve(SRC, "..", file));
+    if (!from.startsWith("..") || file.includes("node_modules") || file === "scene-runtime.mjs" || file === "<stdin>") continue;
+    for (const { path } of imports) {
+      const to = relative(SRC, resolve(SRC, "..", path)).split(sep).join("/");
+      if (!to.startsWith("..") && to !== "studio/engine-a.ts") throw Error("A scene may import src/studio/engine-a.ts only, not src/" + to + ".");
+    }
+  }
+  return outputFiles[0].text;
+}
+
 function safeJson(data) {
   return JSON.stringify(data)
     .replace(/</g, "\\u003c")
@@ -44,7 +70,7 @@ function safeJson(data) {
     .replace(/\u2029/g, "\\u2029");
 }
 
-export function compileSpecToStudio(spec, { registry = createComponentRegistry(), strictVisual = false } = {}) {
+export function compileSpecToStudio(spec, { registry = createComponentRegistry(), strictVisual = false, scenePath = null } = {}) {
   const valid = validateSpec(spec, { knownKinds: registry.kinds() });
   const plan = assessVisualFeasibility(valid);
   if (plan.status === "needs-design" || (strictVisual && plan.status !== "ready")) {
@@ -68,7 +94,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
   }));
 
-  const telemetry = (valid.model.equations ?? []).map(eq => ({
+  const telemetry = (valid.model.equations ?? []).filter(eq => eq.readout !== false).map(eq => ({
     id: eq.id,
     label: eq.label || eq.id,
     formatSrc: `s => s && s[${JSON.stringify(eq.id)}] != null ? String(s[${JSON.stringify(eq.id)}]) + ${JSON.stringify(displayUnit(eq.unit))} : ${JSON.stringify(eq.unavailable ?? "")}`,
@@ -82,6 +108,11 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     ...(s.variant ? { variant: s.variant } : {}),
     focus: s.focus ?? valid.entities.map(e => e.id),
     callouts: (s.callouts ?? []).slice(0, 2),
+    ...(plan.view === "scene" ? {
+      reveal: s.reveal ?? valid.entities.map(e => e.id),
+      camera: { zoom: 1, preset: valid.visual.scene.cameras[0], ...s.camera },
+      ...(s.accents ? { accents: s.accents } : {}),
+    } : {}),
     // The Director already seeds the chosen preset. Reapplying all model
     // defaults here erases its distinguishing values on a step transition.
     sim: valid.visual ? { ...s.sim } : { ...defaults, ...(s.sim ?? {}) },
@@ -107,7 +138,10 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   }
 
   const embeddedSpec = { ...valid, engine: plan.engine, customComponents };
-  const engineBundle = `globalThis.STUDIO_SPEC = ${safeJson(embeddedSpec)};\n${specRuntimeBundle(plan.view)}`;
+  if (plan.view === "scene" && !scenePath) throw Error("This lesson has a custom scene. Supply its scene module to build it.");
+  if (plan.view !== "scene" && scenePath) throw Error("Only a spec with visual.view \"scene\" accepts a scene module.");
+  const runtime = scenePath ? sceneBundle(scenePath) : specRuntimeBundle(plan.view);
+  const engineBundle = `globalThis.STUDIO_SPEC = ${safeJson(embeddedSpec)};\n${runtime}`;
   const modelSrc = `function simModel(params) { return globalThis.__specEvalModel(params); }`;
 
   // Verify default simulation runs cleanly before emitting HTML.
@@ -142,6 +176,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       intent: valid.intent,
       domain: valid.domain,
       ...(valid.visual ? { visual:valid.visual, visualPlan:plan } : {}),
+      ...(scenePath ? { sceneSha256: createHash("sha256").update(runtime).digest("hex") } : {}),
       ...(valid.learningLoop ? { learningLoop: valid.learningLoop } : {}),
       ...(valid.mechanism ? { mechanism:valid.mechanism } : {}),
       ...(valid.concept ? { concept: valid.concept } : {}),

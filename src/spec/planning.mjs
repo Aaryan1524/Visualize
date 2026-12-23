@@ -5,6 +5,7 @@ import { evaluateSpecModel, simulatePidResponse } from "./integrators.mjs";
 import { visualCapabilities } from "./capabilities.mjs";
 import { lacksMechanism } from "./compatibility.mjs";
 import { exploreRepresentations } from "./concept.mjs";
+import { semanticReview } from "./consistency.mjs";
 export { visualCapabilities };
 const catalog = visualCapabilities();
 
@@ -23,6 +24,9 @@ export function assessVisualFeasibility(spec) {
     return { ...plan, status: "legacy", reason: "Missing mechanism facts. Preview only.",
       next: "Document the verified facts in concept.mechanism or top-level mechanism before a strict build." };
   }
+  // Built-in renderers have a contract to match. A custom scene has none, so the
+  // reviewer compares it with the declared facts.
+  if (plan.view === "scene") return { ...plan, semanticReview: semanticReview(spec, "scene") };
   let proposed;
   try {
     proposed = exploreRepresentations(spec);
@@ -56,6 +60,7 @@ function assessBindings(spec) {
     }
     return blocked("No visual plan. A question alone is insufficient to choose geometry.");
   }
+  if (record(v) && v.view === "scene") return assessScene(spec, blocked);
   if (!record(v) || typeof v.view!=="string" || !Object.hasOwn(catalog,v.view)) return blocked("Unknown visual renderer.");
   if (v.shortTitle !== undefined && !text(v.shortTitle)) return blocked("Supply a display title.");
   const c = catalog[v.view];
@@ -118,6 +123,15 @@ function assessBindings(spec) {
   if(v.view==="curve" && ((eq("y").unit??"").trim()!==(eq("z").unit??"").trim() ||
       !(param("x").step > 0) || Math.round((param("x").max-param("x").min)/param("x").step)<1 ||
       (param("x").max-param("x").min)/param("x").step>200))return blocked("Use equal units and 2 to 201 curve samples.");
+  const probed = probeModel(spec, new Set(c.controls.map(k=>b[k])), blocked);
+  if (probed.status) return probed;
+  return {...plan,probes:probed.probes,encodings:c.channels.map(([channel,fields,basis])=>
+    ({channel,fields:fields.split(" ").map(k=>b[k]),basis}))};
+}
+
+// Sweep the controls, presets and steps. Returns a blocked plan or the probe count.
+function probeModel(spec, plotted, blocked) {
+  const v=spec.visual, exp=v.experiment;
   const defaults=Object.fromEntries(spec.parameters.map(p=>[p.id,p.default]));
   const presets=spec.variants ?? [];
   const varying=new Set(spec.parameters.filter(p=>new Set([p.default, ...presets.map(
@@ -142,7 +156,7 @@ function assessBindings(spec) {
     // Sweep each input independently on modest grids. Include the complete
     // plotted axis, so even one invalid interior point prevents rendering.
     const count=Math.round((p.max-p.min)/p.step);
-    if(count<=200 && (c.controls.some(k=>b[k]===p.id) || count<=50)) {
+    if(count<=200 && (plotted.has(p.id) || count<=50)) {
       for(let i=1;i<count;i++)probes.push({...defaults,[p.id]:Number((p.min+i*p.step).toPrecision(12))});
     }
     for (const values of probes){
@@ -153,13 +167,66 @@ function assessBindings(spec) {
   }
   try {
     const results=probes.map(p => evaluateSpecModel(spec, p));
-    for(const s of results) assertVisualState(v, s);
+    const check = v.view === "scene" ? assertSceneState : assertVisualState;
+    for(const s of results) check(v, s);
     const changes=results.some((s,i)=>probes[i][exp.control]!==defaults[exp.control] &&
       Object.keys(defaults).every(k=>k===exp.control || probes[i][k]===defaults[k]) && s[exp.observe]!==results[0][exp.observe]);
     if(!changes)return blocked("The declared experiment produced no observable change.");
   }catch(err){return blocked("Visual probe failed: "+err.message);}
-  return {...plan,probes:probes.length,encodings:c.channels.map(([channel,fields,basis])=>
-    ({channel,fields:fields.split(" ").map(k=>b[k]),basis}))};
+  return { probes: probes.length };
+}
+
+const names = (list, max) => Array.isArray(list) && list.length > 0 && list.length <= max &&
+  new Set(list).size === list.length && list.every(id => typeof id === "string" && /^[a-z][a-z0-9_-]{0,63}$/i.test(id));
+
+// An author's own scene. The spec names what it shows and reads. The code comes
+// from the person running the build, never from the spec.
+function assessScene(spec, blocked) {
+  const v = spec.visual, scene = v.scene;
+  if (spec.engine !== "A") return blocked("A custom scene uses engine A.");
+  if (!spec.requiredCapabilities?.includes("custom-scene-v1") || !spec.requiredCapabilities.includes("visual-plan-v1"))
+    return blocked("Require visual-plan-v1 and custom-scene-v1 for a custom scene.");
+  if (v.shortTitle !== undefined && !text(v.shortTitle)) return blocked("Supply a display title.");
+  if (!strategies.has(v.strategy) || !text(v.question) || !text(v.why)) return blocked("Explain the question and why the selected representation works.");
+  if (!Array.isArray(v.alternatives) || !v.alternatives.length || v.alternatives.length>5 ||
+      v.alternatives.some(a=> !strategies.has(a?.strategy) || a.strategy===v.strategy || !text(a.reason)))
+    return blocked("Record a distinct alternative and why it was not selected.");
+  if (!record(scene) || Object.keys(scene).some(k => !["cameras","reads"].includes(k)) || !names(scene.cameras, 16) || !names(scene.reads, 32))
+    return blocked("List the scene's cameras and the model values it reads.");
+  const fields = new Set([...spec.parameters, ...(spec.model.equations ?? [])].map(f => f.id));
+  const unknown = scene.reads.find(id => !fields.has(id));
+  if (unknown) return blocked("The scene reads an unknown model value, " + unknown + ".");
+  const exp = v.experiment;
+  if (!record(exp) || !spec.parameters.some(p=>p.id===exp.control) || !scene.reads.includes(exp.observe))
+    return blocked("Bind the experiment to an actual control and a model value the scene reads.");
+  const parts = new Set(spec.entities.map(e => e.id));
+  for (const [i, step] of spec.steps.entries()) {
+    const at = " in step " + (i + 1) + ".";
+    if (step.camera !== undefined && (!record(step.camera) || !scene.cameras.includes(step.camera.preset) ||
+        (step.camera.zoom !== undefined && !(step.camera.zoom >= 0.4 && step.camera.zoom <= 4))))
+      return blocked("Choose a declared camera and a zoom from 0.4 to 4" + at);
+    if (step.reveal !== undefined) {
+      if (!names(step.reveal, 64) || step.reveal.some(id => !parts.has(id))) return blocked("Reveal existing parts" + at);
+      const hidden = [...(step.focus ?? []), ...(step.callouts ?? []).map(c => c.target)].find(id => !step.reveal.includes(id));
+      if (hidden) return blocked("The step points at " + hidden + ", which it hides" + at);
+    }
+    if (step.accents !== undefined && (!record(step.accents) || Object.keys(step.accents).some(id => !parts.has(id))))
+      return blocked("Accent existing parts" + at);
+  }
+  const probed = probeModel(spec, new Set(), blocked);
+  if (probed.status) return probed;
+  return { status:"ready", verified:false, engine:"A", view:"scene", strategy:v.strategy, question:v.question,
+    reason:v.why, alternatives:v.alternatives, hint:"Drag to orbit · Scroll to zoom", primitives:["custom scene"],
+    experiment:exp, probes:probed.probes, encodings:[
+      { channel:"scene state", fields:[...scene.reads], basis:"computed" },
+      { channel:"part shapes and proportions", fields:[...parts], basis:"illustrative" },
+    ] };
+}
+
+// Separate from assertVisualState so lessons without a custom scene do not carry it.
+export function assertSceneState(v, s) {
+  const bad = v.scene.reads.find(id => !Number.isFinite(s[id]));
+  if (bad) throw Error("The scene needs a finite value for " + bad + ".");
 }
 
 // Test every live state too. Sampling does not prove agreement on the full grid.
