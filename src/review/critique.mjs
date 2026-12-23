@@ -17,6 +17,7 @@ export function findings({ pictures, controls = [], errors = [] }) {
     for (const text of p.behind ?? []) add("fix", p.id, "behind-" + text.replace(/\W+/g, "-").slice(0, 24), `The model runs behind “${text}”.`);
     for (const text of p.clipped ?? []) add("fix", p.id, "clipped-" + text.replace(/\W+/g, "-").slice(0, 24), `“${text}” is cut off.`);
     if (p.sameAs) add("fix", p.id, "same", `Shows the same picture as ${p.sameAs}. A step needs something new to look at.`);
+    if (p.still) add("fix", p.id, "still", "Answering the question leaves the model as it was. Let the learner watch it happen.");
     if (p.share < 0.12) add("look", p.id, "small", `The subject fills ${Math.round(100 * p.share)}% of the page.`);
     if (p.words > 45) add("look", p.id, "long", `${p.words} words to read or hear.`);
     if (p.labels === 0) add("look", p.id, "unlabelled", "Nothing in the picture is named.");

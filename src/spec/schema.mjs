@@ -314,6 +314,11 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
             if (typeof val.explanation !== "string" || !val.explanation.trim() || val.explanation.length > 360) {
               fail("INVALID_LEARNING_LOOP", p + ".explanation", `${k}.explanation must be 1..360 chars.`);
             }
+            if (val.whyNot !== undefined && !(Array.isArray(val.whyNot) && val.whyNot.length === val.options?.length &&
+                val.whyNot.every((w, i) => i === val.correctIndex ? w === null : typeof w === "string" && w.trim() && w.length <= 220) &&
+                new Set(val.whyNot).size === val.whyNot.length)) {
+              fail("INVALID_LEARNING_LOOP", p + ".whyNot", `${k}.whyNot needs one different reason per wrong option (<=220 chars) and null for the right one.`);
+            }
           }
         } else if (!allowedStages.has(k)) {
           fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Unknown learningLoop stage: " + k);

@@ -151,6 +151,7 @@ function installCauses(lesson, studio) {
       pill.querySelector(".sd-step-name").textContent = s.tab;
       pill.title = depth ? s.title.replace(/\{.*?\}/g, "") : s.title;
     });
+    if (spec.learningLoop) studio.learning?.setWords(spec.learningLoop);
     explained = null;
     if (comparing) { comparing = spec.comparisons.find(c => c.id === comparing.id); buildComparison(comparing); studio.refreshView(); }
     else if (active) {

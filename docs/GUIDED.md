@@ -38,14 +38,16 @@ Use all seven text stages in `learningLoop`. Each stage names a scenario through
 - Supply one to 64 unique scenarios. Use the exact step title after trimming. Duplicate titles are ambiguous. Start from the defaults, optionally apply a named variant via `preset`, then supply partial control overrides via `params`. Every input must be on its slider grid.
 - Supply one to 32 expectations per scenario. Each `field` names an equation. Use its declared unit, trimming outer spaces. Use an empty string for dimensionless quantities. `eq` expects a finite number or null for an unavailable value. `tolerance` is absolute, defaults to zero and may be at most 5% of `eq`, or 0.01 when `eq` is zero. Derive expectations independently and justify any rounding allowance.
 - To link an evidence case, set `caseId`. Its step, settings and any specified preset must agree. The evidence audit still checks the referenced case separately. Model-specific requirements such as the PID domain benchmark remain in effect.
+- Give each choice a `whyNot` list with one entry per option: the mistaken idea behind each wrong answer, and `null` for the right one. The learner sees the reason for the option they picked, then the explanation.
+- Answering runs the scenario on the model, so the learner sees their prediction tested. It starts from the scenario named in `before`, or from the opening state, and lists the readouts in `checks` that changed. The change is an ordinary edit, so Undo works.
 - For each challenge provide both an accepted and a rejected scenario. Omit `accepted` on steps with no challenge. Predict and transfer choices require one boolean expression per option in `choiceChecks` on their respective scenarios. Each expression must use an equation result. Only the declared correct option may evaluate to true, and its expression must depend on the readouts. Give the two choices separate scenarios. The card shows a choice in place of the stage text, so state its conditions in the prompt. Use the restricted expression language, never JavaScript.
-- The schema and quality checks replay declared scenarios. The learner remains free to experiment. Replays do not drive the controls automatically.
+- The schema and quality checks replay declared scenarios. The learner remains free to experiment. Only answering a choice, and Restart, move the controls for them.
 
 The older unversioned pilot references remain regression checks against their original teaching text and model. Insignificant whitespace and lesson slug changes do not affect them. To author a different guide use version 1.
 
 The shipped [queue](../examples/specs/queue-latency.spec.json) and [compound growth](../examples/specs/compound-growth.spec.json) lessons are complete guides made only of this data. Copy one as a starting point.
 
-In Studio the guide takes a column on the right. A view that draws a plot over a 3D scene marks it with `data-plot`, so the page moves it clear. `pnpm check:spec` opens every stage and answer of the shipped guides at four laptop sizes and fails if the guide, challenge or a label covers the model or its text. Run `node scripts/check-spec.mjs <lesson.spec.json>` for your own.
+In Studio the guide takes a column on the right. A view that draws a plot over a 3D scene marks it with `data-plot`, so the page moves it clear. `pnpm check:spec` opens every stage and answer of the shipped guides at four laptop sizes and fails if the guide, challenge or a label covers the model or its text. Run `node scripts/check-spec.mjs <lesson.spec.json>` for your own. A custom scene must sit beside it as `<lesson>.scene.mjs`.
 
 ## Review and limits
 

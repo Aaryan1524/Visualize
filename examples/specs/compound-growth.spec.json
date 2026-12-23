@@ -101,7 +101,8 @@
         "Nothing, because the return is still 7%"
       ],
       "correctIndex": 1,
-      "explanation": "Buying power ends at $12,066, a gain of $2,066. The return beats inflation by under 1% a year instead of almost 4%, and that small gap is what compounds."
+      "explanation": "Buying power ends at $12,066, a gain of $2,066. The return beats inflation by under 1% a year instead of almost 4%, and that small gap is what compounds.",
+      "whyNot": ["Inflation doubled, but what grows is the gap between return and inflation. That gap fell to about a quarter.", null, "The balance is the same, because the return is. Each of those dollars buys much less."]
     },
     "manipulate": "Choose 7% / 6% infl., then raise inflation to 7% so that it matches the return. Compare the two balances.",
     "discover": "When inflation matches the return, the account still shows $38,697, yet it buys exactly what the original $10,000 bought.",
@@ -116,7 +117,8 @@
         "It barely changes, because inflation cancels it"
       ],
       "correctIndex": 1,
-      "explanation": "Buying power reaches $45,905, a gain of $35,905. The second 20 years grow the whole balance from the first 20, not just the original $10,000."
+      "explanation": "Buying power reaches $45,905, a gain of $35,905. The second 20 years grow the whole balance from the first 20, not just the original $10,000.",
+      "whyNot": ["Growth builds on growth. The second 20 years start from a larger balance than the first.", null, "Inflation is lower than the return here, so buying power keeps growing every year."]
     }
   },
   "learningChecks": {

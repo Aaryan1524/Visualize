@@ -13,7 +13,7 @@ The lesson needs session support (`--mode interactive` or `studio`, or any spec 
 
 ## Answer a question
 
-The page carries out plain requests by itself, at once: "take the casing off", "only the compressor", "throttle to 50", "compare it with a fighter", "make it silver", "undo", or a [what-if](EXTENDING.md#ask-what-if) the lesson has. It acts only when it understands the whole sentence. Everything else comes to you.
+The page carries out plain requests by itself, at once: "take the casing off", "only the compressor", "throttle to 50", "compare it with a fighter", "make it silver", "undo", or a [what-if](EXTENDING.md#ask-what-if), [comparison](EXTENDING.md#compare-two-things) or [reading level](EXTENDING.md#word-a-lesson-for-different-readers) the lesson has. It acts only when it understands the whole sentence. Everything else comes to you.
 
 1. Run `wait` in the background. It returns the question with the page's current `state`, the `lesson` (steps, controls, variants) and `alreadyDone`, the requests the page handled since you last looked. It returns `{"closed": true}` when the reader closes the page.
 2. Answer with one command: `send --say "…" --edit '…' --wait`. Run it in the background too. It changes the page, then waits for the next question.
@@ -31,6 +31,8 @@ Put everything that belongs together in one `set_view`, so one Undo reverses it.
 | Show me the burner | `{"op":"set_view","scene":{"camera":"core_burner"}}` |
 | Make it bare metal | `{"op":"set_view","theme":"dark","scene":{"finish":"steel"}}` |
 | Put it back | `{"op":"set_view","scene":null}` or `--undo 1` |
+| Explain it like I'm twelve | `{"op":"set_view","depth":"twelve"}`, with an ID from `lesson.depths`. `null` returns to the lesson as written |
+| Compare it with… | `{"op":"set_view","params":{…}}`, with the settings from `lesson.comparisons` |
 | What if…? | `{"op":"set_baseline","label":"Before"}`, then `{"op":"set_view","params":{"bypassRatio":1}}` |
 
 `scene` replaces the previous picture, so send every part that should stay hidden. Changing step clears it. With a baseline pinned, the page lists each value that changed.

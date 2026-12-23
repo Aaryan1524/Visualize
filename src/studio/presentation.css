@@ -1085,6 +1085,12 @@ body[data-inspector] .sd-learn-wrap { display: none; }
 .sd-learn-feedback[data-outcome="wrong"] { border-left-color: var(--accent); background: rgba(184, 59, 40, 0.08); }
 .sd-learn-feedback strong { display: block; font-size: 11.5px; color: var(--ink); margin-bottom: 2px; }
 .sd-learn-feedback p { margin: 0; }
+.sd-learn-feedback p + p { margin-top: 5px; }
+/* Once answered, a short window keeps the reader's option and the right one. */
+@media (max-height: 760px) { .sd-learn-choice[data-answered] .sd-learn-opt:not([data-outcome]) { display: none; } }
+.sd-learn-change { margin: 0 0 8px; }
+.sd-learn-change p { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 3px 2px; font: 450 12.2px/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.sd-learn-change strong { font-weight: 650; color: var(--ink); }
 .sd-learn-status {
   margin: 0 0 8px;
   padding: 6px 9px;

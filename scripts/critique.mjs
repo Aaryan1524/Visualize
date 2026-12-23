@@ -106,6 +106,7 @@ async function look(html, out) {
   const small = { clip: { x: 0, y: 0, width: 1280, height: 800, scale: 0.25 }, encoding: "base64" };
   try {
     const [pictures, controls] = await Promise.all([shootPictures(), tryControls()]);
+    for (const p of pictures) delete p.settings;
     const facts = { lesson: config.title, round: earlier.length + 1, pictures, controls, errors: [...new Set(errors)].slice(0, 5) };
     facts.findings = findings(facts);
     const base64 = file => readFileSync(file).toString("base64");
@@ -151,7 +152,7 @@ async function look(html, out) {
         if (before && await blank.evaluate(difference, [before.data], [now]) < 0.004) facts.sameAs = before.id;
         before = { id, data: now };
       }
-      list.push({ id, about, ...facts });
+      list.push({ id, about, ...facts, settings: await page.evaluate(() => JSON.stringify(window.__studio.state().params)) });
     }
     const go = (step, variant = first, theme = "light", depth = null) => ({
       args: [step, variant, theme, depth],
@@ -172,6 +173,19 @@ async function look(html, out) {
       await take("answer-" + w.id, w.question, { ...go(0, w.variant), wait: () => [...document.querySelectorAll(".sd-cause")].every(n => n.hasAttribute("data-on")) });
     }
     for (const d of (spec.depths ?? []).filter(d => d.steps)) await take("depth-" + d.id, "Explained for: " + d.label, go(Math.min(1, steps.length - 1), first, "light", d.id));
+    for (const kind of ["predict", "transfer"]) {
+      const choice = spec.learningLoop?.[kind + "Choice"];
+      if (!choice) continue;
+      const act = (k, option) => ({ args: [k, option], run: (stage, index) => {
+        const x = window.__studio;
+        x.causes?.setDepth?.(null); x.setMode("studio"); x.learning.toggle(true);
+        x.learning[index === null ? "goTo" : stage === "predict" ? "selectPredict" : "selectTransfer"](index ?? (stage === "predict" ? 1 : x.learning.state().stageCount - 1));
+      } });
+      await page.evaluate(() => window.__studio.setTheme("light"));
+      await take("guide-" + kind, choice.prompt, act(kind, null));
+      await take("guide-" + kind + "-wrong", "The same question, answered wrongly", act(kind, choice.correctIndex ? 0 : 1));
+      list.at(-1).still = list.at(-1).settings === list.at(-2).settings;
+    }
     return list;
   }
 

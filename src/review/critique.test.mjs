@@ -37,6 +37,11 @@ test("the second look must show a real improvement", () => {
   assert.match(broke.problems[0], /“Front fan” is covered by “Tune”/);
 });
 
+test("an answer has to move the model, and the model stays out from behind controls", () => {
+  const found = findings({ pictures: [{ ...pictures[0], still: true, behind: ["Age 12"] }] });
+  assert.deepEqual(found.map(f => [f.id, f.level]), [["open.behind-Age-12", "fix"], ["open.still", "fix"]]);
+});
+
 test("measured problems stay open until fixed or explained, and rounds are limited", () => {
   const dead = { changed: 0.2, controls: [{ id: "mu", label: "Friction", visible: false }] };
   const one = { facts: facts(dead), notes: notes({ open: 3 }) };

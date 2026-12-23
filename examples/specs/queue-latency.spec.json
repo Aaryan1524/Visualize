@@ -103,7 +103,8 @@
         "It becomes six times longer"
       ],
       "correctIndex": 2,
-      "explanation": "The wait goes from 15 ms to 90 ms. Spare capacity fell from 40 to 10 requests per second, so each random burst takes much longer to clear."
+      "explanation": "The wait goes from 15 ms to 90 ms. Spare capacity fell from 40 to 10 requests per second, so each random burst takes much longer to clear.",
+      "whyNot": ["The wait follows spare capacity, not arrivals. Arrivals rose by half, but spare capacity fell to a quarter.", "Spare capacity fell to a quarter, which alone makes the wait four times as long. The server is also busier, so more requests have to wait.", null]
     },
     "manipulate": "Choose Near Knee, then raise arrivals by one more step to 95. Watch the wait and the spare capacity together.",
     "discover": "Going from 90 to 95 arrivals adds only 5 requests per second, yet the wait more than doubles from 90 ms to 190 ms.",
@@ -118,7 +119,8 @@
         "It stays at 90 ms because arrivals did not change"
       ],
       "correctIndex": 0,
-      "explanation": "Spare capacity triples from 10 to 30 requests per second and each request is served faster, so a 20% upgrade cuts the wait by more than two thirds."
+      "explanation": "Spare capacity triples from 10 to 30 requests per second and each request is served faster, so a 20% upgrade cuts the wait by more than two thirds.",
+      "whyNot": [null, "Capacity rose by a fifth, but the wait depends on the part that is spare, and that tripled.", "The arrivals are the same, yet each burst now clears faster. That is what shortens the wait."]
     }
   },
   "learningChecks": {
@@ -196,6 +198,7 @@
       },
       {
         "id": "more-capacity",
+        "before": "busy",
         "step": "Delay explodes near 100% utilization",
         "params": {
           "arrival": 90,

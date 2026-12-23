@@ -790,6 +790,184 @@
       "note": "Both push with 12 kN at about 7 km up, drawn to the same scale. Ideal flow, before losses."
     }
   ],
+  "learningLoop": {
+    "observe": "8 times as much air goes around the core as through it. That cool air gives 80% of the push. The hot core jet gives 20%.",
+    "predict": "Now send only as much air around the core as through it. Decide what happens to the fan's share of the push before you see it.",
+    "predictChoice": {
+      "prompt": "The air around the core drops to an eighth of what it was, so both streams are now equal. What share of the push does the fan give?",
+      "options": [
+        "About 10%, an eighth of 80%",
+        "35%",
+        "50%, because the streams are equal"
+      ],
+      "correctIndex": 1,
+      "whyNot": [
+        "The fan does lose most of its air. But the total push shrinks too, so its share falls less than its air does.",
+        null,
+        "Equal air does not mean equal push. Air leaves the core much faster, so each kilogram pushes harder."
+      ],
+      "explanation": "The fan's share falls to 35%. With the same amount of air on each side, the faster core jet gives the larger part."
+    },
+    "manipulate": "Set Bypass ratio to 2 in Tune. Watch which stream pushes more.",
+    "discover": "At 2 the fan gives 52% and the core 48%. The fan needed twice the air to pull level with the faster core jet.",
+    "explain": "Push depends on how much air you throw back and how much speed you add to it. The core throws a little air fast. The fan throws a lot of air more slowly.",
+    "test": "Choose Fighter (1:1), then raise the throttle to at least 90%. See which stream gives most of the push.",
+    "transfer": "The same idea decides which engine suits a slower plane. Judge a fan in a casing against an open propeller.",
+    "transferChoice": {
+      "prompt": "At 500 km/h a turbofan and an open propeller give a plane the same push. The propeller reaches nine times the area. Which one wastes less power?",
+      "options": [
+        "The turbofan, because its air leaves faster",
+        "The propeller, because it moves more air more gently",
+        "Neither, because the push is the same"
+      ],
+      "correctIndex": 1,
+      "whyNot": [
+        "Faster air does push harder per kilogram. It also carries away more energy that never moves the plane.",
+        null,
+        "The same push does not cost the same power. Energy grows with the square of speed, so a little fast air costs more than a lot of slow air."
+      ],
+      "explanation": "At this speed 96% of the propeller's power moves the plane, against 77% for the fan. From about 700 km/h its tips get too fast and it loses that lead."
+    }
+  },
+  "learningChecks": {
+    "version": 1,
+    "stages": {
+      "observe": "airliner-opening",
+      "predict": "equal-streams",
+      "manipulate": "twice-the-air",
+      "discover": "twice-the-air",
+      "explain": "twice-the-air",
+      "test": "fighter-power",
+      "transfer": "open-propeller"
+    },
+    "scenarios": [
+      {
+        "id": "airliner-opening",
+        "step": "Two air streams inside one cutaway",
+        "preset": "airliner",
+        "checks": [
+          {
+            "field": "fanPushPct",
+            "eq": 80,
+            "unit": "%"
+          },
+          {
+            "field": "corePushPct",
+            "eq": 20,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "id": "equal-streams",
+        "step": "How the bypass ratio changes thrust",
+        "preset": "fighter",
+        "before": "airliner-opening",
+        "checks": [
+          {
+            "field": "fanPushPct",
+            "eq": 35,
+            "unit": "%"
+          },
+          {
+            "field": "corePushPct",
+            "eq": 65,
+            "unit": "%"
+          }
+        ],
+        "choiceChecks": [
+          "fanPushPct > 5 && fanPushPct < 15",
+          "fanPushPct == 35",
+          "fanPushPct == 50"
+        ]
+      },
+      {
+        "id": "twice-the-air",
+        "step": "How the bypass ratio changes thrust",
+        "preset": "airliner",
+        "params": {
+          "bypassRatio": 2
+        },
+        "checks": [
+          {
+            "field": "fanPushPct",
+            "eq": 52,
+            "unit": "%"
+          },
+          {
+            "field": "corePushPct",
+            "eq": 48,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "id": "fighter-power",
+        "step": "Compare modeled thrust shares",
+        "preset": "fighter",
+        "params": {
+          "throttlePct": 90
+        },
+        "checks": [
+          {
+            "field": "fanPushPct",
+            "eq": 35,
+            "unit": "%"
+          },
+          {
+            "field": "corePushPct",
+            "eq": 65,
+            "unit": "%"
+          }
+        ],
+        "accepted": true
+      },
+      {
+        "id": "airliner-power",
+        "step": "Compare modeled thrust shares",
+        "preset": "airliner",
+        "params": {
+          "throttlePct": 90
+        },
+        "checks": [
+          {
+            "field": "fanPushPct",
+            "eq": 80,
+            "unit": "%"
+          },
+          {
+            "field": "corePushPct",
+            "eq": 20,
+            "unit": "%"
+          }
+        ],
+        "accepted": false
+      },
+      {
+        "id": "open-propeller",
+        "step": "Two air streams inside one cutaway",
+        "preset": "turboprop",
+        "before": "airliner-opening",
+        "checks": [
+          {
+            "field": "propUsefulPct",
+            "eq": 96,
+            "unit": "%"
+          },
+          {
+            "field": "fanUsefulPct",
+            "eq": 77,
+            "unit": "%"
+          }
+        ],
+        "choiceChecks": [
+          "fanUsefulPct > propUsefulPct",
+          "propUsefulPct > fanUsefulPct",
+          "fanUsefulPct == propUsefulPct"
+        ]
+      }
+    ]
+  },
   "depths": [
     {
       "id": "twelve",
@@ -1063,6 +1241,43 @@
           ],
           "note": "Both push with the same force and are drawn to the same scale. Real engines lose a bit more."
         }
+      },
+      "guide": {
+        "observe": "Most of the air goes around the fire in the middle. That cool air gives 80% of the push. The hot gas gives 20%.",
+        "predict": "Now send much less air around the middle. What happens to the fan's part of the push? Guess before you look.",
+        "predictChoice": {
+          "prompt": "Now the same amount of air goes around the middle as through it. How much of the push does the fan give?",
+          "options": [
+            "About 10%",
+            "35%",
+            "50%, because both get the same air"
+          ],
+          "whyNot": [
+            "The fan does lose a lot of air. But the whole push gets smaller too, so its part shrinks less.",
+            null,
+            "The hot gas shoots out much faster. The same amount of faster air pushes harder."
+          ],
+          "explanation": "The fan now gives 35% of the push. The hot gas moves faster, so it gives the bigger part."
+        },
+        "manipulate": "Open Tune. Set Air around to 2. Watch who pushes more.",
+        "discover": "At 2 the fan gives 52% and the hot gas gives 48%. The fan needed twice the air to catch up.",
+        "explain": "You can push by throwing a little air very fast. Or you can throw a lot of air more slowly. This engine does both.",
+        "test": "Pick Fighter jet. Then turn Power up to at least 90%. Who gives most of the push?",
+        "transfer": "The same idea helps you pick an engine for a slower plane.",
+        "transferChoice": {
+          "prompt": "A plane flies at 500 km/h. A fan and a big propeller push it just as hard. Which one wastes less energy?",
+          "options": [
+            "The fan, because its air leaves faster",
+            "The propeller, because it moves more air gently",
+            "Neither, because the push is the same"
+          ],
+          "whyNot": [
+            "Fast air pushes hard, but it also carries energy away. That energy never moves the plane.",
+            null,
+            "The push is the same, but the cost is not. Making air go very fast takes a lot more energy."
+          ],
+          "explanation": "The propeller turns 96% of its power into moving the plane. The fan turns 77%. When planes fly much faster, the propeller loses its lead."
+        }
       }
     },
     {
@@ -1281,6 +1496,43 @@
             "Compressibility losses rise fast near sonic tips. A fan enclosed by its inlet stays efficient at higher speeds."
           ],
           "note": "Both at 12 kN and about 7 km. Simple momentum theory, before losses."
+        }
+      },
+      "guide": {
+        "observe": "At a bypass ratio of 8, the fan stream gives 80% of the thrust and the core jet gives 20%.",
+        "predict": "Make both mass flows equal. Decide what happens to the fan's thrust share before you run it.",
+        "predictChoice": {
+          "prompt": "Bypass mass flow drops until it equals the core mass flow. What is the fan's share of the thrust?",
+          "options": [
+            "About 10%, in proportion to mass flow",
+            "35%",
+            "50%, because the mass flows match"
+          ],
+          "whyNot": [
+            "A share is a ratio. The total falls along with the fan stream, so the share falls more slowly than the mass flow.",
+            null,
+            "Thrust is mass flow times velocity added. The core jet gains more velocity, so equal mass flow gives unequal thrust."
+          ],
+          "explanation": "The fan's share falls to 35%. At equal mass flow the difference is specific thrust, which is higher in the core."
+        },
+        "manipulate": "Set Bypass ratio to 2 in Tune and compare both shares.",
+        "discover": "At 2 the fan gives 52% and the core 48%. In this model the core's specific thrust is close to twice the fan's.",
+        "explain": "Thrust is mass flow times the velocity added. The energy spent rises with velocity squared, so a large slow stream is the cheaper way to make it.",
+        "test": "Choose Fighter (1:1) and set the throttle to at least 90%. Confirm that the core gives most of the thrust.",
+        "transfer": "Apply the same momentum balance to a propeller at equal thrust.",
+        "transferChoice": {
+          "prompt": "At 500 km/h a turbofan and an open propeller make equal thrust. The propeller disc has nine times the area. Which has the higher propulsive efficiency?",
+          "options": [
+            "The turbofan, because its jet is faster",
+            "The propeller, because it adds less velocity to more air",
+            "Neither, because the thrust is equal"
+          ],
+          "whyNot": [
+            "A faster jet raises specific thrust. It also leaves more kinetic energy in the wake.",
+            null,
+            "The useful power is equal. The power left in the wake is not, because it grows with the velocity added."
+          ],
+          "explanation": "Ideal propulsive efficiency is 96% for the propeller and 77% for the fan. From about 700 km/h the tips near the speed of sound and it loses that lead."
         }
       }
     }

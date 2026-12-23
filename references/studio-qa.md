@@ -22,6 +22,19 @@ In a dual-view 3D export, framing reserves room for captions, controls and the c
 
 The full check also resizes the live page to 844×390 and 360×640 with reduced motion enabled. It checks the Interactive opening step for callout collisions, tap target size, control bounds, canvas aspect ratio and invalid mode links. For Engine C, the check measures on-screen SVG type using the camera transform. Paired strip and rail keys below 11.5px and values below 9px fail laptop and compact-layout checks. Free-form text below 9px gets an advisory on laptops and on the two phone sizes. No measurement here covers text drawn into a canvas or a texture. Inspect other steps separately for wrapping and cropping.
 
+### Look at it yourself first
+
+```bash
+node scripts/critique.mjs look dist/<slug>.html --out <dir>/critique
+node scripts/critique.mjs judge <dir>/critique
+```
+
+`look` photographs every step, dark mode, a busy short window, each what-if, comparison, reading level and guided question. It puts them on sheets beside a published lesson. It also measures what it can: labels in the way, text cut off, the model behind a button, two steps with the same picture, a slider or an answer that changes nothing.
+
+Open the sheets and fill in `notes.json`. Score each picture from 1 to 5, name the weakest and say what you will change. `judge` refuses empty notes and asks for another round until the weakest picture is better, nothing measured is worse and every picture scores at least 4. After 3 rounds it stops, and you hand over a draft with what is still open. If a measured problem is right for this lesson, say why under `accepted`.
+
+The scores are your own judgment. They are not a review.
+
 ## 2. Dual Parallel Fresh-Context Blind Verifiers (Never Self-Review)
 
 ```bash

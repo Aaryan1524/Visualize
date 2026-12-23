@@ -65,6 +65,7 @@ async function checkGuidedLayouts(page, spec, stageCount) {
         window.__studio.learning.toggle(true);
         window.__studio.learning.goTo(window.__studio.learning.state().stageCount - 1);
         document.querySelector(".sd-learn-next").click(); // Restart clears both choices.
+        window.__studio.seekStep(index);
       }, step);
       const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
         window.__studio.settle(36, 0.08);
@@ -122,7 +123,8 @@ try {
     const spec = JSON.parse(readFileSync(file, "utf8"));
     assert.ok(spec.learningLoop, file + " has no learningLoop");
     const html = join(tmp, "own.html");
-    writeFileSync(html, compileSpecToStudio(spec, { strictVisual: true }));
+    const scenePath = spec.visual?.view === "scene" ? file.replace(/\.spec\.json$/, ".scene.mjs") : null;
+    writeFileSync(html, compileSpecToStudio(spec, { strictVisual: true, scenePath }));
     await checkGuide(browser, spec, html);
     console.log("spec: passed · " + spec.id + " guide is clear at four laptop sizes");
   }
@@ -312,6 +314,19 @@ try {
       if (spec.learningLoop.predictChoice) {
         await page.evaluate(() => window.__studio.learning.goTo(1));
         await page.waitForSelector('#sd-learn-card[data-stage="predict"]');
+        const { whyNot, correctIndex } = spec.learningLoop.predictChoice;
+        if (whyNot) {
+          // A wrong answer runs on the model, gets its own reason, and can be undone.
+          const wrong = (correctIndex + 1) % whyNot.length, before = (await inspect()).params;
+          await page.click(`#sd-learn-card .sd-learn-opt[data-option="${wrong}"]`);
+          const after = (await inspect()).params;
+          assert.notDeepEqual(after, before, c.name + " did not run the prediction");
+          assert.ok((await page.$eval("#sd-learn-card .sd-learn-feedback", n => n.textContent)).includes(whyNot[wrong]));
+          await page.evaluate(() => window.__studio.session.undo());
+          assert.deepEqual((await inspect()).params, before);
+          await page.evaluate(() => window.__studio.session.redo());
+          assert.deepEqual((await inspect()).params, after);
+        }
         await page.click(`#sd-learn-card .sd-learn-opt[data-option="${spec.learningLoop.predictChoice.correctIndex}"]`);
         const outcome = await page.$eval("#sd-learn-card .sd-learn-feedback", n => n.dataset.outcome);
         assert.equal(outcome, "correct", c.name + " predict choice feedback failed");

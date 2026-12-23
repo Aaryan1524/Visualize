@@ -545,6 +545,19 @@ export function directorRuntime(CONFIG, externalSimModel) {
       visible.push(box);
     }
 
+    // <dual-session>
+    // Beside the guide, labels share one row above the model. Part them sideways.
+    const column = visible.length === 2 && window.__studio?.learning?.layout();
+    if (column) {
+      const [l, r] = [...visible].sort((a, b) => a.ax - b.ax);
+      const gap = l.x + l.w + 16 - r.x;
+      if (gap > 0) {
+        r.x = Math.min(column.left - r.w - 12, r.x + gap / 2);
+        l.x = Math.max(minX, r.x - l.w - 16);
+        r.x = Math.max(r.x, l.x + l.w + 16);
+      }
+    }
+    // </dual-session>
     // Deterministic 2D AABB repulsion when 2 callouts are visible
     if (visible.length === 2) {
       const pad = 14;

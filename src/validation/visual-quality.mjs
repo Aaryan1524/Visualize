@@ -128,6 +128,9 @@ export function evaluateVisualQuality(spec, runtimeObservation = null) {
   }
   if (!provenance?.kind) advise("UNDECLARED_PROVENANCE", "Verify whether the inputs are illustrative or require a source.");
   advise("SEMANTIC_REVIEW_REQUIRED", "Confirm all learner-facing statements against the model and sources before publication.");
+  for (const stage of ["predictChoice", "transferChoice"]) {
+    if (loop?.[stage] && !loop[stage].whyNot) advise("NO_REASON_FOR_WRONG_ANSWERS", `Say what is mistaken about each wrong option in ${stage}.whyNot, so a learner sees why their own idea failed.`);
+  }
   if (spec.learningChecks?.version !== undefined) {
     if (!loop) block("INVALID_GUIDED_SCENARIOS", "Supply a learning loop with the scenario contract.");
     else try {

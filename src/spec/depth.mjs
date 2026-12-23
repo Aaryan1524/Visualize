@@ -8,7 +8,7 @@ import { formatReading } from "./whatif.mjs";
 const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 const record = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const list = value => Array.isArray(value) ? value : [];
-const FIELDS = ["id", "label", "asks", "avoid", "sentenceWords", "units", "labels", "parts", "steps", "answers", "symbols"];
+const FIELDS = ["id", "label", "asks", "avoid", "sentenceWords", "units", "labels", "parts", "steps", "answers", "symbols", "guide"];
 const NUMBERS = /\d+(?:[.,]\d+)*|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|hundred|thousand|million)\b/gi;
 const TOKEN = /\{([A-Za-z_]\w*)\}/g;
 
@@ -40,6 +40,7 @@ export function atDepth(spec, id) {
         ...(step.tryOut ? { tryOut: { ...step.tryOut, prompt: own.prompt ?? step.tryOut.prompt, successText: own.success ?? step.tryOut.successText } } : {}),
       };
     }),
+    ...(spec.learningLoop ? { learningLoop: Object.fromEntries(Object.entries(spec.learningLoop).map(([k, v]) => [k, typeof v === "string" ? depth.guide?.[k] ?? v : { ...v, ...depth.guide?.[k] }])) } : {}),
     ...(spec.whatIfs ? { whatIfs: spec.whatIfs.map(w => answer(w, depth.answers?.[w.id])) } : {}),
     ...(spec.comparisons ? { comparisons: spec.comparisons.map(c => answer(c, depth.answers?.[c.id])) } : {}),
   };
@@ -66,6 +67,7 @@ function visible(spec) {
   for (const e of spec.model.equations) if (shown.has(e.id)) add("labels." + e.id, e.label);
   for (const w of list(spec.whatIfs)) add("answers." + w.id, w.question, w.note, ...w.chain.flatMap(l => [l.text, l.still]));
   for (const c of list(spec.comparisons)) add("answers." + c.id, c.question, c.note, c.a, c.b, ...c.rows.flatMap(r => [r.label, r.text, r.none]), ...c.verdicts.map(v => v.text), ...list(c.callouts).map(x => x.label));
+  for (const [k, v] of Object.entries(spec.learningLoop ?? {})) add("guide." + k, ...(typeof v === "string" ? [v] : [v.prompt, ...v.options, v.explanation, ...list(v.whyNot)]));
   return words;
 }
 
@@ -129,6 +131,14 @@ export function depthIssues(spec, checkAnswers = () => []) {
       });
       if (base.verdicts && list(own.verdicts).length !== base.verdicts.length) fail(here + ".verdicts", "Word each verdict.");
     }
+    for (const [k, base] of Object.entries(spec.learningLoop ?? {})) {
+      const own = d.guide?.[k], here = `${at}.guide.${k}`;
+      if (typeof base === "string") { if (!text(own, 320)) fail(here, "Word this part of the guide."); continue; }
+      const same = (a, b, max) => list(a).length === list(b).length && list(a).every((w, i) => list(b)[i] === null ? w === null : text(w, max));
+      if (!record(own) || Object.keys(own).some(f => !["prompt", "options", "explanation", "whyNot"].includes(f)) || !text(own.prompt, 260) || !text(own.explanation, 360) ||
+          !same(own.options, base.options, 200) || !same(own.whyNot, base.whyNot, 220)) fail(here, "Word the prompt, every option, every reason and the explanation, in the same order.");
+    }
+    if (d.guide && Object.keys(d.guide).some(k => !Object.hasOwn(spec.learningLoop ?? {}, k))) fail(at + ".guide", "The lesson's guide has no such part.");
     if (issues.length > count) return;
 
     const worded = atDepth(spec, d.id);

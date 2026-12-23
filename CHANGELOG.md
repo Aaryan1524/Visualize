@@ -9,6 +9,10 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - A lesson could not show why a change matters. A spec can now ask [a what-if](docs/EXTENDING.md#ask-what-if) and show the chain from cause to effect. A chain only builds if every link depends on the one before it in the model. The jet engine shows a blocked intake and a jammed turbine.
 - Even "take the casing off" waited for the agent. The page now does plain requests at once, and sends the rest on. While the agent works, the model turns to outlines and then builds back in front of the reader, also when the lesson itself was rebuilt.
 - A spec lesson could only use the built-in views, so a detailed 3D model had to give up the shared model, undo and follow-ups. A spec can now [bring its own scene](docs/EXTENDING.md#bring-your-own-scene). The jet engine is the first.
+- “Compare it with a turboprop” had nothing to compare with. A spec can now put [two machines side by side](docs/EXTENDING.md#compare-two-things). The build fails if the side it names as the winner loses anywhere the row says it holds.
+- A lesson had one voice for everyone. It can now be worded for [different readers](docs/EXTENDING.md#word-a-lesson-for-different-readers), from age twelve to engineer, with the same model and the same numbers.
+- A wrong answer in a guide got the same explanation as any other, and the model stood still. Answering now runs the prediction on the model and says what is mistaken about the option the learner chose. The jet engine has a guide.
+- Agents showed lessons they had not looked at. `scripts/critique.mjs` photographs every state beside a published lesson and keeps asking until the weakest picture is better. On the jet engine it found squashed sliders, two labels on one spot, a fan that lost its highlight and a blade behind a button.
 - The jet engine's shaft label circled the page because it was pinned to the spinning shaft. It now stays on the visible length of shaft (#47).
 
 ## [5.0.0-beta] (2026-12-22) — Lessons as Data, Guided Learning & Community Publishing

@@ -10,6 +10,7 @@ import { createComponentRegistry } from "./components.mjs";
 import { evaluateSpecModel } from "./integrators.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { validateSpec } from "./schema.mjs";
+import { guidedMoves } from "../validation/guided-scenarios.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const runtimes = new Map();
@@ -138,7 +139,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     customComponents.push({ kind, family, shape, accent, summary, defaultProps });
   }
 
-  const embeddedSpec = { ...valid, engine: plan.engine, customComponents };
+  const moves = guidedMoves(valid);
+  const embeddedSpec = { ...valid, engine: plan.engine, customComponents, ...(moves ? { guidedMoves: moves } : {}) };
   if (plan.view === "scene" && !scenePath) throw Error("This lesson has a custom scene. Supply its scene module to build it.");
   if (plan.view !== "scene" && scenePath) throw Error("Only a spec with visual.view \"scene\" accepts a scene module.");
   const runtime = scenePath ? sceneBundle(scenePath) : specRuntimeBundle(plan.view);
