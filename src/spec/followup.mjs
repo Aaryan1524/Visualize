@@ -27,9 +27,12 @@ function findEquation(spec, qNorm) {
   ) ?? null;
 }
 
+const QUESTION_WORDS = new Set(["what", "why", "how", "when", "where", "which", "who", "does", "do", "is", "are", "can", "will", "the"]);
+
 function findClaim(spec, qNorm) {
   const words = new Set(qNorm.split(/\s+/));
-  const exact = (spec.claims ?? []).find(c => words.has(c.id.toLowerCase()));
+  // A claim may be called "what" or "how". Those words open most questions, so they never name a claim.
+  const exact = (spec.claims ?? []).find(c => words.has(c.id.toLowerCase()) && !QUESTION_WORDS.has(c.id.toLowerCase()));
   if (exact) return exact;
   // Keyword overlap match for conceptual "why/how" questions
   const queryTerms = [...words].filter(w => w.length >= 4 && !["does", "what", "when", "where", "which", "with", "from", "that", "this", "into", "about", "current", "value", "compared", "baseline"].includes(w));
