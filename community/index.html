@@ -32,7 +32,7 @@
 
       <header class="head">
         <p class="kicker">Community · Open for submissions</p>
-        <p class="lede">Lessons built by people using Visualize, credited to them, checked by machine and merged by a maintainer.</p>
+        <p class="lede">Lessons built by people using Visualize, credited to them, checked by machine and reviewed by the maintainer.</p>
       </header>
       
       <section class="sec">
@@ -43,7 +43,7 @@
   <span class="card-fig"><span class="fig"><img src="loops/v6-engine.webp" alt="" width="760" height="460" loading="lazy" decoding="async"><video data-loop="loops/v6-engine.mp4" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video></span></span>
   <span class="card-title">How a V6 engine works</span>
   <span class="card-sum">Six cylinders take turns through intake, compression, power and exhaust to spin one crankshaft, then gears carry that power to the wheels.</span>
-  <span class="card-foot"><span class="line"><span class="tok">Automotive</span><span class="sep"> · </span><span class="tok">7 steps</span><span class="sep"> · </span><span class="tok">3D</span></span><span class="line"><span class="tok">@your-handle</span><span class="sep"> · </span><span class="tok">Claude Code</span></span> · <span class="review-line" data-review="changed" title="The review covers a different version of this lesson.">Review outdated</span></span>
+  <span class="card-foot"><span class="line"><span class="tok">Automotive</span><span class="sep"> · </span><span class="tok">7 steps</span><span class="sep"> · </span><span class="tok">3D</span></span><span class="line"><span class="tok">@your-handle</span><span class="sep"> · </span><span class="tok">Claude Code</span></span><span class="line"><span class="review-line" data-review="changed" title="The review covers a different version of this lesson.">Review outdated</span></span></span>
 </div><span class="sample-tag">Example — how your card will read</span></div>
           <div class="prose"><p>No community lessons yet. The first one merged lands here, with your handle, the agent you used and how long it took on its card.</p><p><a href="community/#publish" data-nav>Publish the first one →</a></p></div>
         </div>
@@ -55,7 +55,7 @@
           <li><span class="n">1</span><div><b>Build a lesson as usual.</b><p>Let the whole pipeline run: the Chrome check, both reviewers and the voice. It leaves <span class="mono">dist/&lt;slug&gt;.html</span> and a <span class="mono">review.json</span>.</p><button type="button" class="cmd" data-copy="/visualize explain how a mechanical watch works"><code>/visualize explain how a mechanical watch works</code><span data-copy-label>copy</span></button></div></li>
           <li><span class="n">2</span><div><b>Ask your agent to publish it.</b><p>It lists the shelves, picks one, writes a one-line summary, renders a 760 × 460 preview and films a six-second loop of the model running for the card (if ffmpeg is installed) — then shows you a dry run and waits for your yes.</p><button type="button" class="cmd" data-copy="/visualize publish mechanical-watch"><code>/visualize publish mechanical-watch</code><span data-copy-label>copy</span></button></div></li>
           <li><span class="n">3</span><div><b>It opens a pull request from your account.</b><p>Under the hood: <span class="mono">scripts/publish.mjs</span> forks the repo and adds <span class="mono">gallery/commons/&lt;you&gt;/&lt;slug&gt;/</span>. You need the GitHub CLI signed in (<span class="mono">gh auth login</span>).</p></div></li>
-          <li><span class="n">4</span><div><b>The Commons check runs, a maintainer merges.</b><p>Once merged, the site rebuilds and your lesson appears here and in search.</p></div></li>
+          <li><span class="n">4</span><div><b>The Commons check runs, then the maintainer reviews it.</b><p>If something needs fixing, you get the reason on the pull request. Once it is merged, the site rebuilds and your lesson appears here and in search.</p></div></li>
         </ol>
       </section>
       <section class="sec">
@@ -65,7 +65,7 @@
             <li>Numbers come from the lesson's own model — no <span class="mono">NaN</span>, no <span class="mono">?</span> readouts</li>
             <li>Narration on every step, spoken and written</li>
             <li>No clipped or colliding labels, every step lands, every variant switches</li>
-            <li>New submissions need two signatures on the final review from different registered reviewers in the lesson domain.</li>
+            <li>A final review record for the exact file you submit. Two signatures from registered reviewers are optional and earn an “expert verified” label</li>
           </ul></div>
           <div><h3>At the pull request</h3><ul class="checks">
             <li>It's a lesson built by Visualize, and it starts without errors</li>
