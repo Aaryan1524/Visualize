@@ -37,20 +37,23 @@ export function reviewerConflicts(approved, author) {
   return conflicts;
 }
 
-export function validateSpecPublication(input, { spec, recordBytes, author } = {}) {
+// Commons accepts an unsigned record because a maintainer reviews the pull
+// request. It still needs the strict rebuild, and it is never releaseApproved.
+export function validateSpecPublication(input, { spec, recordBytes, author, signatures = "required" } = {}) {
   const bytes = Buffer.from(input);
   const receipt = validateExportArtifact(bytes);
   const { summary: review, proof } = inspectReview(bytes, recordBytes);
   const errors = [...receipt.errors];
   const fail = (code,message) => errors.push({code,message});
   if (receipt.kind !== "spec-studio") fail("SPEC_REQUIRED","Publication requires a declarative spec page.");
-  if (!review.authenticated) fail("REVIEW_REQUIRED",review.why);
+  const unsigned = signatures === "optional" && review.status === "unsigned";
+  if (!review.authenticated && !unsigned) fail("REVIEW_REQUIRED",proof.diagnostic ?? review.why);
   else {
     const signedAuthor = JSON.parse(recordBytes.toString("utf8")).publicationAuthor;
     if (typeof signedAuthor !== "string" || !login.test(signedAuthor) ||
         (author !== undefined && identity(author) !== identity(signedAuthor))) {
       fail("AUTHOR_MISMATCH","The signed publicationAuthor must match the submitting GitHub login.");
-    } else {
+    } else if (proof.approved.length) {
       errors.push(...reviewerConflicts(proof.approved, signedAuthor));
     }
   }
@@ -66,8 +69,8 @@ export function validateSpecPublication(input, { spec, recordBytes, author } = {
   }
   const ok = errors.length === 0;
   return {
-    ...receipt, ok, releaseApproved:ok, review, errors,
-    warnings:receipt.warnings.filter(w => !ok || w.code !== "HUMAN_REVIEW_PENDING"),
+    ...receipt, ok, releaseApproved:ok && review.authenticated, review, errors,
+    warnings:receipt.warnings.filter(w => !ok || !review.authenticated || w.code !== "HUMAN_REVIEW_PENDING"),
   };
 }
 
@@ -80,7 +83,7 @@ export function verifyCommonsSpec(bytes, recordBytes, author) {
   if (!line.endsWith(";") || !author) throw Error("Missing embedded spec or Commons author.");
   let spec;
   try { spec = JSON.parse(line.slice(0, -1)); } catch { throw Error("The embedded spec is not valid JSON."); }
-  const receipt = validateSpecPublication(bytes,{spec,recordBytes,author});
+  const receipt = validateSpecPublication(bytes,{spec,recordBytes,author,signatures:"optional"});
   if (!receipt.ok) throw Error(receipt.errors.map(e => e.message).join(" "));
   return receipt;
 }

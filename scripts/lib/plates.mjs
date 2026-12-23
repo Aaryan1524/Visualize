@@ -6,6 +6,7 @@
 //   gallery/catalog/plates/<slug>.json      curated plates (lesson in gallery/lessons/)
 //   gallery/commons/<github>/<slug>/        community plates: plate.json, lesson.html,
 //                                           preview.webp and review.json
+import { extractStudioConfigFromHtml } from "../../src/contracts/embedded.mjs";
 import { CatalogError, inspectPlate, MAX_LESSON_BYTES } from "../../src/sdk/catalog.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -94,6 +95,11 @@ export function isVisualizeLesson(html) {
 
 /** The step tabs and titles inside a built lesson page. */
 export function lessonSteps(html) {
+  // A spec page embeds its steps twice, in the config and in the spec, so read the config first.
+  try {
+    const { steps } = extractStudioConfigFromHtml(html);
+    if (steps?.length) return steps.map(({ tab, title }) => ({ tab, title }));
+  } catch { /* older pages have no readable config */ }
   const out = [];
   const re = /"tab":"((?:[^"\\]|\\.)*)","title":"((?:[^"\\]|\\.)*)"/g;
   let m;
@@ -149,6 +155,15 @@ export const OFFLINE_CSP = [
   "img-src data: blob:", "font-src data:", "media-src data: blob:", "connect-src data: blob:", "worker-src blob: data:",
   "form-action 'none'", "base-uri 'none'",
 ].join("; ");
+/** One file a maintainer can open to judge a submission: the locked lesson inside the site's own sandbox. */
+export function reviewCopy(p, html) {
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return `<!doctype html><meta charset="utf-8"><title>Review: ${esc(p.title)}</title>
+<style>html,body{margin:0;height:100%;display:flex;flex-direction:column;font:14px system-ui}p{margin:0;padding:8px 14px}iframe{flex:1;border:0}</style>
+<p>Unpublished lesson from <b>@${esc(p._login)}</b>: ${esc(p.title)}. File ${sha256(html).slice(0, 12)}</p>
+<iframe title="Submitted lesson" sandbox="allow-scripts allow-pointer-lock" srcdoc="${esc(offlineLesson(html))}"></iframe>
+`;
+}
 export function offlineLesson(html) {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${OFFLINE_CSP}">`;
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => `${m}${meta}`) : meta + html;

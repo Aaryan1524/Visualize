@@ -12,9 +12,26 @@ const reasons = {
   revoked: ["Reviewer revoked", "A signing key was revoked."],
   source_due: ["Sources due", "At least one cited source needs a new check."],
   invalid: ["Review invalid", "The record failed the evidence, benchmark or signature checks."],
-  unsigned: ["Signatures missing", "Two trusted reviewer signatures are required for this file."],
-  authenticated: ["Signed review", "Two registered reviewers signed a matching review of this file."],
+  unsigned: ["Not expert verified", "The review record matches this file. Two registered reviewers have not signed it."],
+  authenticated: ["Expert verified", "Two registered reviewers signed a matching review of this file."],
 };
+
+// A community lesson reaches main only when a maintainer reviews and merges it,
+// so that merge is the approval. Signatures are optional and earn the stronger
+// label. Use this for lessons already on main, never for an open submission.
+// Returns null when the record does not cover these exact bytes.
+export function communityReview(review) {
+  if (review.integrity !== "matched") return null;
+  const merged = "A maintainer reviewed this lesson before publishing it.";
+  const [label, why] = {
+    authenticated: ["expert verified", merged + " " + reasons.authenticated[1]],
+    unsigned: ["reviewed by maintainer", merged],
+    expired: ["reviewed by maintainer", merged + " Its expert signatures have expired."],
+    revoked: ["reviewed by maintainer", merged + " An expert signature was withdrawn."],
+    source_due: ["sources due", merged + " " + reasons.source_due[1]],
+  }[review.status] ?? ["review needs a recheck", "The checks behind this review have changed since it was published."];
+  return { ...review, label: "Community · " + label, why };
+}
 
 export function reviewStatus(bytes, recordBytes) {
   return inspectReview(bytes, recordBytes).summary;

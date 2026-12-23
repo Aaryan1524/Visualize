@@ -67,6 +67,14 @@ test("only the exact strict page and independent signed record can pass publicat
   assert.ok(verifyCommonsSpec(html,Buffer.from(JSON.stringify(signed)),author).ok);
   assert.equal(result.warnings.some(w=>w.code==="HUMAN_REVIEW_PENDING"),false);
   assert.equal(check(record).ok,false);
+  // Commons takes the unsigned record to the maintainer, but never calls it a release.
+  const intake=(body,login=author,bytes=html)=>verifyCommonsSpec(bytes,Buffer.from(JSON.stringify(body)),login);
+  assert.equal(intake(record).releaseApproved,false);
+  assert.ok(intake(record).warnings.some(w=>w.code==="HUMAN_REVIEW_PENDING"));
+  assert.equal(intake(signed).releaseApproved,true);
+  assert.throws(()=>intake(record,"someone-else"),/must match the submitting/);
+  assert.throws(()=>intake(record,author,Buffer.concat([html,Buffer.from(" ")])),/different version/);
+  assert.throws(()=>intake({...signed,round:2}),/Invalid signature/);
   assert.equal(check({...signed,signatures:signed.signatures.slice(0,1)}).ok,false);
   assert.equal(check(signed,{revoked:true}).review.status,"revoked");
   assert.equal(check(signed,{expires:"2021-01-01"}).review.status,"expired");
@@ -86,6 +94,10 @@ test("only the exact strict page and independent signed record can pass publicat
   assert.ok(validateSpecPublication(html,{spec,recordBytes:Buffer.from(JSON.stringify(signed)),author})
     .errors.some(e=>e.code==="AUTHOR_REVIEW"));
 
+  // The page holds its steps in both the config and the spec. The card counts them once.
+  const {lessonSteps}=await import(pathToFileURL(join(dir,"scripts/lib/plates.mjs")));
+  assert.deepEqual(lessonSteps(html.toString("utf8")),spec.steps.map(({tab,title})=>({tab,title})));
+
   // A page that hides its spec marks still cannot be approved by its author.
   const disguised=Buffer.from(html.toString("utf8")
     .replaceAll("globalThis.STUDIO_SPEC = {","globalThis['STUDIO_'+'SPEC']={")
@@ -95,8 +107,14 @@ test("only the exact strict page and independent signed record can pass publicat
   for (const mark of ["STUDIO_SPEC={}","globalThis['STUDIO_SPEC'] = {}",'<body data-spec-build="strict">']) assert.ok(isSpecPage(mark),mark);
   assert.equal(isSpecPage("if (globalThis.STUDIO_SPEC === null) x"),false);
   write("trust/reviewers.json",{reviewers:owners});
-  for (const [login,blocked] of [["conceptual-gh",true],["outsider",false]]) {
-    const site=join(dir,"site-"+login), folder=join(site,"commons",login,spec.id);
+  const oneSignature=body=>({...sign(body),signatures:sign(body).signatures.slice(0,1)});
+  for (const [login,seal,blocked,column] of [
+    ["conceptual-gh",sign,true,/Expert verified \|/],["outsider",sign,false,/Expert verified \|/],
+    // Nobody signs their own lesson, even with one signature. No signature at all is fine.
+    ["Conceptual-GH",oneSignature,true,/maintainer's review \|/],["newcomer",body=>body,false,/maintainer's review \|/],
+    ["forger",body=>({...sign(body),round:2}),false,/Record rejected/],
+  ]) {
+    const site=mkdtempSync(join(dir,"site-")), folder=join(site,"commons",login,spec.id);
     mkdirSync(folder,{recursive:true});
     mkdirSync(join(site,"catalog"));
     cpSync(join(root,"gallery/catalog/taxonomy.json"),join(site,"catalog/taxonomy.json"));
@@ -104,9 +122,9 @@ test("only the exact strict page and independent signed record can pass publicat
     writeFileSync(join(folder,"lesson.html"),disguised);
     writeFileSync(join(folder,"plate.json"),JSON.stringify({slug:spec.id,title:"Attention",summary:"Test",prompt:"attention",wing:"computing",shelf:"networks",
       stage:"3d",variants:[],voiced:false,author:{name:"c",github:login},added:"2026-12-22",builtFrom:null}));
-    writeFileSync(join(folder,"review.json"),JSON.stringify(sign({...record,publicationAuthor:login,htmlSha256:digest(disguised)})));
+    writeFileSync(join(folder,"review.json"),JSON.stringify(seal({...record,publicationAuthor:login,htmlSha256:digest(disguised)})));
     const {stdout,stderr}=spawnSync(process.execPath,["scripts/check-commons.mjs","--site",site],{cwd:dir,encoding:"utf8"});
-    assert.match(stdout+stderr,/\| Reviewed|Reviewed \|/);
+    assert.match(stdout+stderr,column);
     assert.equal(/The submitting author cannot sign either review/.test(stdout+stderr),blocked,stdout+stderr);
   }
   // Repeated spec marks must not stall the checker.

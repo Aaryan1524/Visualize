@@ -83,7 +83,7 @@ Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independe
 ```sh
 node <skill>/scripts/studio-review.mjs verify dist/<slug>.html --review <folder>/review.json --shots <folder>/shots --model <folder>/model.mjs --evidence
 ```
-Set `evidence.domain` when a project benchmark applies. Only registered human reviewers ([trust/README.md](trust/README.md)) may sign public submissions; keep unsigned lessons local and labeled as drafts. Deliver the verified HTML, usage receipt, key assumptions, and Evidence panel note.
+Set `evidence.domain` when a project benchmark applies. Agents never sign a review or claim human approval. A Commons submission is published only after the maintainer reviews and merges it; signatures from registered human reviewers ([trust/README.md](trust/README.md)) are optional. Until then, label the lesson a draft. Deliver the verified HTML, usage receipt, key assumptions, and Evidence panel note.
 
 ### Publish to the Commons (`/visualize publish <slug>` only when requested)
 ```sh

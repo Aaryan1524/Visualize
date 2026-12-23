@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { inspectPlate } from "../src/sdk/catalog.mjs";
+import { communityReview } from "../src/review/status.mjs";
 import { SITE, loadTaxonomy, loadPlates, validatePlate, lessonSteps, assignCallNumbers, isVisualizeLesson, offlineLesson } from "./lib/plates.mjs";
 
 const CHECK = process.argv.includes("--check");
@@ -46,10 +47,13 @@ if (problems.length) {
 }
 assignCallNumbers(plates, tax);
 for (const p of plates) {
-  const r = p.review;
-  if (p.source === "community" && !r.authenticated) {
-    throw Error("Unsigned or invalid Commons review for " + p.slug + " (" + r.why + ")");
+  // Merging was the maintainer's approval. It covers only the bytes in the review record.
+  if (p.source === "community") {
+    const merged = communityReview(p.review);
+    if (!merged) throw Error("The Commons review does not cover " + p.slug + " (" + p.review.why + ")");
+    p.review = merged;
   }
+  const r = p.review;
   // community lessons are only ever served locked offline (see OFFLINE_CSP); the deploy leaves out the raw file
   if (p.source === "community" && !CHECK) {
     const safe = p.lesson.replace(/lesson\.html$/, "lesson.safe.html");
@@ -225,13 +229,13 @@ const card = (p, { provenance = false } = {}) => {
   const line = (toks) => toks.filter(Boolean).map((t) => `<span class="tok">${esc(t)}</span>`).join('<span class="sep"> · </span>');
   // community cards carry provenance on its own line, so a long handle or agent name never orphans a word
   const foot = provenance
-    ? `<span class="line">${line([shelfOf(p.wing, p.shelf).name, `${p.stepList.length} steps`, modeOf(p)])}</span><span class="line">${line([`@${p.author.github}`, p.agent, p.buildMinutes ? `${p.buildMinutes} min build` : null])}</span>`
-    : line([shelfOf(p.wing, p.shelf).name, `${p.stepList.length} steps`, modeOf(p)]);
+    ? `<span class="line">${line([shelfOf(p.wing, p.shelf).name, `${p.stepList.length} steps`, modeOf(p)])}</span><span class="line">${line([`@${p.author.github}`, p.agent, p.buildMinutes ? `${p.buildMinutes} min build` : null])}</span><span class="line">${reviewLine(p)}</span>`
+    : `${line([shelfOf(p.wing, p.shelf).name, `${p.stepList.length} steps`, modeOf(p)])} · ${reviewLine(p)}`;
   return `<a class="card" href="${p.url}" data-lesson="${p.slug}" data-domain="${p.wing}" data-mode="${p.stage}">
   <span class="card-fig">${fig(p)}</span>
   <span class="card-title">${esc(p.title)}</span>
   <span class="card-sum">${esc(p.summary)}</span>
-  <span class="card-foot">${foot} · ${reviewLine(p)}</span>
+  <span class="card-foot">${foot}</span>
 </a>`;
 };
 const grid = (list, opts) => `<div class="grid">${list.map((p) => card(p, opts)).join("")}</div>`;
@@ -470,7 +474,7 @@ function communityMain() {
   return `
       <header class="head">
         <p class="kicker">Community · ${community.length ? plural(community.length, "lesson") : "Open for submissions"}</p>
-        <p class="lede">Lessons built by people using Visualize, credited to them, checked by machine and merged by a maintainer.</p>
+        <p class="lede">Lessons built by people using Visualize, credited to them, checked by machine and reviewed by the maintainer.</p>
       </header>
       ${community.length ? filterBar(community) : ""}
       <section class="sec">
@@ -492,7 +496,7 @@ function communityMain() {
           <li><span class="n">1</span><div><b>Build a lesson as usual.</b><p>Let the whole pipeline run: the Chrome check, both reviewers and the voice. It leaves <span class="mono">dist/&lt;slug&gt;.html</span> and a <span class="mono">review.json</span>.</p>${copyLine("/visualize explain how a mechanical watch works")}</div></li>
           <li><span class="n">2</span><div><b>Ask your agent to publish it.</b><p>It lists the shelves, picks one, writes a one-line summary, renders a 760 × 460 preview and films a six-second loop of the model running for the card (if ffmpeg is installed) — then shows you a dry run and waits for your yes.</p>${copyLine("/visualize publish mechanical-watch")}</div></li>
           <li><span class="n">3</span><div><b>It opens a pull request from your account.</b><p>Under the hood: <span class="mono">scripts/publish.mjs</span> forks the repo and adds <span class="mono">gallery/commons/&lt;you&gt;/&lt;slug&gt;/</span>. You need the GitHub CLI signed in (<span class="mono">gh auth login</span>).</p></div></li>
-          <li><span class="n">4</span><div><b>The Commons check runs, a maintainer merges.</b><p>Once merged, the site rebuilds and your lesson appears here and in search.</p></div></li>
+          <li><span class="n">4</span><div><b>The Commons check runs, then the maintainer reviews it.</b><p>If something needs fixing, you get the reason on the pull request. Once it is merged, the site rebuilds and your lesson appears here and in search.</p></div></li>
         </ol>
       </section>
       <section class="sec">
@@ -502,7 +506,7 @@ function communityMain() {
             <li>Numbers come from the lesson's own model — no <span class="mono">NaN</span>, no <span class="mono">?</span> readouts</li>
             <li>Narration on every step, spoken and written</li>
             <li>No clipped or colliding labels, every step lands, every variant switches</li>
-            <li>New submissions need two signatures on the final review from different registered reviewers in the lesson domain.</li>
+            <li>A final review record for the exact file you submit. Two signatures from registered reviewers are optional and earn an “expert verified” label</li>
           </ul></div>
           <div><h3>At the pull request</h3><ul class="checks">
             <li>It's a lesson built by Visualize, and it starts without errors</li>

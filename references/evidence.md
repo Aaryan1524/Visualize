@@ -116,4 +116,4 @@ Local verification reads `.sources` beside the review record by default. Pass `-
 
 ## Signed reviews
 
-Follow [reviewer enrollment](../trust/README.md) for trusted signatures. Record the scope, context and strongest counterinterpretation in `conceptual.meaning` for every citation. Use a supported domain benchmark when one applies. Local QA can pass without signers. Commons and gallery badges require both signatures. [Record usage](usage.md) separately for each generation.
+Follow [reviewer enrollment](../trust/README.md) for trusted signatures. Record the scope, context and strongest counterinterpretation in `conceptual.meaning` for every citation. Use a supported domain benchmark when one applies. Local QA can pass without signers. The “expert verified” label requires both signatures. Commons submissions can be unsigned, because the maintainer reviews each one before merging. [Record usage](usage.md) separately for each generation.
