@@ -2,18 +2,22 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
-## Unreleased — community lessons
+## [5.0.0-beta] (2026-12-22) — Lessons as Data, Guided Learning & Community Publishing
+
+A lesson can now be written as data and built, checked and changed without writing scene code. This is a beta: spec lessons can use only the built-in views, and an open page does not yet respond to follow-up requests by itself. Existing v4 lessons, imports and commands keep working.
+
+### Community lessons
 
 - No community lesson could be published. Each one needed signatures from two registered reviewers, and none are registered. The maintainer’s review and merge is now the approval, and the card says so. Signatures are optional and earn an “expert verified” label. Invalid signatures and an author’s own signature are still rejected.
 - One community lesson with an overdue source or an expired signature would have stopped the whole site from publishing. It now stays up with a label that says what is due.
 - The path from submission to the gallery was undocumented. [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-community-lesson) lists what is checked and by whom, and the Commons check gives the maintainer a sandboxed copy to open.
 
-## Unreleased — signed spec lessons
+### Signed spec lessons
 
 - A signed lesson opened in the review viewer as an empty page under “Signed review verified”, because it inherited a policy that blocks scripts. The viewer now runs the exact verified bytes, and `pnpm check:review-viewer` opens them in a browser.
 - A reviewer could approve their own lesson if the page hid its spec markers or their registry entry had no GitHub login. Every Commons lesson now rejects its author as a signer, and publication requires a login for each reviewer.
 
-## Unreleased — spec previews and review
+### Spec previews and review
 
 - Ordinary spec builds now show Preview and fail export. Use `--strict-visual` and [review the resulting HTML](docs/EXTENDING.md#review-a-strict-build). Language comparisons no longer veto a renderer. Meaning and data origin always require human review.
 - A new guided lesson needed its text registered in the engine. Guides are now data in the spec, checked against the model and the page as it opens. See [GUIDED.md](docs/GUIDED.md) and the queue and compound growth lessons.
@@ -23,7 +27,11 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - The fix loop had no exit after round 2, and the guides disagreed with `studio-review.mjs`. All three now give one rule: stop, hand over an unreviewed draft with its blockers, and continue only if the user says so (#44).
 - Strict challenges require passing and failing examples across all views. Strict guided lessons require registered text and replay references. The two pilots include references for both question stages and the intervention.
 
-## Unreleased — visualize.spec/1 compatibility
+### Checks and review
+
+- A review seal broke when Git changed a model file's line endings on Windows. Line endings no longer affect the model hash. Thanks to @andreostparreira-max (#72).
+
+### `visualize.spec/1` compatibility
 
 - Version 1.0 visual plans authored before mechanism facts were introduced can again be validated, inspected over MCP and built locally. Run `node scripts/spec.mjs plan <spec.json>` to see the preview-only `legacy` status. A missing mechanism declaration blocks delegation and strict release builds.
 - To migrate, verify the model against its sources and [record the mechanism facts](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work) in `concept.mechanism` if the spec has a concept, otherwise in `mechanism`. Use the updated PID and attention examples for evidence and provenance. The previous PID sample’s unitless controls and obsolete display equations are normalized in memory for previews. Save the object returned by `validateSpec(oldSpec)` to a new file before adding facts. Check the guided recipe and references against the solver. Rebuild with `--strict-visual` and repeat evidence and browser checks before publishing.
