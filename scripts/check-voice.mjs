@@ -42,8 +42,10 @@ try {
     const s = window.__studio, log = window.__log = [], focus = s.setFocusEntity;
     s.setFocusEntity = id => { if (id) log.push({ part: id }); focus(id); };
     let last = null;
+    const moved = window.__moved = {};
     (function watch() {
       const now = s.speech.now, text = now?.text ?? null;
+      if (s.state().playing) for (const [id, v] of Object.entries(s.state().params)) (moved[id] ??= {})[v] = true;
       if (text !== last) { last = text; if (text) log.push({ said: text, heard: now.recorded, step: s.currentStep }); }
       requestAnimationFrame(watch);
     })();
@@ -56,19 +58,17 @@ try {
 
   // Play the whole lesson. It speaks every step, in order, and shows each cued part.
   await p.click("#sd-play");
-  const moved = new Map();
-  for (;;) {
-    const now = await state();
-    for (const [id, v] of Object.entries(now.params)) (moved.get(id) ?? moved.set(id, new Set()).get(id)).add(v);
-    if (!now.playing) break;
-    await new Promise(r => setTimeout(r, 120));
-  }
+  await p.waitForFunction(() => !window.__studio.state().playing, { timeout: 60_000 });
+  const moved = await p.evaluate(() => Object.fromEntries(Object.entries(window.__moved).map(([id, seen]) => [id, Object.keys(seen).map(Number)])));
   assert.equal(await p.evaluate(() => document.body.hasAttribute("data-narrating")), false, "the guide comes back when the voice stops");
   const played = await log(), last = spec.steps.findIndex(s => s.tryOut), steps = spec.steps.slice(0, last < 0 ? undefined : last + 1);
   for (const [i, step] of steps.entries()) assert.ok(played.some(e => e.step === i && e.heard), "step " + (i + 1) + " was not heard");
   const shown = played.filter(e => e.part).map(e => e.part), due = steps.flatMap(s => (s.cues ?? []).filter(c => c.part).map(c => c.part));
   assert.deepEqual(shown, due, "parts light up as they are named");
-  for (const step of steps) for (const c of step.cues ?? []) for (const [id, to] of Object.entries(c.set ?? {})) assert.ok(moved.get(id).size > 1, `${id} moves while the voice asks for ${to}`);
+  for (const step of steps) for (const c of step.cues ?? []) for (const [id, to] of Object.entries(c.set ?? {})) {
+    const own = spec.parameters.find(x => x.id === id).default;
+    assert.ok(moved[id].some(v => (v - own) * (to - own) > 0), `${id} moves towards ${to} as the voice asks, reached ${moved[id]}`);
+  };
   assert.deepEqual((await state()).params, await p.evaluate(() => { const s = window.__studio, step = s.steps[s.currentStep]; return { ...s.state().params, ...STUDIO_CONFIG.variants[0].defaults, ...step.sim }; }), "narration puts the controls back");
 
   // A reader who takes the slider keeps it.

@@ -148,7 +148,7 @@ try {
     assert.deepEqual(beside.whatIf.rows.map(r => [r.a, r.b]), [["142 kg/s", "1,020 kg/s"], ["304 km/h", "42 km/h"], ["77%", "96%"], ["in a casing", "90%"]]);
     assert.deepEqual(await overlaps(), []);
     assert.deepEqual((await labels()).sort(), ["1.3 m fan in a casing", "3.9 m open propeller"]);
-    assert.deepEqual(await frame.$$eval(".sd-control", nodes => nodes.filter(n => n.offsetWidth).map(n => n.textContent.trim().split("km")[0])), ["Flight speed500"]);
+    assert.deepEqual(await frame.$$eval(".sd-control", nodes => nodes.filter(n => n.offsetWidth).map(n => n.textContent.trim().split(" km")[0])), ["Flight speed500"]);
     const wide = (await shown()).bounds;
     assert.ok(wide.left > 300 && wide.right < 1280, "both engines are in view");
     await shot("turboprop");
