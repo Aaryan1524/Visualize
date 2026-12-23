@@ -9,6 +9,7 @@ import { normalizeLegacyPid } from "./compatibility.mjs";
 import { MODES } from "../contracts/presentation.mjs";
 import { evaluateSpecModel, pidContractIssues, TRUSTED_INTEGRATORS } from "./integrators.mjs";
 import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
+import { cueIssues } from "./speech.mjs";
 
 export const SPEC_SCHEMA = "visualize.spec/1";
 export const SPEC_VERSION = "1.0";
@@ -340,6 +341,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     const run = params => evaluateSpecModel(spec, params);
     for (const [path, message] of depthIssues(spec, worded => [...whatIfIssues(worded, run), ...comparisonIssues(worded, run)])) fail("INVALID_DEPTH", path, message);
   }
+  if (!issues.length) for (const [path, message] of cueIssues(spec)) fail("INVALID_CUE", path, message);
   for (const [i, p] of (Array.isArray(spec.parameters) ? spec.parameters : []).entries()) {
     if (p?.slider !== undefined && p.slider !== false) fail("INVALID_PARAMETER", `$.parameters[${i}].slider`, "slider may only be false.");
     if (p?.showWhen === undefined) continue;

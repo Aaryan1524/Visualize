@@ -36,6 +36,7 @@ export function atDepth(spec, id) {
       const own = depth.steps[i] ?? {};
       return {
         ...step, tab: own.tab ?? step.tab, title: own.title ?? step.title, narration: own.narration ?? step.narration, show: own.show,
+        ...(own.cues ? { cues: own.cues } : {}),
         callouts: list(step.callouts).map((c, k) => ({ ...c, label: own.callouts?.[k] ?? c.label })),
         ...(step.tryOut ? { tryOut: { ...step.tryOut, prompt: own.prompt ?? step.tryOut.prompt, successText: own.success ?? step.tryOut.successText } } : {}),
       };
@@ -106,7 +107,7 @@ export function depthIssues(spec, checkAnswers = () => []) {
     if (!Array.isArray(d.steps) || d.steps.length !== spec.steps.length) return fail(at + ".steps", `Word all ${spec.steps.length} steps.`);
     d.steps.forEach((s, k) => {
       const base = spec.steps[k], here = `${at}.steps[${k}]`;
-      if (!record(s) || Object.keys(s).some(f => !["tab", "title", "narration", "callouts", "prompt", "success", "show"].includes(f))) return fail(here, "Unknown step field.");
+      if (!record(s) || Object.keys(s).some(f => !["tab", "title", "narration", "callouts", "prompt", "success", "show", "cues"].includes(f))) return fail(here, "Unknown step field.");
       if (!text(s.tab, 20) || !text(s.title, 60) || !text(s.narration, 280)) fail(here, "Give a tab, a title up to 60 characters and narration up to 280.");
       if (list(s.callouts).length !== list(base.callouts).length || list(s.callouts).some(c => !text(c, 40))) fail(here + ".callouts", "Word each callout of this step.");
       if (base.tryOut && (!text(s.prompt, 160) || !text(s.success, 160))) fail(here + ".prompt", "Word the challenge and its success message.");

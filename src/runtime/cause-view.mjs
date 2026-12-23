@@ -161,6 +161,8 @@ function installCauses(lesson, studio) {
       stop();
     }
     update();
+    // Only now is the new wording on screen.
+    studio.restartStep();
   }
   function fill() {
     links.forEach((link, i) => {
@@ -172,9 +174,19 @@ function installCauses(lesson, studio) {
       why.textContent = link.text;
     });
   }
+  // Say the answer aloud. The guide speaks for itself, so leave it the floor.
+  function tell(texts, each, done) {
+    if (studio.learning?.speaking) return stop();
+    timers.push(setTimeout(() => {
+      let last = -1;
+      studio.pause();
+      studio.speech.say(texts, { at: part => { if (part !== last) each(last = part); }, ended: () => { stop(); done?.(); } });
+    }, 450));
+  }
   // Light the links in order, and show the part each one happens in.
   function play() {
     rows.forEach(row => row.item.removeAttribute("data-on"));
+    if (studio.speech?.audible) return tell([active.question, ...links.map(l => l.text)], i => { if (i) { rows[i - 1].item.setAttribute("data-on", ""); show(links[i - 1].part); } }, () => show(null));
     links.forEach((link, i) => timers.push(setTimeout(() => {
       rows[i].item.setAttribute("data-on", "");
       show(link.part);
@@ -206,6 +218,10 @@ function installCauses(lesson, studio) {
       document.documentElement.toggleAttribute("data-comparing", Boolean(pair));
       if (pair) buildComparison(pair);
       studio.refreshView();
+      if (pair && studio.speech?.audible) {
+        const { verdict } = readComparison(spec, pair, params, evaluate);
+        tell([pair.question, ...pair.rows.map(r => r.text), verdict], i => table?.cells.forEach((cells, k) => cells[0].parentNode.toggleAttribute("data-said", k === i - 1)), () => table?.cells.forEach(cells => cells[0].parentNode.removeAttribute("data-said")));
+      }
       shownStep = step;
     } else if (pair && shownStep !== step) {
       shownStep = step;

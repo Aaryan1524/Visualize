@@ -2,6 +2,7 @@
 // Offline Kokoro TTS narrator for Antigravity Studio pages.
 //
 //   node scripts/studio-voice.mjs <steps-or-config.json> --out <voice.json> [--voice af_heart] [--speed 0.95]
+//   node scripts/studio-voice.mjs --from-spec <lesson.spec.json> [--out <lesson.voice.json>]   every sentence a spec lesson can say
 //   node scripts/studio-voice.mjs --from-html <dist/page.html> --out <folder>/voice.json [--voice af_heart] [--speed 0.95]
 //
 // Extracts STUDIO_CONFIG steps & variants (or reads a JSON file), synthesizes every step's
@@ -28,6 +29,7 @@ const LETTER = {
 function parseArgs(argv) {
   let inputJson = null;
   let fromHtml = null;
+  let fromSpec = null;
   let outPath = null;
   let voice = "af_heart";
   let speed = 0.95;
@@ -35,6 +37,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--from-html") fromHtml = argv[++i] ?? null;
+    else if (arg === "--from-spec") fromSpec = argv[++i] ?? null;
     else if (arg === "--out") outPath = argv[++i] ?? null;
     else if (arg === "--voice") voice = argv[++i] ?? voice;
     else if (arg === "--speed") speed = Number(argv[++i] ?? speed);
@@ -51,7 +54,7 @@ function parseArgs(argv) {
       inputJson = arg;
     }
   }
-  return { inputJson, fromHtml, outPath, voice, speed: Number.isFinite(speed) && speed > 0 ? speed : 0.95 };
+  return { inputJson, fromHtml, fromSpec, outPath: outPath ?? fromSpec?.replace(/(\.spec)?\.json$/, ".voice.json") ?? null, voice, speed: Number.isFinite(speed) && speed > 0 ? speed : 0.95 };
 }
 
 /**
@@ -92,6 +95,11 @@ export function normalizeSpokenText(raw) {
     .replace(/[\u0394\u2206]P\b/g, "pressure drop")
     .replace(/(\d+(?:\.\d+)?)\s*[\u00b5\u03bc]m\b/g, "$1 micrometers")
     .replace(/(?<![A-Za-z])[\u00b5\u03bc]m\b/g, "micrometers")
+    .replace(/(\d)\s*km\/h\b/g, "$1 kilometers per hour")
+    .replace(/(\d)\s*kg\/s\b/g, "$1 kilograms per second")
+    .replace(/(\d)\s*g\/kg\b/g, "$1 grams per kilogram")
+    .replace(/(\d)\s*ms\b/g, "$1 milliseconds")
+    .replace(/(\d)\s*K\b/g, "$1 kelvin")
     .replace(/(\d+(?:\.\d+)?)\s*kPa\b/g, "$1 kilopascals")
     .replace(/\bkPa\b/g, "kilopascals")
     .replace(/(\d+(?:\.\d+)?)\s*m\/s\b/g, "$1 meters per second")
@@ -160,14 +168,14 @@ function encodeFloatPcmToWav(samples, rate) {
   return wav;
 }
 
-function encodeWavCompact(wav, tag) {
+function encodeWavCompact(wav, tag, bitrate = 64000) {
   const base = join(tmpdir(), `studio-voice-${process.pid}-${Date.now()}-${tag}`);
   const wavPath = `${base}.wav`;
   const m4aPath = `${base}.m4a`;
   try {
     writeFileSync(wavPath, wav);
     try {
-      execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "64000", wavPath, m4aPath], {
+      execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", String(bitrate), wavPath, m4aPath], {
         stdio: "ignore",
       });
       return { encoded: readFileSync(m4aPath), type: "audio/mp4" };
@@ -175,7 +183,7 @@ function encodeWavCompact(wav, tag) {
       try {
         execFileSync(
           "ffmpeg",
-          ["-y", "-loglevel", "error", "-i", wavPath, "-c:a", "aac", "-b:a", "64k", m4aPath],
+          ["-y", "-loglevel", "error", "-i", wavPath, "-c:a", "aac", "-b:a", String(bitrate), m4aPath],
           { stdio: "ignore" },
         );
         return { encoded: readFileSync(m4aPath), type: "audio/mp4" };
@@ -189,7 +197,7 @@ function encodeWavCompact(wav, tag) {
   }
 }
 
-async function synthesizeClip(tts, rawNarration, { voice, speed, tag }) {
+async function synthesizeClip(tts, rawNarration, { voice, speed, tag, lead: leadSec = 0.15, tail: tailSec = 0.35, bitrate }) {
   const displayText = normalizeDisplayText(rawNarration);
   const spokenText = normalizeSpokenText(rawNarration);
   if (!spokenText) return null;
@@ -198,8 +206,8 @@ async function synthesizeClip(tts, rawNarration, { voice, speed, tag }) {
   const rate = generated.sampling_rate;
   const x = generated.audio;
 
-  const lead = Math.round(0.15 * rate);
-  const tail = Math.round(0.35 * rate);
+  const lead = Math.round(leadSec * rate);
+  const tail = Math.round(tailSec * rate);
   const fade = Math.min(Math.round(0.02 * rate), Math.floor(x.length / 2));
   const all = new Float32Array(lead + x.length + tail);
   all.set(x, lead);
@@ -211,7 +219,7 @@ async function synthesizeClip(tts, rawNarration, { voice, speed, tag }) {
 
   const duration = Number((all.length / rate).toFixed(3));
   const wav = encodeFloatPcmToWav(all, rate);
-  const { encoded, type } = encodeWavCompact(wav, tag);
+  const { encoded, type } = encodeWavCompact(wav, tag, bitrate);
 
   return {
     duration,
@@ -221,8 +229,42 @@ async function synthesizeClip(tts, rawNarration, { voice, speed, tag }) {
   };
 }
 
+/** Loads the voice once. Returns a function that records one sentence. */
+export async function createNarrator({ voice = "af_heart", speed = 0.95 } = {}) {
+  const { KokoroTTS } = await import("kokoro-js");
+  const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
+  let n = 0;
+  return async sentence => {
+    const { duration, type, audio } = await synthesizeClip(tts, sentence, { voice, speed, tag: "line-" + n++, lead: 0.08, tail: 0.22, bitrate: 32000 });
+    return { duration, type, audio };
+  };
+}
+
+// Records only sentences that are new or changed, and drops ones no longer said.
+async function recordSpec(opts) {
+  const { spokenSentences } = await import("../src/spec/speech.mjs");
+  const { validateSpec } = await import("../src/spec/schema.mjs");
+  const spec = JSON.parse(readFileSync(resolve(opts.fromSpec), "utf8")), out = resolve(opts.outPath);
+  validateSpec(spec);
+  const old = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : {};
+  const kept = old.voice === opts.voice && old.speed === opts.speed ? old.lines : {};
+  const all = spokenSentences(spec), lines = {}, fresh = all.filter(s => !kept[s]);
+  const save = () => writeFileSync(out, JSON.stringify({ voice: opts.voice, speed: opts.speed, lines: Object.fromEntries(all.filter(s => lines[s] ?? kept[s]).map(s => [s, lines[s] ?? kept[s]])) }, null, 0).replaceAll('},"', '},\n"') + "\n");
+  if (fresh.length) {
+    const record = await createNarrator(opts);
+    for (const [i, s] of fresh.entries()) {
+      lines[s] = await record(s);
+      if (i % 20 === 19) { save(); console.log(`studio-voice: ${i + 1} of ${fresh.length}`); }
+    }
+  }
+  save();
+  const seconds = all.reduce((sum, s) => sum + (lines[s] ?? kept[s]).duration, 0);
+  console.log(`studio-voice: ${all.length} sentences, ${fresh.length} new, ${Math.round(seconds)} seconds in ${out}`);
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.fromSpec) return recordSpec(opts);
   if ((!opts.inputJson && !opts.fromHtml) || !opts.outPath) {
     console.error(
       "Usage: node scripts/studio-voice.mjs (<steps.json> | --from-html <page.html>) --out <voice.json> [--voice af_heart] [--speed 0.95]",

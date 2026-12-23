@@ -773,6 +773,10 @@ function installLive(config, studio) {
       else if (data.action === "working") {
         // Outlines move. Leave the picture alone for readers who asked for less motion.
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.getElementById("studio-canvas")?.__studioStage?.setWorking?.(Boolean(data.on));
+      } else if (data.action === "speak") {
+        const clips = Object.fromEntries(Object.entries(data.clips ?? {}).filter(([, c]) => /^audio\/(mp4|wav)$/.test(c?.type) && c.duration > 0 && /^[A-Za-z0-9+/=]+$/.test(c.audio)));
+        if (typeof data.text !== "string" || data.text.length > 400) throw Error("Expected text up to 400 characters.");
+        if (studio.speech && studio.state().soundOn) { studio.pause(); studio.speech.say([data.text], { clips }); }
       } else if (data.action !== "state") throw Error("Unknown live action.");
       reply({ ok: true, state: describe(), ...(data.action === "state" ? { lesson: lesson() } : {}) });
     } catch (error) {

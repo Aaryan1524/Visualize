@@ -1106,6 +1106,20 @@
           "callouts": [
             "Big front fan",
             "Fire inside"
+          ],
+          "cues": [
+            {
+              "say": "big fan",
+              "part": "fan"
+            },
+            {
+              "say": "fire in the middle",
+              "part": "combustor"
+            },
+            {
+              "say": "goes around",
+              "part": "bypass_flow"
+            }
           ]
         },
         {
@@ -1115,6 +1129,22 @@
           "callouts": [
             "Spinning fan",
             "Path around the middle"
+          ],
+          "cues": [
+            {
+              "say": "through the middle",
+              "part": "core_flow"
+            },
+            {
+              "say": "goes around",
+              "part": "bypass_flow"
+            },
+            {
+              "say": "move the slider",
+              "set": {
+                "bypassRatio": 10
+              }
+            }
           ]
         },
         {
@@ -1124,6 +1154,16 @@
           "callouts": [
             "Cool air",
             "Hot gas"
+          ],
+          "cues": [
+            {
+              "say": "Both kinds",
+              "part": "bypass_flow"
+            },
+            {
+              "say": "Which one",
+              "part": "core_flow"
+            }
           ]
         },
         {
@@ -1133,6 +1173,18 @@
           "callouts": [
             "Push from the fan",
             "Outer cover"
+          ],
+          "cues": [
+            {
+              "say": "the fan gives",
+              "part": "fan"
+            },
+            {
+              "say": "Send less air",
+              "set": {
+                "bypassRatio": 2
+              }
+            }
           ]
         },
         {
@@ -1142,6 +1194,24 @@
           "callouts": [
             "Air squeezer",
             "Ring of fire"
+          ],
+          "cues": [
+            {
+              "say": "Spinning blades",
+              "part": "compressor"
+            },
+            {
+              "say": "fuel burns",
+              "part": "combustor"
+            },
+            {
+              "say": "hot gas",
+              "part": "core_flow"
+            },
+            {
+              "say": "back wheels",
+              "part": "turbine"
+            }
           ]
         },
         {
@@ -1151,6 +1221,24 @@
           "callouts": [
             "Back wheels",
             "Long rod"
+          ],
+          "cues": [
+            {
+              "say": "wheels at the back",
+              "part": "turbine"
+            },
+            {
+              "say": "long rod",
+              "part": "shaft"
+            },
+            {
+              "say": "turn the fan",
+              "part": "fan"
+            },
+            {
+              "say": "air squeezer",
+              "part": "compressor"
+            }
           ]
         },
         {
@@ -1162,7 +1250,23 @@
             "Hot gas"
           ],
           "prompt": "Move “Air around” down to 1x. Then turn the power up to at least 90%.",
-          "success": "You did it. Now the hot gas does 65% of the push."
+          "success": "You did it. Now the hot gas does 65% of the push.",
+          "cues": [
+            {
+              "say": "passenger jet",
+              "part": "fan"
+            },
+            {
+              "say": "fighter jet",
+              "set": {
+                "bypassRatio": 1
+              }
+            },
+            {
+              "say": "hot gas do",
+              "part": "core_flow"
+            }
+          ]
         }
       ],
       "answers": {
@@ -1342,6 +1446,28 @@
           ],
           "show": [
             "coreShare"
+          ],
+          "cues": [
+            {
+              "say": "The fan",
+              "part": "fan"
+            },
+            {
+              "say": "bypasses",
+              "part": "bypass_flow"
+            },
+            {
+              "say": "The other",
+              "part": "core_flow"
+            },
+            {
+              "say": "combustion",
+              "part": "combustor"
+            },
+            {
+              "say": "turbines",
+              "part": "turbine"
+            }
           ]
         },
         {
@@ -1354,6 +1480,16 @@
           ],
           "show": [
             "fanShare"
+          ],
+          "cues": [
+            {
+              "say": "around the core",
+              "part": "bypass_flow"
+            },
+            {
+              "say": "through it",
+              "part": "core_flow"
+            }
           ]
         },
         {
@@ -1367,6 +1503,16 @@
           "show": [
             "fanShare",
             "coreShare"
+          ],
+          "cues": [
+            {
+              "say": "Both streams",
+              "part": "bypass_flow"
+            },
+            {
+              "say": "the core",
+              "part": "core_flow"
+            }
           ]
         },
         {
@@ -1379,6 +1525,20 @@
           ],
           "show": [
             "fanShare"
+          ],
+          "cues": [
+            {
+              "say": "rises with B",
+              "set": {
+                "bypassRatio": 10
+              }
+            },
+            {
+              "say": "Throttle changes",
+              "set": {
+                "throttlePct": 100
+              }
+            }
           ]
         },
         {
@@ -1391,6 +1551,16 @@
           ],
           "show": [
             "compressorExitK"
+          ],
+          "cues": [
+            {
+              "say": "compressor",
+              "part": "compressor"
+            },
+            {
+              "say": "Fuel then burns",
+              "part": "combustor"
+            }
           ]
         },
         {
@@ -1403,6 +1573,24 @@
           ],
           "show": [
             "turbineExtractPct"
+          ],
+          "cues": [
+            {
+              "say": "turbines",
+              "part": "turbine"
+            },
+            {
+              "say": "shaft",
+              "part": "shaft"
+            },
+            {
+              "say": "compressor",
+              "part": "compressor"
+            },
+            {
+              "say": "fan",
+              "part": "fan"
+            }
           ]
         },
         {
@@ -1418,6 +1606,18 @@
           "show": [
             "coreShare",
             "fanShare"
+          ],
+          "cues": [
+            {
+              "say": "lower bypass ratio",
+              "set": {
+                "bypassRatio": 1
+              }
+            },
+            {
+              "say": "core supplies",
+              "part": "core_flow"
+            }
           ]
         }
       ],
@@ -1558,6 +1758,20 @@
           "target": "combustor",
           "label": "Burning core"
         }
+      ],
+      "cues": [
+        {
+          "say": "The fan",
+          "part": "fan"
+        },
+        {
+          "say": "bypass duct",
+          "part": "bypass_flow"
+        },
+        {
+          "say": "central core",
+          "part": "core_flow"
+        }
       ]
     },
     {
@@ -1588,7 +1802,23 @@
       "accents": {
         "fan": "orange",
         "bypass_flow": "cobalt"
-      }
+      },
+      "cues": [
+        {
+          "say": "going around the core",
+          "part": "bypass_flow"
+        },
+        {
+          "say": "flowing through it",
+          "part": "core_flow"
+        },
+        {
+          "say": "Try changing",
+          "set": {
+            "bypassRatio": 3
+          }
+        }
+      ]
     },
     {
       "tab": "Bypass vs core",
@@ -1618,7 +1848,17 @@
       "accents": {
         "bypass_flow": "cobalt",
         "core_flow": "ember"
-      }
+      },
+      "cues": [
+        {
+          "say": "Both streams",
+          "part": "bypass_flow"
+        },
+        {
+          "say": "Which one",
+          "part": "core_flow"
+        }
+      ]
     },
     {
       "tab": "Cool push",
@@ -1650,7 +1890,19 @@
         "bypass_flow": "cobalt",
         "fan": "cobalt",
         "nacelle": "cobalt"
-      }
+      },
+      "cues": [
+        {
+          "say": "to the fan",
+          "part": "fan"
+        },
+        {
+          "say": "Change the bypass ratio",
+          "set": {
+            "bypassRatio": 2
+          }
+        }
+      ]
     },
     {
       "tab": "Squeeze & burn",
@@ -1691,6 +1943,20 @@
         "turbine",
         "shaft",
         "core_flow"
+      ],
+      "cues": [
+        {
+          "say": "compressor",
+          "part": "compressor"
+        },
+        {
+          "say": "Fuel burns",
+          "part": "combustor"
+        },
+        {
+          "say": "turbines",
+          "part": "turbine"
+        }
       ]
     },
     {
@@ -1732,6 +1998,24 @@
         "turbine",
         "shaft",
         "core_flow"
+      ],
+      "cues": [
+        {
+          "say": "turbines",
+          "part": "turbine"
+        },
+        {
+          "say": "Shafts",
+          "part": "shaft"
+        },
+        {
+          "say": "compressor",
+          "part": "compressor"
+        },
+        {
+          "say": "front fan",
+          "part": "fan"
+        }
       ]
     },
     {
@@ -1759,7 +2043,25 @@
         "prompt": "Set bypass to 1:1 and raise throttle to at least 90% in Tune.",
         "successText": "At 1:1 bypass and ≥90% throttle, the model assigns 65% of thrust to the core.",
         "expr": "bypassRatio == 1 && throttlePct >= 90 && airflowPct > 0"
-      }
+      },
+      "cues": [
+        {
+          "say": "bypass ratio",
+          "set": {
+            "bypassRatio": 1
+          }
+        },
+        {
+          "say": "Changing the throttle",
+          "set": {
+            "throttlePct": 100
+          }
+        },
+        {
+          "say": "the core",
+          "part": "core_flow"
+        }
+      ]
     }
   ],
   "evidence": {

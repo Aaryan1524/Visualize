@@ -71,6 +71,15 @@ function learningViewBundle() {
   return cachedLearningBundle;
 }
 
+let cachedSpeechBundle = null;
+function speechViewBundle() {
+  return cachedSpeechBundle ??= safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/speech-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+}
+
 let cachedCauseBundle = null;
 function causeViewBundle() {
   return cachedCauseBundle ??= safeScript(buildSync({
@@ -217,6 +226,7 @@ export function studioPage(o = {}) {
     config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
     config.mode && `\n${sessionViewBundle()}`,
+    config.mode && (config.voice?.lines || o.cues) && `\n${speechViewBundle()}`,
     config.mode && o.answers && `\n${causeViewBundle()}`,
     config.mode && o.spec?.learningLoop && `\n${learningViewBundle()}`,
   ].filter(Boolean).join("");
@@ -259,7 +269,7 @@ ${directorCss()}${fit(playerCss + diagramCss)}
         ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}${config.mode ? `
         <button type="button" class="sd-util-btn sd-session-trigger" id="sd-session-btn" aria-haspopup="dialog" aria-controls="sd-session" aria-label="Compare and session">${ICONS.compare}<span>Compare</span></button>` : ""}
         <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
-        <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
+        <button type="button" class="sd-util-btn" id="sd-sound-btn"${config.mode && !config.voice ? " hidden" : ""} aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
       </div>
     </div>
   </header>

@@ -1,5 +1,6 @@
 import { validateEvidence, onGrid } from "../evidence/validate.mjs";
 import { normalizeDisplayText } from "../contracts/embedded.mjs";
+import { sentences } from "../contracts/speech.mjs";
 
 export function checkLesson(config) {
   validateEvidence(config);
@@ -21,6 +22,12 @@ export function checkLesson(config) {
       const expected = normalizeDisplayText(step.narrationByVariant?.[name] ?? step.narration);
       if (!expected) throw new Error("Missing narration on step " + i);
       if (config.voice == null) continue;
+      if (config.voice.lines) {
+        // Recorded by the sentence. Words that read a live value are checked when the lesson is built.
+        const silent = sentences(expected).find(s => !/\{\w+\}/.test(s) && !config.voice.lines[s]?.audio);
+        if (silent) throw new Error("No recording for “" + silent + "” on step " + i + ". Regenerate voice.json.");
+        continue;
+      }
       const clips = config.voice.variants?.[name];
       if (!Array.isArray(clips) || clips.length !== config.steps.length ||
           !clips[i]?.audio || clips[i].text !== expected) {

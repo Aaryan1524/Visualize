@@ -6,6 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createHash } from "node:crypto";
+import { sentences } from "../src/contracts/speech.mjs";
 import { createLiveServer, MAX_LESSON } from "../src/live/server.mjs";
 import { catalogForArtifact } from "../src/sdk/session.mjs";
 
@@ -58,13 +59,27 @@ async function open(lesson, browser) {
     console.log("The open page now shows this lesson.");
     return;
   }
-  const live = createLiveServer({ html, title: config.title });
+  // Answers are spoken in the lesson's own voice. Without the voice package they stay as text.
+  let narrator = null;
+  const narrate = async (text, lesson) => {
+    // The lesson may have been swapped, so look at the one on screen.
+    if (!lesson.includes('"voice":{"voice":')) return null;
+    narrator ??= import("./studio-voice.mjs").then(m => m.createNarrator()).catch(() => null);
+    const record = await narrator;
+    if (!record) return null;
+    const clips = {};
+    for (const s of sentences(text)) clips[s] = await record(s);
+    return clips;
+  };
+  const live = createLiveServer({ html, title: config.title, narrate });
   const { port, url } = await live.listen();
   rmSync(file, { force: true });
   writeFileSync(file, JSON.stringify({ port, key: live.agentKey, pid: process.pid }), { flag: "wx", mode: 0o600 });
   const stop = async () => {
     try { if (connection().pid === process.pid) rmSync(file, { force: true }); } catch {}
     await live.close();
+    // The voice runtime aborts on a normal exit while its threads are up. Everything is closed by now.
+    if (narrator) process.kill(process.pid, "SIGKILL");
     process.exit(0);
   };
   process.on("SIGINT", stop).on("SIGTERM", stop);

@@ -10,6 +10,7 @@ import { createComponentRegistry } from "./components.mjs";
 import { evaluateSpecModel } from "./integrators.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { validateSpec } from "./schema.mjs";
+import { voiceFor } from "./speech.mjs";
 import { guidedMoves } from "../validation/guided-scenarios.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -71,7 +72,7 @@ function safeJson(data) {
     .replace(/\u2029/g, "\\u2029");
 }
 
-export function compileSpecToStudio(spec, { registry = createComponentRegistry(), strictVisual = false, scenePath = null } = {}) {
+export function compileSpecToStudio(spec, { registry = createComponentRegistry(), strictVisual = false, scenePath = null, voice = null } = {}) {
   const valid = validateSpec(spec, { knownKinds: registry.kinds() });
   const plan = assessVisualFeasibility(valid);
   if (plan.status === "needs-design" || (strictVisual && plan.status !== "ready")) {
@@ -85,6 +86,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       throw Error("Visual quality gate failed. " + quality.blockers.map(b => `${b.code}: ${b.message}`).join("; "));
     }
   }
+  const spoken = voice && voiceFor(valid, voice);
+  if (strictVisual && spoken?.missing.length) throw Error(`${spoken.missing.length} sentences have no recording. Run studio-voice.mjs --from-spec again. First: ${spoken.missing[0]}`);
   const defaults = Object.fromEntries(valid.parameters.map(p => [p.id, p.default]));
   const variants = valid.variants?.length
     ? valid.variants.map(v => ({ name: v.name, label: v.label || v.name, defaults: { ...defaults, ...(v.defaults ?? {}) } }))
@@ -157,7 +160,9 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     engine: plan.engine,
     shortTitle: valid.visual?.shortTitle,
     mode: valid.mode ?? "interactive",
-    muted: true,
+    muted: !voice,
+    ...(voice ? { voice: spoken.voice } : {}),
+    cues: valid.steps.some(s => s.cues),
     themeDefault: valid.themeDefault === "dark" ? "dark" : "light",
     hint: valid.model.provenance?.kind === "synthetic" ? valid.model.provenance.disclosure : plan.hint,
     ...(valid.evidence ? { evidence: {

@@ -200,6 +200,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
   }
 
   function stopAudio() {
+    // <dual-session>
+    window.__studio?.speech?.stop();
+    // </dual-session>
     if (audioEl) {
       try {
         audioEl.pause();
@@ -686,6 +689,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
     const clip = getVoiceClip(state.step, state.variant);
     // <dual-session>
+    if (window.__studio?.speech) {
+      audioEl = window.__studio.speech.step(state.step, () => {
+        audioEl = null;
+        setProgress(1);
+        onStepMediaFinished();
+      });
+      return;
+    }
     const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
     if (wording || (copyPatch && (copyPatch.narration !== undefined || copyPatch.narrationByVariant !== undefined))) {
       silentDuration = Number(clip?.duration) || 5.5;
@@ -748,6 +759,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     if (!STEPS.length) return;
     const clamped = Math.max(0, Math.min(STEPS.length - 1, Number(k) || 0));
     // <dual-session>
+    window.__studio?.speech?.stop();
     sessionScene = null;
     canvas?.__studioStage?.setFinish?.(null);
     // </dual-session>
@@ -820,6 +832,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
   function setVariant(name) {
     const vObj = VARIANTS.find((v) => v.name === name);
     if (!vObj) return;
+    // <dual-session>
+    window.__studio?.speech?.stop();
+    // </dual-session>
     state.variant = vObj.name;
     const next = { ...state.params };
     for (const [k, val] of Object.entries(vObj.defaults || {})) {
@@ -920,6 +935,12 @@ export function directorRuntime(CONFIG, externalSimModel) {
           startCurrentStepMedia();
           if (audioEl) audioEl.currentTime = Math.min(elapsed, silentDuration);
         }
+        return;
+      }
+      // Turning the sound on says the step on screen, or goes on with what is being said.
+      if (CONFIG.mode && window.__studio.speech) {
+        if (window.__studio.speech.active) window.__studio.speech.mute(!state.soundOn);
+        else if (state.soundOn) window.__studio.speech.step(state.step);
         return;
       }
       // </dual-narration>
@@ -1257,10 +1278,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
       wording = next;
       updateTelemetry();
       evaluateChallenge();
-      updateSubtitle();
+      // Keep the caption being read. It refreshes when the voice stops.
+      if (!window.__studio.speech?.narrating) updateSubtitle();
       rebuildCalloutDom();
       layoutCallouts();
     },
+    refreshCaption: () => updateSubtitle(),
+    // Say the step again, in new words, if it is playing.
+    restartStep: () => { if (state.playing) startCurrentStepMedia(); else stopAudio(); },
     // An open comparison shows its own view. Leaving it returns to the step.
     refreshView: () => {
       if (!sessionScene?.frame && !sessionScene?.camera) showAuthoredCamera();

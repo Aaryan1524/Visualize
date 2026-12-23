@@ -3,6 +3,8 @@
 // in Studio mode (body[data-mode="studio"]) when a spec defines learningLoop.
 // Uses document.createElement + textContent exclusively (zero innerHTML).
 
+import { answerWords } from "../contracts/speech.mjs";
+
 function el(tag, cls, ...children) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -79,6 +81,16 @@ function installLearningView(config, studio) {
     else { studio.seekStep(view.step); studio.setVariant(view.variant); studio.setSim(view.params); }
     return Object.fromEntries((studio.state().telemetry ?? []).map(t => [t.id, t]));
   }
+  // Change the model first, then talk about it.
+  let voice = 0;
+  function speakAfter(change, words) {
+    clearTimeout(voice);
+    studio.learning && (studio.learning.speaking = true);
+    try { change(); } finally { studio.learning && (studio.learning.speaking = false); }
+    if (!studio.speech?.audible || document.body.dataset.mode !== "studio") return;
+    studio.pause();
+    voice = setTimeout(() => studio.speech.say([words]), 500);
+  }
   function ask(kind) {
     if (!moves[kind] || state[kind + "Index"] !== null) return;
     state.shown[kind] = { before: run(moves[kind].before) };
@@ -86,10 +98,11 @@ function installLearningView(config, studio) {
   function answer(kind, index) {
     const first = state[kind + "Index"] === null;
     state[kind + "Index"] = index;
-    if (moves[kind] && first) {
+    speakAfter(() => {
+      if (!moves[kind] || !first) return;
       state.shown[kind] ??= { before: run(moves[kind].before) };
       state.shown[kind].after = run(moves[kind].after);
-    }
+    }, answerWords(stages[state.stageIndex].choice, index));
     render();
     document.querySelector("#sd-learn-card .sd-learn-foot")?.scrollIntoView?.({ block: "nearest" });
   }
@@ -169,7 +182,7 @@ function installLearningView(config, studio) {
     } else {
       applyControlHighlight(false);
     }
-    if (cur.choice) ask(cur.id);
+    speakAfter(() => { if (cur.choice) ask(cur.id); }, cur.choice?.prompt ?? cur.text);
     render();
   }
 
@@ -220,6 +233,8 @@ function installLearningView(config, studio) {
     hideBtn.id = "sd-learn-toggle";
     hideBtn.setAttribute("aria-expanded", "true");
     hideBtn.addEventListener("click", () => {
+      clearTimeout(voice);
+      studio.speech?.stop();
       state.collapsed = true;
       render();
     });
@@ -349,6 +364,7 @@ function installLearningView(config, studio) {
   measureColumn();
 
   studio.learning = {
+    speaking: false,
     // The same guide in the words of the chosen depth.
     setWords: words => {
       loop = words;

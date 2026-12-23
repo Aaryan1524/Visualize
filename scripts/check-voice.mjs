@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Does the lesson talk, and does the model follow the words? Runs in Chrome.
+// Short tones stand in for the voice, so no speech model is needed.
+//   node scripts/check-voice.mjs [lesson.spec.json]
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { compileSpecToStudio } from "../src/spec/compile.mjs";
+import { spokenSentences } from "../src/spec/speech.mjs";
+import { launch } from "./lib/browser.mjs";
+
+const file = process.argv[2] ?? join(import.meta.dirname, "../examples/specs/jet-engine.spec.json");
+const spec = JSON.parse(readFileSync(file, "utf8"));
+const scene = file.replace(/\.spec\.json$/, ".scene.mjs");
+
+function tone(seconds) {
+  const rate = 8000, n = Math.round(rate * seconds), wav = Buffer.alloc(44 + n);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + n, 4); wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34);
+  wav.write("data", 36); wav.writeUInt32LE(n, 40);
+  for (let i = 0; i < n; i++) wav[44 + i] = 128 + Math.round(30 * Math.sin(i / 3));
+  return { duration: seconds, type: "audio/wav", audio: wav.toString("base64") };
+}
+const clip = tone(0.45);
+const voice = { voice: "tone", lines: Object.fromEntries(spokenSentences(spec).map(s => [s, clip])) };
+const dir = mkdtempSync(join(tmpdir(), "vz-voice-")), page = join(dir, "lesson.html");
+writeFileSync(page, compileSpecToStudio(spec, { voice, scenePath: existsSync(scene) ? scene : null }));
+
+const browser = await launch({ webgl: true });
+try {
+  const p = await browser.newPage(), errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  p.setDefaultTimeout(20_000);
+  await p.setViewport({ width: 1280, height: 800 });
+  await p.goto(pathToFileURL(page).href);
+  await p.waitForFunction(() => window.__studio?.speech);
+  // Note everything that is said, shown and moved.
+  await p.evaluate(() => {
+    const s = window.__studio, log = window.__log = [], focus = s.setFocusEntity;
+    s.setFocusEntity = id => { if (id) log.push({ part: id }); focus(id); };
+    let last = null;
+    (function watch() {
+      const now = s.speech.now, text = now?.text ?? null;
+      if (text !== last) { last = text; if (text) log.push({ said: text, heard: now.recorded, step: s.currentStep }); }
+      requestAnimationFrame(watch);
+    })();
+  });
+  const state = () => p.evaluate(() => { const s = window.__studio, { params, soundOn, playing, step } = s.state(); return { params, soundOn, playing, step, active: s.speech.active }; });
+  const log = () => p.evaluate(() => window.__log.splice(0));
+  const start = await state();
+  assert.equal(start.soundOn, true, "a lesson with a voice opens with the sound on");
+  assert.equal(await p.$eval("#sd-sound-btn", b => b.textContent.trim()), "Sound");
+
+  // Play the whole lesson. It speaks every step, in order, and shows each cued part.
+  await p.click("#sd-play");
+  const moved = new Map();
+  for (;;) {
+    const now = await state();
+    for (const [id, v] of Object.entries(now.params)) (moved.get(id) ?? moved.set(id, new Set()).get(id)).add(v);
+    if (!now.playing) break;
+    await new Promise(r => setTimeout(r, 120));
+  }
+  assert.equal(await p.evaluate(() => document.body.hasAttribute("data-narrating")), false, "the guide comes back when the voice stops");
+  const played = await log(), last = spec.steps.findIndex(s => s.tryOut), steps = spec.steps.slice(0, last < 0 ? undefined : last + 1);
+  for (const [i, step] of steps.entries()) assert.ok(played.some(e => e.step === i && e.heard), "step " + (i + 1) + " was not heard");
+  const shown = played.filter(e => e.part).map(e => e.part), due = steps.flatMap(s => (s.cues ?? []).filter(c => c.part).map(c => c.part));
+  assert.deepEqual(shown, due, "parts light up as they are named");
+  for (const step of steps) for (const c of step.cues ?? []) for (const [id, to] of Object.entries(c.set ?? {})) assert.ok(moved.get(id).size > 1, `${id} moves while the voice asks for ${to}`);
+  assert.deepEqual((await state()).params, await p.evaluate(() => { const s = window.__studio, step = s.steps[s.currentStep]; return { ...s.state().params, ...STUDIO_CONFIG.variants[0].defaults, ...step.sim }; }), "narration puts the controls back");
+
+  // A reader who takes the slider keeps it.
+  const glide = steps.findIndex(s => s.cues?.some(c => c.set));
+  if (glide >= 0) {
+    const [id] = Object.keys(spec.steps[glide].cues.find(c => c.set).set), own = spec.parameters.find(x => x.id === id);
+    await p.evaluate(i => { window.__studio.seekStep(i); }, glide);
+    const from = (await state()).params[id];
+    await p.click("#sd-play");
+    await p.waitForFunction((k, v) => window.__studio.state().params[k] !== v, {}, id, from);
+    const mine = own.max;
+    await p.evaluate((k, v) => window.__studio.setSim({ [k]: v }), id, mine);
+    await new Promise(r => setTimeout(r, 80));
+    await p.evaluate(() => window.__studio.pause());
+    assert.equal((await state()).params[id], mine, "narration took back a slider the reader had moved");
+  }
+
+  // Mute keeps the picture going. Sound on, while paused, says the step on screen.
+  await p.evaluate(() => window.__studio.seekStep(0));
+  await p.click("#sd-sound-btn");
+  assert.deepEqual([(await state()).soundOn, (await state()).active], [false, false]);
+  await log();
+  await p.click("#sd-sound-btn");
+  await p.waitForFunction(() => window.__studio.speech.now?.recorded);
+  await p.evaluate(() => window.__studio.seekStep(1));
+  assert.equal((await state()).active, false, "moving on stops the old words");
+
+  for (const w of [...(spec.whatIfs ?? []), ...(spec.comparisons ?? [])]) {
+    await p.evaluate(() => { window.__studio.seekStep(0); window.__studio.setVariant(STUDIO_CONFIG.variants[0].name); });
+    await log();
+    await p.click(`.sd-variant-btn[data-variant="${w.variant}"]`);
+    await p.waitForFunction(() => window.__studio.speech.active);
+    await p.waitForFunction(() => !window.__studio.speech.active);
+    const said = (await log()).filter(e => e.said);
+    assert.equal(said[0].said, w.question);
+    assert.ok(said.length > (w.chain ?? w.rows).length && said.every(e => e.heard), w.id + " is said to the end");
+  }
+
+  if (spec.learningLoop?.predictChoice) {
+    const { correctIndex, whyNot } = spec.learningLoop.predictChoice, wrong = (correctIndex + 1) % whyNot.length;
+    await p.evaluate(() => { const s = window.__studio; s.setVariant(STUDIO_CONFIG.variants[0].name); s.setMode("studio"); s.learning.toggle(true); s.learning.goTo(1); });
+    await p.waitForFunction(() => window.__studio.speech.active);
+    await log();
+    await p.click(`#sd-learn-card .sd-learn-opt[data-option="${wrong}"]`);
+    await p.waitForFunction(text => window.__studio.speech.now?.text && text.startsWith(window.__studio.speech.now.text), {}, whyNot[wrong]);
+    await p.waitForFunction(() => !window.__studio.speech.active);
+    assert.ok((await log()).filter(e => e.said).every(e => e.heard));
+  }
+
+  const other = spec.depths?.find(d => d.steps);
+  if (other) {
+    await p.evaluate(() => { window.__studio.learning?.toggle(false); window.__studio.seekStep(0); });
+    await p.click("#sd-play");
+    await p.waitForFunction(() => window.__studio.speech.now?.recorded);
+    await log();
+    await p.click(`.sd-depth [data-depth="${other.id}"]`);
+    await p.waitForFunction(text => text.startsWith(window.__studio.speech.now?.text ?? "-"), {}, other.steps[0].narration);
+    assert.equal((await state()).playing, true, "a new reading level carries on playing");
+  }
+  assert.deepEqual(errors, []);
+  console.log("voice: passed · " + spec.id + " speaks every step, what-if, comparison and answer, and the model follows");
+} finally {
+  await browser.close();
+  rmSync(dir, { recursive: true, force: true });
+}

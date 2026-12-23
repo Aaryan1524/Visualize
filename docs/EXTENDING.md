@@ -224,6 +224,34 @@ The chain appears on laptops. Smaller screens show the change in the model witho
 
 The jet engine lesson is a full example. Its reference test works out NASA's burner equation separately.
 
+## Give the lesson a voice
+
+A lesson should talk while the model moves. Record it after the words are final:
+
+```sh
+node scripts/studio-voice.mjs --from-spec <lesson>.spec.json   # writes <lesson>.voice.json beside it
+node scripts/spec.mjs build <lesson>.spec.json --out <new.html>
+```
+
+This records every sentence the lesson can say: steps, what-ifs, comparisons and guide answers, at every reading level. Run it again after an edit and it records only the new sentences. The page plays a sentence only when it matches the words on screen, so the voice cannot fall behind an edit. A strict build with a voice fails if a sentence is missing. A lesson without a voice hides the Sound button.
+
+`steps[].cues` keeps the picture in step with the voice:
+
+```json
+"narration": "Most of the push comes from the fan. Send less air around it and watch.",
+"cues": [
+  { "say": "the fan", "part": "fan" },
+  { "say": "Send less air", "set": { "bypassRatio": 2 } }
+]
+```
+
+- `say` is a phrase from the narration, in order. The cue fires as the voice reaches it.
+- `part` lights up a part. `set` moves a control, and the lesson puts it back when the step ends. If the reader takes the control first, it stays with them.
+- A cue cannot move a control that opens a what-if or comparison.
+- Each reading level needs its own cues, because its words come in a different order.
+
+Run `pnpm check:voice`. It plays the whole lesson in Chrome.
+
 ## Compare two things
 
 A comparison puts a second machine beside the first and says which one wins, on what, and when. Add `comparisons-v1` to `requiredCapabilities`:

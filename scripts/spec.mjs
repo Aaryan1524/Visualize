@@ -11,6 +11,7 @@ import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { knownComponentKinds } from "../src/spec/components.mjs";
 import { answerFollowUp } from "../src/spec/followup.mjs";
 import { applySpecEdit, validateSpec } from "../src/spec/schema.mjs";
+import { voiceFor } from "../src/spec/speech.mjs";
 
 const USAGE = [
   "node scripts/spec.mjs validate <spec.json>",
@@ -20,7 +21,7 @@ const USAGE = [
   "node scripts/spec.mjs review <spec.json> <strict.html> [--scene scene.mjs]",
   "node scripts/spec.mjs quality <spec.json>",
   "node scripts/spec.mjs plan <spec.json>",
-  "node scripts/spec.mjs build <spec.json> [--strict-visual] [--scene scene.mjs] --out <new.html>",
+  "node scripts/spec.mjs build <spec.json> [--strict-visual] [--scene scene.mjs] [--voice voice.json] --out <new.html>",
 ].join("\n");
 
 function readJson(file, limit = 512 * 1024) {
@@ -37,11 +38,18 @@ function sceneFor(spec, file, chosen) {
   return scene;
 }
 
+// Recordings sit beside the spec as <name>.voice.json unless --voice names them.
+function voiceBeside(file, chosen) {
+  const voice = chosen ?? file.replace(/(\.spec)?\.json$/, ".voice.json");
+  if (!existsSync(voice)) { if (chosen) throw Error("Voice file not found: " + voice); return null; }
+  return readJson(voice, 24 * 1024 * 1024);
+}
+
 function main() {
   const str = { type: "string" };
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { "strict-visual": { type:"boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, scene: str, out: str, help: { type: "boolean", short: "h" } },
+    options: { "strict-visual": { type:"boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, scene: str, voice: str, out: str, help: { type: "boolean", short: "h" } },
   });
   if (values.help || positionals.length < 2) return console.log(USAGE);
   const [cmd, file] = positionals;
@@ -54,7 +62,7 @@ function main() {
 
   if (cmd === "review") {
     if (!positionals[2]) throw Error("Supply the exact strict HTML file for review.");
-    const expected = Buffer.from(compileSpecToStudio(spec, {strictVisual:true, scenePath:sceneFor(spec,file,values.scene)}));
+    const expected = Buffer.from(compileSpecToStudio(spec, {strictVisual:true, scenePath:sceneFor(spec,file,values.scene), voice: voiceBeside(file, values.voice)}));
     if (statSync(positionals[2]).size !== expected.length || !readFileSync(positionals[2]).equals(expected)) {
       throw Error("Review HTML differs from the strict build. Check the spec and compiler revision.");
     }
@@ -111,7 +119,10 @@ function main() {
 
   if (cmd === "build") {
     if (!values.out || !values.out.endsWith(".html")) throw new Error("Specify --out <new.html>.");
-    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"], scenePath: sceneFor(spec, file, values.scene) });
+    const spoken = voiceBeside(file, values.voice);
+    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"], scenePath: sceneFor(spec, file, values.scene), voice: spoken });
+    const missing = spoken ? voiceFor(spec, spoken).missing.length : null;
+    if (missing !== 0) console.error((spoken ? missing + " sentences have no recording. " : "This lesson is silent. ") + "Run studio-voice.mjs --from-spec " + file + ", then build again.");
     console.error(values["strict-visual"] ? "Review pending. Run spec.mjs review with the spec and built HTML before publication." : "Preview only. Use --strict-visual for export.");
     if (!spec.visual) console.error("Legacy diagram. Add a visual plan before release.");
     mkdirSync(dirname(values.out), { recursive: true });

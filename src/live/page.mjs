@@ -150,7 +150,7 @@ export function livePage({ title, lessonPath, nonce }) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${text} · live</title>
 <style nonce="${nonce}">${STYLE}</style></head>
-<body><iframe id="lesson" title="${text}" sandbox="allow-scripts allow-downloads" src="${lessonPath}#live"></iframe>
+<body><iframe id="lesson" title="${text}" sandbox="allow-scripts allow-downloads" allow="autoplay *" src="${lessonPath}#live"></iframe>
 <footer><div id="reply" role="status"></div><div id="changes" aria-label="Changes from the pinned settings"></div>
 <form id="form"><input id="ask" maxlength="500" autocomplete="off" aria-label="Ask or change something" placeholder="Take the casing off. What if…?"><button id="send" type="submit">Ask</button><button id="undo" type="button" disabled>Undo</button></form></footer>
 <script nonce="${nonce}">(${client.toString()})(${quickCommand.toString()});</script></body></html>`;
