@@ -276,3 +276,27 @@ test("M1 & L6 regression: crafted history deltas (__proto__ injection, malformed
   const maxRev = { ...structuredClone(s0), revision: Number.MAX_SAFE_INTEGER };
   assert.throws(() => validateSession(config, maxRev), /revision/i);
 });
+
+test("hidden parts and a framed view are checked, undoable and dropped on a new step", () => {
+  const config = sampleConfig();
+  config.steps[0].camera = { preset: "hero", zoom: 1 };
+  config.steps[0].reveal = ["fan", "bypass-duct", "shaft"];
+  const start = createSessionState(config, {});
+  assert.ok(!Object.hasOwn(start.view, "scene"), "sessions without a scene keep their earlier shape");
+  const set = (session, patch) => applySessionEdit(config, session, { baseRevision: session.revision, op: "set_view", ...patch }).session;
+  const framed = set(start, { scene: { hidden: ["bypass-duct"], frame: ["shaft"] } });
+  assert.deepEqual(framed.view.scene, { hidden: ["bypass-duct"], frame: ["shaft"] });
+  assert.deepEqual(diffSessions(start, framed).view.scene, { before: null, after: framed.view.scene });
+  assert.equal(encodeSessionHash(config, framed, { sessionVersion: 1, controlLinkVersion: 1, mode: "interactive" }).requiresSessionFile, true);
+  assert.deepEqual(set(framed, { params: { bypassRatio: 4 } }).view.scene, framed.view.scene, "a slider keeps the picture");
+  assert.ok(!Object.hasOwn(set(framed, { step: 1 }).view, "scene"));
+  assert.ok(!Object.hasOwn(set(framed, { scene: null }).view, "scene"));
+  assert.deepEqual(undoSessionEdit(config, framed, { baseRevision: framed.revision }).session.view, start.view);
+  assert.doesNotThrow(() => validateSession(config, structuredClone(framed)));
+  const all = ["fan", "bypass-duct", "shaft", "core", "nozzle"];
+  for (const [scene, reason] of [
+    [{}, /accepts hidden/], [{ hidden: ["wing"] }, /must list parts/], [{ hidden: ["fan", "fan"] }, /must list parts/],
+    [{ hidden: all }, /at least one part/], [{ hidden: ["fan"], frame: ["fan"] }, /while it is hidden/], [{ frame: [] }, /at least one part/],
+    [{ frame: ["fan"], camera: "hero" }, /not both/], [{ camera: "moon" }, /one of: hero/], [{ code: "alert(1)" }, /accepts hidden/],
+  ]) assert.throws(() => set(start, { scene }), reason, JSON.stringify(scene));
+});

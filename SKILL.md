@@ -29,6 +29,10 @@ For follow-ups about the same lesson, use its exact ID. Read `get_lesson` and `i
 
 For a silent walkthrough, keep Studio and captions. Pass `muted: true` to `open_lesson` (CLI `--mute`) when reusing a compatible file. If the user wants the audio removed entirely, build without voice and verify the new file.
 
+## Follow-ups on an open lesson
+
+When the user asks to see a finished lesson differently ("take the casing off", "only the compressor", "what if…"), change the open page instead of rebuilding it. Run `node <skill>/scripts/live.mjs open <lesson.html>` in the background, then `wait` for questions and `send` changes. Follow [docs/LIVE.md](docs/LIVE.md). Rebuild only when the lesson lacks the part, control or fact the question needs.
+
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 
 ### 0. Usage Accounting (Always On)

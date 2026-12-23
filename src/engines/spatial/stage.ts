@@ -587,6 +587,49 @@ export function createStudioStage(
     goToCamera(initialCameraName);
   };
 
+  const frameParts = (ids: string[]): void => {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    for (const id of ids) {
+      const part = parts.get(id);
+      if (part) box.expandByObject(part.object);
+    }
+    if (box.isEmpty()) {
+      console.error(`[engine-a] Nothing to frame in "${ids.join(", ")}"`);
+      return;
+    }
+    const target = box.getCenter(new THREE.Vector3());
+    const toCamera = camera.position.clone().sub(controls.target).normalize();
+    const right = new THREE.Vector3().crossVectors(camera.up, toCamera).normalize();
+    const up = new THREE.Vector3().crossVectors(toCamera, right);
+    // Leave the page controls clear: about 72% of the width and 70% of the height.
+    const fillX = 0.72;
+    const fillY = 0.7;
+    let distance = camera.position.distanceTo(controls.target);
+    let zoom = 1;
+    const corner = new THREE.Vector3();
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(target);
+      return [Math.abs(corner.dot(right)), Math.abs(corner.dot(up)), corner.dot(toCamera)] as const;
+    });
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const { width, height } = getViewportSize();
+      const tanX = tanY * (width / Math.max(1, height));
+      distance = Math.max(...corners.map(([x, y, z]) => z + Math.max(x / (tanX * fillX), y / (tanY * fillY))));
+      distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, distance));
+    } else {
+      const spanX = Math.max(...corners.map(([x]) => x));
+      const spanY = Math.max(...corners.map(([, y]) => y));
+      zoom = Math.min((camera.right * fillX) / spanX, (camera.top * fillY) / spanY, 6);
+    }
+    cameraTransition = {
+      targetPos: target.clone().addScaledVector(toCamera, distance),
+      targetLookAt: target,
+      targetZoom: zoom,
+    };
+  };
+
   const projectAnchor = (id: string): ProjectedAnchor | null => {
     const part = parts.get(id);
     if (!part) return null;
@@ -828,6 +871,7 @@ export function createStudioStage(
     setReveal,
     goToCamera,
     resetCamera,
+    frameParts,
     setCameraPreset,
     getRegisteredIds,
     getInferredIds,

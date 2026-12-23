@@ -53,6 +53,7 @@ function installSessionView(config, studio) {
   const partTargets = knownCalloutTargets(config);
   const allFocus = [...knownFocusEntities(config)].sort();
   let applying = false;
+  let shownScene = "null";
   let statusMessage = "";
   let lastFollowUp = null;
 
@@ -135,7 +136,10 @@ function installSessionView(config, studio) {
       const s = studio.state();
       if (next.view.theme !== s.theme) studio.setTheme(next.view.theme);
       if (next.view.mode && next.view.mode !== s.mode && studio.setMode) studio.setMode(next.view.mode);
-      if (next.view.step !== s.step) studio.seekStep(next.view.step);
+      if (next.view.step !== s.step) {
+        studio.seekStep(next.view.step);
+        shownScene = "null";
+      }
       const rec = resolveVariantRecord(config, next.overlays, next.view.variant);
       if (rec.baseVariant !== studio.state().variant) studio.setVariant(rec.baseVariant);
       if (Object.keys(next.view.params).length) studio.setSim(next.view.params);
@@ -146,6 +150,12 @@ function installSessionView(config, studio) {
       const focusPart = next.view.focusEntity && partTargets.has(next.view.focusEntity)
         ? next.view.focusEntity : null;
       studio.setFocusEntity?.(focusPart);
+      // Only on a real change, so moving a slider never pulls the camera back.
+      const scene = JSON.stringify(next.view.scene ?? null);
+      if (scene !== shownScene) {
+        studio.setScene?.(next.view.scene ?? null);
+        shownScene = scene;
+      }
       syncOverlayVariantsDom();
       for (const b of document.querySelectorAll('.sd-variant-btn[data-session-overlay="true"]')) {
         b.setAttribute("aria-pressed", String(b.dataset.variant === next.view.variant));
@@ -178,6 +188,7 @@ function installSessionView(config, studio) {
         params: live.params,
       });
       session = res.session;
+      if (live.step !== cur.step) shownScene = "null";
       syncDraftBadge();
     } catch {
       // Ignore transient mid-transition values outside grid stops.
@@ -701,6 +712,55 @@ function installSessionView(config, studio) {
   };
 }
 
+// A local live page can frame this lesson and send it session edits. The lesson
+// has no network access. It answers only its parent, and only when opened with
+// #live. Every change goes through the same checks and undo as the panel.
+function installLive(config, studio) {
+  if (window.parent === window || location.hash !== "#live") return;
+  const readouts = view => (studio.evalSim(view.params, view.variant).telemetry ?? []).map(({ id, label, value }) => ({ id, label, value }));
+  const base = (session, v) => ({ params: v.params, variant: resolveVariantRecord(config, session.overlays, v.variant).baseVariant });
+  function describe() {
+    const session = studio.session.get();
+    const { view, baseline } = session;
+    const names = new Map((globalThis.STUDIO_SPEC?.entities ?? []).map(e => [e.id, e.label]));
+    const parts = studio.diagnostics().registeredIds ?? [];
+    const hidden = view.scene?.hidden ?? parts.filter(id => config.steps[view.step].reveal && !config.steps[view.step].reveal.includes(id));
+    return {
+      revision: session.revision, title: config.title, theme: view.theme,
+      step: view.step, stepTitle: config.steps[view.step].title, variant: view.variant, params: view.params,
+      parts: parts.map(id => ({ id, label: names.get(id) ?? id, hidden: hidden.includes(id) })),
+      scene: view.scene ?? null, readouts: readouts(base(session, view)),
+      baseline: baseline && { label: baseline.label, params: baseline.params, readouts: readouts(base(session, baseline)) },
+      canUndo: session.history.past.length > 0,
+    };
+  }
+  const lesson = () => ({
+    steps: config.steps.map((s, i) => ({ step: i, title: s.title, camera: s.camera?.preset ?? null })),
+    controls: (config.controls ?? []).map(({ id, label, min, max, step, unit, values }) => ({ id, label, min, max, step, unit, values })),
+    variants: (config.variants ?? []).map(({ name, label }) => ({ name, label })),
+  });
+  window.addEventListener("message", event => {
+    const data = event.data;
+    if (event.source !== window.parent || data?.schema !== "visualize.live/1" || typeof data.id !== "string") return;
+    const reply = body => window.parent.postMessage({ schema: "visualize.live/1", id: data.id, ...body }, "*");
+    const before = studio.session.get().revision;
+    try {
+      if (data.action === "edit") studio.session.edit({ ...data.edit, baseRevision: undefined });
+      else if (data.action === "undo" || data.action === "redo") studio.session[data.action]();
+      else if (data.action !== "state") throw Error("Unknown live action.");
+      reply({ ok: true, state: describe(), ...(data.action === "state" ? { lesson: lesson() } : {}) });
+    } catch (error) {
+      // The session accepted it but the picture could not show it. Take it back.
+      if (data.action === "edit" && studio.session.get().revision !== before) {
+        try { studio.session.undo(); } catch {}
+      }
+      reply({ ok: false, error: String(error?.message ?? error).slice(0, 600), state: describe() });
+    }
+  });
+  window.parent.postMessage({ schema: "visualize.live/1", id: "ready" }, "*");
+}
+
 if (typeof STUDIO_CONFIG === "object" && globalThis.__studio) {
   installSessionView(STUDIO_CONFIG, globalThis.__studio);
+  installLive(STUDIO_CONFIG, globalThis.__studio);
 }

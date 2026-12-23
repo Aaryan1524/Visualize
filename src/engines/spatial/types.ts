@@ -77,6 +77,8 @@ export interface StudioStage {
   setReveal(ids: string[] | null): void;
   goToCamera(preset: string, zoom?: number): void;
   resetCamera(): void;
+  /** Glide to a view that fits these parts, keeping the current viewing direction. */
+  frameParts(ids: string[]): void;
   setCameraPreset(name: string, config: CameraPresetConfig): void;
   getRegisteredIds(): string[];
   getInferredIds(): string[];

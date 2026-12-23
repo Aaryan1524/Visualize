@@ -95,6 +95,12 @@ export function directorRuntime(CONFIG, externalSimModel) {
   // <dual-session>
   let sessionOverlays = null;
   let sessionFocusEntity = null;
+  let sessionScene = null;
+  function applySessionFocus() {
+    const step = STEPS[state.step];
+    const ids = sessionFocusEntity ? [sessionFocusEntity] : sessionScene?.frame ?? step?.focus ?? null;
+    try { controller?.setFocus?.(ids, step?.accents || null); } catch {}
+  }
   // </dual-session>
 
   const initialVariant = VARIANTS[0]?.name || "default";
@@ -398,6 +404,15 @@ export function directorRuntime(CONFIG, externalSimModel) {
     // <dual-session>
     const overlayCallouts = sessionOverlays?.stepCopy?.[String(state.step)]?.callouts;
     if (Array.isArray(overlayCallouts)) list.splice(0, list.length, ...overlayCallouts.slice(0, 2));
+    else if (sessionScene?.frame) {
+      // Name what is framed, in the words another step already uses for it.
+      const entities = globalThis.STUDIO_SPEC?.entities ?? [];
+      list.splice(0, list.length, ...sessionScene.frame.slice(0, 2).map((target) => ({
+        target,
+        label: STEPS.flatMap((s) => s.callouts || []).find((c) => c.target === target)?.label
+          ?? entities.find((e) => e.id === target)?.label ?? target,
+      })));
+    }
     // </dual-session>
     const NS = "http://www.w3.org/2000/svg";
 
@@ -702,6 +717,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
   function seekStep(k, opts = {}) {
     if (!STEPS.length) return;
     const clamped = Math.max(0, Math.min(STEPS.length - 1, Number(k) || 0));
+    // <dual-session>
+    sessionScene = null;
+    // </dual-session>
     state.step = clamped;
     stepStartTime = performance.now();
     loggedStepErrors.clear();
@@ -1202,10 +1220,27 @@ export function directorRuntime(CONFIG, externalSimModel) {
     },
     setFocusEntity: (entityId) => {
       sessionFocusEntity = entityId || null;
+      applySessionFocus();
+    },
+    // Hidden parts and a framed view, or null for the authored step.
+    setScene: (scene) => {
+      const stage = canvas?.__studioStage;
+      const parts = controller?.getRegisteredIds?.();
+      if (!parts || !controller.setReveal) throw new Error("This view cannot hide or frame parts.");
+      const unknown = [...(scene?.hidden ?? []), ...(scene?.frame ?? [])].find((id) => !parts.includes(id));
+      if (unknown) throw new Error("This view has no part " + unknown + ".");
+      if (scene?.frame && !stage?.frameParts) throw new Error("This view cannot frame parts.");
       const step = STEPS[state.step];
-      try {
-        controller?.setFocus?.(sessionFocusEntity ? [sessionFocusEntity] : step?.focus ?? null, step?.accents || null);
-      } catch {}
+      const moved = sessionScene?.frame || sessionScene?.camera;
+      sessionScene = scene || null;
+      controller.setReveal(scene?.hidden ? parts.filter((id) => !scene.hidden.includes(id)) : step?.reveal ?? null);
+      if (scene?.frame) stage.frameParts(scene.frame);
+      else if (scene?.camera) controller.setCamera?.(scene.camera, 1);
+      else if (moved) controller.setCamera?.(step?.camera?.preset ?? "hero", step?.camera?.zoom ?? 1);
+      applySessionFocus();
+      rebuildCalloutDom();
+      stage?.reframe?.();
+      layoutCallouts();
     },
     // </dual-session>
   };

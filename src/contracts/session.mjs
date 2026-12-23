@@ -96,6 +96,44 @@ export function knownCalloutTargets(config) {
   return targets;
 }
 
+// Parts a session may hide or frame. The browser also checks them against the scene.
+export function knownSceneParts(config) {
+  const parts = knownCalloutTargets(config);
+  for (const step of config.steps ?? []) for (const id of step.reveal ?? []) if (typeof id === "string" && id) parts.add(id);
+  return parts;
+}
+
+// What the viewer sees beyond the authored step: hidden parts, and either parts
+// to frame or an authored camera. It replaces the step's own reveal and camera.
+function validateScene(config, scene) {
+  if (scene === null) return null;
+  if (!exactKeys(scene, [], ["hidden", "frame", "camera"]) || !Object.keys(scene).length) {
+    throw new SessionError("INVALID_INPUT", "scene accepts hidden, frame and camera.");
+  }
+  const parts = knownSceneParts(config);
+  const clean = {};
+  for (const key of ["hidden", "frame"]) {
+    if (scene[key] === undefined) continue;
+    const ids = scene[key];
+    if (!Array.isArray(ids) || ids.length > parts.size || new Set(ids).size !== ids.length || ids.some(id => !parts.has(id))) {
+      throw new SessionError("INVALID_INPUT", "scene." + key + " must list parts from: " + [...parts].join(", ") + ".");
+    }
+    clean[key] = [...ids];
+  }
+  if (clean.hidden && clean.hidden.length >= parts.size) throw new SessionError("INVALID_INPUT", "Leave at least one part visible.");
+  if (clean.frame) {
+    if (!clean.frame.length || scene.camera !== undefined) throw new SessionError("INVALID_INPUT", "Frame at least one part, or name a camera, not both.");
+    const gone = clean.frame.find(id => clean.hidden?.includes(id));
+    if (gone) throw new SessionError("INVALID_INPUT", "Cannot frame " + gone + " while it is hidden.");
+  }
+  if (scene.camera !== undefined) {
+    const cameras = [...new Set((config.steps ?? []).map(s => s.camera?.preset).filter(Boolean))];
+    if (!cameras.includes(scene.camera)) throw new SessionError("INVALID_INPUT", "scene.camera must be one of: " + cameras.join(", ") + ".");
+    clean.camera = scene.camera;
+  }
+  return clean;
+}
+
 export function knownFocusEntities(config) {
   const entities = knownCalloutTargets(config);
   for (const c of config.controls ?? []) if (c?.id) entities.add(c.id);
@@ -258,7 +296,7 @@ function validateBaseline(config, overlays, baseline) {
 }
 
 function validateViewObject(config, overlays, v) {
-  if (!exactKeys(v, ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"])) {
+  if (!exactKeys(v, ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"], ["scene"])) {
     throw new SessionError("INVALID_INPUT", "Invalid session view.");
   }
   if (!Number.isSafeInteger(v.step) || v.step < 0 || v.step >= (config.steps?.length ?? 0)) {
@@ -276,6 +314,7 @@ function validateViewObject(config, overlays, v) {
   if (v.focusEntity !== null && (typeof v.focusEntity !== "string" || !knownFocusEntities(config).has(v.focusEntity))) {
     throw new SessionError("INVALID_INPUT", "Unknown focusEntity " + String(v.focusEntity) + ".");
   }
+  if (v.scene !== undefined) validateScene(config, v.scene);
   return v;
 }
 
@@ -519,6 +558,9 @@ export function diffSessions(before, after) {
       viewDiff[key] = { before: before.view[key], after: after.view[key] };
     }
   }
+  if (JSON.stringify(before.view.scene ?? null) !== JSON.stringify(after.view.scene ?? null)) {
+    viewDiff.scene = { before: before.view.scene ?? null, after: after.view.scene ?? null };
+  }
   const paramDiff = {};
   const paramKeys = new Set([...Object.keys(before.view.params), ...Object.keys(after.view.params)]);
   for (const k of [...paramKeys].sort()) {
@@ -669,7 +711,7 @@ export function applySessionEdit(config, session, edit, { dryRun = false } = {})
   const next = structuredClone(session);
 
   if (edit.op === "set_view") {
-    if (!exactKeys(edit, ["baseRevision", "op"], ["step", "variant", "mode", "muted", "theme", "params", "focusEntity"])) {
+    if (!exactKeys(edit, ["baseRevision", "op"], ["step", "variant", "mode", "muted", "theme", "params", "focusEntity", "scene"])) {
       throw new SessionError("INVALID_INPUT", "Unexpected field in set_view edit.");
     }
     const prevView = structuredClone(session.view);
@@ -695,6 +737,11 @@ export function applySessionEdit(config, session, edit, { dryRun = false } = {})
       params,
       focusEntity: edit.focusEntity !== undefined ? edit.focusEntity : session.view.focusEntity,
     };
+    // Moving to another step returns to its authored picture. Sessions without a
+    // scene keep their original shape, so earlier readers still accept them.
+    const scene = edit.scene !== undefined ? validateScene(config, edit.scene)
+      : step === session.view.step ? session.view.scene ?? null : null;
+    if (scene) next.view.scene = scene;
     beforeDelta = { view: prevView };
     afterDelta = { view: structuredClone(next.view) };
     summary = "Update view";
@@ -891,6 +938,8 @@ export function encodeSessionHash(config, session, { sessionVersion = null, cont
     if (session.view.focusEntity) params.set("focus", session.view.focusEntity);
   }
 
+  // A link cannot carry hidden parts or a framed view.
+  if (session.view.scene) requiresSessionFile = true;
   return { hash: params.toString(), linkSupport, requiresSessionFile };
 }
 
