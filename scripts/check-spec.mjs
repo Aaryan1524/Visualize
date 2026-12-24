@@ -290,6 +290,9 @@ try {
     // A preset opens the same way whatever was moved before, and never keeps a picture that only one step uses.
     const kept = await page.evaluate(id => {
       const studio = window.__studio, { variants, controls, steps } = STUDIO_CONFIG, [first, ...others] = variants, wrong = [];
+      // This compares settings, hundreds of times. Without a graphics card, drawing each one would take minutes.
+      const canvas = document.getElementById("studio-canvas");
+      canvas.__studioSkipDraw = true;
       const open = (step, name, moved) => {
         studio.setVariant(first.name); studio.seekStep(step);
         if (moved !== undefined) studio.setSim({ [id]: moved });
@@ -310,6 +313,7 @@ try {
         }
         for (const [k, value] of Object.entries(v.defaults)) if ((value !== first.defaults[k] || controls.find(x => x.id === k)?.hidden) && clean[k] !== value) wrong.push(`${v.name} on step ${step + 1}: ${k} is ${clean[k]}, not ${value}`);
       }
+      canvas.__studioSkipDraw = false;
       studio.setVariant(others[0].name); studio.seekStep(1);
       return wrong;
     }, spec.visual.experiment.control);
