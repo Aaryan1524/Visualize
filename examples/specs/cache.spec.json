@@ -16,7 +16,8 @@
     "comparisons-v1",
     "depths-v1",
     "session-v1",
-    "evidence-v2"
+    "evidence-v2",
+    "conditional-readouts-v1"
   ],
   "mechanism": {
     "source": "requests from the chip",
@@ -262,7 +263,8 @@
         "id": "hitPct",
         "label": "Found in the cache",
         "unit": "%",
-        "expr": "fits * repeatPct"
+        "expr": "fits * repeatPct",
+        "readout": false
       },
       {
         "id": "missPct",
@@ -275,13 +277,39 @@
         "id": "avgNs",
         "label": "Average wait",
         "unit": "ns",
-        "expr": "round((hitPct * hitNs + missPct * memNs) / fullPct, 1)"
+        "expr": "round((hitPct * hitNs + missPct * memNs) / fullPct, 1)",
+        "readout": false
       },
       {
         "id": "speedUp",
         "label": "Compared with no cache",
         "unit": "x",
-        "expr": "round(memNs / avgNs, 1)"
+        "expr": "round(memNs / avgNs, 1)",
+        "readout": false
+      },
+      {
+        "id": "hitNow",
+        "label": "Found in the cache",
+        "unit": "%",
+        "expr": "hitPct",
+        "definedWhen": "view == 2",
+        "unavailable": "not yet"
+      },
+      {
+        "id": "avgNow",
+        "label": "Average wait",
+        "unit": "ns",
+        "expr": "avgNs",
+        "definedWhen": "view == 2",
+        "unavailable": "not yet"
+      },
+      {
+        "id": "speedNow",
+        "label": "Compared with no cache",
+        "unit": "x",
+        "expr": "speedUp",
+        "definedWhen": "view == 2",
+        "unavailable": "not yet"
       },
       {
         "id": "newValues",
@@ -292,10 +320,10 @@
       },
       {
         "id": "oldCopies",
-        "label": "Copies out of date",
+        "label": "Old copies the chip still reads",
         "unit": "",
         "readout": false,
-        "expr": "placesOn > 0 ? newValues : 0"
+        "expr": "hitPct > 0 ? newValues : 0"
       },
       {
         "id": "cacheNs",
@@ -367,7 +395,8 @@
     "limits": [
       "Real programs repeat things less neatly, so their hit rate falls gradually and not all at once.",
       "Real chips have several caches, one behind another.",
-      "Real caches move whole blocks and often fetch the next one early."
+      "Real caches move whole blocks and often fetch the next one early.",
+      "The numbers count what happens once the cache has filled up, not the first requests."
     ]
   },
   "variants": [
@@ -537,7 +566,7 @@
           "part": "cache",
           "moves": "up",
           "text": "The copy of A in the cache is now out of date, and the chip would read the old value.",
-          "still": "With no cache there is no copy, so nothing can get out of date."
+          "still": "No request finds a copy here, so the chip always gets the new value."
         }
       ],
       "note": "Real systems have rules that replace such copies or throw them out."
@@ -629,7 +658,7 @@
     },
     "manipulate": "Set Things in use to 4 in Tune, then to 5. Watch the strip at the bottom.",
     "discover": "With 4 things, every request is a hit. With 5 things, not a single one is.",
-    "explain": "The cache throws out what was used longest ago. When a program goes around in turn, that is exactly what it needs next.",
+    "explain": "The cache throws out what was used longest ago. When a program goes around in turn, that is the very copy it would need soonest.",
     "test": "Bring the average wait below 2 ns. Use Things in use or Places in the cache in Tune.",
     "transfer": "A video player reads a long film from start to end, and never goes back.",
     "transferChoice": {
@@ -856,7 +885,10 @@
         "placesOn": "Places for copies",
         "repeatPct": "Asked for again",
         "newValues": "New values",
-        "oldCopies": "Old copies"
+        "oldCopies": "Old copies in use",
+        "hitNow": "Found in the cache",
+        "avgNow": "Average wait",
+        "speedNow": "Faster than no cache"
       },
       "parts": {
         "chip": {
@@ -935,7 +967,7 @@
             },
             {
               "text": "The copy of A in the cache is now old. The chip would read the wrong value.",
-              "still": "With no cache there is no copy. So nothing can get old."
+              "still": "No request finds a copy here. So the chip always gets the new value."
             }
           ],
           "note": "Real computers have rules to swap old copies or throw them away."
@@ -987,7 +1019,7 @@
         },
         "manipulate": "Set Things in use to 4 in Tune, then to 5. Watch the strip at the bottom.",
         "discover": "With 4 things, every request is a hit. With 5 things, not even one is.",
-        "explain": "The cache throws out what was used longest ago. But when you go around in turn, you need that one next.",
+        "explain": "The cache throws out what was used longest ago. But when you go around in turn, you need that copy soonest.",
         "test": "Bring the average wait below 2 ns. Use Things in use or Places in the cache in Tune.",
         "transfer": "A video player reads a long film from start to end. It never goes back.",
         "transferChoice": {
@@ -1219,7 +1251,10 @@
         "placesOn": "Usable lines",
         "repeatPct": "Temporal reuse",
         "newValues": "Writes to memory",
-        "oldCopies": "Stale lines"
+        "oldCopies": "Stale lines read",
+        "hitNow": "Hit rate",
+        "avgNow": "Average access time",
+        "speedNow": "Speedup"
       },
       "symbols": {
         "items": "W",
@@ -1275,7 +1310,7 @@
             },
             {
               "text": "The cached line for A is now stale, and a read would return the old value.",
-              "still": "With the cache disabled there is no line to go stale."
+              "still": "No access hits here, so every read returns the new value."
             }
           ],
           "note": "Coherence protocols invalidate or update such lines."
@@ -1327,7 +1362,7 @@
         },
         "manipulate": "Set Working set to 4 in Tune, then to 5. Watch the access history.",
         "discover": "At 4, every access hits. At 5, every access misses.",
-        "explain": "In a cyclic pattern, the least recently used line is always the next one needed. LRU makes the worst choice every time.",
+        "explain": "In a cyclic pattern, the least recently used line is the one that will be needed soonest. Over capacity, LRU makes the worst choice every time.",
         "test": "Bring the average access time below 2 ns. Use Working set or Cache lines in Tune.",
         "transfer": "A player streams a long file in a single pass, with no reuse.",
         "transferChoice": {
@@ -2384,7 +2419,7 @@
         4,
         6
       ],
-      "text": "When data is scanned around and around, throwing out the newest item gives more hits than throwing out the oldest.",
+      "text": "When more data than fits is scanned around and around, throwing out the newest item gives more hits than throwing out the oldest.",
       "basis": "The lesson shows the loop that is worst for this rule.",
       "sources": [
         "policy"
