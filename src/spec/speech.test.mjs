@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { answerWords, sentences } from "../contracts/speech.mjs";
+import { answerWords, placeCues, reached, sentences, spokenClips } from "../contracts/speech.mjs";
 import { compileSpecToStudio } from "./compile.mjs";
 import { atDepth, fillWords } from "./depth.mjs";
 import { evaluateSpecModel } from "./integrators.mjs";
@@ -35,6 +35,36 @@ test("everything the jet engine can say as it opens each step is recorded, at ev
   }
 });
 
+test("a sentence that reads the model is recorded for every stop of its slider", () => {
+  const spec = load("jet-engine"), said = new Set(spokenSentences(spec)), own = atDepth(spec, "engineer"), step = own.steps[4];
+  const start = { ...Object.fromEntries(spec.parameters.map(p => [p.id, p.default])), ...step.sim }, throttle = spec.parameters.find(p => p.id === "throttlePct");
+  for (let v = throttle.min; v <= throttle.max; v += throttle.step) {
+    for (const s of sentences(fillWords(own, step.narration, evaluateSpecModel(own, { ...start, throttlePct: v })))) assert.ok(said.has(s), v + "%: " + s);
+  }
+});
+
+test("a cue waits for its own phrase, and the voice reaches it before the sentence ends", () => {
+  const text = "The fan turns. Then the fan slows, and the core takes over.";
+  const cues = placeCues(text, [{ say: "fan", part: "a" }, { say: "fan", part: "b" }, { say: "the core", part: "c" }]);
+  assert.deepEqual(cues.map(c => c.at), [4, 24, text.indexOf("the core")]);
+  assert.deepEqual(placeCues(text, [{ say: "a propeller" }]), []);
+  const at = Array.from({ length: 101 }, (_, i) => reached(text, i / 100));
+  assert.ok(at.every((v, i) => !i || v >= at[i - 1]), "never backwards");
+  assert.equal(at[0], 0);
+  assert.equal(at[100], text.length);
+  assert.ok(at[50] > text.length * 0.35 && at[50] < text.length * 0.65, "halfway through the time is about halfway through the words");
+});
+
+test("an open page plays only sound recordings of the words it was sent", () => {
+  const good = { duration: 1.2, type: "audio/wav", audio: "UklGRg==" }, text = "Hello there. Goodbye.";
+  assert.deepEqual(spokenClips(text, { "Hello there.": good }), { "Hello there.": good });
+  for (const bad of [{ ...good, audio: undefined }, { ...good, audio: 7 }, { ...good, duration: Infinity }, { ...good, duration: NaN }, { ...good, duration: 0 }, { ...good, type: "text/html" }, { ...good, audio: '"onerror=' }, { ...good, audio: "A".repeat(4e6 + 4) }, null]) {
+    assert.deepEqual(spokenClips(text, { "Hello there.": bad }), {});
+  }
+  assert.deepEqual(spokenClips(text, { "Something else.": good }), {}, "nothing it was not told to say");
+  assert.deepEqual(spokenClips(text, null), {});
+});
+
 test("a lesson only carries what it says, and a strict build refuses a gap", () => {
   const spec = load("queue-latency"), voice = all(spec);
   voice.lines["Something it never says."] = clip;
@@ -63,6 +93,7 @@ test("a cue has to match the words, a real part and a control narration may move
     [s => (s.steps[3].cues[1].part = "fan"), /one of part, set or hear/],
     [s => { delete s.steps[0].cues[0].part; s.steps[0].cues[0].hear = true; }, /lesson with a tone/],
     [s => delete s.depths[0].steps[2].cues, /own words too/],
+    [s => { s.steps[6].cues[0].set = { bypassRatio: 1 }; s.steps[6].cues[1].set = { throttlePct: 100 }; }, /may not solve the challenge/],
   ]) {
     const copy = structuredClone(spec);
     edit(copy);

@@ -11,7 +11,7 @@ export interface CellStreamOptions {
   perCell: number;
   color: number;
   size?: number;
-  /** Colour for cells that have slipped back through a gate they had already passed. */
+  /** Colour for cells that slipped back through a gate they had already passed, until the next slip. */
   backColor?: number;
   /** Upper bound on the volume in the stream. */
   capacity: number;
@@ -63,6 +63,8 @@ export function cellStream(o: CellStreamOptions): CellStream {
   const gate = [0];
   for (let k = o.sections.length - 1; k >= 0; k--) gate.unshift(gate[0]! + o.sections[k]!.volume);
   const furthest = [...gate];
+  // The volume that slipped back through each gate last time. It keeps its colour until the next slip.
+  const slipped = gate.map(() => [0, 0] as [number, number]), slipping = gate.map(() => false);
   const seats = Math.ceil(o.capacity / o.perCell);
   const material = new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.42, metalness: 0.02 });
   material.userData.lockColor = true;
@@ -71,17 +73,29 @@ export function cellStream(o: CellStreamOptions): CellStream {
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   // Instance colours multiply the material, so highlighting and dimming still reach every cell.
-  const own = new THREE.Color(o.color), normal = new THREE.Color(1, 1, 1), back = new THREE.Color(o.backColor ?? o.color);
-  back.setRGB(back.r / Math.max(0.004, own.r), back.g / Math.max(0.004, own.g), back.b / Math.max(0.004, own.b));
+  const mark = new THREE.Color(o.backColor ?? o.color), normal = new THREE.Color(1, 1, 1), back = new THREE.Color();
   if (o.backColor !== undefined) for (let n = 0; n < seats; n++) mesh.setColorAt(n, normal);
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), one = new THREE.Vector3();
   const p: [number, number, number] = [0, 0, 0];
   return {
     mesh,
-    advance(crossed) { for (let k = 0; k < gate.length; k++) { gate[k]! += crossed[k]!; furthest[k] = Math.max(furthest[k]!, gate[k]!); } },
+    advance(crossed) {
+      for (let k = 0; k < gate.length; k++) {
+        gate[k]! += crossed[k]!;
+        furthest[k] = Math.max(furthest[k]!, gate[k]!);
+        if (crossed[k]! < 0) {
+          if (!slipping[k]) slipped[k] = [gate[k]!, furthest[k]!];
+          slipped[k]![0] = Math.min(slipped[k]![0], gate[k]!);
+        }
+        if (crossed[k]) slipping[k] = crossed[k]! < 0;
+      }
+    },
     volumes: () => o.sections.map((_, k) => gate[k]! - gate[k + 1]!),
     place(seconds, displace) {
+      // A marked cell keeps its own colour, also while the rest of the blood is dimmed.
+      const now = (mesh.material as THREE.MeshStandardMaterial).color;
+      back.setRGB(mark.r / Math.max(0.004, now.r), mark.g / Math.max(0.004, now.g), mark.b / Math.max(0.004, now.b));
       const last = gate.length - 1, first = Math.ceil(gate[last]! / o.perCell), count = Math.min(seats, Math.floor(gate[0]! / o.perCell) - first + 1);
       for (let n = 0; n < seats; n++) {
         const id = first + ((((n - first) % seats) + seats) % seats);
@@ -89,7 +103,7 @@ export function cellStream(o: CellStreamOptions): CellStream {
         const volume = id * o.perCell;
         let k = 0;
         while (k < last - 1 && volume <= gate[k + 1]!) k++;
-        if (o.backColor !== undefined) mesh.setColorAt(n, volume <= furthest[k + 1]! && k < last - 1 ? back : normal);
+        if (o.backColor !== undefined) mesh.setColorAt(n, slipped.some(([from, to], g) => g > 0 && g < last && volume > from && volume <= to) ? back : normal);
         const share = Math.max(0, Math.min(1, 1 - (volume - gate[k + 1]!) / Math.max(1e-6, gate[k]! - gate[k + 1]!)));
         const table = tables[k], i = Math.min(STEPS - 1, Math.floor(share * STEPS)), u = share * STEPS - i, a = table![i], b = table![i + 1];
         const dx = b![0]! - a![0]!, dy = b![1]! - a![1]!, len = Math.hypot(dx, dy) || 1, r = a![3]! + (b![3]! - a![3]!) * u;

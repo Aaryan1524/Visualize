@@ -81,6 +81,9 @@ function buildHeart(morphs) {
   });
 }
 
+/** When the signal crosses the atria, waits, and then runs down the middle and up the sides. Seconds from the spark; the ventricles squeeze at `start`. */
+export const signalLegs = (start) => [[0, 0.31 * start], [0.72 * start, 0.925 * start], [0.81 * start, start + 0.02]];
+
 export function mount(canvas, ctx = {}) {
   const stage = createStudioStage(canvas, {
     theme: ctx.theme === "dark" ? "dark" : "light", frustumSize: 7.6, initialCamera: "hero", pixelRatioCap: 2,
@@ -283,7 +286,8 @@ function createHeart(morphs, pieces, solve) {
       else if (t < start + squeeze) { const u = (t - start - shut) / (squeeze - shut); volume = full - stroke * (1 - (1 - u) ** 1.7) * ease(-0.12, 0.2, u); volume = Math.max(kept, volume); pumping = ease(0, 0.12, u) * (1 - ease(0.9, 1, u)); }
       else if (t < start + squeeze + relax) volume = kept;
       else { const u = (t - start - squeeze - relax) / (cycle - start - squeeze - relax); volume = kept + (stroke - topUp) * (1 - Math.exp(-4 * u)) / (1 - Math.exp(-4)); filling = ease(0, 0.12, u) * (1 - 0.45 * ease(0.3, 0.8, u)); }
-      last ??= { volume, atrium: [ATRIUM * 0.75, ATRIUM * 0.75] };
+      // The drawn cells start as one full ventricle, so the first change has to begin there too.
+      last ??= { volume: FULL, atrium: [ATRIUM * 0.75, ATRIUM * 0.75] };
       const gained = volume - last.volume, share = slow / cycle;
       last.volume = volume;
       // Right side first, then the left, which may leak backwards while it pumps.
@@ -311,7 +315,7 @@ function createHeart(morphs, pieces, solve) {
       left.place(seconds + 4, carried);
       secondVein.place(seconds + 7, carried);
       // The signal: across the atria, a pause, then down the middle and up both sides.
-      const legs = [[0, 0.05], [start - 0.045, start - 0.012], [start - 0.03, start + 0.02]];
+      const legs = signalLegs(start);
       legs.forEach(([a, b], i) => {
         const u = (t - a) / (b - a), s = sparks[i];
         s.visible = u >= 0 && u <= 1;

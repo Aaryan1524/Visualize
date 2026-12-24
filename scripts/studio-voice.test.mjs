@@ -50,6 +50,10 @@ describe("scripts/studio-voice.mjs Kokoro spoken-text normalizer", () => {
       "Throat pressure drop reaches 14 kilopascals at 45 meters per second, atomizing droplets to 33 micrometers through a 1.2 millimeters nozzle.",
     );
     assert.equal(
+      normalizeSpokenText("At 7 km, a 1.3 m fan and a 3.9 m propeller both push with 12 kN at 500 km/h, 90 m/s and 26x."),
+      "At 7 kilometers, a 1.3 meters fan and a 3.9 meters propeller both push with 12 kilonewtons at 500 kilometers per hour, 90 meters per second and 26 times.",
+    );
+    assert.equal(
       normalizeSpokenText("Greek mu 25μm also expands cleanly."),
       "Greek mu 25 micrometers also expands cleanly.",
     );
