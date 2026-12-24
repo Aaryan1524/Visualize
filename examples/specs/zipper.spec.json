@@ -158,7 +158,7 @@
       "id": "closedMm",
       "label": "Slider position",
       "min": 10,
-      "max": 44,
+      "max": 40,
       "step": 1,
       "default": 24,
       "unit": "mm"
@@ -166,7 +166,7 @@
     {
       "id": "wallDeg",
       "label": "Slope of the walls",
-      "min": 10,
+      "min": 12,
       "max": 35,
       "step": 1,
       "default": 25,
@@ -263,7 +263,7 @@
       },
       {
         "id": "channelMm",
-        "label": "Length of the slope",
+        "label": "Slope takes up",
         "unit": "mm",
         "expr": "round(mouthMm * 2 * squeezeX, 1)"
       },
@@ -282,12 +282,6 @@
         "expr": "round(100 * (1 - wallGapMm / hookMm))"
       },
       {
-        "id": "lockedTeeth",
-        "label": "Locked teeth",
-        "unit": "",
-        "expr": "pressedPct >= 95 ? closedTeeth : 0"
-      },
-      {
         "id": "spaceMm",
         "label": "Widest step between teeth",
         "unit": "mm",
@@ -295,11 +289,17 @@
         "expr": "lost > 0 ? 2 * pitchMm : pitchMm"
       },
       {
+        "id": "lockedTeeth",
+        "label": "Locked teeth",
+        "unit": "",
+        "expr": "pressedPct >= 95 ? closedTeeth - (spaceMm > pitchMm && closedMm >= holeMm ? 1 : 0) : 0"
+      },
+      {
         "id": "gripCount",
         "label": "Neighbours that hold a tooth there",
         "unit": "",
         "readout": false,
-        "expr": "round(2 * pitchMm / spaceMm)"
+        "expr": "closedMm >= holeMm ? round(2 * pitchMm / spaceMm) : 0"
       },
       {
         "id": "pullN",
@@ -313,7 +313,7 @@
         "label": "Even share of the pull",
         "unit": "N",
         "readout": false,
-        "expr": "pullN / closedTeeth"
+        "expr": "2 * pullN / closedTeeth"
       },
       {
         "id": "toothN",
@@ -324,14 +324,14 @@
       },
       {
         "id": "zipPoints",
-        "label": "Holding points in 10 cm of zip",
+        "label": "Teeth on one side in 10 cm",
         "unit": "",
         "readout": false,
-        "expr": "2 * lengthMm / pitchMm"
+        "expr": "lengthMm / pitchMm"
       },
       {
         "id": "buttonPoints",
-        "label": "Holding points in 10 cm of buttons",
+        "label": "Buttons in 10 cm",
         "unit": "",
         "readout": false,
         "expr": "lengthMm / buttonMm"
@@ -341,7 +341,7 @@
         "label": "Widest gap in a zip",
         "unit": "mm",
         "readout": false,
-        "expr": "round(lengthMm / zipPoints, 2)"
+        "expr": "round(lengthMm / (2 * zipPoints), 2)"
       },
       {
         "id": "buttonGapMm",
@@ -419,6 +419,12 @@
         "label": "Pull compared",
         "value": 100,
         "unit": "N"
+      },
+      {
+        "id": "holeMm",
+        "label": "Where the missing tooth sits",
+        "value": 13.75,
+        "unit": "mm"
       }
     ],
     "provenance": {
@@ -547,7 +553,7 @@
           "text": "The heads never get past each other. The slider moves along, but the rows open again behind it."
         }
       ],
-      "note": "The teeth are fine. Squeezing the slider gently with pliers often repairs the zip."
+      "note": "The teeth are fine. Squeezing the slider gently with pliers can sometimes repair it."
     },
     {
       "id": "lost",
@@ -578,7 +584,8 @@
           "observe": "gripCount",
           "part": "upper_teeth",
           "moves": "down",
-          "text": "The teeth next to it are held from one side only, so a zip tends to burst here first."
+          "text": "The teeth next to it are held from one side only, so a zip tends to burst here first.",
+          "still": "The space is still in the open part of the zip, so nothing there has to hold yet."
         }
       ],
       "note": "The slider still runs over a small gap. A few missing teeth in a row would let the zip open."
@@ -654,12 +661,12 @@
       "b": "Buttons",
       "rows": [
         {
-          "label": "Holding points in 10 cm",
+          "label": "Points on one side",
           "a": "zipPoints",
           "b": "buttonPoints",
           "wins": "a",
           "better": "high",
-          "text": "Every tooth holds, so a zip holds along its whole length."
+          "text": "In 10 cm every tooth holds, so a zip holds along its whole length."
         },
         {
           "label": "Widest gap",
@@ -683,7 +690,7 @@
           "text": "A zip closes faster and leaves no gaps. But if its slider fails, all of it fails, while a lost button is one lost button."
         }
       ],
-      "note": "These buttons sit 2 cm apart. On most clothes they are further apart than that."
+      "note": "These buttons sit 2 cm apart. On most clothes they are further apart than that. The picture shows about 5 cm of each."
     }
   ],
   "learningLoop": {
@@ -702,7 +709,7 @@
         "The pull is the same, but the slope decides how it is turned sideways.",
         null
       ],
-      "explanation": "Each row is now pressed with 10 newtons. The slope is almost twice as long, too."
+      "explanation": "Each row is now pressed with 10 newtons. The slope takes up almost twice the length, too."
     },
     "manipulate": "Set Slope of the walls to 20 in Tune, then to 14. Watch the slider grow.",
     "discover": "Each row gets 5.4 newtons at 25 degrees, 6.9 at 20 and 10 at 14. A gentler slope presses harder.",
@@ -739,7 +746,7 @@
     "scenarios": [
       {
         "id": "here",
-        "step": "Double the force of your hand",
+        "step": "A gentle slope presses harder",
         "preset": "rest",
         "checks": [
           {
@@ -747,12 +754,11 @@
             "eq": 5.4,
             "unit": "N"
           }
-        ],
-        "accepted": false
+        ]
       },
       {
         "id": "gentle",
-        "step": "Double the force of your hand",
+        "step": "A gentle slope presses harder",
         "preset": "gentle",
         "before": "here",
         "checks": [
@@ -762,7 +768,6 @@
             "unit": "N"
           }
         ],
-        "accepted": true,
         "choiceChecks": [
           "rowPushN < 5",
           "rowPushN > 4.5 && rowPushN < 5.5",
@@ -771,7 +776,7 @@
       },
       {
         "id": "middle",
-        "step": "Double the force of your hand",
+        "step": "A gentle slope presses harder",
         "preset": "rest",
         "params": {
           "wallDeg": 20
@@ -782,12 +787,11 @@
             "eq": 6.9,
             "unit": "N"
           }
-        ],
-        "accepted": false
+        ]
       },
       {
         "id": "gentle-again",
-        "step": "Double the force of your hand",
+        "step": "A gentle slope presses harder",
         "preset": "gentle",
         "checks": [
           {
@@ -800,8 +804,7 @@
             "eq": 11,
             "unit": "mm"
           }
-        ],
-        "accepted": true
+        ]
       },
       {
         "id": "double",
@@ -913,7 +916,7 @@
         "tug": "Pulled apart",
         "buttons": "Buttons",
         "rowPushN": "Push on each row",
-        "channelMm": "Length of the slope",
+        "channelMm": "Slope takes up",
         "lockedTeeth": "Locked teeth",
         "wallGapMm": "Extra space",
         "pressedPct": "Pressed together",
@@ -970,7 +973,7 @@
               "text": "The heads never get past each other. So the rows open again behind the slider."
             }
           ],
-          "note": "The teeth are fine. A gentle squeeze with pliers often fixes the slider."
+          "note": "The teeth are fine. A gentle squeeze with pliers can sometimes fix the slider."
         },
         "lost": {
           "question": "What if one tooth is missing?",
@@ -979,7 +982,8 @@
               "text": "The missing tooth leaves a space twice as wide."
             },
             {
-              "text": "The teeth next to it are held on one side only. A zip often bursts here first."
+              "text": "The teeth next to it are held on one side only. A zip often bursts here first.",
+              "still": "The space is still in the open part. Nothing there has to hold yet."
             }
           ],
           "note": "The slider can still run over a small gap."
@@ -1007,8 +1011,8 @@
           ],
           "rows": [
             {
-              "label": "Holding points in 10 cm",
-              "text": "Every tooth holds, so a zip holds all the way along."
+              "label": "Points on one side",
+              "text": "In 10 cm every tooth holds, so a zip holds all the way along."
             },
             {
               "label": "Widest gap",
@@ -1022,7 +1026,7 @@
           "verdicts": [
             "A zip is faster and leaves no gaps. But if its slider breaks, the whole zip fails."
           ],
-          "note": "On most clothes the buttons are further apart than here."
+          "note": "On most clothes the buttons are further apart than here. The picture shows about 5 cm of each."
         }
       },
       "guide": {
@@ -1040,7 +1044,7 @@
             "You pull the same. But the slope decides how much of it goes sideways.",
             null
           ],
-          "explanation": "Each row now gets 10 newtons. The slope got almost twice as long, too."
+          "explanation": "Each row now gets 10 newtons. The slope takes up almost twice the length, too."
         },
         "manipulate": "Set Slope of the walls to 20 in Tune, then to 14. Watch the slider grow.",
         "discover": "Each row gets 5.4 newtons at 25 degrees, 6.9 at 20 and 10 at 14. A gentler slope presses harder.",
@@ -1267,7 +1271,7 @@
         "closedMm": "Slider travel",
         "wallDeg": "Wall angle",
         "rowPushN": "Lateral force per row",
-        "channelMm": "Ramp length",
+        "channelMm": "Ramp length along the chain",
         "lockedTeeth": "Engaged elements",
         "wallGapMm": "Channel wear",
         "pressedPct": "Closure",
@@ -1306,7 +1310,7 @@
               "text": "The heads do not pass each other, so the chain separates behind the slider."
             }
           ],
-          "note": "Closing the rear of the slider by a fraction of a millimetre restores the fit."
+          "note": "Closing the rear of the slider by a fraction of a millimetre can restore the fit."
         },
         "lost": {
           "question": "What if one element is missing?",
@@ -1315,7 +1319,8 @@
               "text": "The local pitch in that row doubles."
             },
             {
-              "text": "Neighbouring elements lose support on one side, which makes this the weakest point under a crosswise load."
+              "text": "Neighbouring elements lose support on one side, which makes this the weakest point under a crosswise load.",
+              "still": "The gap is still in the open section, so nothing there carries load yet."
             }
           ],
           "note": "The slider bridges a single gap, because its channel guides several elements at once."
@@ -1343,8 +1348,8 @@
           ],
           "rows": [
             {
-              "label": "Fasteners per 10 cm",
-              "text": "Both rows of the chain count, because they are staggered."
+              "label": "Fasteners per 10 cm, one side",
+              "text": "Each tape carries the full load, so only its own row of elements counts."
             },
             {
               "label": "Unsupported length",
@@ -1358,7 +1363,7 @@
           "verdicts": [
             "The chain spreads load and closes the edge, but it has a single point of failure in the slider."
           ],
-          "note": "Garment buttons usually have a wider spacing than this."
+          "note": "Garment buttons usually have a wider spacing than this. The picture shows about 5 cm of each."
         }
       },
       "guide": {
@@ -1505,9 +1510,6 @@
           "callouts": [
             "Head",
             "Opposite head"
-          ],
-          "show": [
-            "shareN"
           ],
           "cues": [
             {
@@ -1843,7 +1845,7 @@
       "tryOut": {
         "prompt": "Press each row with at least 10 newtons, with the same pull of 5 newtons. Use Slope of the walls in Tune.",
         "successText": "Each row is now pressed with at least twice your pull.",
-        "expr": "rowPushN >= 10"
+        "expr": "worn == 0 && rowPushN >= 10"
       },
       "cues": [
         {
@@ -2062,7 +2064,7 @@
           "tugN": 0,
           "buttons": 0
         },
-        "basis": "5 N ÷ 2 ÷ tan 14° = 2.5 ÷ 0.2493 = 10.03 N. The slope is 2.75 mm ÷ 0.2493 = 11.03 mm long.",
+        "basis": "5 N ÷ 2 ÷ tan 14° = 2.5 ÷ 0.2493 = 10.03 N. Along the zip, the slope takes up 2.75 mm ÷ 0.2493 = 11.03 mm.",
         "checks": [
           {
             "field": "rowPushN",
@@ -2145,7 +2147,7 @@
           "tugN": 100,
           "buttons": 0
         },
-        "basis": "38 mm ÷ 2.5 mm × 2 = 30.4, so 30 teeth. 100 N ÷ 30 = 3.33 N.",
+        "basis": "38 mm ÷ 2.5 mm × 2 = 30.4, so 30 teeth, 15 in each row. Each row carries the whole pull: 100 N ÷ 15 = 6.67 N.",
         "checks": [
           {
             "field": "lockedTeeth",
@@ -2153,7 +2155,7 @@
           },
           {
             "field": "toothN",
-            "eq": 3.3
+            "eq": 6.7
           }
         ]
       },
@@ -2171,15 +2173,15 @@
           "tugN": 0,
           "buttons": 1
         },
-        "basis": "Zip: 100 ÷ 2.5 × 2 = 80 points, 100 N ÷ 80 = 1.25 N. Buttons: 100 ÷ 20 = 5, and 100 N ÷ 5 = 20 N.",
+        "basis": "Zip: 100 ÷ 2.5 = 40 teeth on one side, 100 N ÷ 40 = 2.5 N. Buttons: 100 ÷ 20 = 5, and 100 N ÷ 5 = 20 N.",
         "checks": [
           {
             "field": "zipPoints",
-            "eq": 80
+            "eq": 40
           },
           {
             "field": "zipEachN",
-            "eq": 1.25
+            "eq": 2.5
           },
           {
             "field": "buttonPoints",
@@ -2341,7 +2343,7 @@
       "steps": [
         6
       ],
-      "text": "At 14 degrees, the same pull of 5 newtons gives 10 newtons on each row, and the slope is 11 mm long.",
+      "text": "At 14 degrees, the same pull of 5 newtons gives 10 newtons on each row, and the slope takes up 11 mm of the slider.",
       "basis": "Half of 5 newtons, divided by the tangent of 14 degrees.",
       "when": "preset",
       "variant": "gentle",
@@ -2386,6 +2388,10 @@
         {
           "field": "rowPushN",
           "min": 10
+        },
+        {
+          "field": "worn",
+          "eq": 0
         }
       ]
     },
@@ -2452,14 +2458,14 @@
       "steps": [
         4
       ],
-      "text": "A pull of 100 newtons is shared by 30 locked teeth, about 3.3 newtons each.",
-      "basis": "The model shares the pull evenly.",
+      "text": "A pull of 100 newtons is shared by 15 locked teeth in each row, about 6.7 newtons each.",
+      "basis": "Each cloth hangs on its own row, so only that row shares the pull. The model shares it evenly.",
       "when": "preset",
       "variant": "tug",
       "checks": [
         {
           "field": "toothN",
-          "eq": 3.3
+          "eq": 6.7
         }
       ]
     },
@@ -2469,14 +2475,14 @@
       "steps": [
         0
       ],
-      "text": "In 10 cm, a zip holds at 80 points and buttons 2 cm apart hold at 5.",
-      "basis": "100 mm divided by each spacing, with both rows of teeth counted.",
+      "text": "In 10 cm, one side of a zip has 40 teeth, and buttons 2 cm apart hold at 5 points.",
+      "basis": "100 mm divided by each spacing. Each side carries the whole pull, so only one side is counted.",
       "when": "preset",
       "variant": "buttons",
       "checks": [
         {
           "field": "zipPoints",
-          "eq": 80
+          "eq": 40
         },
         {
           "field": "buttonPoints",
