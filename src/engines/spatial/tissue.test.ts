@@ -87,5 +87,8 @@ test("blood cells are counted by volume, forwards and back", () => {
   assert.deepEqual(stream.volumes(), [68, 32, 40], "28 mL has gone back up");
   assert.ok(Math.abs(seen().back - 28) <= 1, `the cells that went back are marked, ${seen().back}`);
   stream.advance([0, 28, 0, 0]);
-  assert.equal(seen().back, 0, "they are ordinary again once they return");
+  assert.ok(Math.abs(seen().back - 28) <= 1, "the same cells can still be picked out once they return");
+  stream.advance([0, 0, 0, 0]);
+  stream.advance([0, -10, 0, 0]);
+  assert.ok(Math.abs(seen().back - 10) <= 1, `a new leak marks its own cells only, ${seen().back}`);
 });

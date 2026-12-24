@@ -280,7 +280,7 @@ A what-if changes one or more controls and shows what follows, one cause at a ti
 - Each link must depend on the link before it through the equations. The first must depend on `set`. The build fails otherwise.
 - `moves` says which way the value goes. The build tries every position of the control, and both ends of the others. If the value goes the other way anywhere, the build fails.
 - `still` explains a link that can stay the same, such as a limit not yet reached.
-- `variant` names a preset with the same settings. It gives readers a button, and the change stays on from step to step.
+- `variant` names a preset with the same settings. It gives readers a button. It opens exactly as written, whatever the reader moved before, with the opening view and labels. It ends when the reader moves to another step, so each step shows what its words say. In a lesson without `whatIfs` or `comparisons`, a chosen preset stays on.
 - `asks` lists other ways to ask. An open lesson answers those at once.
 
 The chain appears on laptops. Smaller screens show the change in the model without it.
@@ -311,6 +311,8 @@ This records every sentence the lesson can say: steps, what-ifs, comparisons and
 - `say` is a phrase from the narration, in order. The cue fires as the voice reaches it.
 - `part` lights up a part. `set` moves a control, and the lesson puts it back when the step ends. If the reader takes the control first, it stays with them.
 - A cue cannot move a control that opens a what-if or comparison.
+- On the step with the challenge, the cues may not solve it. The build fails if they do.
+- If the reader moves a slider while an answer is read out, the voice drops the sentence it was on and goes on with words that hold now.
 - Each reading level needs its own cues, because its words come in a different order.
 
 Run `pnpm check:voice`. It plays the whole lesson in Chrome.
@@ -352,7 +354,8 @@ A comparison puts a second machine beside the first and says which one wins, on 
 - `a` and `b` in a row are model equations in the same unit. `none` is what to show when a side has no value.
 - The build moves every other control through its range. It fails if the named winner loses anywhere its row `holds`, or if a verdict can never appear.
 - The scene draws both machines at the same scale and uses the `camera` that fits them.
-- A control that only matters here can take `showWhen`. One that readers should never move takes `slider: false`.
+- A control that only matters here can take `showWhen`. One that readers should never move takes `slider: false`. A switch can name its stops with `"states": ["Closed", "Open"]`, one name for each stop.
+- Let equations keep every digit and round only what is shown. A challenge that tests a rounded number can count a near miss, so test the full value, or ask for “more than”.
 
 ## Word a lesson for different readers
 

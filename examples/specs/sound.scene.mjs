@@ -92,13 +92,13 @@ function buildLane(color, squeezed, thin, slowest) {
     speaker, ear, air, source,
     update(dt, { frequency, speed, push, distance, present }) {
       const wave = (speed * METRE) / Math.max(0.01, frequency) / (2 * Math.PI);
-      source.advance(dt, { frequency, speed: speed * METRE, amplitude: push * wave * present });
+      source.advance(dt, { frequency, speed: speed * METRE, amplitude: push * wave });
       const x = distance * METRE;
       near += (x - near) * (near ? Math.min(1, dt * 5) : 1);
       const fade = (d) => 1 / (0.75 + (0.25 * d) / METRE);
       air.follow(source, { fade, present, hide: (px, y, z) => {
         const u = (px - near) / EAR; y /= EAR; z /= EAR;
-        if (u > 2.7 || u < -0.35) return false;
+        if (u < -0.35) return false;
         if (u > 1.18) return true;
         const r = u < 0.12 ? 0.3 - 0.35 * u : 0.14;
         return u > 0.02 && Math.abs(y - 0.02) > r || u > 0.02 && z < -r || u <= 0.02 && Math.abs(y) > 0.42 && Math.abs(y) < 1.36 && z > -0.5;
@@ -106,7 +106,8 @@ function buildLane(color, squeezed, thin, slowest) {
       const limit = (v, most) => most * Math.tanh(v / most);
       speaker.cone.position.x = limit(source.at(0).shift, 0.13);
       for (const part of Object.values(ear)) { part.position.x = near + (part === ear.drum ? 1.17 * EAR : 0); part.scale.setScalar(EAR); }
-      const beat = limit(source.at(near + 1.2).shift * fade(near) * 0.6, 0.07);
+      // With no air the cone still shakes, but nothing carries that to the ear.
+      const beat = limit(source.at(near + 1.2).shift * fade(near) * 0.6 * present, 0.07);
       ear.drum.position.x += beat;
       ear.bones.position.x += beat * 0.8;
       return near;
@@ -126,7 +127,7 @@ export function mount(canvas, ctx = {}) {
     },
   });
   const group = (id, ...children) => { const g = new THREE.Group(); g.name = "part_" + id; g.add(...children); return g; };
-  const main = buildLane(0x9db4cc, 0x1f4fc4, 0xeef2f6, 0.5), water = buildLane(0x7cc4cf, 0x0b6f8c, 0xeaf6f7, 2);
+  const main = buildLane(0x9db4cc, 0x1f4fc4, 0xeef2f6, 0.4), water = buildLane(0x7cc4cf, 0x0b6f8c, 0xeaf6f7, 1.8);
   // One grain of air to follow, with a mark at the place it rocks about.
   const gold = skin(0xe0a326, { roughness: 0.3 }), dots = [0.75, 1.0, 1.25].map((m, i) => {
     const dot = new THREE.Mesh(new THREE.SphereGeometry(i === 1 ? 0.105 : 0.075, 22, 16), gold), post = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.42, 0.014), skin(0x9a6d10));
@@ -173,15 +174,18 @@ export function mount(canvas, ctx = {}) {
     resize: () => stage.resize(),
     getCalloutPos: (id) => stage.projectAnchor(id),
     update(dt, sim = {}) {
-      const step = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016, slow = sim.slowX ?? 400, pitch = sim.pitchHz ?? 440, speed = sim.speed ?? 343;
+      const step = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016, slow = sim.slowX ?? 400, pitch = sim.pitchHz ?? 440, speed = sim.airSpeed ?? 343;
       const distance = sim.distanceM ?? 2, present = (sim.airPct ?? 100) / 100, push = 0.3 + (0.6 * ((sim.loudnessDb ?? 60) - 40)) / 50;
       const near = main.update(step, { frequency: pitch / slow, speed: speed / slow, push, distance, present });
       for (const d of dots) {
         d.dot.position.x = d.x + main.source.at(d.x).shift;
         d.dot.visible = d.post.visible = present > 0.05 && d.x < near - 0.35;
       }
-      pressure.draw((x) => 0.36 * Math.max(-1.1, Math.min(1.1, main.source.at(x).squeeze / (0.75 + (0.25 * x) / METRE))));
-      const long = Math.min(REACH, (sim.wavelengthM ?? speed / pitch) * METRE);
+      // Nothing is drawn past the head, where this sound does not go.
+      const heard = (x) => 1 - Math.min(1, Math.max(0, (x - near - 0.8) / 0.3));
+      parts.air.userData.hiddenBySim = parts.one_wave.userData.hiddenBySim = present === 0;
+      pressure.draw((x) => heard(x) * present * 0.36 * Math.max(-1.1, Math.min(1.1, main.source.at(x).squeeze / (0.75 + (0.25 * x) / METRE))));
+      const long = Math.min(REACH, (sim.airWaveM ?? speed / pitch) * METRE);
       one += (long - one) * (one && step > 0 ? 1 - Math.exp(-step * 6) : 1);
       bar.scale.x = one; bar.position.x = one / 2; ends[1].position.x = one;
       const wet = sim.water > 0;
