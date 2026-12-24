@@ -14,7 +14,7 @@
 import { extractStudioConfigFromHtml, normalizeDisplayText } from "../src/contracts/embedded.mjs";
 export { extractStudioConfigFromHtml, normalizeDisplayText };
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -54,7 +54,7 @@ function parseArgs(argv) {
       inputJson = arg;
     }
   }
-  return { inputJson, fromHtml, fromSpec, outPath: outPath ?? fromSpec?.replace(/(\.spec)?\.json$/, ".voice.json") ?? null, voice, speed: Number.isFinite(speed) && speed > 0 ? speed : 0.95 };
+  return { inputJson, fromHtml, fromSpec, outPath: outPath ?? fromSpec?.replace(/(\.spec)?\.json$/i, ".voice.json") ?? null, voice, speed: Number.isFinite(speed) && speed > 0 ? speed : 0.95 };
 }
 
 /**
@@ -100,12 +100,15 @@ export function normalizeSpokenText(raw) {
     .replace(/(\d)\s*g\/kg\b/g, "$1 grams per kilogram")
     .replace(/(\d)\s*ms\b/g, "$1 milliseconds")
     .replace(/(\d)\s*K\b/g, "$1 kelvin")
+    .replace(/(\d)\s*kN\b/g, "$1 kilonewtons")
+    .replace(/(\d)\s*km\b/g, "$1 kilometers")
     .replace(/(\d+(?:\.\d+)?)\s*kPa\b/g, "$1 kilopascals")
     .replace(/\bkPa\b/g, "kilopascals")
     .replace(/(\d+(?:\.\d+)?)\s*m\/s\b/g, "$1 meters per second")
     .replace(/\bm\/s\b/g, "meters per second")
     .replace(/(\d+(?:\.\d+)?)\s*mm\b/g, "$1 millimeters")
     .replace(/\bmm\b/g, "millimeters")
+    .replace(/(\d)\s*m\b(?!\/)/g, "$1 meters")
     .replace(/≥\s*/g, "at least ")
     .replace(/≤\s*/g, "at most ")
     .replace(/↔/g, " and ")
@@ -245,6 +248,8 @@ async function recordSpec(opts) {
   const { spokenSentences } = await import("../src/spec/speech.mjs");
   const { validateSpec } = await import("../src/spec/schema.mjs");
   const spec = JSON.parse(readFileSync(resolve(opts.fromSpec), "utf8")), out = resolve(opts.outPath);
+  const same = existsSync(out) && realpathSync(out) === realpathSync(resolve(opts.fromSpec));
+  if (same || !/\.json$/i.test(out)) throw new Error("The recordings need a .json file of their own. Name one with --out.");
   validateSpec(spec);
   const old = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : {};
   const kept = old.voice === opts.voice && old.speed === opts.speed ? old.lines : {};

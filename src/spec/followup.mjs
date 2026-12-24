@@ -212,11 +212,15 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
 
   // 2b. Parameter / control state query ("What is the current capacity?")
   const param = findParameter(spec, qNorm);
-  if (param && (/\b(?:current|value|setting|set|now|what\s+is|range|min|max)\b/.test(qNorm) || !/\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm))) {
+  // A switch on the page may share its name with the switch in the picture. "What does it do?" asks about the part.
+  const asksThePart = param && /\bwhat\s+does\b/.test(qNorm) && (spec.entities ?? []).some(e => e.label?.toLowerCase() === param.label.toLowerCase());
+  if (param && !asksThePart && (/\b(?:current|value|setting|set|now|what\s+is|range|min|max)\b/.test(qNorm) || !/\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm))) {
     const curVal = currentParams[param.id] ?? param.default;
     const unit = suffix(param.unit);
-    const parts = [`${param.label} (${param.id}) is currently ${curVal}${unit}`];
-    if (Number.isFinite(param.min) && Number.isFinite(param.max)) {
+    const named = value => param.states?.[Math.round((value - param.min) / param.step)] ?? `${value}${unit}`;
+    const parts = [`${param.label} (${param.id}) is currently ${named(curVal)}`];
+    if (param.states) parts[0] += ` (${param.states.join(" or ")}).`;
+    else if (Number.isFinite(param.min) && Number.isFinite(param.max)) {
       parts[0] += ` (range ${param.min}..${param.max}${unit}).`;
     } else {
       parts[0] += ".";
@@ -224,8 +228,8 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
     if (session?.baseline && Object.hasOwn(session.baseline.params ?? {}, param.id)) {
       const baseVal = session.baseline.params[param.id];
       parts.push(baseVal === curVal
-        ? `Matches baseline "${session.baseline.label}" (${baseVal}${unit}).`
-        : `Compared to baseline "${session.baseline.label}": ${baseVal}${unit} → ${curVal}${unit}.`);
+        ? `Matches baseline "${session.baseline.label}" (${named(baseVal)}).`
+        : `Compared to baseline "${session.baseline.label}": ${named(baseVal)} → ${named(curVal)}.`);
     }
     if (readoutsUnavailable) {
       parts.push("Computed model readouts are unavailable without executing the lesson.");
