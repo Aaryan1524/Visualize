@@ -62,6 +62,18 @@ export function quickCommand(text, state, lesson) {
       if (/^(?:bring back |use |show )?(?:the )?(?:original|normal) (?:colou?rs|look)$/.test(s)) return view({ scene: scene({ finish: null }) }, "Original colours.");
     }
 
+    // "What if airflow is restricted?", in the ways the lesson says a reader may ask.
+    const plain = list => list.filter(w => !filler.has(w) && !["what", "if", "happens", "when", "would", "is", "are", "was", "were", "gets", "get", "got"].includes(w));
+    const asked = plain(list);
+    const whatIf = asked.length && (lesson.whatIfs ?? []).find(w => [w.question, ...w.asks].some(ask => {
+      const own = plain(words(ask));
+      return own.length === asked.length && asked.every(a => own.some(o => near(o, a))) && own.every(o => asked.some(a => near(o, a)));
+    }));
+    if (whatIf) {
+      const preset = whatIf.variant && state.variant === lesson.variants[0]?.name;
+      return view(preset ? { variant: whatIf.variant } : { params: whatIf.set }, "Follow it on the left, from cause to effect.");
+    }
+
     // A control and a value inside its own range.
     for (const c of lesson.controls) {
       const own = [words(c.label), words(c.id)];

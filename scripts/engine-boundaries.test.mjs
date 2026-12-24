@@ -53,7 +53,7 @@ test("inspection CLIs have no cycles, renderers, compiler, lesson imports or pro
       if (path === "scripts/inspect-lesson.mjs" && dep.external && dep.path === "node:util") continue;
       const allowed = dep.external
         ? /^node:(fs|path|crypto|events)$/
-        : /^(domains\/|src\/(sdk|mcp|contracts|review|validation|evidence)\/|src\/spec\/(expr|schema|components|followup|planning|capabilities|concept|integrators|compatibility|consistency)\.mjs$|src\/studio\/router\.mjs$)/;
+        : /^(domains\/|src\/(sdk|mcp|contracts|review|validation|evidence)\/|src\/spec\/(expr|schema|components|followup|planning|capabilities|concept|integrators|compatibility|consistency|whatif)\.mjs$|src\/studio\/router\.mjs$)/;
       assert.match(dep.path, allowed, path + " imports " + dep.path);
       if (!dep.external) visit(dep.path);
     }

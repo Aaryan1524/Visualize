@@ -741,12 +741,14 @@ function installLive(config, studio) {
       scene: view.scene ?? null, readouts: readouts(base(session, view)),
       baseline: baseline && { label: baseline.label, params: baseline.params, readouts: readouts(base(session, baseline)) },
       canUndo: session.history.past.length > 0,
+      whatIf: studio.causes?.current() ?? null,
     };
   }
   const lesson = () => ({
     steps: config.steps.map((s, i) => ({ step: i, title: s.title, camera: s.camera?.preset ?? null })),
     controls: (config.controls ?? []).map(({ id, label, min, max, step, unit, values }) => ({ id, label, min, max, step, unit, values })),
     variants: (config.variants ?? []).map(({ name, label }) => ({ name, label })),
+    whatIfs: (globalThis.STUDIO_SPEC?.whatIfs ?? []).map(({ id, question, asks, set, variant }) => ({ id, question, asks, set, variant })),
   });
   window.addEventListener("message", event => {
     const data = event.data;

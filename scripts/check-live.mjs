@@ -95,13 +95,53 @@ try {
     await typed("undo");
     await frame.waitForFunction(() => window.__studio.state().params.throttlePct === 85);
 
+    // A what-if shows its causes in order, with numbers from the model, clear of everything else.
+    await typed("What if airflow is restricted?");
+    await frame.waitForSelector("#sd-causes .sd-cause[data-on]");
+    assert.equal(await frame.$$eval(".sd-cause[data-on]", n => n.length < 5), true, "the chain unfolds");
+    await frame.waitForFunction(() => document.querySelectorAll(".sd-cause[data-on]").length === 5, { timeout: 20_000 });
+    assert.deepEqual((await current()).whatIf.links.map(l => l.before + " " + l.after), ["100% 70%", "22.3 g/kg 31.9 g/kg", "1,589 K 1,919 K", "100% 80%", "100% 75%"]);
+    const overlaps = () => frame.evaluate(() => {
+      window.__studio.settle(60, 0.08);
+      const mine = document.getElementById("sd-causes").getBoundingClientRect();
+      const hits = r => r.width && r.left < mine.right && r.right > mine.left && r.top < mine.bottom && r.bottom > mine.top;
+      const model = document.getElementById("studio-canvas").__studioStage.getSubjectBounds();
+      return [...document.querySelectorAll(".sd-brand,.sd-challenge,.sd-tune,.sd-dock,.sd-callout-chip,.sd-steps")].filter(n => hits(n.getBoundingClientRect())).map(n => n.className)
+        .concat(hits({ ...model, width: 1 }) ? ["model"] : []);
+    });
+    await frame.evaluate(() => window.__studio.toggleControls(true));
+    assert.deepEqual(await overlaps(), []);
+    await shot("what-if");
+    await live("send", ...view({ step: 6 }));
+    assert.deepEqual(await overlaps(), [], "also beside the challenge");
+    await live("send", "--undo", "1", ...view({ params: { inletBlockedPct: 10 } }));
+    assert.match(await frame.$eval(".sd-cause[data-same]", n => n.textContent), /100%The gas stays within the limit/);
+    await live("send", "--undo", "1");
+    await typed("undo");
+    await frame.waitForSelector("#sd-causes", { hidden: true });
+    assert.equal((await current()).whatIf, null);
+
+    // The one just asked about shows, even while another is still on. The engine really stops.
+    await live("send", ...view({ params: { inletBlockedPct: 20 } }));
+    await typed("What if one of the turbine stop moving?");
+    await frame.waitForFunction(() => /turbine stops/.test(document.getElementById("sd-causes").textContent));
+    await frame.waitForFunction(() => document.querySelectorAll(".sd-cause[data-on]").length === 4, { timeout: 20_000 });
+    const stopped = await current();
+    assert.deepEqual(stopped.whatIf.links.map(l => l.after), ["0%", "0%", "0%", "0%"]);
+    assert.deepEqual(stopped.readouts.map(r => r.value), ["none", "none", "1x", "none"]);
+    assert.deepEqual(await overlaps(), []);
+    await shot("stopped");
+    await typed("undo");
+    await frame.waitForFunction(() => /intake is blocked/.test(document.getElementById("sd-causes").textContent));
+    await live("send", "--undo", "1");
+
     // Anything else goes to the agent, with the picture and what was already done.
     const question = live("wait");
     await new Promise(resolve => setTimeout(resolve, 400));
     await typed("Why is there a shaft?");
     const heard = await question;
     assert.equal(heard.question, "Why is there a shaft?");
-    assert.deepEqual(heard.alreadyDone, ["Take the casting off", "Put the casing back on", "throttle to 40", "undo"]);
+    assert.deepEqual(heard.alreadyDone, ["Take the casting off", "Put the casing back on", "throttle to 40", "undo", "What if airflow is restricted?", "undo", "What if one of the turbine stop moving?", "undo"]);
     assert.equal(heard.state.parts.length, all.length);
     assert.equal(heard.lesson.steps.length, 7);
     const hinted = text => page.waitForFunction(want => document.getElementById("reply").dataset.hint === want, {}, text);

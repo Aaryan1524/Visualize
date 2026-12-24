@@ -237,6 +237,34 @@ export function mount(canvas, ctx = {}) {
   });
   fanMorph.add(frontFan);
 
+  // A red intake cover, like the ones used on parked engines. It slides up as air is blocked.
+  // Unlit, so it stays the same red in both themes and in the steel finish.
+  const coverMaterial = new THREE.MeshBasicMaterial({ color: 0xa8261d, toneMapped: false });
+  const intakeCover = new THREE.Mesh(new THREE.BufferGeometry(), coverMaterial);
+  intakeCover.name = "intake_cover";
+  intakeCover.position.x = -3.06;
+  intakeCover.visible = false;
+  fanMorph.add(intakeCover);
+  let coveredShare = 0;
+  function setCover(share) {
+    if (Math.abs(share - coveredShare) < 5e-4) return;
+    coveredShare = share;
+    intakeCover.visible = share > 5e-4;
+    if (!intakeCover.visible) return;
+    // Find the angle whose circle segment has exactly the blocked share of the area.
+    let low = 0, high = Math.PI;
+    for (let i = 0; i < 24; i++) {
+      const mid = (low + high) / 2;
+      if ((mid - Math.sin(mid) * Math.cos(mid)) / Math.PI < share) low = mid; else high = mid;
+    }
+    const plate = new THREE.Shape();
+    plate.absarc(0, 0, 1.54, -Math.PI / 2 - low, -Math.PI / 2 + low, false);
+    plate.closePath();
+    intakeCover.geometry.dispose();
+    intakeCover.geometry = new THREE.ExtrudeGeometry(plate, { depth: 0.05, bevelEnabled: false, curveSegments: 72 });
+    intakeCover.geometry.rotateY(Math.PI / 2);
+  }
+
   stage.registerPart("fan", fanPart, {
     anchor: [-2.14, 1.06, 0.42],
     accent: "orange",
@@ -363,6 +391,10 @@ export function mount(canvas, ctx = {}) {
     bladeRing({ x: 1.84, rHub: 0.25, rTip: 0.63, blades: 22, chord: 0.19, thick: 0.026, twistDeg: -26, pitchDeg: -26, hubLength: 0.24, tone: "clayLight", hubTone: "graphite" }),
   ];
   for (const s of turbineStages) turbinePart.add(s);
+  // Hot gas lights the blades from inside.
+  const turbineHeat = new THREE.PointLight(0xff5a1f, 0, 1.7, 1.6);
+  turbineHeat.position.set(1.62, 0.5, 0.5);
+  turbinePart.add(turbineHeat);
 
   stage.registerPart("turbine", turbinePart, {
     anchor: [1.66, 0.64, 0.46],
@@ -454,6 +486,7 @@ export function mount(canvas, ctx = {}) {
   // Live animation state
   let currentRadialMorph = 1.0;
   let elapsed = 0;
+  let turning = 1;
 
   return {
     engineKind: "A",
@@ -492,8 +525,18 @@ export function mount(canvas, ctx = {}) {
       const bypassRatio = Number(sim.bypassRatio ?? params.bypassRatio ?? 8);
       const fanSpeed = Number(sim.fanSpeed ?? 0.9);
       const burnerGlow = Number(sim.burnerGlow ?? 0.88);
-      const fanPushPct = Number(sim.fanPushPct ?? 80);
-      const corePushPct = Number(sim.corePushPct ?? 20);
+      const fanPushPct = Number(sim.fanShare ?? sim.fanPushPct ?? 80);
+      const corePushPct = Number(sim.coreShare ?? sim.corePushPct ?? 20);
+      // Only the lesson with what-ifs supplies these. The rotors take a moment to slow down.
+      const speed = Number(sim.shaftSpeedPct ?? 100) / 100;
+      turning += Math.abs(speed - turning) < 2e-3 ? speed - turning : (speed - turning) * (safeDt > 0 ? 1 - Math.exp(-safeDt * 1.3) : 1);
+      const open = Number(sim.intakeOpenPct ?? 100) / 100;
+      const air = open * turning;
+      const push = Number(sim.pushPct ?? 100) / 100;
+      const ease = safeDt > 0 ? 1 - Math.exp(-safeDt * 5) : 1;
+      setCover(coveredShare + (1 - open - coveredShare) * (Math.abs(1 - open - coveredShare) < 2e-3 ? 1 : ease));
+      const hot = sim.turbineGasK === undefined ? 0 : Math.max(0, Math.min(1, (sim.turbineGasK - 1550) / 150));
+      turbineHeat.intensity += (hot * 9 * turning - turbineHeat.intensity) * ease;
 
       // Smooth physical nacelle & fan radial morph between 1:1 Fighter (0.76) and 10:1 Ultra (1.05)
       const targetMorph = 0.74 + ((Math.max(1, Math.min(10, bypassRatio)) - 1) / 9) * 0.31;
@@ -505,7 +548,7 @@ export function mount(canvas, ctx = {}) {
       bypassMorph.scale.set(1, currentRadialMorph, currentRadialMorph);
 
       // Spin rotors & shaft continuously from throttle
-      const omegaFan = (1.35 + 2.65 * fanSpeed) * safeDt;
+      const omegaFan = (1.35 + 2.65 * fanSpeed) * turning * safeDt;
       const omegaCore = omegaFan * 1.65;
       frontFan.rotation.x += omegaFan;
       shaftObj.rotation.x += omegaFan;
@@ -516,7 +559,8 @@ export function mount(canvas, ctx = {}) {
       for (let i = 0; i < flameMeshes.length; i++) {
         const flame = flameMeshes[i];
         const flicker = 0.92 + 0.14 * Math.sin(elapsed * 11 + i * 1.7);
-        const intensity = (0.72 + 1.55 * burnerGlow) * flicker;
+        const intensity = (0.72 + 1.55 * burnerGlow) * flicker * turning;
+        flame.visible = turning > 0.02;
         flame.scale.set(0.68 + 0.52 * burnerGlow * flicker, 0.85 + 0.28 * burnerGlow, 0.85 + 0.28 * burnerGlow);
         if (flame.material?.uniforms?.uIntensity) {
           flame.material.uniforms.uIntensity.value = intensity;
@@ -530,21 +574,21 @@ export function mount(canvas, ctx = {}) {
       const coreNorm = Math.max(0.45, Math.min(1.85, (corePushPct / 20) * 0.42 + (throttlePct / 100) * 0.92));
 
       bypassAir.update(safeDt, {
-        speedScale: 0.65 + 0.9 * fanSpeed,
-        opacityScale: 0.52 + 0.68 * bypassNorm,
+        speedScale: (0.65 + 0.9 * fanSpeed) * (0.4 + 0.6 * air),
+        opacityScale: (0.52 + 0.68 * bypassNorm) * air ** 1.6,
       });
 
       coreIntakeAir.update(safeDt, {
         speedScale: 0.75 + 0.95 * fanSpeed,
-        opacityScale: 0.55 + 0.5 * Math.min(1.3, coreNorm),
+        opacityScale: (0.55 + 0.5 * Math.min(1.3, coreNorm)) * air ** 1.6,
       });
 
       const isFighterBlast = corePushPct >= 45 || throttlePct >= 92;
       coreJet.update(safeDt, {
         speedScale: 0.8 + 1.15 * coreNorm,
-        intensity: (0.68 + 0.85 * burnerGlow) * (isFighterBlast ? 1.32 : 1.0),
-        lengthScale: 0.76 + 0.34 * Math.min(1.4, coreNorm) * (isFighterBlast ? 1.14 : 1.0),
-        opacityScale: 0.74 + 0.45 * Math.min(1.3, coreNorm),
+        intensity: (0.68 + 0.85 * burnerGlow) * (isFighterBlast ? 1.32 : 1.0) * turning,
+        lengthScale: (0.76 + 0.34 * Math.min(1.4, coreNorm) * (isFighterBlast ? 1.14 : 1.0)) * (0.35 + 0.65 * push),
+        opacityScale: (0.74 + 0.45 * Math.min(1.3, coreNorm)) * (0.3 + 0.7 * push) * turning,
       });
 
       stage.render(safeDt);

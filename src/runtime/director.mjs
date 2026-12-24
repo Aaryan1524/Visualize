@@ -390,6 +390,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
         logStepError("controller.update", "[studio] controller.update threw:", err);
       }
     }
+    window.__studio?.onSim?.();
   }
 
   // ---- Collision-Aware Floating Callout Layer (HARD BUDGET: MAX 2) ----
@@ -449,6 +450,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     const W = window.innerWidth || 1280;
     const H = window.innerHeight || 720;
     const marginX = 20;
+    const minX = Math.max(marginX, (window.__studio?.causes?.right ?? 0) + 12);
     const minY = 88;
     const bottomReserve = state.controlsOpen ? 196 : 144;
     const maxYBase = Math.max(minY + 40, H - bottomReserve);
@@ -519,7 +521,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
       }
       // </dual-session>
       const clampBox = (b) => {
-        b.x = Math.max(marginX, Math.min(W - b.w - marginX, b.x));
+        b.x = Math.max(minX, Math.min(W - b.w - marginX, b.x));
         b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
       };
 
@@ -532,7 +534,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
     if (visible.length === 2) {
       const pad = 14;
       const clamp = (b) => {
-        b.x = Math.max(marginX, Math.min(W - b.w - marginX, b.x));
+        b.x = Math.max(minX, Math.min(W - b.w - marginX, b.x));
         b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
       };
       const [a, b] = visible;

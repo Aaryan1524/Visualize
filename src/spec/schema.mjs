@@ -1,5 +1,6 @@
 // Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
+import { whatIfIssues } from "./whatif.mjs";
 import { replayScenarios } from "../validation/guided-scenarios.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { normalizeLegacyPid } from "./compatibility.mjs";
@@ -13,7 +14,7 @@ export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothe
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
 export const SUPPORTED_CAPABILITIES = Object.freeze([
   "expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2",
-  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1",
+  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1",
 ]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
@@ -319,6 +320,10 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         }
       }
     }
+  }
+
+  if (!issues.length && spec.whatIfs !== undefined) {
+    for (const [path, message] of whatIfIssues(spec, params => evaluateSpecModel(spec, params))) fail("INVALID_WHAT_IF", path, message);
   }
 
   if (!issues.length && spec.learningChecks?.version !== undefined) {
