@@ -195,12 +195,16 @@
     },
     {
       "id": "open",
-      "label": "Switch open",
+      "label": "Switch",
       "min": 0,
       "max": 1,
       "step": 1,
       "default": 0,
-      "unit": ""
+      "unit": "",
+      "states": [
+        "Closed",
+        "Open"
+      ]
     },
     {
       "id": "burnt",
@@ -276,7 +280,7 @@
         "label": "Resistance in the loop",
         "unit": "Ω",
         "readout": false,
-        "expr": "shorted > 0 ? cellOhm * cells : bulbOhm"
+        "expr": "shorted > 0 ? round(cellOhm * cells, 1) : bulbOhm"
       },
       {
         "id": "closedA",
@@ -292,11 +296,18 @@
         "expr": "open > 0 || (burnt > 0 && shorted == 0) ? 0 : round(closedA, 2)"
       },
       {
+        "id": "closedW",
+        "label": "Power with the switch closed",
+        "unit": "W",
+        "readout": false,
+        "expr": "batteryV ^ 2 / loopOhm"
+      },
+      {
         "id": "totalW",
         "label": "Power from the batteries",
         "unit": "W",
         "readout": false,
-        "expr": "batteryV * currentA"
+        "expr": "currentA == 0 ? 0 : closedW"
       },
       {
         "id": "heatW",
@@ -309,7 +320,7 @@
         "id": "bulbW",
         "label": "Power in the bulb",
         "unit": "W",
-        "expr": "round(totalW - heatW, 1)"
+        "expr": "heatW > 0 ? 0 : round(totalW, 1)"
       },
       {
         "id": "driftCmH",
@@ -319,11 +330,18 @@
         "expr": "round(currentA * driftPerAmp, 1)"
       },
       {
+        "id": "cellsV",
+        "label": "Push of the batteries, two bulbs",
+        "unit": "V",
+        "readout": false,
+        "expr": "cellVolts * cells"
+      },
+      {
         "id": "branchV",
         "label": "Push across each bulb, two branches",
         "unit": "V",
         "readout": false,
-        "expr": "cellVolts * cells"
+        "expr": "open > 0 ? 0 : cellsV"
       },
       {
         "id": "chainV",
@@ -504,7 +522,7 @@
           "observe": "currentA",
           "part": "electrons",
           "moves": "down",
-          "text": "The thin wire has snapped. That leaves a gap in the loop, so electrons stop everywhere at once.",
+          "text": "The thin wire has snapped. That leaves a gap in the loop, so the flow stops all around it, almost at once.",
           "still": "The current stays as it is. The loop is stopped already, or a bare wire skips the bulb."
         },
         {
@@ -548,7 +566,7 @@
           "observe": "currentA",
           "part": "electrons",
           "moves": "down",
-          "text": "Less push is left over, so fewer electrons move. With only two batteries, none do.",
+          "text": "Less push is left over, so fewer electrons pass each second. With only two batteries, the flow stops.",
           "still": "The loop is stopped already, so nothing changes in it."
         },
         {
@@ -663,10 +681,16 @@
           "b": "branchW",
           "wins": "b",
           "better": "high",
-          "text": "Each bulb in a branch shines as if it were alone. In one loop both are dim."
+          "text": "Each bulb in a branch shines as if it were alone. In one loop both are dim.",
+          "holds": "open == 0",
+          "none": "0 W"
         }
       ],
       "verdicts": [
+        {
+          "when": "open > 0",
+          "text": "The switch is open, so every bulb is dark. Close it to compare them."
+        },
         {
           "text": "Branches keep both bulbs bright, and one can fail while the other stays lit. They drain the batteries faster."
         }
@@ -686,7 +710,7 @@
       ],
       "correctIndex": 2,
       "whyNot": [
-        "A harder push moves more electrons, so the bulb has to get more.",
+        "A harder push sends more electrons through each second, so the bulb has to get more.",
         "The current doubles, but each electron also carries twice the energy. Both count.",
         null
       ],
@@ -898,7 +922,6 @@
         "V",
         "A",
         "W",
-        "Ω",
         "cm/h",
         ""
       ],
@@ -909,7 +932,7 @@
         "four": "Four batteries",
         "burnt": "Burnt out",
         "flipped": "Backwards",
-        "open": "Switch open",
+        "open": "Switch",
         "short": "Bare wire",
         "two": "Two bulbs",
         "batteryV": "Push",
@@ -966,7 +989,7 @@
           "question": "What if the bulb burns out?",
           "chain": [
             {
-              "text": "The thin wire has snapped, so the loop has a gap. Electrons stop everywhere at once.",
+              "text": "The thin wire has snapped, so the loop has a gap. The whole flow stops, almost at once.",
               "still": "The flow stays as it is. The loop is stopped already, or a bare wire skips the bulb."
             },
             {
@@ -983,7 +1006,7 @@
               "text": "The turned battery pushes the other way. It cancels one of its neighbours."
             },
             {
-              "text": "Less push is left, so fewer electrons move. With only two batteries, none do.",
+              "text": "Less push is left, so fewer electrons pass each second. With only two batteries, the flow stops.",
               "still": "The loop is stopped already, so nothing changes in it."
             },
             {
@@ -1033,10 +1056,12 @@
             },
             {
               "label": "Power in each bulb",
-              "text": "With branches each bulb shines as if it were alone. In one loop both are dim."
+              "text": "With branches each bulb shines as if it were alone. In one loop both are dim.",
+              "none": "0 W"
             }
           ],
           "verdicts": [
+            "The switch is open, so every bulb is dark. Close it to compare them.",
             "Branches keep both bulbs bright. If one breaks, the other stays on. But the batteries run out sooner."
           ],
           "note": "This is why homes are wired in branches."
@@ -1053,7 +1078,7 @@
             "Four times as much, 3.6 watts"
           ],
           "whyNot": [
-            "A harder push moves more electrons. So the bulb must get more.",
+            "A harder push sends more electrons through every second. So the bulb must get more.",
             "The flow doubles. But each electron also brings twice the energy, and both count.",
             null
           ],
@@ -1110,7 +1135,7 @@
         {
           "tab": "Gap",
           "title": "One gap stops everything",
-          "narration": "Open the switch and the bulb goes out. Electrons cannot jump the gap. They stop everywhere at once, like people in a full queue. Close it, and they all move again.",
+          "narration": "Open the switch and the bulb goes out. Electrons cannot jump the gap. The whole flow stops almost at once, like people in a full queue. Close it, and it starts again.",
           "callouts": [
             "Switch",
             "Electrons"
@@ -1123,7 +1148,7 @@
               }
             },
             {
-              "say": "They stop everywhere",
+              "say": "The whole flow stops",
               "part": "electrons"
             },
             {
@@ -1140,7 +1165,7 @@
           "narration": "Each battery adds 1.5 volts of push. Add a third and a fourth, and more electrons flow every second. The bulb shines brighter.",
           "callouts": [
             "1.5 volts each",
-            "Brighter"
+            "More push, more light"
           ],
           "cues": [
             {
@@ -1262,17 +1287,18 @@
       "labels": {
         "cells": "Cells in series",
         "bulbOhm": "Filament resistance",
-        "batteryV": "Terminal voltage",
+        "batteryV": "EMF of the cells",
         "loopOhm": "Loop resistance",
         "currentA": "Current",
         "bulbW": "Bulb power",
         "heatW": "Internal heating",
-        "driftCmH": "Drift speed"
+        "driftCmH": "Drift speed",
+        "closedW": "Power, circuit closed"
       },
       "symbols": {
         "cells": "N",
         "bulbOhm": "R_b",
-        "batteryV": "V",
+        "batteryV": "E",
         "loopOhm": "R",
         "closedA": "I_c",
         "currentA": "I",
@@ -1283,7 +1309,9 @@
         "open": "g",
         "shorted": "s",
         "burnt": "b",
-        "flipped": "m"
+        "flipped": "m",
+        "closedW": "P_c",
+        "cellsV": "E_2"
       },
       "answers": {
         "burnt": {
@@ -1357,10 +1385,12 @@
             },
             {
               "label": "Power per bulb",
-              "text": "It scales with the square of the voltage across each bulb."
+              "text": "It scales with the square of the voltage across each bulb.",
+              "none": "0 W"
             }
           ],
           "verdicts": [
+            "The circuit is open, so no bulb dissipates power. Close the switch to compare them.",
             "Parallel loads run at full power and fail independently, at the cost of more supply current."
           ],
           "note": "Building wiring is parallel for this reason."
@@ -1530,7 +1560,7 @@
             "Electron flow"
           ],
           "show": [
-            "totalW"
+            "closedW"
           ],
           "cues": [
             {
@@ -1558,7 +1588,7 @@
             "Load"
           ],
           "show": [
-            "totalW"
+            "closedW"
           ],
           "prompt": "Get at least 3 watts into the bulb. Use Cells in series and Filament resistance in Tune.",
           "success": "The bulb now gets at least 3 watts.",
@@ -1621,7 +1651,7 @@
     {
       "tab": "Gap",
       "title": "One gap stops everything",
-      "narration": "Open the switch and the bulb goes out. Electrons cannot jump the gap, so they stop everywhere in the loop at the same moment. Close it, and they all move again.",
+      "narration": "Open the switch and the bulb goes out. Electrons cannot jump the gap, so the flow stops all around the loop, almost at once. Close it, and it starts again.",
       "camera": {
         "preset": "hero",
         "zoom": 1.0
@@ -1648,7 +1678,7 @@
           }
         },
         {
-          "say": "they stop everywhere",
+          "say": "the flow stops",
           "part": "electrons"
         },
         {
@@ -1678,7 +1708,7 @@
         },
         {
           "target": "bulb",
-          "label": "Brighter"
+          "label": "More push, more light"
         }
       ],
       "cues": [
@@ -1805,7 +1835,7 @@
       "tryOut": {
         "prompt": "Get at least 3 watts into the bulb. Use Batteries and Bulb resistance in Tune.",
         "successText": "The bulb now gets at least 3 watts.",
-        "expr": "bulbW >= 3"
+        "expr": "two == 0 && bulbW >= 3"
       },
       "cues": [
         {
@@ -2576,6 +2606,10 @@
         {
           "field": "bulbW",
           "min": 3
+        },
+        {
+          "field": "two",
+          "eq": 0
         }
       ]
     },
