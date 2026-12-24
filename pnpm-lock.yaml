@@ -17,8 +17,8 @@ importers:
         specifier: ^0.19.1
         version: 0.19.1
       three:
-        specifier: 0.187.0
-        version: 0.187.0
+        specifier: 0.188.0
+        version: 0.188.0
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -787,8 +787,8 @@ packages:
     resolution: {integrity: sha512-0QsCa04wk0hddEWM4hSNMtgewhgvFTW+KzMKJzsSIGO2/snEWyaD9s72p9Is8SXHvbd6sxjInzzT39/yxOWTTw==}
     engines: {node: '>=22'}
 
-  three@0.187.0:
-    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
@@ -1425,7 +1425,7 @@ snapshots:
 
   tar@8.1.0: {}
 
-  three@0.187.0: {}
+  three@0.188.0: {}
 
   tslib@2.9.1:
     optional: true

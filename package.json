@@ -71,6 +71,6 @@
   },
   "dependencies": {
     "katex": "^0.19.1",
-    "three": "0.187.0"
+    "three": "0.188.0"
   }
 }
