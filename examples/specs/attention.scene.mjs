@@ -17,8 +17,8 @@ export function layout(scale = 1) {
   let x = -total / 2;
   return WORDS.map(([text, w]) => { const at = { text, w: w * scale, x: (x + w / 2) * scale }; x += w + GAP; return at; });
 }
-/** The radius of an arc. Its area grows with the share, so twice the share looks like twice as much. */
-export const arcWidth = (pct) => 0.02 + 0.021 * Math.sqrt(Math.max(0, pct));
+/** The radius of an arc. Its area grows with the share, so twice the share is twice as much arc. */
+export const arcWidth = (pct) => 0.0232 * Math.sqrt(Math.max(0, pct));
 
 /** The tile for "it": clear, and filled in layers by what it has taken. */
 function buildIt(w) {
@@ -49,9 +49,10 @@ function buildRelay() {
 /** The rest of a long text, as small blank tiles below, each with a thin line up to "it". */
 function buildMore(it) {
   const group = new THREE.Group(), blocks = new THREE.InstancedMesh(tile({ text: "", width: 0.36, height: 0.22, depth: 0.2, color: PLAIN, round: 0.07 }).body.geometry, skin(PLAIN), 81), m = new THREE.Matrix4(), ends = [];
-  for (let i = 0; i < 81; i++) { const x = ((i % 27) - 13) * 0.46, y = -1.62 - Math.floor(i / 27) * 0.36; blocks.setMatrixAt(i, m.makeTranslation(x, y, 0)); ends.push(it.x, -1.24, 0, x, y + 0.12, 0); }
-  // One stem passes between the numbers, then spreads out.
-  ends.push(it.x, -TALL / 2 - 0.02, 0, it.x, -1.24, 0);
+  for (let i = 0; i < 81; i++) { const x = ((i % 27) - 13) * 0.46, y = -1.62 - Math.floor(i / 27) * 0.36; blocks.setMatrixAt(i, m.makeTranslation(x, y, 0)); ends.push(it.x + it.w / 2 + GAP / 2, -1.24, 0, x, y + 0.12, 0); }
+  // One stem comes down beside the number of “it”, then spreads out.
+  const beside = it.x + it.w / 2 + GAP / 2;
+  ends.push(it.x + it.w / 2, -0.3, 0, beside, -0.42, 0, beside, -0.42, 0, beside, -1.24, 0);
   blocks.frustumCulled = false; blocks.castShadow = true;
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ends, 3)), new THREE.LineBasicMaterial({ color: 0x9aa7b8, transparent: true, opacity: 0.45 }));
   lines.material.userData.lockColor = true;
@@ -61,7 +62,8 @@ function buildMore(it) {
 /** Each word as a small skyline of numbers. The first bar means living and the second means a place. */
 export function numbersOf(i) {
   const small = Array.from({ length: 7 }, (_, j) => 0.14 + 0.42 * Math.abs((Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1));
-  if (i === IT) return [0.08, 0.08, ...small];
+  // “It” says nothing yet about living things or places.
+  if (i === IT) return [0.001, 0.001, ...small];
   return [i === DOG ? 1.5 : i === LAST ? 1.2 : 0.12, i === POND ? 1.5 : 0.12, ...small];
 }
 
@@ -113,7 +115,7 @@ export function mount(canvas, ctx = {}) {
       const step = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0.016, k = step > 0 ? 1 - Math.exp(-step * 4.5) : 1;
       const changed = sim.deep > 0 || sim.mask > 0 || sim.more > 0 || sim.relay > 0 || Math.abs((sim.sharp ?? 3) - 3) > 0.01;
       // A change always shows its result, whichever step it is made from.
-      const view = changed && (sim.view ?? 3) < 3 ? 3 : sim.view ?? 3;
+      const view = changed ? 3 : sim.view ?? 3;
       const deep = sim.deep > 0, masked = sim.mask > 0, share = [sim.dogPct ?? 91.2, sim.pondPct ?? 4.5, sim.otherPct ?? 0.6];
       const paint = slow("paint", view >= 1 ? 1 : 0, k), pick = slow("deep", deep ? 1 : 0, k);
       tiles[DOG].paint(mix(PLAIN, LIVING, paint)); tiles[POND].paint(mix(PLAIN, PLACE, paint));
@@ -125,15 +127,16 @@ export function mount(canvas, ctx = {}) {
         // In the first round "it" looks for a word that describes it.
         const want = view === 2 ? (i === LAST ? 70 : 0.05) : view === 3 ? of(i) : view === 0 && (i === DOG || i === POND) ? 14 : 0, now2 = slow("arc" + i, want, k); 
         const tint = view === 0 ? (theme === "dark" ? 0xc3cfdd : 0x7f90a6) : i === DOG ? LIVING : i === POND ? PLACE : i === LAST && view === 2 ? LIVING : 0x8b94a1;
-        a.set({ from: [spots[i].x, top, 0], to: [spots[IT].x + clamp((spots[i].x - spots[IT].x) * 0.05, -0.28, 0.28), top, 0], lift: rise(i), width: now2 < 0.02 ? 0 : arcWidth(now2), color: tint });
+        a.set({ from: [spots[i].x, top, 0], to: [spots[IT].x + clamp((spots[i].x - spots[IT].x) * 0.05, -0.28, 0.28), top, 0], lift: rise(i), width: arcWidth(now2), color: tint });
         // While it is still searching, the beads leave “it” instead of arriving.
         a.update(step, view === 0 ? -1.6 : 1.6);
       });
       bars.forEach((g) => { g.visible = view === 1; });
-      notes.forEach((n, i) => { const on = numbers && i !== IT && !(masked && i > IT); n.mesh.visible = on; if (on) n.write(of(i) + "%", i === DOG ? LIVING : i === POND ? (theme === "dark" ? 0x6ea5ff : 0x2563eb) : ink); });
+      notes.forEach((n, i) => { const on = numbers && !(masked && i > IT); n.mesh.visible = on; if (on) n.write(of(i) + "%", i === DOG ? LIVING : i === POND ? (theme === "dark" ? 0x6ea5ff : 0x2563eb) : ink); });
       // "it" fills up with what it takes. After the first round it holds only a hint.
       const fill = view >= 3 ? [share[0] / 100, share[1] / 100, 1 - (share[0] + share[1]) / 100] : view === 2 ? [0.25, 0, 0] : [0, 0, 0];
       it.fill(fill.map((v, i) => slow("fill" + i, Math.max(0, v), k)));
+      it.glass.body.material.opacity = theme === "light" ? 0.62 : 0.42;
       it.glass.write("it", theme === "light" && view < 3 ? 0x2a313c : INK);
       for (const { a, i, j } of web) {
         const far = Math.abs(spots[i].x - spots[j].x), strong = [[DOG, IT], [IT, LAST], [DOG, LAST], [DOG, 2], [2, POND]].some(([p, q]) => p === i && q === j);
