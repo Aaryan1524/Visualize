@@ -84,7 +84,7 @@ export function mount(canvas, ctx = {}) {
   const look = { edge: [[0, 0, 0], "cobalt"], disk: [[0, 0, 0], "ember"], arch: [[0, 0, 0], "cobalt"], shadow: [[0, 0, 0], "ember"], beam: [[0, 0, 0], "gold"], beams: [[-6, 4.3, 0], "cobalt"], near_clock: [[-0.3, 0.3, 0], "gold"], far_clock: [[0.3, 0.3, 0], "cobalt"], explorer: [[0, 0.3, 0], "ember"], giant: [[0, 0, 0], "cobalt"] };
   for (const [id, [anchor, accent]] of Object.entries(look)) stage.registerPart(id, parts[id], { anchor, accent });
   const show = (id, on) => { parts[id].userData.hiddenBySim = !on; };
-  let focus = [], hours = 0, size = SIZE, aim = 5, nearAt = 2;
+  let focus = [], hours = 0, nearHours = 0, size = SIZE, aim = 5, nearAt = 2;
   const place = (id, lens, across, up) => parts[id].position.copy(lens.onScreen(across, up, camera));
   return {
     engineKind: "A",
@@ -98,7 +98,7 @@ export function mount(canvas, ctx = {}) {
     resize: () => stage.resize(),
     getCalloutPos: (id) => stage.projectAnchor(id),
     update(dt, sim = {}) {
-      const step = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016, view = sim.view ?? 0, two = sim.giant > 0, light = view === 1;
+      const step = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016, view = sim.view ?? 0, two = sim.giant > 0, light = view === 1 && !two;
       const ease = (from, to, rate = 5) => (step > 0 ? from + (to - from) * (1 - Math.exp(-step * rate)) : to);
       size = ease(size, light ? SLICE : (SIZE * (sim.massSuns ?? 10)) / 10);
       const clocks = !light && !two && (view === 4 || (sim.clockR ?? 2) !== 2), falling = two || (!light && view === 5) || (sim.massSuns ?? 10) !== 10;
@@ -119,9 +119,12 @@ export function mount(canvas, ctx = {}) {
         holder.position.set(middle[0], middle[1], 0).multiplyScalar(SLICE); beam.mesh.position.set(-middle[0], -middle[1], 0);
       }
       nearAt = ease(nearAt, sim.clockR ?? 2);
-      hours += step * 0.22;
-      far.set(hours); near.set(hours * (sim.clockRate ?? 0.71));
+      // Both clocks start together. The near one then keeps what it has counted, and only its pace changes.
+      if (!clocks) hours = nearHours = 0;
+      hours += step * 0.22; nearHours += step * 0.22 * Math.sqrt(1 - 1 / Math.max(1.0001, nearAt));
+      far.set(hours); near.set(nearHours);
       show("near_clock", clocks); show("far_clock", clocks); show("explorer", falling); show("giant", two);
+      for (const id of ["disk", "arch"]) show(id, two || gas > 0);
       parts.near_clock.position.set(-0.5, 0.866, 0).applyQuaternion(camera.quaternion).multiplyScalar(nearAt * size);
       parts.far_clock.position.set(2.95, 1.55, 0).applyQuaternion(camera.quaternion);
       for (const id of ["near_clock", "far_clock"]) { parts[id].quaternion.copy(camera.quaternion); parts[id].scale.setScalar(id === "near_clock" ? 0.8 : 1); }

@@ -48,3 +48,18 @@ test("grains bunch where the wave says the air is squeezed, and stay near home",
   air.follow(source, { present: 0 });
   assert.equal(at[0], 0, "no air, no grains");
 });
+
+test("the sound lesson keeps waves the right length at every slow motion setting", async () => {
+  const { readFileSync } = await import("node:fs"), at = (name: string) => readFileSync(new URL(`../../../examples/specs/sound.${name}`, import.meta.url), "utf8");
+  const spec = JSON.parse(at("spec.json")), scene = at("scene.mjs"), slow = spec.parameters.find((p: { id: string }) => p.id === "slowX").max, metre = Number(/METRE = ([\d.]+)/.exec(scene)![1]);
+  const [air, water] = [...scene.matchAll(/buildLane\([^)]*, ([\d.]+)\)/g)].filter(m => !scene.slice(m.index! - 9, m.index).includes("function")).map(m => Number(m[1]));
+  for (const [slowest, speed] of [[air!, 343], [water!, 1480]] as const) {
+    const drawn = { frequency: 440 / slow, speed: (speed / slow) * metre, amplitude: 0.05 }, length = drawn.speed / drawn.frequency, source = waveSource(12, slowest);
+    run(source, 32, drawn);
+    // Zero crossings are sharper to measure than crests.
+    const cross: number[] = [];
+    for (let x = 0.01; x < 11.5; x += 0.005) if (source.at(x - 0.005).shift < 0 !== source.at(x).shift < 0) cross.push(x);
+    const half = (cross.at(-1)! - cross[0]!) / (cross.length - 1);
+    assert.ok(Math.abs(half * 2 / length - 1) < 0.02, `${half * 2} drawn, ${length} expected`);
+  }
+});

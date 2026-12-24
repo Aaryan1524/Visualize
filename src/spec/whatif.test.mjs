@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { evaluateSpecModel } from "./integrators.mjs";
 import { validateSpec } from "./schema.mjs";
-import { activeWhatIfs, readChain } from "./whatif.mjs";
+import { activeWhatIfs, formatReading, readChain } from "./whatif.mjs";
 
 const load = () => JSON.parse(readFileSync(new URL("../../examples/specs/jet-engine.spec.json", import.meta.url), "utf8"));
 const engine = { throttlePct: 85, bypassRatio: 8, inletBlockedPct: 0, turbineJamPct: 0, turboprop: 0, flightKmh: 500 };
@@ -53,4 +53,8 @@ test("a chain the model does not support cannot be built", () => {
   refuse(w => { w.chain[0].part = "wing"; }, /a part to show/);
   refuse(w => { w.html = "<b>"; }, /Unknown what-if field/);
   refuse((w, spec) => { spec.requiredCapabilities = spec.requiredCapabilities.filter(c => c !== "what-ifs-v1"); }, /Require what-ifs-v1/);
+});
+
+test("a reading is cut to two digits on the page, and small numbers keep their size", () => {
+  assert.deepEqual([2.0327941, 1.0000000000000002, 25.4, 0.125, 4.9995, 0.0004321, 12345.6].map(v => formatReading(v, "x")), ["2.03x", "1x", "25.4x", "0.125x", "5x", "0.00043x", "12,346x"]);
 });

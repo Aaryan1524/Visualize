@@ -19,7 +19,7 @@ const CASES = [
   { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /integral|diverge/i },
   { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, drawn: { fanShare: 35 }, shown: { fanPushPct: 35 } },
   { name: "heartbeat", param: { heartRate: 150 }, ask: "What does pacemaker do?", expectText: /beat/i, drawn: { beatsPerMin: 150, fullMl: 78.3 }, shown: { outputL: 6.3 } },
-  { name: "sound", param: { pitchHz: 220, distanceM: 4 }, ask: "What does eardrum do?", expectText: /thin skin/i, drawn: { pitchHz: 220, distanceM: 4, speed: 343 }, shown: { wavelengthM: 1.56, heardDb: 48 } },
+  { name: "sound", param: { pitchHz: 220, distanceM: 4 }, ask: "What does eardrum do?", expectText: /thin skin/i, drawn: { pitchHz: 220, distanceM: 4, airSpeed: 343 }, shown: { wavelengthM: 1.56, heardDb: 48 } },
   { name: "black-hole", param: { massSuns: 5, clockR: 1.5 }, ask: "What does explorer do?", expectText: /feet first/i, drawn: { massSuns: 5, clockR: 1.5, gasPct: 100 }, shown: { radiusKm: 14.75, farHours: 1.73 } },
   { name: "electricity", param: { cells: 4, bulbOhm: 20 }, ask: "What does switch do?", expectText: /gap in the loop/i, drawn: { cells: 4, currentA: 0.3 }, shown: { batteryV: 6, currentA: 0.3, bulbW: 1.8 } },
   { name: "zipper", param: { closedMm: 30, wallDeg: 14 }, ask: "What does wedge do?", expectText: /splits the two rows/i, drawn: { closedMm: 30, wallDeg: 14 }, shown: { rowPushN: 10, channelMm: 11 } },
@@ -85,6 +85,12 @@ async function checkGuidedLayouts(page, spec, stageCount) {
           window.__studio.learning.goTo(index);
           return window.__studio.learning.state().stageId;
         }, i);
+        // The model has to be in the state the guide is talking about, even right after a comparison.
+        const wrong = await page.evaluate(stage => {
+          const want = STUDIO_SPEC.guidedMoves?.[stage]?.params, now = window.__studio.state().params;
+          return Object.keys(want ?? {}).filter(id => want[id] !== now[id] && !(STUDIO_CONFIG.controls.find(c => c.id === id)?.hidden && STUDIO_SPEC.steps.some(s => id in (s.sim ?? {}))));
+        }, stage);
+        if (wrong.length) issues.push(`step ${step + 1} ${stage} starts with the wrong ${wrong.join(", ")}`);
         const choice = spec.learningLoop[stage + "Choice"];
         for (const option of choice ? [null, (choice.correctIndex + 1) % choice.options.length, choice.correctIndex] : [null]) {
           if (option !== null) {
@@ -286,10 +292,39 @@ try {
       window.__studio.seekStep(1);
     });
     await page.waitForFunction(() => !document.body.dataset.inspector);
+    // A preset opens the same way whatever was moved before, and never keeps a picture that only one step uses.
+    const kept = await page.evaluate(id => {
+      const studio = window.__studio, { variants, controls, steps } = STUDIO_CONFIG, [first, ...others] = variants, wrong = [];
+      const open = (step, name, moved) => {
+        studio.setVariant(first.name); studio.seekStep(step);
+        if (moved !== undefined) studio.setSim({ [id]: moved });
+        studio.setVariant(name);
+        return { ...studio.state().params };
+      };
+      const own = controls.find(x => x.id === id);
+      for (let step = 0; step < steps.length; step++) for (const v of others) {
+        const clean = open(step, v.name);
+        for (const moved of [own.min, own.max]) if (JSON.stringify(open(step, v.name, moved)) !== JSON.stringify(clean)) wrong.push(`${v.name} on step ${step + 1} after ${id} ${moved}`);
+        // The next step shows what its words say, not the answer the reader just left.
+        if (STUDIO_SPEC.whatIfs || STUDIO_SPEC.comparisons) {
+          const next = (step + 1) % steps.length;
+          open(step, v.name); studio.seekStep(next);
+          const left = JSON.stringify(studio.state().params);
+          studio.setVariant(first.name); studio.seekStep(step); studio.seekStep(next);
+          if (left !== JSON.stringify(studio.state().params)) wrong.push(`${v.name} on step ${step + 1} stays on after moving to step ${next + 1}`);
+        }
+        for (const [k, value] of Object.entries(v.defaults)) if ((value !== first.defaults[k] || controls.find(x => x.id === k)?.hidden) && clean[k] !== value) wrong.push(`${v.name} on step ${step + 1}: ${k} is ${clean[k]}, not ${value}`);
+      }
+      studio.setVariant(others[0].name); studio.seekStep(1);
+      return wrong;
+    }, spec.visual.experiment.control);
+    assert.deepEqual(kept, [], c.name + " presets must open as written");
     const preset = await inspect();
     assert.deepEqual(preset.runtimeIssues, []);
-    for (const [id, value] of Object.entries(spec.variants[1].defaults)) {
-      assert.equal(preset.params[id], value, c.name + " lost preset on step transition");
+    // An answer ends with its step. In a lesson without answers, the chosen model stays.
+    const answers = Boolean(spec.whatIfs || spec.comparisons), stays = spec.variants[answers ? 0 : 1];
+    for (const [id, value] of Object.entries({ ...stays.defaults, ...(answers ? spec.steps[1].sim : {}) })) {
+      assert.equal(preset.params[id], value, c.name + (answers ? " kept an answer" : " lost its preset") + " on step transition");
     }
     const { control, observe } = spec.visual.experiment;
     const input = await page.$('input[data-control="' + control + '"]');
@@ -299,6 +334,8 @@ try {
       assert.ok(step < spec.steps.length, c.name + " never shows its experiment");
       await page.evaluate(n => window.__studio.seekStep(n), step);
     }
+    // An answer ended with its step above, so ask it again on this one.
+    if (c.stillPreset) await page.evaluate(() => window.__studio.setVariant(STUDIO_CONFIG.variants[1].name));
     await input.focus();
     await page.keyboard.press("Home");
     let minimum = await inspect();

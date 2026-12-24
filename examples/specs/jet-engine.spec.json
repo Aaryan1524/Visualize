@@ -802,7 +802,7 @@
       ],
       "correctIndex": 1,
       "whyNot": [
-        "The fan does lose most of its air. But the total push shrinks too, so its share falls less than its air does.",
+        "The fan does lose most of its air. But it began with four times the push of the core, so its share falls less than its air does.",
         null,
         "Equal air does not mean equal push. Air leaves the core much faster, so each kilogram pushes harder."
       ],
@@ -826,7 +826,7 @@
         null,
         "The same push does not cost the same power. Energy grows with the square of speed, so a little fast air costs more than a lot of slow air."
       ],
-      "explanation": "At this speed 96% of the propeller's power moves the plane, against 77% for the fan. From about 700 km/h its tips get too fast and it loses that lead."
+      "explanation": "At this speed 96% of the propeller's power moves the plane, against 77% for the fan. From about 700 km/h its fast tips waste more than this ideal number shows."
     }
   },
   "learningChecks": {
@@ -1169,14 +1169,14 @@
         {
           "tab": "Who pushes?",
           "title": "See who pushes the most",
-          "narration": "Right now the fan gives {fanPushPct} of the push. Send less air around the middle and watch that number change.",
+          "narration": "The fan gives this much of the push now: {fanPushPct}. Send less air around the middle and watch that number change.",
           "callouts": [
             "Push from the fan",
             "Outer cover"
           ],
           "cues": [
             {
-              "say": "the fan gives",
+              "say": "The fan gives",
               "part": "fan"
             },
             {
@@ -1259,7 +1259,7 @@
             {
               "say": "fighter jet",
               "set": {
-                "bypassRatio": 1
+                "bypassRatio": 3
               }
             },
             {
@@ -1357,7 +1357,7 @@
             "50%, because both get the same air"
           ],
           "whyNot": [
-            "The fan does lose a lot of air. But the whole push gets smaller too, so its part shrinks less.",
+            "The fan does lose a lot of air. But it pushed far more than the middle before. So its part shrinks less.",
             null,
             "The hot gas shoots out much faster. The same amount of faster air pushes harder."
           ],
@@ -1380,7 +1380,7 @@
             null,
             "The push is the same, but the cost is not. Making air go very fast takes a lot more energy."
           ],
-          "explanation": "The propeller turns 96% of its power into moving the plane. The fan turns 77%. When planes fly much faster, the propeller loses its lead."
+          "explanation": "The propeller turns 96% of its power into moving the plane. The fan turns 77%. When planes fly much faster, a real propeller wastes more."
         }
       }
     },
@@ -1611,7 +1611,7 @@
             {
               "say": "lower bypass ratio",
               "set": {
-                "bypassRatio": 1
+                "bypassRatio": 3
               }
             },
             {
@@ -1688,7 +1688,7 @@
             {
               "label": "Helical tip speed",
               "none": "in a casing",
-              "text": "Relative to sound. Rotation and flight speed add as a right triangle."
+              "text": "Rotation and flight speed add as a right triangle. An inlet slows the air before the fan."
             }
           ],
           "verdicts": [
@@ -1709,7 +1709,7 @@
             "50%, because the mass flows match"
           ],
           "whyNot": [
-            "A share is a ratio. The total falls along with the fan stream, so the share falls more slowly than the mass flow.",
+            "A share is a ratio. The fan began at four times the core's thrust, so its share falls more slowly than its mass flow.",
             null,
             "Thrust is mass flow times velocity added. The core jet gains more velocity, so equal mass flow gives unequal thrust."
           ],
@@ -1732,7 +1732,7 @@
             null,
             "The useful power is equal. The power left in the wake is not, because it grows with the velocity added."
           ],
-          "explanation": "Ideal propulsive efficiency is 96% for the propeller and 77% for the fan. From about 700 km/h the tips near the speed of sound and it loses that lead."
+          "explanation": "Ideal propulsive efficiency is 96% for the propeller and 77% for the fan. From about 700 km/h the tips near the speed of sound, with losses this ideal figure leaves out."
         }
       }
     }
@@ -2048,13 +2048,13 @@
         {
           "say": "bypass ratio",
           "set": {
-            "bypassRatio": 1
+            "bypassRatio": 3
           }
         },
         {
           "say": "Changing the throttle",
           "set": {
-            "throttlePct": 100
+            "throttlePct": 40
           }
         },
         {

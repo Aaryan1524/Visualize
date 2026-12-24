@@ -300,3 +300,26 @@ test("hidden parts and a framed view are checked, undoable and dropped on a new 
     [{ frame: ["fan"], camera: "hero" }, /not both/], [{ camera: "moon" }, /one of: hero/], [{ finish: "spacex" }, /must be steel/], [{ code: "alert(1)" }, /accepts hidden/],
   ]) assert.throws(() => set(start, { scene }), reason, JSON.stringify(scene));
 });
+
+test("a preset chosen on a step brings its own picture, and a step chosen later keeps its own", () => {
+  const config = sampleConfig({ spec: { id: "turbofan" } });
+  config.controls.push({ id: "view", label: "What is drawn", min: 1, max: 3, step: 1, unit: "", hidden: true });
+  for (const v of config.variants) v.defaults.view = 1;
+  config.steps[0].sim = { ...config.steps[0].sim, view: 3 };
+  const start = createSessionState(config, {}), set = (session, patch) => applySessionEdit(config, session, { baseRevision: session.revision, op: "set_view", ...patch }).session;
+  assert.equal(start.view.params.view, 3);
+  const asked = set(start, { variant: "fighter" });
+  assert.equal(asked.view.params.view, 1, "the answer is not drawn in the step's special view");
+  assert.equal(set(asked, { step: 0, variant: "airliner" }).view.params.view, 3);
+});
+
+test("an answer ends when the reader moves to another step, but a chosen model stays", () => {
+  const moved = spec => {
+    const config = sampleConfig({ spec });
+    const set = (session, patch) => applySessionEdit(config, session, { baseRevision: session.revision, op: "set_view", ...patch }).session;
+    delete config.steps[1].variant;
+    return set(set(createSessionState(config, {}), { variant: "fighter" }), { step: 1 }).view.variant;
+  };
+  assert.equal(moved({ id: "turbofan", whatIfs: [{ id: "x" }] }), "airliner");
+  assert.equal(moved({ id: "turbofan" }), "fighter");
+});

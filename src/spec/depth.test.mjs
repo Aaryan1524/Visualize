@@ -27,8 +27,8 @@ test("a depth changes words and nothing the model computes", () => {
 test("numbers in the words come from the model, and unfamiliar units become directions", () => {
   const spec = atDepth(load(), "twelve");
   const state = params => evaluateSpecModel(spec, { ...engine, ...params });
-  assert.match(fillWords(spec, spec.steps[3].narration, state({})), /gives 80% of the push/);
-  assert.match(fillWords(spec, spec.steps[3].narration, state({ bypassRatio: 1 })), /gives 35% of the push/);
+  assert.match(fillWords(spec, spec.steps[3].narration, state({})), /this much of the push now: 80%/);
+  assert.match(fillWords(spec, spec.steps[3].narration, state({ bypassRatio: 1 })), /this much of the push now: 35%/);
   const chain = readChain(spec, spec.whatIfs[0], { ...engine, inletBlockedPct: 30 }, p => evaluateSpecModel(spec, p));
   assert.deepEqual(chain.map(l => l.after), ["70%", "goes up", "goes up", "80%", "75%"]);
 });

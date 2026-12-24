@@ -110,10 +110,10 @@ function buildBoard(kind) {
   if (kind === "one") {
     short = new THREE.Group();
     const bare = skin(0xb8552a, { metalness: 0.5, roughness: 0.4, emissive: 0xff3a10, emissiveIntensity: 1.4 });
-    add(short, new THREE.CylinderGeometry(0.075, 0.075, FRONT - BACK, 20).rotateX(Math.PI / 2), bare, [1.75, WIRE + 0.04, (FRONT + BACK) / 2]);
-    for (const z of [FRONT, BACK]) add(short, new THREE.SphereGeometry(0.13, 20, 16), bare, [1.75, WIRE + 0.04, z]);
-    const flow = chargeFlow(wirePath([...front, [1.75, WIRE, FRONT], [1.75, WIRE, BACK], ...cells], 0.22, true), { spacing: 0.23, size: 0.052, color: CHARGE, glow: 0.35, wobble: 0.012 });
-    short.userData.flow = flow; short.add(flow.mesh);
+    add(short, new THREE.CylinderGeometry(0.036, 0.036, FRONT - BACK, 20).rotateX(Math.PI / 2), bare, [1.75, WIRE, (FRONT + BACK) / 2]);
+    for (const z of [FRONT, BACK]) add(short, new THREE.SphereGeometry(0.11, 20, 16), bare, [1.75, WIRE, z]);
+    const flow = chargeFlow(wirePath([...front, [1.75, WIRE, FRONT], [1.75, WIRE, BACK], ...cells], 0.22, true), { spacing: 0.23, size: 0.07, color: CHARGE, glow: 0.35, wobble: 0.012 });
+    short.userData.flow = flow; short.userData.bare = bare; short.add(flow.mesh);
   }
   return { board, wires, charges, flows, battery, key, bulbs, main, short };
 }
@@ -139,10 +139,11 @@ export function mount(canvas, ctx = {}) {
   for (const s of [-1, 1]) { const a = new THREE.Vector3(0.1, WIRE, FRONT + 0.16), b = new THREE.Vector3(-0.4 + s * 2.28, 0.62, 3.16), m = add(lens, new THREE.CylinderGeometry(0.01, 0.01, a.distanceTo(b), 8), mark, a.clone().add(b).multiplyScalar(0.5).toArray()); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); m.castShadow = false; }
   const parts = { battery: one.battery.group, switch: one.key.group, bulb: one.main.group, wire: group(one.wires, one.board), electrons: one.charges, inside, cut_wire: group(cut, lens), shortcut: one.short, chain: group(chain.board, chain.wires, chain.charges, chain.battery.group, chain.key.group, ...chain.bulbs.map((b) => b.group)), branch: group(branch.board, branch.wires, branch.charges, branch.battery.group, branch.key.group, ...branch.bulbs.map((b) => b.group)) };
   parts.branch.position.z = SECOND;
-  const look = { battery: [[0.52, 0.74, 0], "moss"], switch: [[0.1, 0.0, 0.32], "ember"], bulb: [[0.2, 2.0, 0], "gold"], wire: [[LEFT, WIRE + 0.1, 0.3], "cobalt"], electrons: [[LEFT, WIRE + 0.1, -0.4], "cobalt"], inside: [[1.9, 0.1, 0.5], "cobalt"], cut_wire: [[-2.62, 0.05, 4.05], "ember"], shortcut: [[1.75, 0.25, 0], "ember"], chain: [[-3.6, 0.2, 1.9], "cobalt"], branch: [[-3.6, 0.2, 1.9], "cobalt"] };
+  const look = { battery: [[0.52, 0.74, 0], "moss"], switch: [[0.1, 0.0, 0.32], "ember"], bulb: [[0.12, 1.45, 0.05], "gold"], wire: [[LEFT, WIRE + 0.1, 0.3], "cobalt"], electrons: [[2.35, WIRE + 0.08, FRONT], "cobalt"], inside: [[1.9, 0.1, 0.5], "cobalt"], cut_wire: [[-2.62, 0.05, 4.05], "ember"], shortcut: [[1.75, 0.25, 0], "ember"], chain: [[-3.6, 0.2, 1.9], "cobalt"], branch: [[-3.6, 0.2, 1.9], "cobalt"] };
   for (const [id, [anchor, accent]] of Object.entries(look)) stage.registerPart(id, parts[id], { anchor, accent });
   const show = (id, on) => { parts[id].userData.hiddenBySim = !on; };
-  const glowOf = (watts) => Math.min(1.7, (Math.max(0, watts) / 1.4) ** 0.75), pace = (amps) => Math.min(4.5, 2.7 * amps);
+  // More power always looks brighter, right up to the most this lesson can give.
+  const glowOf = (watts) => 2 * (1 - Math.exp(-((Math.max(0, watts) / 1.4) ** 0.75) / 1.6)), pace = (amps) => Math.min(4.5, 2.7 * amps);
   return {
     engineKind: "A",
     getRegisteredIds: () => stage.getRegisteredIds(),
@@ -159,10 +160,16 @@ export function mount(canvas, ctx = {}) {
       const cells = sim.cells ?? 2, amps = sim.currentA ?? 0.3, watts = sim.bulbW ?? 0.9, shorted = sim.shorted > 0, two = sim.two > 0;
       for (const b of [one, chain, branch]) { b.battery.fill(cells, b === one && sim.flipped > 0, k); b.key.set(sim.open > 0, k); }
       one.main.set(glowOf(watts), k); one.main.snap(sim.burnt > 0);
-      // In a short circuit almost nothing passes through the bulb, so its beads stand still.
-      one.flows[0].update(step, shorted ? 0 : pace(amps), shorted ? (p) => p.x > 1.95 : undefined);
+      // Nothing sits in the gap of an open switch. In a short circuit almost nothing passes through the bulb, so its beads stand still.
+      const joined = (p) => !(sim.open > 0) || p.z < FRONT - 0.2 || p.x < -2.74 || p.x > -2.06;
+      one.flows[0].update(step, shorted ? 0 : pace(amps), (p) => joined(p) && (!shorted || p.x > 1.95));
       show("shortcut", shorted);
-      if (shorted) one.short.userData.flow.update(step, pace(amps));
+      if (shorted) {
+        one.short.userData.flow.update(step, pace(amps), joined);
+        const { bare } = one.short.userData;
+        // It glows only while current heats it.
+        bare.emissiveIntensity += (1.4 * Math.min(1, amps / 7.5) - bare.emissiveIntensity) * k;
+      }
       big.update(step, { drift: 0.55 * pace(amps), heat: Math.min(1, amps / 4) });
       for (const id of ["battery", "switch", "bulb", "wire", "electrons"]) show(id, !two);
       for (const id of ["inside", "cut_wire"]) show(id, !two && sim.view > 0);
@@ -170,8 +177,8 @@ export function mount(canvas, ctx = {}) {
       if (two) {
         for (const b of chain.bulbs) b.set(glowOf(sim.chainW ?? 0.23), k);
         for (const b of branch.bulbs) b.set(glowOf(sim.branchW ?? 0.9), k);
-        chain.flows[0].update(step, pace(sim.chainA ?? 0.15));
-        for (const f of branch.flows) f.update(step, pace(sim.branchA ?? 0.3));
+        chain.flows[0].update(step, pace(sim.chainA ?? 0.15), joined);
+        for (const f of branch.flows) f.update(step, pace(sim.branchA ?? 0.3), joined);
       }
       stage.render(step);
     },

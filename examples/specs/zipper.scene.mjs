@@ -6,7 +6,7 @@ import { cloth, createStudioStage } from "../../src/studio/engine-a.ts";
 
 // EDGE is from the middle to the tape, and REACH is how long a tooth is.
 export const EDGE = 0.34, REACH = 0.56;
-const PITCH = 0.6, MM = 0.24, START = -6, END = 5.8, MOUTH = 0.66, SPREAD = 0.2, CLOTH = 2.0, BUTTONS = 7.4;
+const PITCH = 0.6, MM = 0.24, START = -6, END = 6.6, MOUTH = 0.66, SPREAD = 0.2, CLOTH = 2.0, BUTTONS = 7.4;
 const skin = (color, more = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.05, ...more }); m.userData.lockColor = m.userData.glows = true; return m; };
 const add = (group, geometry, material, [x, y, z] = [0, 0, 0]) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,9 +17,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  */
 export function rowShape({ at, slope, slack = 0, lost = null }) {
   const long = MOUTH / slope;
+  const wall = (u) => slope * (Math.sqrt(u * u + 0.02) - Math.sqrt(0.02)), mouth = wall(long), leave = (slope * long) / Math.sqrt(long * long + 0.02);
   const offset = (x) => {
-    const u = x - at;
-    let f = u <= 0 ? 0 : u < long ? slope * (Math.sqrt(u * u + 0.02) - Math.sqrt(0.02)) : MOUTH + SPREAD * (u - long) - 0.012 * (u - long) ** 2;
+    const u = x - at, past = u - long;
+    // Past the slider the cloth carries on in the same direction, then eases off. It never jumps.
+    let f = u <= 0 ? 0 : past < 0 ? wall(u) : mouth + SPREAD * past - 0.012 * past ** 2 + (leave - SPREAD) * 0.3 * (1 - Math.exp(-past / 0.3));
     // Rows that were never locked drift apart again behind the slider.
     if (slack) f = Math.max(f, slack * (0.55 + 0.45 * Math.min(1, Math.max(0, -u) / 1.6)) * (1 + 0.16 * Math.sin(x * 1.9)));
     if (lost !== null) f += 0.1 * Math.exp(-(((x - lost) / 0.5) ** 2));
@@ -181,7 +183,7 @@ export function mount(canvas, ctx = {}) {
   const parts = { upper_teeth: zip.rows[0], lower_teeth: zip.rows[1], walls: zip.walls, wedge: zip.wedge, slider: new THREE.Group(), cloth: zip.fabric, pull: zip.arrows, buttons: pair.group };
   parts.slider.add(zip.slider, zip.tab);
   stage.root.add(zip.push);
-  const anchors = { upper_teeth: [[-5.85, 0.15, -0.35], "gold"], lower_teeth: [[-5.6, 0.15, 0.4], "gold"], walls: [[0, 0.25, 0], "cobalt"], wedge: [[0, 0.35, 0], "ember"], slider: [[-1.4, 0.3, -0.45], "slate"], cloth: [[-3.4, 0.2, 1.9], "cobalt"], pull: [[-2.6, 0.2, -2.3], "ember"], buttons: [[-4, 0.4, 0.3], "gold"] };
+  const anchors = { upper_teeth: [[-3.0, 0.15, 0.1], "gold"], lower_teeth: [[-5.1, 0.15, -0.1], "gold"], walls: [[0, 0.25, 0], "cobalt"], wedge: [[0, 0.35, 0], "ember"], slider: [[-1.4, 0.3, -0.45], "slate"], cloth: [[-3.4, 0.2, 1.9], "cobalt"], pull: [[-2.6, 0.2, -2.3], "ember"], buttons: [[-4, 0.4, 0.3], "gold"] };
   for (const [id, [anchor, accent]] of Object.entries(anchors)) stage.registerPart(id, parts[id], { anchor, accent: accent === "slate" ? "cobalt" : accent });
   const show = (id, on) => { parts[id].userData.hiddenBySim = !on; };
   let at = null, slack = 0, tug = 0, angle = null, force = null, cut = null;
