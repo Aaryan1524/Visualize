@@ -191,7 +191,7 @@ export function resolveVariantParams(config, overlays, variantName, overrides) {
   return controls.length ? validateControlValues(config, base, { allowEmpty: true }) : {};
 }
 
-export function resolveEffectiveParams(config, overlays, stepIndex, variantName, overrides) {
+export function resolveEffectiveParams(config, overlays, stepIndex, variantName, overrides, { answering = false } = {}) {
   const controls = Array.isArray(config.controls) ? config.controls : [];
   const step = config.steps?.[stepIndex];
   if (!step) throw new SessionError("INVALID_STEP", "Step index out of range.");
@@ -203,7 +203,8 @@ export function resolveEffectiveParams(config, overlays, stepIndex, variantName,
     const first = builtIns[0].defaults ?? {};
     const base = builtIns.find(v => v.name === rec.baseVariant)?.defaults ?? {};
     for (const [k, v] of Object.entries(base)) {
-      if (first[k] !== v) combined[k] = v;
+      // A preset chosen on this step also brings its own picture.
+      if (first[k] !== v || (answering && config.spec && controls.find(c => c.id === k)?.hidden)) combined[k] = v;
     }
   }
   if (!rec.builtIn) Object.assign(combined, rec.defaults);
@@ -734,11 +735,13 @@ export function applySessionEdit(config, session, edit, { dryRun = false } = {})
       throw new SessionError("INVALID_STEP", "Step out of range.");
     }
     const stepObj = config.steps[step];
-    const variant = edit.variant ?? (edit.step !== undefined && stepObj?.variant ? stepObj.variant : session.view.variant);
+    // Mirror Director: a preset that answers a question ends when the reader moves on. A saved scenario stays.
+    const answered = step !== session.view.step && (config.spec?.whatIfs || config.spec?.comparisons) && builtInVariants(config).some(v => v.name === session.view.variant);
+    const variant = edit.variant ?? (edit.step !== undefined && stepObj?.variant ? stepObj.variant : answered ? builtInVariants(config)[0].name : session.view.variant);
     checkStepVariantCompatibility(config, session.overlays, step, variant);
     const stepOrVariantChanged = step !== session.view.step || variant !== session.view.variant;
     const params = stepOrVariantChanged
-      ? resolveEffectiveParams(config, session.overlays, step, variant, edit.params)
+      ? resolveEffectiveParams(config, session.overlays, step, variant, edit.params, { answering: edit.step === undefined })
       : edit.params !== undefined
         ? { ...session.view.params, ...validateControlValues(config, edit.params, { allowEmpty: true }) }
         : { ...session.view.params };

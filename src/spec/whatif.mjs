@@ -8,7 +8,9 @@ const record = value => Boolean(value) && typeof value === "object" && !Array.is
 
 export function formatReading(value, unit = "") {
   if (!Number.isFinite(value)) return "—";
-  const number = Math.abs(value) >= 1000 ? Math.round(value).toLocaleString("en-US") : String(value);
+  // A model keeps every digit it works with. The page shows two, unless a small number needs more.
+  const long = Math.abs(value * 1000 - Math.round(value * 1000)) > 1e-6, short = long ? Number(Math.abs(value) < 0.1 ? value.toPrecision(2) : value.toFixed(2)) : Number(value.toFixed(3));
+  const number = Math.abs(value) >= 1000 ? Math.round(value).toLocaleString("en-US") : String(short);
   return number + (!unit || unit === "%" || unit === "x" ? unit : " " + unit);
 }
 

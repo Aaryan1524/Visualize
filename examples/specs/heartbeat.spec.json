@@ -209,9 +209,9 @@
   "parameters": [
     {
       "id": "heartRate",
-      "label": "Heart rate",
+      "label": "Resting rate",
       "min": 75,
-      "max": 180,
+      "max": 200,
       "step": 5,
       "default": 75,
       "unit": "beats/min",
@@ -284,7 +284,7 @@
       "Fitted to a resting adult: 75 beats a minute, 130 mL full and 70 mL sent out.",
       "The squeeze takes 270 ms at rest and shortens with the square root of the time for one beat.",
       "Refilling slows as the ventricle fills. Its time constant is chosen so that flow levels off between 120 and 160 beats a minute.",
-      "Exercise raises the rate, the refill speed and the strength of the squeeze together. The rate stops at 180.",
+      "Exercise raises the rate, the refill speed and the strength of the squeeze together. The rate stops at 200.",
       "Both sides send out the same amount, unless the left inlet valve leaks.",
       "A leak is sudden. The heart has not had time to grow.",
       "The athlete's heart sends out the same flow at rest and the same share of its volume."
@@ -294,7 +294,7 @@
         "id": "beatsPerMin",
         "label": "Beats",
         "unit": "beats/min",
-        "expr": "min(topRate, heartRate + exerciseRise * effortPct / 100)"
+        "expr": "round(heartRate + (topRate - heartRate) * exerciseShare * effortPct / 100)"
       },
       {
         "id": "cycleMs",
@@ -446,14 +446,14 @@
       {
         "id": "topRate",
         "label": "Fastest heart rate in the model",
-        "value": 180,
+        "value": 200,
         "unit": "beats/min"
       },
       {
-        "id": "exerciseRise",
-        "label": "Rise in heart rate at full exercise",
-        "value": 75,
-        "unit": "beats/min"
+        "id": "exerciseShare",
+        "label": "Share of the way to the fastest rate at full exercise",
+        "value": 0.6,
+        "unit": ""
       },
       {
         "id": "restCycle",
@@ -551,7 +551,7 @@
   "whatIfs": [
     {
       "id": "racing",
-      "question": "What if the heart races while you sit still?",
+      "question": "What if only the heart rate goes up?",
       "asks": [
         "the heart races",
         "my heart races",
@@ -600,7 +600,7 @@
           "still": "The change in flow is too small to show here."
         }
       ],
-      "note": "A simple model of a healthy heart at rest. Above about 160 beats a minute, the flow starts to fall."
+      "note": "A simple model of a healthy heart. At rest, the flow drifts down past about 160 beats a minute."
     },
     {
       "id": "running",
@@ -681,7 +681,7 @@
           "observe": "outputL",
           "part": "red_blood",
           "moves": "down",
-          "text": "The body gets less blood each minute, though the heart works as hard as before."
+          "text": "The body gets less blood each minute, though the heart squeezes out as much as before."
         }
       ],
       "note": "Shows a sudden leak. Over months a real heart grows to make up for part of it."
@@ -708,7 +708,7 @@
       "camera": "versus",
       "callouts": [
         {
-          "target": "left_ventricle",
+          "target": "aorta",
           "label": "Everyday heart"
         },
         {
@@ -772,10 +772,10 @@
       ],
       "explanation": "The flow rises to about 6.3 litres a minute. Each beat shrinks from 70 mL to about 40, because the pause for refilling is cut from 530 to 190 thousandths of a second."
     },
-    "manipulate": "Set Heart rate to 120 in Tune, then to 180. Compare the flow each minute.",
-    "discover": "At 120 the flow is 6.2 litres. At 180 it is about the same, at 6.3. All those extra beats bring almost nothing.",
+    "manipulate": "Set Resting rate to 120 in Tune, then to 200. Compare the flow each minute.",
+    "discover": "At 120 the flow is 6.2 litres. At 200 it is 6.2 again. All those extra beats bring nothing.",
     "explain": "Flow is beats times the blood in each beat. Racing raises one and lowers the other. To move much more blood, the heart must also refill faster.",
-    "test": "Reach at least 15 litres a minute. Use Heart rate and Exercise in Tune.",
+    "test": "Reach more than 15 litres a minute. Use Resting rate and Exercise in Tune.",
     "transfer": "The same rule works in reverse. Look at an athlete at rest.",
     "transferChoice": {
       "prompt": "An athlete's heart can beat just 45 times a minute at rest. How does the body still get enough blood?",
@@ -881,12 +881,12 @@
         "step": "Get fifteen litres a minute",
         "preset": "rest",
         "params": {
-          "heartRate": 180
+          "heartRate": 200
         },
         "checks": [
           {
             "field": "outputL",
-            "eq": 6.3,
+            "eq": 6.2,
             "unit": "L/min"
           }
         ],
@@ -969,7 +969,7 @@
         "ms"
       ],
       "labels": {
-        "heartRate": "Heart speed",
+        "heartRate": "Heart speed at rest",
         "effortPct": "Exercise",
         "squeezePct": "Strength",
         "leakPct": "Leaky door",
@@ -1049,7 +1049,7 @@
       },
       "answers": {
         "racing": {
-          "question": "What if your heart races while you sit still?",
+          "question": "What if only the heart speed goes up?",
           "chain": [
             {
               "text": "The spark goes off more often."
@@ -1098,7 +1098,7 @@
               "text": "Less blood goes out to the body."
             },
             {
-              "text": "Your body gets less blood, but the heart works just as hard."
+              "text": "Your body gets less blood, but the heart still squeezes out just as much."
             }
           ],
           "note": "This shows a sudden leak. A real heart can slowly grow to help."
@@ -1139,7 +1139,7 @@
         "observe": "This heart is resting. It beats 75 times a minute and moves about 5.3 litres.",
         "predict": "Now it races at 160 beats a minute. You are still sitting down. What happens to the blood flow?",
         "predictChoice": {
-          "prompt": "The heart beats twice as fast. What happens to the blood it moves each minute?",
+          "prompt": "The heart beats more than twice as fast. What happens to the blood it moves each minute?",
           "options": [
             "It doubles, to about 11 litres",
             "It goes up a little, to about 6.3 litres",
@@ -1152,10 +1152,10 @@
           ],
           "explanation": "It moves about 6.3 litres. Each beat drops from 70 mL to about 40."
         },
-        "manipulate": "Set Heart speed to 120 in Tune, then to 180. Watch the blood each minute.",
-        "discover": "At 120 it moves 6.2 litres. At 180 it moves 6.3. All those extra beats hardly help.",
+        "manipulate": "Set Heart speed at rest to 120 in Tune, then to 200. Watch the blood each minute.",
+        "discover": "At 120 it moves 6.2 litres. At 200 it moves 6.2 again. All those extra beats do not help.",
         "explain": "What counts is how many beats there are and how big each beat is. Racing gives more beats but makes them smaller.",
-        "test": "Try to move at least 15 litres a minute. Use Heart speed and Exercise in Tune.",
+        "test": "Try to move more than 15 litres a minute. Use Heart speed at rest and Exercise in Tune.",
         "transfer": "Now think about it the other way round, with an athlete who is resting.",
         "transferChoice": {
           "prompt": "An athlete's heart may beat only 45 times a minute. How does the body get enough blood?",
@@ -1275,7 +1275,7 @@
           "narration": "Each beat sends out about 70 mL, a few big spoonfuls. In one minute that adds up to about five litres. A weak heart leaves more blood behind.",
           "callouts": [
             "The left pump",
-            "70 mL goes out"
+            "70 mL leaves at rest"
           ],
           "cues": [
             {
@@ -1293,7 +1293,7 @@
         {
           "tab": "Thick wall",
           "title": "Why is one wall so thick?",
-          "narration": "Both pumps move the same amount of blood. The lungs are close, so that pump has a thin wall. The other pump must reach your toes, so it needs a thick, strong wall.",
+          "narration": "Both pumps move the same amount of blood. The lungs are easy to push blood through, so that pump has a thin wall. The other pump must push much harder to reach your toes. So its wall is thick and strong.",
           "callouts": [
             "Thin wall",
             "Thick wall"
@@ -1316,12 +1316,12 @@
         {
           "tab": "Your turn",
           "title": "Move fifteen litres a minute",
-          "narration": "When you climb stairs, your body wants far more blood. A fast heart alone is not enough, because it has no time to refill. Exercise helps it refill faster too.",
+          "narration": "When you climb stairs, your body wants far more blood. A fast heart alone is not enough, because it has too little time to refill. Exercise helps it refill faster too.",
           "callouts": [
             "Blood coming back",
             "Blood going out"
           ],
-          "prompt": "Move at least 15 litres a minute. Use Heart speed and Exercise in Tune.",
+          "prompt": "Move more than 15 litres a minute. Use Heart speed at rest and Exercise in Tune.",
           "success": "You moved 15 litres a minute. The heart had to refill faster too.",
           "cues": [
             {
@@ -1390,7 +1390,7 @@
       },
       "answers": {
         "racing": {
-          "question": "What if the rate rises at rest?",
+          "question": "What if only the rate rises?",
           "chain": [
             {
               "text": "The sinoatrial node fires at a shorter interval."
@@ -1493,10 +1493,10 @@
           ],
           "explanation": "Output is about 6.3 L/min. Stroke volume falls to about 40 mL while the rate more than doubles."
         },
-        "manipulate": "Set Heart rate to 120 in Tune, then to 180. Compare cardiac output.",
-        "discover": "6.2 L/min at 120 and 6.3 at 180. The curve is nearly flat over that range.",
+        "manipulate": "Set Resting rate to 120 in Tune, then to 200. Compare cardiac output.",
+        "discover": "6.2 L/min at 120 and 6.2 at 200. The curve rises slightly, then falls back over that range.",
         "explain": "Cardiac output is rate times stroke volume. Filling follows an exponential, so shortening diastole costs little at first and a lot later.",
-        "test": "Reach a cardiac output of at least 15 L/min with Heart rate and Exercise in Tune.",
+        "test": "Reach a cardiac output of more than 15 L/min with Resting rate and Exercise in Tune.",
         "transfer": "Apply the same product to resting bradycardia in an athlete.",
         "transferChoice": {
           "prompt": "Resting rate is 45 per minute. What keeps cardiac output normal?",
@@ -1618,8 +1618,8 @@
           "title": "Stroke volume times rate",
           "narration": "End diastolic volume is 130 mL and stroke volume is 70 mL. Ejection fraction is the ratio of the second to the first. Lower contractility leaves more volume behind at the end of systole.",
           "callouts": [
-            "EDV 130 mL",
-            "SV 70 mL"
+            "EDV at rest 130 mL",
+            "SV at rest 70 mL"
           ],
           "show": [
             "beatMl",
@@ -1667,7 +1667,7 @@
         },
         {
           "tab": "Your turn",
-          "title": "Reach 15 L/min",
+          "title": "Pass 15 L/min",
           "narration": "Rate alone reaches a plateau, because diastole shortens faster than systole. Raising output further takes a faster filling rate and a higher ejection fraction. Exercise changes both.",
           "callouts": [
             "Venous return",
@@ -1676,8 +1676,8 @@
           "show": [
             "fullMl"
           ],
-          "prompt": "Reach at least 15 L/min. Use Heart rate and Exercise in Tune.",
-          "success": "Cardiac output is at least 15 L/min. It took filling rate and contractility as well as rate.",
+          "prompt": "Reach more than 15 L/min. Use Resting rate and Exercise in Tune.",
+          "success": "Cardiac output is more than 15 L/min. It took filling rate and contractility as well as rate.",
           "cues": [
             {
               "say": "diastole",
@@ -1895,11 +1895,11 @@
       "callouts": [
         {
           "target": "left_ventricle",
-          "label": "Holds about 130 mL"
+          "label": "Holds 130 mL at rest"
         },
         {
           "target": "aorta",
-          "label": "70 mL leaves"
+          "label": "70 mL leaves at rest"
         }
       ],
       "cues": [
@@ -1999,9 +1999,9 @@
         }
       ],
       "tryOut": {
-        "prompt": "Reach at least 15 litres a minute. Use Heart rate and Exercise in Tune.",
+        "prompt": "Reach more than 15 litres a minute. Use Resting rate and Exercise in Tune.",
         "successText": "You reached 15 litres a minute. It took a faster refill as well as more beats.",
-        "expr": "outputL >= 15"
+        "expr": "outputL > 15"
       },
       "cues": [
         {
@@ -2287,7 +2287,7 @@
         "step": 6,
         "variant": "rest",
         "params": {
-          "heartRate": 180,
+          "heartRate": 200,
           "effortPct": 0,
           "squeezePct": 100,
           "leakPct": 0,
@@ -2295,11 +2295,11 @@
           "athlete": 0,
           "athleteBpm": 45
         },
-        "basis": "At 180 beats and rest the ventricle fills to 65 mL and sends out 35 mL. 180 × 34.8 mL = 6.3 L.",
+        "basis": "At 200 beats and rest: cycle 300 ms, squeeze 270 × √(300/800) = 165 ms, so 135 ms to fill. u = e^(−135/600) = 0.799. The ventricle fills to 57 mL and sends out 31 mL. 200 × 30.8 mL = 6.2 L.",
         "checks": [
           {
             "field": "outputL",
-            "eq": 6.3
+            "eq": 6.2
           }
         ],
         "accepted": false
@@ -2318,7 +2318,7 @@
           "athlete": 0,
           "athleteBpm": 45
         },
-        "basis": "80% exercise gives 75 + 60 = 135 beats. The model sends out about 121 mL a beat, and 135 × 0.1213 L = 16.4 L.",
+        "basis": "80% exercise goes 0.8 × 0.6 = 48% of the way from 75 to 200, which is 135 beats. The model sends out about 121 mL a beat, and 135 × 0.1213 L = 16.4 L.",
         "checks": [
           {
             "field": "outputL",
@@ -2541,7 +2541,7 @@
       "checks": [
         {
           "field": "outputL",
-          "min": 15
+          "min": 15.1
         }
       ]
     },

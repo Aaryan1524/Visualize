@@ -90,6 +90,7 @@ function normalizeControls(controls) {
     ...(c?.values === undefined ? {} : discreteStops(c)),
     ...(c?.hidden === true ? { hidden: true } : {}),
     ...(typeof c?.showWhen === "string" ? { showWhen: c.showWhen } : {}),
+    ...(Array.isArray(c?.states) ? { states: c.states.map(String) } : {}),
   }));
 }
 
