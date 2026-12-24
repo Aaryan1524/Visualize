@@ -168,9 +168,9 @@ try {
     assert.deepEqual(await numbers(), before);
     await shot("twelve-turboprop");
     await live("send", ...view({ variant: "airliner", step: 3 }));
-    await frame.waitForFunction(() => /the fan gives 80% of the push/.test(document.querySelector(".sd-depth-words")?.textContent));
+    await frame.waitForFunction(() => /this much of the push now: 80%/.test(document.querySelector(".sd-depth-words")?.textContent));
     await typed("air around to 1");
-    await frame.waitForFunction(() => /the fan gives 35% of the push/.test(document.querySelector(".sd-depth-words").textContent));
+    await frame.waitForFunction(() => /this much of the push now: 35%/.test(document.querySelector(".sd-depth-words").textContent));
     assert.deepEqual(await overlaps(), []);
     assert.deepEqual((await labels()).sort(), ["Outer cover", "Push from the fan"]);
     await shot("twelve");

@@ -2,10 +2,11 @@
 import { answerWords, sentences } from "../contracts/speech.mjs";
 import { onGrid } from "../evidence/validate.mjs";
 import { atDepth, fillWords } from "./depth.mjs";
+import { evaluateExpr } from "./expr.mjs";
 import { evaluateSpecModel } from "./integrators.mjs";
 
-// Opening a step returns to a preset, so those come first.
-const MAX_READINGS = 12;
+// Opening a step returns to a preset, so those come first. Enough for every stop of one slider.
+const MAX_READINGS = 40;
 const list = value => Array.isArray(value) ? value : [];
 
 // A sentence that reads a value is recorded for each value one control can give it.
@@ -46,7 +47,23 @@ export function voiceFor(spec, recorded) {
 // A cue shows a part, or moves a control, at the moment the voice reaches a phrase.
 export function cueIssues(spec) {
   const issues = [], taken = new Set([...list(spec.whatIfs), ...list(spec.comparisons)].flatMap(w => Object.keys(w.set ?? {})));
-  const check = (step, at) => {
+  const defaults = Object.fromEntries(spec.parameters.map(p => [p.id, p.default]));
+  // Every stop the voice moves the controls through, from each preset. None may solve the reader's challenge.
+  const solves = (step, cues) => (spec.variants?.length ? spec.variants : [{}]).some(v => {
+    const params = { ...defaults, ...v.defaults, ...step.sim }, solved = () => { try { return Boolean(evaluateExpr(step.tryOut.expr, evaluateSpecModel(spec, params))); } catch { return false; } };
+    if (solved()) return false;
+    return cues.some(cue => {
+      const from = { ...params };
+      return Array.from({ length: 21 }, (_, k) => k / 20).some(k => {
+        for (const [id, to] of Object.entries(cue.set ?? {})) {
+          const p = spec.parameters.find(x => x.id === id);
+          params[id] = Number((p.min + Math.round((from[id] + (to - from[id]) * k - p.min) / p.step) * p.step).toFixed(6));
+        }
+        return solved();
+      });
+    });
+  });
+  const check = (step, at, task) => {
     if (step?.cues === undefined) return;
     const fail = message => issues.push([at, message]);
     if (!Array.isArray(step.cues) || !step.cues.length || step.cues.length > 6) return fail("List 1 to 6 cues.");
@@ -64,13 +81,15 @@ export function cueIssues(spec) {
         else if (taken.has(id)) fail(`${id} opens a what-if or comparison, so narration may not move it.`);
       }
     }
+    if (task && !issues.some(([where]) => where === at) && solves(task, step.cues)) fail("The voice may not solve the challenge for the reader.");
   };
   spec.steps.forEach((step, i) => {
-    check(step, `$.steps[${i}].cues`);
+    const task = step.tryOut && step;
+    check(step, `$.steps[${i}].cues`, task);
     list(spec.depths).forEach((d, k) => {
       if (!d?.steps) return;
       if (step.cues && !d.steps[i]?.cues) issues.push([`$.depths[${k}].steps[${i}].cues`, "Cue this depth's own words too."]);
-      check(d.steps[i], `$.depths[${k}].steps[${i}].cues`);
+      check(d.steps[i], `$.depths[${k}].steps[${i}].cues`, task);
     });
   });
   return issues;

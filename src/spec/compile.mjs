@@ -96,7 +96,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   const displayUnit = unit => valid.model.integrator && unit && unit !== "%" ? " " + unit : unit ?? "";
   const controls = valid.parameters.map(p => ({
     id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
-    ...(p.slider === false ? { hidden: true } : {}), ...(p.showWhen ? { showWhen: p.showWhen } : {}),
+    ...(p.slider === false ? { hidden: true } : {}), ...(p.showWhen ? { showWhen: p.showWhen } : {}), ...(p.states ? { states: p.states } : {}),
   }));
 
   const telemetry = (valid.model.equations ?? []).filter(eq => eq.readout !== false).map(eq => ({

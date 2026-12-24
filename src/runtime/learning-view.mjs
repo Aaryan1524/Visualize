@@ -81,6 +81,10 @@ function installLearningView(config, studio) {
     else { studio.seekStep(view.step); studio.setVariant(view.variant); studio.setSim(view.params); }
     return Object.fromEntries((studio.state().telemetry ?? []).map(t => [t.id, t]));
   }
+  // A hidden control that no answer sets only chooses the picture, so the words hold whatever it is.
+  const switches = new Set([...(spec.whatIfs ?? []), ...(spec.comparisons ?? [])].flatMap(w => Object.keys(w.set)));
+  const visible = params => JSON.stringify(Object.entries(params ?? {}).filter(([id]) => switches.has(id) || !config.controls?.find(c => c.id === id)?.hidden).sort());
+  const shows = view => !view || visible(studio.state().params) === visible({ ...studio.state().params, ...view.params });
   // Change the model first, then talk about it.
   let voice = 0;
   function speakAfter(change, words) {
@@ -175,6 +179,11 @@ function installLearningView(config, studio) {
     const next = Math.max(0, Math.min(stages.length - 1, index));
     state.stageIndex = next;
     const cur = stages[next];
+    clearControlHighlight();
+    speakAfter(() => {
+      if (cur.choice) ask(cur.id);
+      else if (!shows(moves[cur.id])) run(moves[cur.id]);
+    }, cur.choice?.prompt ?? cur.text);
     if (cur.id === "manipulate") {
       state.baselineParams = paramsKey();
       if (typeof studio.toggleControls === "function") studio.toggleControls(true);
@@ -182,12 +191,24 @@ function installLearningView(config, studio) {
     } else {
       applyControlHighlight(false);
     }
-    speakAfter(() => { if (cur.choice) ask(cur.id); }, cur.choice?.prompt ?? cur.text);
     render();
+  }
+
+  // Studio can open on an experiment of the reader's own. Keep it, and offer the state the words describe.
+  let matched = true;
+  function observed() {
+    matched = shows(moves.observe);
+    if (matched) return telemetryChips();
+    const b = el("button", "sd-learn-nav sd-learn-show", "Show this on the model");
+    b.type = "button";
+    b.addEventListener("click", () => { run(moves.observe); render(); });
+    return b;
   }
 
   function render() {
     const isStudio = document.body.dataset.mode === "studio";
+    // The caption belongs to the step as it opens. It must not answer the guide's question, or contradict what the guide has changed.
+    document.body.toggleAttribute("data-guide-talks", isStudio && !state.collapsed && !["observe", "manipulate"].includes(stages[state.stageIndex].id));
     if (!isStudio) {
       clearControlHighlight();
       return;
@@ -259,7 +280,7 @@ function installLearningView(config, studio) {
     }
 
     if (stage.id === "observe" || stage.id === "discover") {
-      const chips = telemetryChips();
+      const chips = stage.id === "observe" ? observed() : telemetryChips();
       if (chips) card.append(chips);
     }
 
@@ -297,7 +318,6 @@ function installLearningView(config, studio) {
         state.transferIndex = null;
         state.manipulated = false;
         state.shown = {};
-        if (moves.observe) run(moves.observe);
         goTo(0);
       } else {
         goTo(state.stageIndex + 1);
@@ -329,6 +349,7 @@ function installLearningView(config, studio) {
   const telemetry = document.getElementById("sd-telemetry");
   if (telemetry) {
     new MutationObserver(() => {
+      if (stages[state.stageIndex]?.id === "observe" && !state.collapsed && matched !== shows(moves.observe)) return render();
       const current = wrap.querySelector(".sd-learn-metrics");
       if (current) current.replaceWith(telemetryChips() ?? "");
     }).observe(telemetry, { childList: true });

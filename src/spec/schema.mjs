@@ -123,6 +123,10 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         fail("INVALID_RANGE", p, "Parameter requires finite min < max, step > 0, and default within [min, max].");
       } else {
         defaultParams[c.id] = c.default;
+        if (c.states !== undefined && (!Array.isArray(c.states) || c.states.length !== Math.round((c.max - c.min) / c.step) + 1 ||
+            c.states.length > 6 || c.states.some(s => typeof s !== "string" || !s.trim() || s.length > 12))) {
+          fail("INVALID_STATES", p + ".states", "Name every stop of the slider in up to 12 characters, for 6 stops or fewer.");
+        }
       }
     });
   }
