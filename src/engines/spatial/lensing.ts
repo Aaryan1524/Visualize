@@ -144,7 +144,13 @@ void main() {
   vec3 e = (right * q.x + up * q.y) / aim;
   // Sky: points of light and thin cloud on a far wall, seen along the bent ray.
   float turn = turned(aim) * bend;
-  vec2 at = q / aim * (aim * size * zoom - 5. * turn) + vec2(atan(forward.x, -forward.z), asin(clamp(forward.y, -1., 1.))) * 9.;
+  vec2 at = q * size * zoom - q / aim * 5. * turn, home = vec2(dot(center, right), dot(center, up));
+  if (hasRival > .5) {
+    // Both holes bend the same sky, so the two halves of the picture meet without a seam.
+    vec2 other = vec2(dot(vPoint - rival, right), dot(vPoint - rival, up));
+    at += home * zoom - normalize(other) * 5. * turned(length(other) / size);
+  }
+  at += vec2(atan(forward.x, -forward.z), asin(clamp(forward.y, -1., 1.))) * 9.;
   vec4 sky = vec4(0.);
   for (int i = 0; i < 3; i++) {
     float cell = i == 0 ? .62 : i == 1 ? .34 : .2;
