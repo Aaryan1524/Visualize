@@ -147,6 +147,10 @@ export function guidedMoves(spec) {
     params: { ...defaults, ...spec.variants?.find((v) => v.name === s.preset)?.defaults, ...s.params },
   });
   const moves = { observe: view(find(checks.stages.observe)) };
+  // Try starts with its control where Observe left it, and Discover shows the result it talks about.
+  const tried = find(checks.stages.manipulate), found = find(checks.stages.discover), control = Object.keys(tried?.params ?? {})[0];
+  if (control) moves.manipulate = { ...view(tried), params: { ...view(tried).params, [control]: moves.observe.params[control] } };
+  if (found) moves.discover = view(found);
   for (const stage of ["predict", "transfer"]) {
     if (!spec.learningLoop?.[stage + "Choice"]) continue;
     const after = find(checks.stages[stage]);
