@@ -423,6 +423,12 @@ test("an answer runs from the state its question describes", () => {
   }
 });
 
+test("Try starts where Observe left its control, and Discover shows the result it talks about", () => {
+  const { observe, manipulate, discover } = guidedMoves(load("jet-engine"));
+  assert.deepEqual([observe, manipulate, discover].map((m) => m.params.bypassRatio), [8, 8, 2]);
+  assert.ok(manipulate.step === discover.step && manipulate.step !== observe.step);
+});
+
 test("a reading level words the guide without changing its answers", () => {
   const s = load("jet-engine"), twelve = s.depths.find((d) => d.id === "twelve");
   validateSpec(s);

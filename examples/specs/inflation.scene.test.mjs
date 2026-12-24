@@ -11,7 +11,7 @@ const run = (params) => evaluateModelEquations(model.equations, { ...defaults, .
 test("the bars show the same price as the page, in every year", () => {
   for (let growth = 1; growth <= 8; growth++) for (let years = 0; years <= 30; years++) for (const calm of [0, 1]) for (const more of [0, 1]) {
     const said = run({ growth, years, calm, more }), drawn = priceAt(years, { growth, calm, breadPct: said.breadPct });
-    assert.ok(Math.abs(said.priceNow - drawn) <= 0.012 + drawn * 0.006, `${growth}% for ${years} years: ${said.priceNow} on the page, ${drawn} in the bars`);
+    assert.ok(Math.abs(said.priceNow - drawn) <= 0.0051, `${growth}% for ${years} years: ${said.priceNow} on the page, ${drawn} in the bars`);
   }
 });
 
@@ -26,4 +26,18 @@ test("everything drawn fits on the stall and the shelf", () => {
     const { breadTimes, buys, savedCoins, payCoins } = run({ growth, years, calm, more, faster, bank });
     assert.ok(4 * breadTimes <= 12 && buys <= 30 && savedCoins <= 40 && payCoins <= 420, JSON.stringify({ growth, years, breadTimes, buys, savedCoins, payCoins }));
   }
+});
+
+test("the last bar rises by the inflation that the page names, even when people suddenly spend faster", () => {
+  for (let growth = 1; growth <= 8; growth++) for (let years = 1; years <= 30; years++) for (const calm of [0, 1]) for (const more of [0, 1]) for (const faster of [0, 1]) {
+    const said = run({ growth, years, calm, more, faster }), before = priceAt(years - 1, { growth, calm, breadPct: said.breadPct });
+    assert.ok(Math.abs((said.ratio / before - 1) * 100 - said.inflationPct) <= 0.051, JSON.stringify({ growth, years, calm, more, faster, said: said.inflationPct }));
+  }
+});
+
+test("a jar that is a crumb short of 15 loaves does not count as 15", () => {
+  assert.equal(run({ growth: 1, years: 29 }).buys, 14.9);
+  assert.equal(run({ growth: 4, years: 30, more: 1 }).buys, 14.9);
+  assert.equal(run({ growth: 1, years: 28 }).buys, 15.1);
+  assert.equal(run({ years: 0 }).buys, 20);
 });

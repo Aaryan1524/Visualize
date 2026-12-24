@@ -37,3 +37,7 @@ test("the globe turns so that a chosen direction faces the front", () => {
   assert.ok(side.clone().applyQuaternion(earth.group.quaternion).x > 0, "and the second one lies to the right");
   assert.ok(earth.dots > 100);
 });
+
+test("a spacing that would never end is refused", () => {
+  for (const spacing of [0, -2, NaN]) assert.throws(() => globe({ spacing }), RangeError);
+});

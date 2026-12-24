@@ -17,7 +17,8 @@
     "comparisons-v1",
     "depths-v1",
     "session-v1",
-    "evidence-v2"
+    "evidence-v2",
+    "conditional-readouts-v1"
   ],
   "mechanism": {
     "source": "the words of a sentence",
@@ -345,19 +346,46 @@
         "id": "dogPct",
         "label": "Taken from the dog",
         "unit": "%",
-        "expr": "round(fullPct * dogShare, 1)"
+        "expr": "round(fullPct * dogShare, 1)",
+        "readout": false
       },
       {
         "id": "pondPct",
         "label": "Taken from the pond",
         "unit": "%",
-        "expr": "round(fullPct * pondShare, 1)"
+        "expr": "round(fullPct * pondShare, 1)",
+        "readout": false
       },
       {
         "id": "otherPct",
         "label": "Taken from each other word",
         "unit": "%",
-        "expr": "round(fullPct / scoreSum, 1)"
+        "expr": "round(fullPct / scoreSum, fullPct / scoreSum < 0.1 ? 2 : 1)",
+        "readout": false
+      },
+      {
+        "id": "dogNow",
+        "label": "Taken from the dog",
+        "unit": "%",
+        "expr": "dogPct",
+        "definedWhen": "view > 2 || sharp != 3 || deep > 0 || mask > 0 || more > 0 || relay > 0",
+        "unavailable": "not yet"
+      },
+      {
+        "id": "pondNow",
+        "label": "Taken from the pond",
+        "unit": "%",
+        "expr": "pondPct",
+        "definedWhen": "view > 2 || sharp != 3 || deep > 0 || mask > 0 || more > 0 || relay > 0",
+        "unavailable": "not yet"
+      },
+      {
+        "id": "otherNow",
+        "label": "Taken from each other word",
+        "unit": "%",
+        "expr": "otherPct",
+        "definedWhen": "view > 2 || sharp != 3 || deep > 0 || mask > 0 || more > 0 || relay > 0",
+        "unavailable": "not yet"
       },
       {
         "id": "topPct",
@@ -386,13 +414,6 @@
         "unit": "",
         "readout": false,
         "expr": "itPlace - dogPlace"
-      },
-      {
-        "id": "aKept",
-        "label": "Left on arrival, all at once",
-        "unit": "%",
-        "readout": false,
-        "expr": "fullPct"
       },
       {
         "id": "bKept",
@@ -453,7 +474,8 @@
     "limits": [
       "A real model learns its scores from a lot of text, and nobody sets them by hand.",
       "Real models look in many ways at once, and mix the results between rounds.",
-      "A wide arc shows what a word takes. It does not prove why a real model gave its answer."
+      "A wide arc shows what a word takes. It does not prove why a real model gave its answer.",
+      "Only the second look, where “it” finds its match, is worked out. The first look and the arcs of the other words are sketches."
     ]
   },
   "variants": [
@@ -690,19 +712,15 @@
         },
         {
           "label": "Left on arrival",
-          "a": "aKept",
           "b": "bKept",
-          "wins": "a",
-          "better": "high",
-          "text": "Here, 70% survives each time the meaning is handed on."
+          "text": "Here, 70% survives each time the meaning is handed on.",
+          "none": "no hand-over"
         },
         {
           "label": "Work for this text",
           "a": "pairs",
           "b": "words",
-          "wins": "b",
-          "better": "low",
-          "text": "Comparisons on one side, hand-overs on the other."
+          "text": "Comparisons on one side, hand-overs on the other. They are not the same size of job."
         }
       ],
       "verdicts": [
@@ -734,7 +752,7 @@
     "manipulate": "Set Match strength to 2 in Tune, then to 1. Watch the wide arc get thinner.",
     "discover": "The dog gives 91.2% at a strength of 3, 79.1% at 2 and 58.3% at 1. The shares always add up to 100%.",
     "explain": "Each word gets a score, and the scores become shares. A small lead in score becomes a big lead in share.",
-    "test": "Make “it” take at least 95% from the dog. Use Match strength in Tune.",
+    "test": "Make “it” take more than 95% from the dog. Use Match strength in Tune.",
     "transfer": "A new sentence: The dog left the pond because it was deep. Only the last word is different.",
     "transferChoice": {
       "prompt": "The last word is now deep. Where does “it” take most of its meaning from?",
@@ -943,7 +961,10 @@
         "leadPct": "Lead of the best match",
         "words": "Words in the text",
         "pairs": "Looks in one round",
-        "topPct": "Biggest share"
+        "topPct": "Biggest share",
+        "dogNow": "From the dog",
+        "pondNow": "From the pond",
+        "otherNow": "From each other word"
       },
       "parts": {
         "words": {
@@ -1057,11 +1078,12 @@
             },
             {
               "label": "Left on arrival",
-              "text": "In this picture, 70% is left after each hand-over."
+              "text": "In this picture, 70% is left after each hand-over.",
+              "none": "no hand-over"
             },
             {
               "label": "Work for this text",
-              "text": "Looks on one side, hand-overs on the other."
+              "text": "Looks on one side, hand-overs on the other. They are not the same size of job."
             }
           ],
           "verdicts": [
@@ -1090,7 +1112,7 @@
         "manipulate": "Set Match strength to 2 in Tune, then to 1. Watch the wide arc get thinner.",
         "discover": "The dog gives 91.2% at 3, 79.1% at 2 and 58.3% at 1. All shares add up to 100%.",
         "explain": "Every word gets points for how well it fits. More points means a much bigger share.",
-        "test": "Make “it” take at least 95% from the dog. Use Match strength in Tune.",
+        "test": "Make “it” take more than 95% from the dog. Use Match strength in Tune.",
         "transfer": "A new sentence: The dog left the pond because it was deep. Only the last word is new.",
         "transferChoice": {
           "prompt": "The last word is now deep. Where does “it” take most of its meaning from?",
@@ -1253,13 +1275,13 @@
         {
           "tab": "Your turn",
           "title": "Make it sure",
-          "narration": "Right now “it” takes 91.2 percent from the dog. Change the match strength until the dog gives at least 95 percent. Which words lose their share?",
+          "narration": "Right now “it” takes 91.2 percent from the dog. Change the match strength until the dog gives more than 95 percent. Which words lose their share?",
           "callouts": [
             "Raise this share",
             "Weak match"
           ],
-          "prompt": "Make “it” take at least 95% from the dog. Use Match strength in Tune.",
-          "success": "“It” now takes at least 95% from the dog.",
+          "prompt": "Make “it” take more than 95% from the dog. Use Match strength in Tune.",
+          "success": "“It” now takes more than 95% from the dog.",
           "cues": [
             {
               "say": "from the dog",
@@ -1307,7 +1329,10 @@
         "leadPct": "Weight margin",
         "words": "Sequence length",
         "pairs": "Scores per head",
-        "topPct": "Largest weight"
+        "topPct": "Largest weight",
+        "dogNow": "Weight on dog",
+        "pondNow": "Weight on pond",
+        "otherNow": "Weight per other token"
       },
       "symbols": {
         "sharp": "beta",
@@ -1387,11 +1412,12 @@
             },
             {
               "label": "Signal kept",
-              "text": "The recurrent state is assumed to keep 70% per step."
+              "text": "The recurrent state is assumed to keep 70% per step.",
+              "none": "no hand-over"
             },
             {
               "label": "Operations per layer",
-              "text": "Scores on one side, state updates on the other."
+              "text": "Scores on one side, state updates on the other. One update costs more than one score."
             }
           ],
           "verdicts": [
@@ -1420,7 +1446,7 @@
         "manipulate": "Set Score scale to 2 in Tune, then to 1. Compare the weights.",
         "discover": "91.2% at a scale of 3, 79.1% at 2 and 58.3% at 1. The weights always sum to 100%.",
         "explain": "The softmax exponentiates each score and divides by the sum, so differences in score become ratios of weights.",
-        "test": "Put at least 95% of the weight on dog. Use Score scale in Tune.",
+        "test": "Put more than 95% of the weight on dog. Use Score scale in Tune.",
         "transfer": "The final token changes from tired to deep. The keys of dog and pond stay the same.",
         "transferChoice": {
           "prompt": "The final token is now deep. Which key takes most of the weight?",
@@ -1595,7 +1621,7 @@
         {
           "tab": "Your turn",
           "title": "Concentrate the weight",
-          "narration": "The weight on dog is 91.2 percent. Raise the score scale until it reaches at least 95 percent, and note which tokens lose weight.",
+          "narration": "The weight on dog is 91.2 percent. Raise the score scale until it reaches more than 95 percent, and note which tokens lose weight.",
           "callouts": [
             "Raise this weight",
             "Small weight"
@@ -1603,8 +1629,8 @@
           "show": [
             "dogPct"
           ],
-          "prompt": "Put at least 95% of the weight on dog. Use Score scale in Tune.",
-          "success": "Dog now holds at least 95% of the weight.",
+          "prompt": "Put more than 95% of the weight on dog. Use Score scale in Tune.",
+          "success": "Dog now holds more than 95% of the weight.",
           "cues": [
             {
               "say": "The weight on dog",
@@ -1849,7 +1875,7 @@
     {
       "tab": "Your turn",
       "title": "Make it sure",
-      "narration": "At this strength, “it” takes 91.2 percent from the dog. Change the match strength until the dog gives at least 95 percent. Which words lose their share?",
+      "narration": "At this strength, “it” takes 91.2 percent from the dog. Change the match strength until the dog gives more than 95 percent. Which words lose their share?",
       "camera": {
         "preset": "hero",
         "zoom": 1
@@ -1869,9 +1895,9 @@
         }
       ],
       "tryOut": {
-        "prompt": "Make “it” take at least 95% from the dog. Use Match strength in Tune.",
-        "successText": "“It” now takes at least 95% from the dog.",
-        "expr": "dogPct >= 95"
+        "prompt": "Make “it” take more than 95% from the dog. Use Match strength in Tune.",
+        "successText": "“It” now takes more than 95% from the dog.",
+        "expr": "relay == 0 && dogPct > 95"
       },
       "cues": [
         {
@@ -2343,7 +2369,7 @@
         6
       ],
       "text": "At a match strength of 3, “it” takes 91.2% from the dog and 4.5% from the pond.",
-      "basis": "The matching word scores 5, the other noun 2 and each small word 0.",
+      "basis": "The matching word scores 5, the other noun 2 and each small word 0, “it” itself included.",
       "when": "preset",
       "variant": "rest",
       "checks": [
@@ -2364,7 +2390,7 @@
         6
       ],
       "text": "At a match strength of 1, “it” takes 58.3% from the dog.",
-      "basis": "The matching word scores 3, the other noun 2 and each small word 0.",
+      "basis": "The matching word scores 3, the other noun 2 and each small word 0, “it” itself included.",
       "when": "preset",
       "variant": "weak",
       "checks": [
@@ -2380,13 +2406,17 @@
       "steps": [
         6
       ],
-      "text": "“It” takes at least 95% from the dog once the match strength is about 4.",
+      "text": "“It” takes more than 95% from the dog once the match strength is about 4.",
       "basis": "The share grows with the match strength.",
       "when": "success",
       "checks": [
         {
           "field": "dogPct",
-          "min": 95
+          "min": 95.1
+        },
+        {
+          "field": "relay",
+          "eq": 0
         }
       ]
     },

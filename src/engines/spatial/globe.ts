@@ -44,6 +44,7 @@ export function globe({ radius = 2.4, ocean = 0x2f5f8f, land = 0xdfe8d8, spacing
   ball.castShadow = ball.receiveShadow = true;
   // Rows of dots, with fewer dots near the poles so that they keep their distance.
   const spots: THREE.Vector3[] = [];
+  if (!(spacing > 0)) throw new RangeError("A globe needs a spacing above zero.");
   for (let lat = -84; lat <= 84; lat += spacing) {
     const n = Math.max(1, Math.round(360 * Math.cos(lat * RAD) / spacing));
     for (let i = 0; i < n; i++) { const p = { lat, lon: -180 + (i + 0.5) * 360 / n }; if (isLand(p)) spots.push(toward(p)); }

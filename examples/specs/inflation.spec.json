@@ -270,7 +270,7 @@
         "label": "Money in town, compared with the start",
         "unit": "x",
         "readout": false,
-        "expr": "round((1 + growth / 100) ^ early * (1 + laterPct / 100) ^ late, 2)"
+        "expr": "(1 + growth / 100) ^ early * (1 + laterPct / 100) ^ late"
       },
       {
         "id": "breadPct",
@@ -284,7 +284,7 @@
         "label": "Bread baked, compared with the start",
         "unit": "x",
         "readout": false,
-        "expr": "round((1 + breadPct / 100) ^ years, 2)"
+        "expr": "(1 + breadPct / 100) ^ years"
       },
       {
         "id": "speed",
@@ -304,13 +304,20 @@
         "id": "priceNow",
         "label": "Coins for a loaf",
         "unit": "",
-        "expr": "round(speed * moneyTimes / breadTimes * startPrice, 2)"
+        "expr": "round(ratio * startPrice, 8)",
+        "readout": false
+      },
+      {
+        "id": "priceShown",
+        "label": "Coins for a loaf",
+        "unit": "",
+        "expr": "round(priceNow, 2)"
       },
       {
         "id": "inflationPct",
         "label": "Inflation this year",
         "unit": "%",
-        "expr": "round(((1 + (late > 0 ? laterPct : growth) / 100) / (1 + breadPct / 100) - 1) * 100, 1)"
+        "expr": "round((speed * (1 + (late > 0 ? laterPct : growth) / 100) / (1 + breadPct / 100) - 1) * 100, 1)"
       },
       {
         "id": "bankPct",
@@ -324,13 +331,20 @@
         "label": "Coins saved",
         "unit": "",
         "readout": false,
-        "expr": "round(startCoins * (1 + bankPct / 100) ^ years, 1)"
+        "expr": "startCoins * (1 + bankPct / 100) ^ years"
+      },
+      {
+        "id": "worth",
+        "label": "Loaves the coins are worth",
+        "unit": "",
+        "readout": false,
+        "expr": "savedCoins / priceNow"
       },
       {
         "id": "buys",
-        "label": "Loaves the jar buys",
+        "label": "Loaves the savings buy",
         "unit": "",
-        "expr": "round(savedCoins / priceNow, 1)"
+        "expr": "floor(worth * 10 + 0.000001) / 10"
       },
       {
         "id": "jarCoins",
@@ -344,21 +358,21 @@
         "label": "Loaves for the coins in the jar",
         "unit": "",
         "readout": false,
-        "expr": "round(jarCoins / priceNow, 1)"
+        "expr": "floor(jarCoins / priceNow * 10 + 0.000001) / 10"
       },
       {
         "id": "payCoins",
         "label": "Pay that keeps up",
         "unit": "",
         "readout": false,
-        "expr": "round(startCoins * priceNow / startPrice, 1)"
+        "expr": "startCoins * priceNow / startPrice"
       },
       {
         "id": "payBuys",
         "label": "Loaves for that pay",
         "unit": "",
         "readout": false,
-        "expr": "round(payCoins / priceNow, 1)"
+        "expr": "floor(payCoins / priceNow * 10 + 0.000001) / 10"
       }
     ],
     "constants": [
@@ -388,7 +402,8 @@
     "limits": [
       "Real prices also move with wages, energy, trade, taxes and what people expect.",
       "New money can also lead to more goods, not only to higher prices.",
-      "Real inflation is an average over many goods, and it differs from person to person."
+      "Real inflation is an average over many goods, and it differs from person to person.",
+      "Loaves are rounded down, because coins that fall just short do not buy the next piece."
     ]
   },
   "variants": [
@@ -473,7 +488,7 @@
           "observe": "priceNow",
           "part": "price",
           "moves": "up",
-          "text": "The same coins now count twice, so a loaf costs twice as much."
+          "text": "The same coins now count twice, so a loaf suddenly costs twice as much."
         },
         {
           "observe": "buys",
@@ -653,7 +668,7 @@
     "discover": "At 6 percent, the jar buys fewer than 5 loaves after 24 years. At 1 percent, it still buys more than 15.",
     "explain": "Prices grow by a share of what they already are. That is why a small difference in the rate becomes a large one over the years.",
     "test": "Let the jar buy at least 15 loaves after 20 years or more. Use the sliders in Tune, or ask a question.",
-    "transfer": "The news says that inflation has fallen from 6 to 3 percent.",
+    "transfer": "The town's newspaper says that inflation has fallen from 6 to 3 percent.",
     "transferChoice": {
       "prompt": "Inflation has fallen from 6 to 3 percent. What does the price of bread do?",
       "options": [
@@ -712,7 +727,7 @@
         "checks": [
           {
             "field": "buys",
-            "eq": 9.9,
+            "eq": 9.8,
             "unit": ""
           }
         ],
@@ -750,8 +765,8 @@
         },
         "checks": [
           {
-            "field": "priceNow",
-            "eq": 4.05,
+            "field": "buys",
+            "eq": 4.9,
             "unit": ""
           }
         ]
@@ -821,8 +836,8 @@
         },
         "checks": [
           {
-            "field": "priceNow",
-            "eq": 2.01,
+            "field": "buys",
+            "eq": 9.9,
             "unit": ""
           }
         ]
@@ -839,8 +854,8 @@
         },
         "checks": [
           {
-            "field": "priceNow",
-            "eq": 2.87,
+            "field": "buys",
+            "eq": 6.9,
             "unit": ""
           },
           {
@@ -906,10 +921,11 @@
         "pay": "Pay",
         "priceNow": "Coins for a loaf",
         "inflationPct": "Inflation this year",
-        "buys": "Loaves the jar buys",
+        "buys": "Loaves the savings buy",
         "speed": "Times each coin is spent",
         "breadTimes": "Bread baked",
-        "savedCoins": "Coins saved"
+        "savedCoins": "Coins saved",
+        "priceShown": "Coins for a loaf"
       },
       "parts": {
         "stall": {
@@ -949,7 +965,7 @@
               "text": "Every coin comes back to the stall twice as often."
             },
             {
-              "text": "It works as if there were twice as many coins. So a loaf costs twice as much."
+              "text": "It works as if there were twice as many coins. So a loaf suddenly costs twice as much."
             },
             {
               "text": "The jar buys half of what it did."
@@ -1037,7 +1053,7 @@
         "discover": "At 6 percent, the jar buys fewer than 5 loaves after 24 years. At 1 percent, it still buys more than 15.",
         "explain": "Each year adds a bit to a price that is already higher. So a small difference grows large over the years.",
         "test": "Let the jar buy at least 15 loaves after 20 years or more. Use the sliders in Tune, or ask a question.",
-        "transfer": "The news says that inflation has fallen from 6 to 3 percent.",
+        "transfer": "The town's newspaper says that inflation has fallen from 6 to 3 percent.",
         "transferChoice": {
           "prompt": "Inflation has fallen from 6 to 3 percent. What does the price of bread do?",
           "options": [
@@ -1284,7 +1300,9 @@
         "inflationPct": "Inflation rate",
         "savedCoins": "Nominal savings",
         "buys": "Real savings",
-        "bankPct": "Nominal interest rate"
+        "bankPct": "Nominal interest rate",
+        "worth": "Real savings",
+        "priceShown": "Price level"
       },
       "symbols": {
         "growth": "m",
@@ -1300,8 +1318,8 @@
         "priceNow": "P",
         "inflationPct": "inflation",
         "bankPct": "i",
-        "savedCoins": "S_n",
-        "buys": "S_r"
+        "worth": "S_r",
+        "savedCoins": "S_n"
       },
       "answers": {
         "faster": {
@@ -1311,7 +1329,7 @@
               "text": "Each coin is spent twice as often, so velocity doubles."
             },
             {
-              "text": "With the same money and output, the price level doubles."
+              "text": "With the same money and output, the price level doubles in one jump."
             },
             {
               "text": "The real value of a fixed cash balance halves."
@@ -1399,7 +1417,7 @@
         "discover": "After 24 years, the balance buys fewer than 5 loaves at 6 percent, and more than 15 at 1 percent.",
         "explain": "The price level is exponential in the growth rate, so small differences in the rate become large ones over time.",
         "test": "Keep the real savings at 15 loaves or more after at least 20 years. Use the sliders in Tune, or ask a question.",
-        "transfer": "The news reports disinflation, from 6 to 3 percent.",
+        "transfer": "The town's newspaper reports disinflation, from 6 to 3 percent.",
         "transferChoice": {
           "prompt": "Inflation has fallen from 6 to 3 percent. What does the price level do?",
           "options": [
@@ -1425,7 +1443,7 @@
             "Real value"
           ],
           "show": [
-            "buys"
+            "worth"
           ],
           "cues": [
             {
@@ -1513,7 +1531,7 @@
             "Real savings"
           ],
           "show": [
-            "priceNow"
+            "ratio"
           ],
           "cues": [
             {
@@ -1547,7 +1565,7 @@
             "Real savings"
           ],
           "show": [
-            "priceNow"
+            "ratio"
           ],
           "cues": [
             {
@@ -1581,7 +1599,7 @@
             "Real savings"
           ],
           "show": [
-            "buys"
+            "worth"
           ],
           "cues": [
             {
@@ -1607,7 +1625,7 @@
             "Real savings"
           ],
           "show": [
-            "buys"
+            "worth"
           ],
           "prompt": "Keep the real savings at 15 loaves or more after at least 20 years. Use the sliders in Tune, or ask a question.",
           "success": "The savings now keep most of their real value.",
@@ -2202,15 +2220,16 @@
           "bank": 0,
           "pay": 0
         },
-        "basis": "1.03 to the power 24 is 2.03, and 20 divided by that is 9.9.",
+        "basis": "1.03 to the power 24 is 2.0328, and 20 divided by that is 9.84.",
         "checks": [
           {
             "field": "priceNow",
-            "eq": 2.03
+            "min": 2.025,
+            "max": 2.035
           },
           {
             "field": "buys",
-            "eq": 9.9
+            "eq": 9.8
           }
         ]
       },
@@ -2236,7 +2255,8 @@
           },
           {
             "field": "priceNow",
-            "eq": 2.87
+            "min": 2.865,
+            "max": 2.875
           }
         ]
       },
@@ -2322,7 +2342,7 @@
           "bank": 0,
           "pay": 0
         },
-        "basis": "Twice 2.03 is 4.06.",
+        "basis": "Twice 2.0328 is 4.07.",
         "checks": [
           {
             "field": "speed",
@@ -2330,7 +2350,8 @@
           },
           {
             "field": "priceNow",
-            "eq": 4.06
+            "min": 4.06,
+            "max": 4.07
           }
         ]
       },
@@ -2374,11 +2395,11 @@
           "bank": 1,
           "pay": 0
         },
-        "basis": "20 times 1.01 to the power 24 is 25.4, and divided by 2.03 it is 12.5.",
+        "basis": "20 times 1.01 to the power 24 is 25.4, and divided by 2.0328 it is 12.49.",
         "checks": [
           {
             "field": "buys",
-            "eq": 12.5
+            "eq": 12.4
           }
         ]
       },
@@ -2396,7 +2417,7 @@
           "bank": 0,
           "pay": 1
         },
-        "basis": "20 times 2.03 is 40.6.",
+        "basis": "20 times 2.0328 is 40.7.",
         "checks": [
           {
             "field": "payBuys",
@@ -2404,7 +2425,8 @@
           },
           {
             "field": "payCoins",
-            "eq": 40.6
+            "min": 40.65,
+            "max": 40.75
           }
         ]
       },
@@ -2614,7 +2636,8 @@
       "checks": [
         {
           "field": "priceNow",
-          "eq": 2.03
+          "min": 2.025,
+          "max": 2.035
         },
         {
           "field": "buys",
@@ -2684,7 +2707,7 @@
         6
       ],
       "text": "The jar still buys at least 15 loaves after 20 years or more when prices rise slowly enough.",
-      "basis": "Slower money or more bread both do it.",
+      "basis": "Slower money does it alone. More bread does it together with slower money.",
       "when": "success",
       "checks": [
         {
@@ -2714,7 +2737,8 @@
         },
         {
           "field": "priceNow",
-          "eq": 4.06
+          "min": 4.06,
+          "max": 4.07
         }
       ]
     },
@@ -2746,13 +2770,13 @@
         0
       ],
       "text": "With interest of 1 percent and inflation of 3 percent, savings still lose, but less.",
-      "basis": "The jar would buy 9.9 loaves.",
+      "basis": "The jar would buy 9.8 loaves.",
       "when": "preset",
       "variant": "bank",
       "checks": [
         {
           "field": "buys",
-          "eq": 12.5
+          "eq": 12.4
         }
       ]
     },
@@ -2773,7 +2797,8 @@
         },
         {
           "field": "payCoins",
-          "eq": 40.6
+          "min": 40.65,
+          "max": 40.75
         }
       ]
     },
@@ -2790,7 +2815,7 @@
         6
       ],
       "text": "The town, its prices and its 20 coins are invented. 1 coin for 1 loaf is chosen because it is easy to follow.",
-      "basis": "Real prices also move for many other reasons."
+      "basis": "Real prices also move for many other reasons. The stall shows 4 loaves at the start, and one flying coin for each of them."
     }
   ]
 }

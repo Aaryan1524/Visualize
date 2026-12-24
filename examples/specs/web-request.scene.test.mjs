@@ -31,3 +31,9 @@ test("the longest route in the lesson really reaches from Sydney to New York", (
   const km = groundKm({ lat: -33.87, lon: 151.21 }, { lat: 40.71, lon: -74.01 });
   assert.ok(Math.abs(km - defaults.distance) < 100, `${km}`);
 });
+
+test("the server works after a question arrives and before its answer leaves", () => {
+  const { list } = journey({});
+  const first = list.findIndex(s => s.kind === "ask"), [ask, work, reply] = list.slice(first, first + 3);
+  assert.deepEqual([ask, work, reply].map(s => [s.kind, s.at, s.at + s.ms]), [["ask", 340, 420], ["work", 420, 440], ["reply", 440, 520]]);
+});

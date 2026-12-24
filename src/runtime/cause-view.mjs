@@ -32,6 +32,7 @@ function installCauses(lesson, studio) {
   const conditional = (spec.parameters ?? []).filter(p => p.showWhen && p.slider !== false)
     .map(p => [p.showWhen, document.querySelector(`[data-control="${p.id}"]`)?.closest(".sd-control")]).filter(([, node]) => node);
   const dial = document.createElement("div");
+  const units = {};
   let comparing = null, table = null, shownStep = null;
   let active = null, links = [], rows = [], timers = [], pinned = null, last = {};
 
@@ -40,6 +41,7 @@ function installCauses(lesson, studio) {
   function stop() {
     timers.forEach(clearTimeout);
     timers = [];
+    if (!studio.speech?.active) answering = null;
     rows.forEach(row => row.item.setAttribute("data-on", ""));
   }
   function build(whatIf) {
@@ -133,6 +135,7 @@ function installCauses(lesson, studio) {
   function setDepth(id) {
     const next = lesson.depths?.find(d => d.id === id && d.steps) ?? null;
     if (next === depth) return;
+    const telling = answering;
     depth = next;
     spec = atDepth(lesson, depth?.id);
     studio.causes.depth = depth?.id ?? null;
@@ -140,6 +143,9 @@ function installCauses(lesson, studio) {
     for (const p of spec.parameters) {
       const text = document.querySelector(`[data-control="${p.id}"]`)?.closest(".sd-control")?.querySelector(".sd-control-label");
       if (text) text.textContent = p.label;
+      // A depth that leaves a unit out leaves it off the slider too.
+      const control = STUDIO_CONFIG.controls.find(c => c.id === p.id);
+      if (control) { units[p.id] ??= control.unit; control.unit = p.plain ? "" : units[p.id]; }
     }
     for (const v of spec.variants ?? []) {
       const button = document.querySelector(`.sd-variant-btn[data-variant="${v.name}"]`);
@@ -161,7 +167,9 @@ function installCauses(lesson, studio) {
       stop();
     }
     update();
-    // Only now is the new wording on screen.
+    // Only now is the new wording on screen. An answer being read out starts again in it.
+    if (telling) studio.speech.stop();
+    if (telling && (comparing || active)) return comparing ? tellComparison(studio.state().params) : play();
     studio.restartStep();
   }
   function fill() {
@@ -175,18 +183,31 @@ function installCauses(lesson, studio) {
     });
   }
   // Say the answer aloud. The guide speaks for itself, so leave it the floor.
+  let answering = null;
   function tell(texts, each, done) {
-    if (studio.learning?.speaking) return stop();
+    const mine = answering = {};
     timers.push(setTimeout(() => {
       let last = -1;
       studio.pause();
-      studio.speech.say(texts, { at: part => { if (part !== last) each(last = part); }, ended: () => { stop(); done?.(); } });
+      answering = mine;
+      studio.speech.say(texts(), { at: part => { if (part !== last) each(last = part); }, ended: () => { if (answering === mine) answering = null; stop(); done?.(); } });
     }, 450));
+  }
+  const comparisonWords = params => [comparing.question, ...comparing.rows.map(r => r.text), readComparison(spec, comparing, params, evaluate).verdict];
+  const chainWords = () => [active.question, ...links.map(l => l.text)];
+  // The words follow the model, so a slider moved during an answer changes what is still to be said.
+  const keepTrue = params => { if (answering && studio.speech?.active && (comparing || active)) studio.speech.revise(comparing ? comparisonWords(params) : chainWords()); };
+  function tellComparison(params) {
+    if (studio.learning?.speaking || !studio.speech?.audible) return stop();
+    const lines = () => table?.cells.map(cells => cells[0].parentNode) ?? [];
+    tell(() => comparisonWords(studio.state().params), i => lines().forEach((line, k) => line.toggleAttribute("data-said", k === i - 1)), () => lines().forEach(line => line.removeAttribute("data-said")));
   }
   // Light the links in order, and show the part each one happens in.
   function play() {
+    // The guide asks and answers beside this. Show the whole chain at once.
+    if (studio.learning?.speaking) return stop();
     rows.forEach(row => row.item.removeAttribute("data-on"));
-    if (studio.speech?.audible) return tell([active.question, ...links.map(l => l.text)], i => { if (i) { rows[i - 1].item.setAttribute("data-on", ""); show(links[i - 1].part); } }, () => show(null));
+    if (studio.speech?.audible) return tell(chainWords, i => { if (i) { rows[i - 1].item.setAttribute("data-on", ""); show(links[i - 1].part); } }, () => show(null));
     links.forEach((link, i) => timers.push(setTimeout(() => {
       rows[i].item.setAttribute("data-on", "");
       show(link.part);
@@ -216,18 +237,16 @@ function installCauses(lesson, studio) {
       last = params;
       panel.hidden = !pair;
       document.documentElement.toggleAttribute("data-comparing", Boolean(pair));
+      document.body.toggleAttribute("data-answering", Boolean(pair));
       if (pair) buildComparison(pair);
       studio.refreshView();
-      if (pair && studio.speech?.audible) {
-        const { verdict } = readComparison(spec, pair, params, evaluate);
-        tell([pair.question, ...pair.rows.map(r => r.text), verdict], i => table?.cells.forEach((cells, k) => cells[0].parentNode.toggleAttribute("data-said", k === i - 1)), () => table?.cells.forEach(cells => cells[0].parentNode.removeAttribute("data-said")));
-      }
+      if (pair) tellComparison(params);
       shownStep = step;
     } else if (pair && shownStep !== step) {
       shownStep = step;
       studio.refreshView();
     }
-    if (pair) { explained = null; fillComparison(params); place(); return; }
+    if (pair) { explained = null; fillComparison(params); keepTrue(params); place(); return; }
     // With two at once, follow the one the reader just changed.
     const open = activeWhatIfs(spec, params), was = active;
     const next = open.find(w => Object.keys(w.set).some(id => params[id] !== last[id])) ?? (open.find(w => w.id === was?.id) ?? open[0] ?? null);
@@ -243,12 +262,14 @@ function installCauses(lesson, studio) {
       if (next) build(next);
       document.getElementById("studio-canvas").__studioStage?.reframe?.();
     }
+    document.body.toggleAttribute("data-answering", Boolean(next));
     const opening = panel.hidden === Boolean(next || depth);
     panel.hidden = !next && !depth;
     if (next) { explained = null; fill(); }
     else if (depth) explain(step, params, sim);
     if (opening) document.getElementById("studio-canvas").__studioStage?.reframe?.();
     if (next && next.id !== was?.id) calm.matches ? stop() : play();
+    else if (next) keepTrue(params);
     place();
   }
   if (challenge) new MutationObserver(() => { if (!challenge.hidden) leave(); place(); }).observe(challenge, { attributes: true, attributeFilter: ["hidden"] });

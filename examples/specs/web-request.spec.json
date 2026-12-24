@@ -391,7 +391,8 @@
     "limits": [
       "Real routes are longer than the shortest way, and every router on the way adds a little.",
       "Real browsers ask for many things at once, and only some requests have to wait for each other.",
-      "Large files start slowly, which takes more trips."
+      "Large files start slowly, which takes more trips.",
+      "The newest kind of connection, HTTP/3, says hello and agrees on the key in one trip."
     ]
   },
   "variants": [
@@ -482,7 +483,7 @@
           "observe": "totalMs",
           "part": "clock",
           "moves": "down",
-          "text": "The page is there a little sooner. The trips take as long as before."
+          "text": "The page is there sooner. But the trips take as long as before."
         }
       ],
       "note": "A faster line is wider, not shorter. It helps a lot with films and big files, and little with small pages."
@@ -618,7 +619,7 @@
           "better": "low",
           "holds": "rttMs > nearRttMs",
           "none": "the same",
-          "text": "A shorter way, at the same speed of light."
+          "text": "Light is no faster, so only a shorter way saves time."
         },
         {
           "label": "Page ready after",
@@ -662,7 +663,7 @@
       "explanation": "Sending took 80 of the 960 ms. Everything else is trips and the server's work, and that stays."
     },
     "manipulate": "Set Distance to 2,000 in Tune. Then put it back, and set Requests in turn to 1.",
-    "discover": "With the server 2,000 kilometers away, the page is ready after 260 ms.",
+    "discover": "With the server 2,000 kilometers away, the page is ready after 260 ms. One request from 16,000 kilometers still takes 600 ms.",
     "explain": "Each trip costs the distance, there and back. So the wait is the number of trips times the distance, plus a little.",
     "test": "Get the page ready in less than 300 ms. Use the sliders in Tune.",
     "transfer": "You read the page, and then you click on another page of the same website.",
@@ -937,7 +938,7 @@
               "text": "So sending the page takes much less time."
             },
             {
-              "text": "The page is there a little sooner. But the trips take as long as before."
+              "text": "The page is there sooner. But the trips take as long as before."
             }
           ],
           "note": "A faster line is wider, not shorter. It helps with films and big games, but not much with small pages."
@@ -988,7 +989,7 @@
             },
             {
               "label": "One trip there and back",
-              "text": "The way is shorter. Light is just as fast.",
+              "text": "Light is just as fast. Only a shorter way saves time.",
               "none": "the same"
             },
             {
@@ -1022,7 +1023,7 @@
           "explanation": "Sending took only 80 of the 960 ms. The trips and the server take as long as before."
         },
         "manipulate": "Set Distance to 2,000 in Tune. Then put it back, and set Requests in turn to 1.",
-        "discover": "With the server 2,000 kilometers away, the page is ready after 260 ms.",
+        "discover": "With the server 2,000 kilometers away, the page is ready after 260 ms. One request from 16,000 kilometers still takes 600 ms.",
         "explain": "Every trip costs the whole way, there and back. So fewer trips or a shorter way make it quick.",
         "test": "Get the page ready in less than 300 ms. Use the sliders in Tune.",
         "transfer": "You read the page. Then you click on another page of the same website.",
@@ -1286,7 +1287,7 @@
               "text": "Transmission time falls to a tenth."
             },
             {
-              "text": "Load time falls only slightly, because propagation dominates."
+              "text": "Load time falls by the same amount. Propagation takes as long as before."
             }
           ],
           "note": "Small pages are bound by latency, and large transfers by bandwidth. Slow start, which is left out here, adds round trips of its own."
@@ -1337,7 +1338,7 @@
             },
             {
               "label": "Round-trip time",
-              "text": "Propagation speed is the same, and the path is shorter.",
+              "text": "Propagation speed is the same, so only path length matters.",
               "none": "the same"
             },
             {
@@ -1371,7 +1372,7 @@
           "explanation": "Transmission took 80 of the 960 ms. Propagation and server time are unchanged."
         },
         "manipulate": "Set Path length to 2,000 in Tune. Then put it back, and set Sequential requests to 1.",
-        "discover": "With a path of 2,000 kilometers, the load time is 260 ms.",
+        "discover": "With a path of 2,000 kilometers, the load time is 260 ms. A single request over 16,000 kilometers still takes 600 ms.",
         "explain": "Load time is close to the number of round trips times the round-trip time. Bandwidth enters only through transmission.",
         "test": "Bring the load time below 300 ms. Use the sliders in Tune.",
         "transfer": "A user opens another page on the same origin over the open connection.",
@@ -2539,7 +2540,7 @@
         6
       ],
       "text": "The page is ready in less than 300 milliseconds (300 ms) when the trips are short or few enough.",
-      "basis": "Both sliders can do it.",
+      "basis": "A shorter distance does it alone. A single request does it from 5,000 kilometers, but not from 16,000.",
       "when": "success",
       "checks": [
         {

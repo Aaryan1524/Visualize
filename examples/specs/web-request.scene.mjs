@@ -17,13 +17,14 @@ export function journey({ nameMs = 20, setupTrips = 2, asks = 3, lostTrips = 0, 
   for (let i = 0; i < setupTrips; i++) put("setup", rttMs, i ? "a key" : "hello", i ? "my key" : "hello");
   for (let i = 0; i < asks; i++) {
     if (i === 0) for (let k = 0; k < lostTrips; k++) put("lost", rttMs, "page?", "");
-    put("ask", rttMs, i ? `part ${i + 1}?` : "page?", i ? `part ${i + 1}` : "page"); put("work", serverMs);
+    // The server can only start once the question is there, and the answer only leaves once it is done.
+    put("ask", rttMs / 2, i ? `part ${i + 1}?` : "page?"); put("work", serverMs); put("reply", rttMs / 2, "", i ? `part ${i + 1}` : "page");
   }
   put("send", sendMs);
   let t = 0; for (const s of list) { s.at = t; t += s.ms; }
   return { list, total: t };
 }
-export const COLOR = { name: NAME, setup: SETUP, ask: ASK, work: WORK, send: SEND, lost: LOST };
+export const COLOR = { name: NAME, setup: SETUP, ask: ASK, reply: ASK, work: WORK, send: SEND, lost: LOST };
 
 export function mount(canvas, ctx = {}) {
   let theme = ctx.theme === "dark" ? "dark" : "light";
@@ -57,7 +58,7 @@ export function mount(canvas, ctx = {}) {
     const steel = skin(0x59636f), box = new THREE.BoxGeometry(1, 1, 0.42).translate(0.5, 0.5, 0);
     add(part, new THREE.BoxGeometry(WIDTH, 0.06, 0.5), steel, [LEFT + WIDTH / 2, y - 0.06, 0]);
     add(part, new THREE.BoxGeometry(0.06, 0.7, 0.5), steel, [LEFT - 0.03, y + 0.26, 0]);
-    const flat = Array.from({ length: 22 }, () => add(part, box, skin(ASK))), risen = Array.from({ length: 22 }, () => add(part, box, skin(ASK)));
+    const flat = Array.from({ length: 26 }, () => add(part, box, skin(ASK))), risen = Array.from({ length: 26 }, () => add(part, box, skin(ASK)));
     return (list, ms) => [flat, risen].forEach((row, k) => row.forEach((m, i) => {
       const s = list[i], long = s ? (k ? (s.rest ? 0 : clamp((ms - s.at) / s.ms, 0, 1)) : 1) * s.ms / FULL * WIDTH : 0;
       m.visible = long > 0.004; if (!m.visible) return;
@@ -70,7 +71,7 @@ export function mount(canvas, ctx = {}) {
   const ends = [["clock", TRACK], ["copy", NEAR]].map(([part, y]) => { const l = lettering({ text: "", width: 1.3, height: 0.36, letters: 0.27 }); l.mesh.position.set(0, y + 0.24, 0.3); parts[part].add(l.mesh); return l; });
   const second = add(parts.copy, new THREE.SphereGeometry(0.13, 24, 16), skin(COPY));
   const words = [], say = (part, text, x, y, z = 0.4, width = 2.2) => { const l = lettering({ text, width, height: 0.36, letters: 0.25 }); l.mesh.position.set(x, y, z); parts[part].add(l.mesh); words.push([l, text]); return l; };
-  say("laptop", "Sydney", -SIDE, MID - 0.98); const city = say("server", "", SIDE, MID - 1.16), length = lettering({ text: "", width: 2.2, height: 0.34, letters: 0.25, ink: 0xffffff }), desk = lettering({ text: "", width: 2.2, height: 0.34, letters: 0.25, ink: 0xffffff }); parts.cable.add(length.mesh, desk.mesh); say("copy", "nearby copy", 4.3, NEAR + 0.24, 0.3); say("copy", "far server", 4.3, TRACK + 0.24, 0.3);
+  say("laptop", "Sydney", -SIDE, MID - 0.98); const city = say("server", "", SIDE, MID - 1.16), length = lettering({ text: "", width: 2.2, height: 0.34, letters: 0.25, ink: 0xffffff }), desk = lettering({ text: "", width: 2.2, height: 0.34, letters: 0.25, ink: 0xffffff }); parts.cable.add(length.mesh, desk.mesh); say("copy", "nearby copy", 4.3, NEAR + 0.24, 0.3); say("copy", "far server", LEFT + 0.75, TRACK - 0.38, 0.3);
   for (const s of [0.5, 1, 1.5]) say("clock", `${s} s`, LEFT + (s * 1000 / FULL) * WIDTH, TRACK - 0.38, 0.3, 1);
   const click = say("clock", "click", LEFT + 0.12, TRACK + 0.9, 0.3, 1);
   const anchors = { laptop: [[-SIDE - 0.5, MID + 0.6, 0], "cobalt"], server: [[SIDE + 0.4, MID + 0.95, 0], "ember"], earth: [[1.35, 2.05, 0], "teal"], cable: [[-1.15, -0.19, 2.04], "gold"], message: [[1.2, MID - 0.19, 2.02], "ember"], clock: [[LEFT - 0.03, TRACK - 0.12, 0.2], "cobalt"], copy: [[LEFT + WIDTH - 0.1, NEAR, 0.2], "teal"] };
@@ -94,7 +95,7 @@ export function mount(canvas, ctx = {}) {
       const plain = sim.setupTrips === 2 && !(sim.lostTrips > 0) && sim.sendMs > 50 && !(sim.both > 0), view = plain ? sim.view ?? 1 : 1, address = view === 2, want = address ? ADDRESS_KM : sim.pathKm ?? 16000;
       const visit = (rttMs) => journey({ nameMs: sim.nameMs, setupTrips: sim.setupTrips, asks: sim.asks, lostTrips: sim.lostTrips, sendMs: sim.sendMs, rttMs });
       const { list, total } = visit(sim.rttMs), state = JSON.stringify([view, sim.pathKm, total, list.length]);
-      const part = list.filter(s => view === 1 || (address ? s.kind === "name" : view === 3 ? s === list.find(x => x.kind === "setup") : view === 4 ? s.kind === "setup" : s.kind === "ask" || s.kind === "work"));
+      const part = list.filter(s => view === 1 || (address ? s.kind === "name" : view === 3 ? s === list.find(x => x.kind === "setup") : view === 4 ? s.kind === "setup" : ["ask", "work", "reply"].includes(s.kind)));
       const begin = part[0].at, end = part.at(-1).at + part.at(-1).ms, slower = address ? 150 : view === 3 ? 22 : view === 4 ? 14 : SLOWER, run = (end - begin) / 1000 * slower;
       // After a change, show the whole result first. Then play it from the start.
       if (state !== key) { key = state; t = view === 1 ? run : 0; }
@@ -109,14 +110,16 @@ export function mount(canvas, ctx = {}) {
       // Whole journeys all run equally slowly, so a faster page is faster here too.
       t += step; if (t > run + REST) t = 0;
       const ms = Math.min(end, begin + t / slower * 1000), now = part.find(s => ms < s.at + s.ms) ?? null, u = now ? (ms - now.at) / now.ms : 1;
-      const travels = now && ["setup", "ask", "lost"].includes(now.kind), back = (travels || now?.kind === "name") && u > 0.5, way = travels || now?.kind === "name" ? (u > 0.5 ? 2 - 2 * u : 2 * u) : now?.kind === "send" ? 1 - u : 0;
+      const round = ["name", "setup", "lost"].includes(now?.kind), back = now?.kind === "reply" || (round && u > 0.5);
+      // The name server is close by, so that message goes only a little way along the route.
+      const reach = now?.kind === "name" ? Math.min(1, ADDRESS_KM / km) : 1, way = reach * (round ? (u > 0.5 ? 2 - 2 * u : 2 * u) : now?.kind === "ask" ? u : 1 - u);
       const gone = now?.kind === "lost" && u > 0.3;
       note.group.visible = Boolean(now) && !gone && now.kind !== "work";
       if (now) {
         spot(clamp(way, 0, 1), p, 1.13); note.group.position.set(p.x, p.y + MID, p.z + 0.12);
         const text = now.kind === "send" ? "the rest" : back ? now.back : now.out; note.write(text); note.paint(now.kind === "lost" ? LOST : now.kind === "send" ? SEND : back ? REPLY : COLOR[now.kind]);
       }
-      const done = list.filter(s => s.kind === "ask" && view !== 2 && view !== 3 && view !== 4 && ms >= s.at + s.ms).length, asked = list.filter(s => s.kind === "ask").length, full = view === 1 && ms >= total;
+      const done = list.filter(s => s.kind === "reply" && view !== 2 && view !== 3 && view !== 4 && ms >= s.at + s.ms).length, asked = list.filter(s => s.kind === "ask").length, full = view === 1 && ms >= total;
       lines.forEach((l, i) => { l.visible = full || i < Math.ceil(5 * done / Math.max(1, asked)); });
       lamps.forEach((l, i) => { l.material.color.set(now?.kind === "work" && (Math.floor(t * 9) + i) % 2 ? WORK : REPLY); l.material.userData.liveColor = l.material.color; });
       far(list.map(s => part.includes(s) ? s : { ...s, at: s.at, rest: true }), ms);

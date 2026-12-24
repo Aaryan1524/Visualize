@@ -29,7 +29,7 @@ export function atDepth(spec, id) {
   return {
     ...spec,
     entities: spec.entities.map(e => ({ ...e, ...depth.parts?.[e.id] })),
-    parameters: spec.parameters.map(named),
+    parameters: spec.parameters.map(p => ({ ...named(p), ...(depth.units && p.unit && !depth.units.includes(p.unit) ? { plain: true } : {}) })),
     variants: spec.variants?.map(named),
     model: { ...spec.model, equations: spec.model.equations.map(e => ({ ...named(e), ...(depth.units && !depth.units.includes(e.unit) ? { plain: true } : {}) })) },
     steps: spec.steps.map((step, i) => {

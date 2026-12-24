@@ -187,16 +187,17 @@
       "step": 0.1,
       "default": 2,
       "unit": "",
-      "showWhen": "view != 1"
+      "showWhen": "view != 1 && giant == 0"
     },
     {
       "id": "massSuns",
-      "label": "Weight in Suns",
+      "label": "Mass in Suns",
       "min": 1,
       "max": 10,
       "step": 1,
       "default": 10,
-      "unit": ""
+      "unit": "",
+      "showWhen": "giant == 0"
     },
     {
       "id": "bendPct",
@@ -206,7 +207,7 @@
       "step": 10,
       "default": 100,
       "unit": "%",
-      "showWhen": "view != 1"
+      "showWhen": "view != 1 && giant == 0"
     },
     {
       "id": "gasPct",
@@ -334,14 +335,14 @@
       },
       {
         "id": "massNow",
-        "label": "Weight in Suns",
+        "label": "Mass in Suns",
         "unit": "",
         "readout": false,
         "expr": "massSuns"
       },
       {
         "id": "giantMassNow",
-        "label": "Weight of the giant in Suns",
+        "label": "Mass of the giant in Suns",
         "unit": "",
         "readout": false,
         "expr": "giantMass"
@@ -371,7 +372,7 @@
     "constants": [
       {
         "id": "kmPerSun",
-        "label": "Centre to edge for each Sun of weight",
+        "label": "Centre to edge for each Sun of mass",
         "value": 2.95,
         "unit": "km"
       },
@@ -443,7 +444,7 @@
       },
       {
         "id": "giantMass",
-        "label": "Weight of the giant",
+        "label": "Mass of the giant",
         "value": 4000000,
         "unit": ""
       }
@@ -574,7 +575,7 @@
           "observe": "radiusKm",
           "part": "edge",
           "moves": "down",
-          "text": "The edge shrinks with the weight, to a ball about 6 kilometres wide. The dashed ring shows the old dark patch."
+          "text": "The edge shrinks with the mass, to a ball about 6 kilometres wide. The dashed ring shows the old dark patch."
         },
         {
           "observe": "stretchX",
@@ -652,7 +653,7 @@
       "b": "Giant",
       "rows": [
         {
-          "label": "Weight in Suns",
+          "label": "Mass in Suns",
           "a": "massNow",
           "b": "giantMassNow",
           "text": "The giant sits at the centre of our galaxy."
@@ -661,7 +662,7 @@
           "label": "Centre to edge",
           "a": "radiusKm",
           "b": "giantRadiusKm",
-          "text": "The edge grows in step with the weight."
+          "text": "The edge grows in step with the mass."
         },
         {
           "label": "Pull apart at the edge",
@@ -1044,7 +1045,7 @@
           "whyNot": [
             "Gravity gets stronger as you get closer. So the clock has to slow down more.",
             null,
-            "That only happens right at the edge. The clock is still a little above it."
+            "Seen from far away, time slows without end only right at the edge. The clock is a little above it."
           ],
           "explanation": "It lasts 3.32 hours. The gold clock now runs at less than a third of its normal speed."
         },
@@ -1389,7 +1390,7 @@
         {
           "tab": "Horizon",
           "title": "No signal leaves the horizon",
-          "narration": "Inside the event horizon, the escape velocity exceeds the speed of light. The hole itself is dark. The light comes from an accretion disk that is heated by friction.",
+          "narration": "Inside the event horizon, every path forward in time leads further in, even for light. The hole itself is dark. The light comes from an accretion disk that is heated by friction.",
           "callouts": [
             "No emission",
             "Accretion disk"
@@ -2368,7 +2369,7 @@
         1
       ],
       "text": "A ray aimed 5 edge distances from the centre turns by 34 degrees. One aimed closer than 2.6 falls in.",
-      "basis": "The turn is a formula fitted to step-by-step paths of light rays. It stays within 0.5 degrees of them. A turn of 360 means a full circle or a fall into the hole.",
+      "basis": "The turn is a formula fitted to step-by-step paths of light rays. It stays within 0.5 degrees of them, up to a full circle. The number stops at 360, which also stands for light that falls in.",
       "when": "preset",
       "variant": "rest",
       "checks": [

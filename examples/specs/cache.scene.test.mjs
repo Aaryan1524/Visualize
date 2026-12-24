@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { evaluateModelEquations } from "../../src/spec/expr.mjs";
-import { makeCache, wanted } from "./cache.scene.mjs";
+import { makeCache, nameOf, wanted } from "./cache.scene.mjs";
 
 /** Percent of hits once the cache has warmed up. */
 function measured({ items, places, once = false }) {
@@ -30,4 +30,22 @@ test("the oldest copy is the one that goes", () => {
 test("with no places, nothing is ever found", () => {
   const cache = makeCache(0);
   for (let i = 0; i < 5; i++) assert.equal(cache.ask(0).hit, false);
+});
+
+test("a program that never comes back never asks twice, and every thing has its own name", () => {
+  const names = Array.from({ length: 200 }, (_, n) => nameOf(wanted(n, 3, true)));
+  assert.equal(new Set(names).size, 200);
+});
+
+test("an old copy is read only if a request still finds it", () => {
+  const { model, parameters } = JSON.parse(readFileSync(new URL("./cache.spec.json", import.meta.url), "utf8"));
+  const defaults = Object.fromEntries(parameters.map(p => [p.id, p.default]));
+  for (let items = 2; items <= 8; items++) for (const places of [0, 2, 4, 8]) {
+    const cache = makeCache(places); let old = false;
+    for (let n = 0; n < 40; n++) cache.ask(wanted(n, items, false));
+    cache.change(0);
+    for (let n = 40; n < 80; n++) { const r = cache.ask(wanted(n, items, false)); if (r.item === 0 && r.hit && cache.old[r.slot]) old = true; }
+    const said = evaluateModelEquations(model.equations, { ...defaults, items, places: places || 4, off: places ? 0 : 1, stale: 1 }, model.constants).oldCopies;
+    assert.equal(old ? 1 : 0, said, `${items} things, ${places} places`);
+  }
 });

@@ -51,7 +51,7 @@ export function mount(canvas, ctx = {}) {
   const tag = tile({ text: "", width: 1.75, height: 0.5, depth: 0.16, color: NOW, letters: 0.27 }); parts.price.add(tag.group);
   // Money going around: coins on their way to the stall, again and again.
   const out = linkArc({ color: 0xcdbb8c, beads: 0 }); parts.money.add(out.group);
-  const going = crowd(parts.money, coinShape().translate(0, -COIN * 0.43, 0).rotateX(Math.PI / 2), gold(), 24), at = new THREE.Vector3();
+  const going = crowd(parts.money, coinShape().translate(0, -COIN * 0.43, 0).rotateX(Math.PI / 2), gold(), 48), at = new THREE.Vector3();
   // The jar, and what it buys.
   const glass = new THREE.MeshPhysicalMaterial({ color: GLASS, transparent: true, opacity: 0.24, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false }); glass.userData.lockColor = true;
   const jar = add(parts.jar, new THREE.LatheGeometry([[0, 0], [0.7, 0], [0.76, 0.06], [0.76, 1.65], [0.62, 1.82], [0.62, 1.98], [0.68, 2.02]].map(([x, y]) => new THREE.Vector2(x, y)), 48), glass, [JAR, FLOOR, 0]); jar.castShadow = false;
@@ -69,7 +69,7 @@ export function mount(canvas, ctx = {}) {
   const words = [], say = (part, text, x, y, z = 0.5, width = 2.4) => { const l = lettering({ text, width, height: 0.36, letters: 0.25 }); l.mesh.position.set(x, y, z); parts[part].add(l.mesh); words.push([l, text]); };
   say("stall", "bread for sale", STALL, FLOOR - 0.4); say("jar", "saved coins", JAR, FLOOR - 0.4); say("tray", "what they buy", TRAY, FLOOR - 0.4); say("pay", "pay that keeps up", -2.6, STRIP - 0.34, 0.65); say("pay", "what it buys", 3.6, STRIP - 0.34, 0.65);
   for (const y of [0, 10, 20, 30]) say("years", y ? `year ${y}` : "start", barX(y), STRIP - 0.32, 0.2, 1.2);
-  const anchors = { stall: [[STALL - 2.3, FLOOR + 0.1, 0.45], "ember"], price: [[STALL + 1.1, 1.62, 0.1], "ember"], money: [[STALL - 1.2, 2.2, 0], "gold"], jar: [[JAR - 0.3, FLOOR + 2.02, 0], "cobalt"], tray: [[TRAY + 1.55, FLOOR + 1.75, 0.2], "ember"], years: [[5.55, STRIP + 0.05, 0.2], "gold"], pay: [[-5.35, STRIP + 0.2, 0.5], "gold"] };
+  const anchors = { stall: [[STALL - 2.3, FLOOR + 0.1, 0.45], "ember"], price: [[STALL + 1.1, 1.62, 0.1], "ember"], money: [[STALL - 1.2, 2.2, 0], "gold"], jar: [[JAR - 0.3, FLOOR + 2.02, 0], "cobalt"], tray: [[TRAY + 1.55, FLOOR + 1.75, 0.2], "ember"], years: [[-5.6, STRIP + 0.05, 0.2], "gold"], pay: [[-5.35, STRIP + 0.2, 0.5], "gold"] };
   for (const [id, [anchor, accent]] of Object.entries(anchors)) stage.registerPart(id, parts[id], { anchor, accent });
   let shown = null, turn = 0;
   return {
@@ -92,14 +92,14 @@ export function mount(canvas, ctx = {}) {
       const baked = 4 * shown.bread;
       for (let i = 0; i < Math.ceil(baked - 0.02); i++) {
         const row = Math.floor(i / 4), x = STALL + ((i % 4) - 1.5) * 1.2, y = FLOOR + row * 0.5, size = 1.12 * Math.cbrt(Math.min(1, baked - i));
-        loaves.put(x - 0.2, y, -row * 0.9 + 0.05, size); stack(costs, price, x + 0.42, y, -row * 0.9 + 0.12);
+        loaves.put(x - 0.2, y, -row * 0.9 + 0.05, size); stack(costs, price * Math.min(1, baked - i), x + 0.42, y, -row * 0.9 + 0.12);
       }
       steps.forEach((s, i) => { s.visible = i === 0 || baked > 4 * i + 0.02; });
       loaves.end(); costs.end();
       tag.write(`${few(price)} ${few(price) === "1" ? "coin" : "coins"} each`); tag.group.position.set(STALL, FLOOR + Math.max(1.55 + (baked > 4.02 ? 0.45 : 0), price * COIN + 0.55), 0.1);
       out.set({ from: [STALL - 2.3, FLOOR + 0.25, -0.6], to: [STALL + 2.3, FLOOR + 0.25, -0.6], lift: 3.0, width: 0.02 });
-      // More money means more coins on the way. Faster spending means the same coins come by more often.
-      const speed = sim.faster > 0 ? 2 : 1, many = Math.round(clamp(5 * Math.sqrt((price * shown.bread) / speed), 4, 24)); turn = (turn + step * 0.07 * speed) % 1;
+      // One coin on the way for each coin in town. Faster spending means the same coins come by more often.
+      const speed = sim.faster > 0 ? 2 : 1, many = Math.round(4 * price * shown.bread / speed); turn = (turn + step * 0.07 * speed) % 1;
       going.start(); for (let i = 0; i < many; i++) { out.at((turn + i / many) % 1, at); going.put(at.x, at.y, at.z + 0.06, 0.92); } going.end();
       saved.start(); for (let i = 0, left = shown.saved; left > 0.04 && i < 4; i++, left -= 10) stack(saved, Math.min(10, left), JAR + (i % 2 ? 0.27 : -0.27), FLOOR + 0.04, i < 2 ? 0.2 : -0.28); saved.end();
       const spot = (i, z = 0.05) => [TRAY + ((i % 5) - 2) * 0.62, FLOOR + Math.floor(i / 5) * 0.42, z];
