@@ -136,7 +136,7 @@ export function mount(canvas, ctx = {}) {
   const stage = createStudioStage(canvas, {
     theme: ctx.theme === "dark" ? "dark" : "light",
     frustumSize: 6.4,
-    cameraPresets: CAMERA_PRESETS,
+    cameraPresets: { ...CAMERA_PRESETS, ...ctx.addition?.cameras },
     initialCamera: "hero",
     pixelRatioCap: 2,
   });
@@ -487,6 +487,9 @@ export function mount(canvas, ctx = {}) {
   let currentRadialMorph = 1.0;
   let elapsed = 0;
   let turning = 1;
+  // Another lesson can stand a second machine beside this one.
+  const own = stage.getRegisteredIds().map((id) => stage.root.getObjectByName("part_" + id)).filter(Boolean);
+  const addition = ctx.addition?.build(stage, { own, floor: mountFloor });
 
   return {
     engineKind: "A",
@@ -591,6 +594,7 @@ export function mount(canvas, ctx = {}) {
         opacityScale: (0.74 + 0.45 * Math.min(1.3, coreNorm)) * (0.3 + 0.7 * push) * turning,
       });
 
+      addition?.(safeDt, sim);
       stage.render(safeDt);
     },
   };

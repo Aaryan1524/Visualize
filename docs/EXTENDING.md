@@ -223,3 +223,52 @@ A what-if changes one or more controls and shows what follows, one cause at a ti
 The chain appears on laptops. Smaller screens show the change in the model without it.
 
 The jet engine lesson is a full example. Its reference test works out NASA's burner equation separately.
+
+## Compare two things
+
+A comparison puts a second machine beside the first and says which one wins, on what, and when. Add `comparisons-v1` to `requiredCapabilities`:
+
+```json
+"comparisons": [{
+  "id": "turboprop",
+  "question": "Turbofan or turboprop?",
+  "asks": ["compare it with a turboprop"],
+  "set": { "turboprop": 1 },
+  "variant": "turboprop",
+  "camera": "versus",
+  "a": "Turbofan", "b": "Turboprop",
+  "rows": [
+    { "label": "Useful power", "a": "fanUsefulPct", "b": "propUsefulPct", "wins": "b", "better": "higher",
+      "holds": "flightKmh < 700", "none": "shock losses", "text": "Faster air carries more energy away." }
+  ],
+  "verdicts": [
+    { "when": "flightKmh < 700", "text": "At this speed the propeller needs less power." },
+    { "text": "Up here the casing pays for itself." }
+  ]
+}]
+```
+
+- `a` and `b` in a row are model equations in the same unit. `none` is what to show when a side has no value.
+- The build moves every other control through its range. It fails if the named winner loses anywhere its row `holds`, or if a verdict can never appear.
+- The scene draws both machines at the same scale and uses the `camera` that fits them.
+- A control that only matters here can take `showWhen`. One that readers should never move takes `slider: false`.
+
+## Word a lesson for different readers
+
+One lesson can speak to a twelve-year-old and an engineer. The model, parts and steps stay the same. Add `depths-v1` to `requiredCapabilities` and list 2 to 4 `depths`. Exactly one, the lesson as written, has no `steps`:
+
+```json
+"depths": [
+  { "id": "twelve", "label": "Age 12", "asks": ["explain it like I'm twelve"],
+    "avoid": ["bypass", "thrust"], "sentenceWords": 16, "units": ["%", "km/h"],
+    "labels": { "bypassRatio": "Air around" }, "parts": {}, "steps": [], "answers": {}, "guide": {} },
+  { "id": "curious", "label": "Curious", "asks": ["explain it normally"] }
+]
+```
+
+- `steps`, `parts`, `answers` and `guide` reword the steps, parts, what-ifs, comparisons and learning loop, in the same order as the lesson.
+- A number must already be in the lesson's words for that element, or be read from the model with `{fanPushPct}`. The build fails otherwise.
+- A word in `avoid` cannot appear anywhere at that depth. A value in a unit left out of `units` shows only which way it moves.
+- `steps[].show` typesets up to two model equations, using `symbols` for the letters.
+
+The build checks words and numbers. It cannot tell whether a simpler sentence is still true, so read each depth against the lesson.

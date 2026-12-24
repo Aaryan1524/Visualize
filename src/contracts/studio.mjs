@@ -88,6 +88,8 @@ function normalizeControls(controls) {
     step: Number(c?.step ?? 0.01),
     unit: String(c?.unit ?? ""),
     ...(c?.values === undefined ? {} : discreteStops(c)),
+    ...(c?.hidden === true ? { hidden: true } : {}),
+    ...(typeof c?.showWhen === "string" ? { showWhen: c.showWhen } : {}),
   }));
 }
 

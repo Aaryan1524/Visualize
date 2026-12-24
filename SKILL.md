@@ -42,7 +42,7 @@ Follow [references/usage.md](references/usage.md). Scaffolding starts the active
 
 Before building, state the question, a prediction the learner can test, the control and the visible consequence. Consider direct spatial geometry first, then a shared-scale plot, trace or structural diagram if it answers the question more clearly. Record why. Label simulated, illustrative and inferred elements. Reserve node maps for actual relationships. When no faithful view fits, design a custom scene.
 
-For [declarative builds](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), start the usage timer manually, run `node <skill>/scripts/spec.mjs plan <spec.json>` and inspect `plan.status`. Treat every ordinary spec build as a preview. A ready renderer only matches declared facts. Verify the mechanism and [guided answer references](docs/EXTENDING.md#verify-guided-answers) before release. On a ready plan, an authorized parallel host may delegate the three isolated briefs. Otherwise work serially. Keep one integrator, validate against the current digest and build with `--strict-visual`. Run Studio and evidence checks on the rendered result. Run `node <skill>/scripts/spec.mjs review <spec.json> <strict.html>` for a worksheet bound to those bytes. Keep it local and leave the decision to an independent reviewer. Report missing evidence and human review separately. When a reader may ask what happens if something fails or changes, add [a what-if](docs/EXTENDING.md#ask-what-if) with its chain of causes.
+For [declarative builds](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), start the usage timer manually, run `node <skill>/scripts/spec.mjs plan <spec.json>` and inspect `plan.status`. Treat every ordinary spec build as a preview. A ready renderer only matches declared facts. Verify the mechanism and [guided answer references](docs/EXTENDING.md#verify-guided-answers) before release. On a ready plan, an authorized parallel host may delegate the three isolated briefs. Otherwise work serially. Keep one integrator, validate against the current digest and build with `--strict-visual`. Run Studio and evidence checks on the rendered result. Run `node <skill>/scripts/spec.mjs review <spec.json> <strict.html>` for a worksheet bound to those bytes. Keep it local and leave the decision to an independent reviewer. Report missing evidence and human review separately. When a reader may ask what happens if something fails or changes, add [a what-if](docs/EXTENDING.md#ask-what-if) with its chain of causes. When a rival design would sharpen the idea, add [a comparison](docs/EXTENDING.md#compare-two-things). When readers differ, word it at [several depths](docs/EXTENDING.md#word-a-lesson-for-different-readers). Give every guided question a reason for each wrong answer ([docs/GUIDED.md](docs/GUIDED.md)).
 
 ### 1. Route, Scaffold & Ground in Evidence V2
 ```sh
@@ -72,6 +72,13 @@ node <skill>/scripts/studio-voice.mjs --from-html dist/<slug>.html --out <folder
 node <folder>/build.mjs
 node <skill>/scripts/check-studio.mjs dist/<slug>.html --evidence --shots <folder>/shots [--gpu]
 ```
+
+### 3b. Look at It Yourself First
+```sh
+node <skill>/scripts/critique.mjs look dist/<slug>.html --out <folder>/critique
+node <skill>/scripts/critique.mjs judge <folder>/critique
+```
+Open every sheet it writes. For each picture, say what a newcomer would see and its weakest part, and score it. Fix the weakest, rebuild and look again until `judge` says ready, at most 3 rounds. Do this before showing the lesson to anyone. It does not replace the review below.
 
 ### 4. Dual Parallel Fresh-Context Blind Verifiers (Never Self-Review)
 ```sh

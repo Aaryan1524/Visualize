@@ -10,6 +10,7 @@ import { createComponentRegistry } from "./components.mjs";
 import { evaluateSpecModel } from "./integrators.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
 import { validateSpec } from "./schema.mjs";
+import { guidedMoves } from "../validation/guided-scenarios.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const runtimes = new Map();
@@ -92,6 +93,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   const displayUnit = unit => valid.model.integrator && unit && unit !== "%" ? " " + unit : unit ?? "";
   const controls = valid.parameters.map(p => ({
     id: p.id, label: p.label, min: p.min, max: p.max, step: p.step, unit: displayUnit(p.unit),
+    ...(p.slider === false ? { hidden: true } : {}), ...(p.showWhen ? { showWhen: p.showWhen } : {}),
   }));
 
   const telemetry = (valid.model.equations ?? []).filter(eq => eq.readout !== false).map(eq => ({
@@ -137,7 +139,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     customComponents.push({ kind, family, shape, accent, summary, defaultProps });
   }
 
-  const embeddedSpec = { ...valid, engine: plan.engine, customComponents };
+  const moves = guidedMoves(valid);
+  const embeddedSpec = { ...valid, engine: plan.engine, customComponents, ...(moves ? { guidedMoves: moves } : {}) };
   if (plan.view === "scene" && !scenePath) throw Error("This lesson has a custom scene. Supply its scene module to build it.");
   if (plan.view !== "scene" && scenePath) throw Error("Only a spec with visual.view \"scene\" accepts a scene module.");
   const runtime = scenePath ? sceneBundle(scenePath) : specRuntimeBundle(plan.view);
@@ -167,7 +170,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     steps,
     modelSrc,
     engineBundle,
-    whatIfs: Boolean(valid.whatIfs),
+    answers: Boolean(valid.whatIfs || valid.comparisons || valid.depths || valid.parameters.some(p => p.showWhen)),
     spec: {
       buildStatus: strictVisual === true ? "strict" : "preview",
       schema: valid.schema,
@@ -184,6 +187,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
       entities: valid.entities,
       relationships: valid.relationships,
       ...(valid.whatIfs ? { whatIfs: valid.whatIfs } : {}),
+      ...(valid.comparisons ? { comparisons: valid.comparisons } : {}),
+      ...(valid.depths ? { depths: valid.depths } : {}),
       parameters: valid.parameters,
       model: valid.model,
       steps: valid.steps.map(({ tryOut }) => tryOut ? { tryOut } : {}),

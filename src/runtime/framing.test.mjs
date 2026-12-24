@@ -26,10 +26,26 @@ test("fit safe overviews minimally and preserve named detail at full magnificati
   assert.ok(shift.x > 40 && shift.y < -32);
 });
 
+test("text beside the model is never covered when the model cannot fit", () => {
+  const wide = { left: -41, right: 1200, top: 100, bottom: 688 }, panel = { right: 312, top: 90, bottom: 420 };
+  const left = f => 640 + (wide.left - 640) * f.scale + f.x;
+  assert.ok(left(planFrame(1280, 800, wide, [], panel)) < 312, "without the rule the model covers it");
+  assert.ok(left(planFrame(1280, 800, wide, [], panel, 162, null, true)) >= 312);
+});
+
 test("existing phone and short landscape projections remain independent of the model", () => {
   assert.equal(planFrame(390, 844, middle).scale, 390 / (1.35 * 844));
   assert.deepEqual(planFrame(844, 390, wide), { x: 0, y: -16, scale: 280 / 390 });
   assert.deepEqual(planFrame(0, 0, wide), natural);
+});
+
+test("a model that reaches under the depth buttons starts below them", () => {
+  const tall = { left: 40, right: 1000, top: 80, bottom: 560 }, top = ceiling => {
+    const { scale, y } = planFrame(1280, 800, tall, [], null, 162, null, false, ceiling);
+    return 400 + (tall.top - 400) * scale + y;
+  };
+  assert.ok(top(118) >= 118);
+  assert.ok(top(92) < 118);
 });
 
 for (const kind of ["orthographic", "perspective"]) {
@@ -64,7 +80,7 @@ for (const kind of ["orthographic", "perspective"]) {
     const previous = { window: globalThis.window, document: globalThis.document };
     try {
       globalThis.window = new EventTarget();
-      globalThis.document = { getElementById: id => nodes[id] };
+      globalThis.document = { getElementById: id => nodes[id], querySelector: () => null };
       installFraming(studio, planFrame);
       const settle = () => { for (let i = 0; i < 48; i++) stage.render(0.08); };
       settle();

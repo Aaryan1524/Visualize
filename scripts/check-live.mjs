@@ -135,13 +135,68 @@ try {
     await frame.waitForFunction(() => /intake is blocked/.test(document.getElementById("sd-causes").textContent));
     await live("send", "--undo", "1");
 
+    // Two engines side by side. The table, the picture and the sliders all follow.
+    assert.ok(!all.includes("propeller"), "a part that is not here is not offered");
+    await typed("Only the compressor");
+    await replied("Compressor. Raises the pressure of the air entering the core.");
+    await typed("Compare it with a turboprop");
+    await frame.waitForSelector(".sd-versus");
+    const beside = await current();
+    assert.equal(beside.variant, "turboprop");
+    assert.equal(beside.scene, null);
+    assert.ok(beside.parts.some(p => p.id === "propeller"));
+    assert.deepEqual(beside.whatIf.rows.map(r => [r.a, r.b]), [["142 kg/s", "1,020 kg/s"], ["304 km/h", "42 km/h"], ["77%", "96%"], ["in a casing", "90%"]]);
+    assert.deepEqual(await overlaps(), []);
+    assert.deepEqual((await labels()).sort(), ["1.3 m fan in a casing", "3.9 m open propeller"]);
+    assert.deepEqual(await frame.$$eval(".sd-control", nodes => nodes.filter(n => n.offsetWidth).map(n => n.textContent.trim().split("km")[0])), ["Flight speed500"]);
+    const wide = (await shown()).bounds;
+    assert.ok(wide.left > 300 && wide.right < 1280, "both engines are in view");
+    await shot("turboprop");
+    // A step that shows only some parts must not hide the second engine.
+    await live("send", ...view({ step: 4, variant: "turboprop" }));
+    assert.ok((await shown()).parts.includes("propeller") && (await shown()).parts.includes("nacelle"));
+    assert.deepEqual(await overlaps(), []);
+    await live("send", "--undo", "1");
+    await typed("flight speed to 850");
+    await frame.waitForFunction(() => /shock losses/.test(document.querySelector(".sd-versus").textContent) && !document.querySelector(".sd-versus-wins"));
+
+    // The same picture and numbers in other words.
+    const numbers = async () => (await current()).whatIf.rows.map(r => [r.a, r.b].map(v => /\d/.test(v) && v));
+    const before = await numbers();
+    await typed("Explain it like I'm twelve");
+    await frame.waitForFunction(() => /Fan or propeller/.test(document.getElementById("sd-causes").textContent));
+    assert.deepEqual(await numbers(), before);
+    await shot("twelve-turboprop");
+    await live("send", ...view({ variant: "airliner", step: 3 }));
+    await frame.waitForFunction(() => /the fan gives 80% of the push/.test(document.querySelector(".sd-depth-words")?.textContent));
+    await typed("air around to 1");
+    await frame.waitForFunction(() => /the fan gives 35% of the push/.test(document.querySelector(".sd-depth-words").textContent));
+    assert.deepEqual(await overlaps(), []);
+    assert.deepEqual((await labels()).sort(), ["Outer cover", "Push from the fan"]);
+    await shot("twelve");
+    await typed("Only the air squeezer");
+    await frame.waitForFunction(() => document.querySelector(".sd-callout-chip")?.textContent === "Air squeezer");
+    await typed("undo");
+    await typed("Show me the equations");
+    await frame.waitForSelector(".sd-formula math mfrac");
+    for (let step = 0; step < 7; step++) {
+      await live("send", ...view({ step }));
+      assert.deepEqual(await overlaps(), [], "engineer, step " + (step + 1));
+      assert.equal(await frame.$$eval(".sd-formula math", nodes => nodes.every(n => n.getBoundingClientRect().width < 288)), true, "the equations fit");
+    }
+    await shot("engineer");
+    await typed("explain it normally");
+    await frame.waitForSelector("#sd-causes", { hidden: true });
+    assert.equal(await frame.$eval(".sd-step-name", n => n.textContent), "Overview");
+    await live("send", ...view({ variant: "airliner", step: 0 }));
+
     // Anything else goes to the agent, with the picture and what was already done.
     const question = live("wait");
     await new Promise(resolve => setTimeout(resolve, 400));
     await typed("Why is there a shaft?");
     const heard = await question;
     assert.equal(heard.question, "Why is there a shaft?");
-    assert.deepEqual(heard.alreadyDone, ["Take the casting off", "Put the casing back on", "throttle to 40", "undo", "What if airflow is restricted?", "undo", "What if one of the turbine stop moving?", "undo"]);
+    assert.deepEqual(heard.alreadyDone, ["undo", "Only the compressor", "Compare it with a turboprop", "flight speed to 850", "Explain it like I'm twelve", "air around to 1", "Only the air squeezer", "undo", "Show me the equations", "explain it normally"], "the last ten");
     assert.equal(heard.state.parts.length, all.length);
     assert.equal(heard.lesson.steps.length, 7);
     const hinted = text => page.waitForFunction(want => document.getElementById("reply").dataset.hint === want, {}, text);

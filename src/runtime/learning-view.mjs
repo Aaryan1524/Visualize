@@ -15,10 +15,11 @@ function el(tag, cls, ...children) {
 
 function installLearningView(config, studio) {
   const spec = typeof globalThis.STUDIO_SPEC === "object" ? globalThis.STUDIO_SPEC : null;
-  const loop = spec?.learningLoop;
+  const moves = spec?.guidedMoves ?? {};
+  let loop = studio?.causes?.words?.().learningLoop ?? spec?.learningLoop;
   if (!loop || !studio || typeof document === "undefined") return;
 
-  const stages = [
+  const wordStages = () => [
     { id: "observe", label: "Observe", title: "1. Observe the current state", text: loop.observe },
     { id: "predict", label: "Predict", title: "2. Predict what happens next", text: loop.predict, choice: loop.predictChoice ?? null },
     { id: "manipulate", label: "Try", title: "3. Test it with the controls", text: loop.manipulate },
@@ -26,6 +27,7 @@ function installLearningView(config, studio) {
     { id: "explain", label: "Explain", title: "5. Why it happens", text: loop.explain, extra: loop.test },
     { id: "transfer", label: "Transfer", title: "6. Apply to a new case", text: loop.transfer, choice: loop.transferChoice ?? null },
   ].filter(s => Boolean(s.text || s.choice));
+  let stages = wordStages();
 
   if (!stages.length) return;
 
@@ -46,6 +48,7 @@ function installLearningView(config, studio) {
     transferIndex: null,
     manipulated: false,
     baselineParams: null,
+    shown: {},
     lastParamsKey: "",
   };
 
@@ -68,6 +71,39 @@ function installLearningView(config, studio) {
     if (label) label.classList.add("sd-control-guided");
   }
 
+  // Put the model where a question starts, or run its answer. It is an ordinary
+  // edit, so Undo works. Playback and recorded speech stop first.
+  function run(view) {
+    studio.pause?.();
+    if (studio.session) studio.session.edit({ op: "set_view", step: view.step, variant: view.variant, params: view.params });
+    else { studio.seekStep(view.step); studio.setVariant(view.variant); studio.setSim(view.params); }
+    return Object.fromEntries((studio.state().telemetry ?? []).map(t => [t.id, t]));
+  }
+  function ask(kind) {
+    if (!moves[kind] || state[kind + "Index"] !== null) return;
+    state.shown[kind] = { before: run(moves[kind].before) };
+  }
+  function answer(kind, index) {
+    const first = state[kind + "Index"] === null;
+    state[kind + "Index"] = index;
+    if (moves[kind] && first) {
+      state.shown[kind] ??= { before: run(moves[kind].before) };
+      state.shown[kind].after = run(moves[kind].after);
+    }
+    render();
+    document.querySelector("#sd-learn-card .sd-learn-foot")?.scrollIntoView?.({ block: "nearest" });
+  }
+  // What the model just did, for the values this question is about.
+  function change(kind) {
+    const { before, after } = state.shown[kind] ?? {};
+    if (!before || !after) return null;
+    const rows = moves[kind].watch.filter(id => before[id] && after[id] && before[id].value !== after[id].value);
+    if (!rows.length) return null;
+    const label = id => studio.state().telemetry.find(t => t.id === id)?.label ?? after[id].label;
+    return el("div", "sd-learn-change", ...rows.slice(0, 3).map(id => el("p", null,
+      el("span", null, label(id)), el("span", null, before[id].value, " → ", el("strong", null, after[id].value)))));
+  }
+
   function telemetryChips() {
     const snap = studio.state?.();
     const list = Array.isArray(snap?.telemetry) ? snap.telemetry.slice(0, 4) : [];
@@ -83,6 +119,7 @@ function installLearningView(config, studio) {
     const choice = stage.choice;
     const selected = kind === "predict" ? state.predictIndex : state.transferIndex;
     const box = el("div", "sd-learn-choice");
+    box.toggleAttribute("data-answered", selected !== null);
     box.append(el("p", "sd-learn-prompt", choice.prompt));
     const opts = el("div", "sd-learn-opts");
     choice.options.forEach((optText, idx) => {
@@ -97,10 +134,7 @@ function installLearningView(config, studio) {
         if (idx === selected) b.setAttribute("aria-pressed", "true");
       }
       b.addEventListener("click", () => {
-        if (kind === "predict") state.predictIndex = idx;
-        else state.transferIndex = idx;
-        render();
-        document.querySelector("#sd-learn-card .sd-learn-foot")?.scrollIntoView?.({ block: "nearest" });
+        answer(kind, idx);
       });
       opts.append(b);
     });
@@ -108,10 +142,14 @@ function installLearningView(config, studio) {
 
     if (selected !== null) {
       const right = selected === choice.correctIndex;
+      const moved = change(kind);
+      if (moved) box.append(moved);
+      const reason = !right && choice.whyNot?.[selected];
       const fb = el(
         "div",
         "sd-learn-feedback",
-        el("strong", null, right ? "✓ Spot on" : "Not quite — here is why"),
+        el("strong", null, right ? "Yes" : reason ? "Why not" : "Not quite. Here is why"),
+        reason ? el("p", null, reason) : null,
         el("p", null, choice.explanation),
       );
       fb.dataset.outcome = right ? "correct" : "wrong";
@@ -131,6 +169,7 @@ function installLearningView(config, studio) {
     } else {
       applyControlHighlight(false);
     }
+    if (cur.choice) ask(cur.id);
     render();
   }
 
@@ -242,6 +281,8 @@ function installLearningView(config, studio) {
         state.predictIndex = null;
         state.transferIndex = null;
         state.manipulated = false;
+        state.shown = {};
+        if (moves.observe) run(moves.observe);
         goTo(0);
       } else {
         goTo(state.stageIndex + 1);
@@ -308,6 +349,12 @@ function installLearningView(config, studio) {
   measureColumn();
 
   studio.learning = {
+    // The same guide in the words of the chosen depth.
+    setWords: words => {
+      loop = words;
+      stages = wordStages();
+      render();
+    },
     layout: () => column,
     state: () => ({
       stageIndex: state.stageIndex,
@@ -326,13 +373,11 @@ function installLearningView(config, studio) {
     },
     selectPredict: (idx) => {
       if (stages[state.stageIndex]?.id !== "predict") goTo(stages.findIndex(s => s.id === "predict"));
-      state.predictIndex = idx;
-      render();
+      answer("predict", idx);
     },
     selectTransfer: (idx) => {
       if (stages[state.stageIndex]?.id !== "transfer") goTo(stages.findIndex(s => s.id === "transfer"));
-      state.transferIndex = idx;
-      render();
+      answer("transfer", idx);
     },
   };
 }

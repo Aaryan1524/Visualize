@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compileSpecToStudio } from "../spec/compile.mjs";
 import { evaluateVisualQuality } from "./visual-quality.mjs";
+import { validateSpec } from "../spec/schema.mjs";
+import { guidedMoves } from "./guided-scenarios.mjs";
 const load = (id) =>
   JSON.parse(
     readFileSync(
@@ -386,4 +388,47 @@ test("the report lists numbers a reviewer must work out", () => {
   s.learningLoop.predictChoice.explanation = "The wait goes from 15 ms to 900 ms.";
   const note = evaluateVisualQuality(s).advisories?.find((a) => a.code === "AUTHOR_GUIDE_SCENARIOS");
   assert.match(note.message, /predictChoice 900/);
+});
+
+test("each wrong answer has its own reason", () => {
+  for (const spoil of [
+    (c) => (c.whyNot[0] = c.whyNot[1]),
+    (c) => (c.whyNot[0] = null),
+    (c) => (c.whyNot[2] = "The right answer is not wrong."),
+    (c) => c.whyNot.pop(),
+  ]) {
+    const s = load("queue-latency");
+    spoil(s.learningLoop.predictChoice);
+    assert.throws(() => validateSpec(s), /one different reason per wrong option/);
+  }
+  const s = load("queue-latency");
+  delete s.learningLoop.predictChoice.whyNot;
+  assert.ok(evaluateVisualQuality(s).advisories.some((a) => a.code === "NO_REASON_FOR_WRONG_ANSWERS"));
+});
+
+test("an answer runs from the state its question describes", () => {
+  const s = load("queue-latency"), { predict, transfer } = guidedMoves(s);
+  assert.deepEqual([predict.before.params.arrival, predict.after.params.arrival], [60, 90]);
+  assert.deepEqual([transfer.before.params, transfer.after.params], [{ arrival: 90, capacity: 100 }, { arrival: 90, capacity: 120 }]);
+  assert.deepEqual(transfer.watch, ["waitMs", "headroom"]);
+  const choice = s.learningChecks.scenarios.find((c) => c.before);
+  for (const before of ["nowhere", choice.id]) {
+    choice.before = before;
+    assert.throws(() => validateSpec(s), /before\./);
+  }
+});
+
+test("a reading level words the guide without changing its answers", () => {
+  const s = load("jet-engine"), twelve = s.depths.find((d) => d.id === "twelve");
+  validateSpec(s);
+  const spoil = (edit, pattern) => {
+    const copy = structuredClone(s);
+    edit(copy.depths.find((d) => d.id === "twelve").guide);
+    assert.throws(() => validateSpec(copy), pattern);
+  };
+  assert.equal(twelve.guide.predictChoice.options.length, s.learningLoop.predictChoice.options.length);
+  spoil((g) => delete g.explain, /Word this part of the guide/);
+  spoil((g) => g.predictChoice.options.reverse().pop(), /in the same order/);
+  spoil((g) => (g.predictChoice.explanation = "The fan now gives 45% of the push."), /does not say "45"/);
+  spoil((g) => (g.explain = "The core throws air back very fast."), /"core" is a word this depth avoids/);
 });

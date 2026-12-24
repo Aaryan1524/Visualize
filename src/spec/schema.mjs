@@ -1,5 +1,7 @@
 // Versioned visualize.spec/1 contract, validator, migration helper, and incremental spec mutator.
 // Pure JS (zero Node dependencies) so browser, CLI, SDK, and compiler share one source of truth.
+import { comparisonIssues } from "./comparison.mjs";
+import { depthIssues } from "./depth.mjs";
 import { whatIfIssues } from "./whatif.mjs";
 import { replayScenarios } from "../validation/guided-scenarios.mjs";
 import { assessVisualFeasibility } from "./planning.mjs";
@@ -14,7 +16,7 @@ export const INTENTS = Object.freeze(["explain", "analyze", "simulate", "hypothe
 export const RELATION_KINDS = Object.freeze(["flows-to", "drives", "depends-on", "surrounds", "contains", "validates", "transforms"]);
 export const SUPPORTED_CAPABILITIES = Object.freeze([
   "expressions-v1", "layered-diagram-v1", "session-v1", "evidence-v2",
-  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1",
+  "visual-plan-v1", "conditional-readouts-v1", "numerical-integrator-v1", "custom-scene-v1", "what-ifs-v1", "comparisons-v1", "depths-v1",
 ]);
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/i;
@@ -312,6 +314,11 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
             if (typeof val.explanation !== "string" || !val.explanation.trim() || val.explanation.length > 360) {
               fail("INVALID_LEARNING_LOOP", p + ".explanation", `${k}.explanation must be 1..360 chars.`);
             }
+            if (val.whyNot !== undefined && !(Array.isArray(val.whyNot) && val.whyNot.length === val.options?.length &&
+                val.whyNot.every((w, i) => i === val.correctIndex ? w === null : typeof w === "string" && w.trim() && w.length <= 220) &&
+                new Set(val.whyNot).size === val.whyNot.length)) {
+              fail("INVALID_LEARNING_LOOP", p + ".whyNot", `${k}.whyNot needs one different reason per wrong option (<=220 chars) and null for the right one.`);
+            }
           }
         } else if (!allowedStages.has(k)) {
           fail("INVALID_LEARNING_LOOP", "$.learningLoop." + k, "Unknown learningLoop stage: " + k);
@@ -324,6 +331,21 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
 
   if (!issues.length && spec.whatIfs !== undefined) {
     for (const [path, message] of whatIfIssues(spec, params => evaluateSpecModel(spec, params))) fail("INVALID_WHAT_IF", path, message);
+  }
+
+  if (!issues.length && spec.comparisons !== undefined) {
+    for (const [path, message] of comparisonIssues(spec, params => evaluateSpecModel(spec, params))) fail("INVALID_COMPARISON", path, message);
+  }
+  if (!issues.length && spec.depths !== undefined) {
+    const run = params => evaluateSpecModel(spec, params);
+    for (const [path, message] of depthIssues(spec, worded => [...whatIfIssues(worded, run), ...comparisonIssues(worded, run)])) fail("INVALID_DEPTH", path, message);
+  }
+  for (const [i, p] of (Array.isArray(spec.parameters) ? spec.parameters : []).entries()) {
+    if (p?.slider !== undefined && p.slider !== false) fail("INVALID_PARAMETER", `$.parameters[${i}].slider`, "slider may only be false.");
+    if (p?.showWhen === undefined) continue;
+    try {
+      for (const v of collectExprIdentifiers(parseExpr(p.showWhen))) if (!declaredVars.has(v)) throw Error("Unknown variable " + v);
+    } catch (err) { fail("INVALID_EXPR", `$.parameters[${i}].showWhen`, err.message); }
   }
 
   if (!issues.length && spec.learningChecks?.version !== undefined) {

@@ -134,6 +134,28 @@ function checkChoice(choice, scenario, equations, name) {
   });
 }
 
+// What the page needs to run each choice in front of the learner: the settings
+// before and after, the step to show and the readouts to compare.
+export function guidedMoves(spec) {
+  const checks = spec.learningChecks;
+  if (checks?.version !== 1) return null;
+  const defaults = Object.fromEntries(spec.parameters.map((p) => [p.id, p.default]));
+  const find = (id) => checks.scenarios.find((s) => s.id === id);
+  const view = (s) => ({
+    step: spec.steps.findIndex((x) => x.title.trim() === s.step.trim()),
+    variant: s.preset ?? spec.variants?.[0]?.name,
+    params: { ...defaults, ...spec.variants?.find((v) => v.name === s.preset)?.defaults, ...s.params },
+  });
+  const moves = { observe: view(find(checks.stages.observe)) };
+  for (const stage of ["predict", "transfer"]) {
+    if (!spec.learningLoop?.[stage + "Choice"]) continue;
+    const after = find(checks.stages[stage]);
+    const before = find(after.before ?? checks.stages.observe);
+    moves[stage] = { before: { ...view(before), step: view(after).step }, after: view(after), watch: after.checks.map((c) => c.field) };
+  }
+  return moves;
+}
+
 // Returns numbers in the later stages that no scenario produces, for a human
 // to check. They may be correct derived values such as a difference.
 export function replayScenarios(spec) {
@@ -157,7 +179,7 @@ export function replayScenarios(spec) {
   const outcomes = new Map(),
     results = new Map();
   for (const data of scenarios) {
-    knownKeys(data, ["id", "step", "params", "preset", "caseId", "checks", "accepted", "choiceChecks"], "scenario");
+    knownKeys(data, ["id", "step", "params", "preset", "caseId", "checks", "accepted", "choiceChecks", "before"], "scenario");
     const { id, step, params = {}, preset, caseId, checks, accepted } = data;
     check(
       typeof id === "string" &&
@@ -248,9 +270,15 @@ export function replayScenarios(spec) {
     check(scenario.data.choiceChecks === undefined || asked.has(scenario),
       scenario.data.id + " choiceChecks. No choice uses this scenario");
   }
+  for (const { data, settings } of results.values()) {
+    if (data.before === undefined) continue;
+    const start = results.get(data.before);
+    check(asked.has(results.get(data.id)) && start, data.id + " before. Name the scenario a choice starts from");
+    check(spec.parameters.some((p) => start.settings[p.id] !== settings[p.id]), data.id + " before. The model has to change");
+  }
   const values = [...results.values()].flatMap(visibleValues);
   return Object.entries(spec.learningLoop).flatMap(([stage, text]) => {
-    const words = typeof text === "string" ? text : [text.prompt, text.options[text.correctIndex], text.explanation].join(" ");
+    const words = typeof text === "string" ? text : [text.prompt, text.options[text.correctIndex], text.explanation, ...(text.whyNot ?? [])].join(" ");
     return [...new Set(unmatchedNumbers(words, values))].map((n) => stage + " " + n);
   });
 }

@@ -59,11 +59,32 @@ test("anything unclear or beyond the lesson goes to the agent", () => {
 });
 
 test("a what-if is recognised in the lesson's own words, and only then", () => {
+  const comparisons = [{ question: "Turbofan or turboprop?", asks: ["compare with a turboprop"], variant: "turboprop" }];
   const whatIfs = [{ id: "restricted-air", question: "What if the intake is blocked?", asks: ["airflow is restricted", "block the intake"], set: { inletBlockedPct: 30 }, variant: "blocked" }];
-  const say = (text, over) => quickCommand(text, engine(over), { ...lesson, whatIfs })?.edits[0];
+  const say = (text, over) => quickCommand(text, engine(over), { ...lesson, whatIfs, comparisons })?.edits[0];
+  for (const text of ["Compare it with a turboprop", "compare with a turboprop", "Turbofan or turboprop?"]) assert.deepEqual(say(text), { op: "set_view", variant: "turboprop" }, text);
+  assert.equal(say("compare it with a rocket"), undefined);
+  // A what-if asked while two engines are side by side leaves the comparison.
+  assert.deepEqual(say("block the intake", { variant: "turboprop", whatIf: { rows: [] } }), { op: "set_view", variant: "blocked" });
   for (const text of ["What if airflow is restricted?", "what happens when the airflow gets restricted", "Block the intake", "What if the intake is blocked?"]) {
     assert.deepEqual(say(text), { op: "set_view", variant: "blocked" }, text);
   }
   assert.deepEqual(say("What if airflow is restricted?", { variant: "fighter" }), { op: "set_view", params: { inletBlockedPct: 30 } }, "keeps the engine you chose");
   for (const text of ["What if half the intake is blocked?", "What if the fan stops?", "Why is airflow restricted at altitude?", "What if airflow is not restricted?"]) assert.equal(say(text), undefined, text);
+});
+
+test("a depth is asked for in plain words", () => {
+  const named = { ...lesson, controls: [{ ...lesson.controls[1], names: ["Bypass ratio", "Air around"] }] };
+  assert.deepEqual(quickCommand("air around to 1", engine(), named), { edits: [{ op: "set_view", params: { bypassRatio: 1 } }], say: "Air around: 1x." });
+  const depths = [
+    { id: "twelve", asks: ["explain it like i m twelve", "make it simpler"] },
+    { id: "curious", asks: ["explain it normally"], asWritten: true },
+    { id: "engineer", asks: ["show me the equations"] },
+  ];
+  const say = text => quickCommand(text, engine(), { ...lesson, depths })?.edits[0];
+  for (const text of ["Explain it like I'm twelve", "explain it like I’m twelve.", "Make it simpler please"]) assert.deepEqual(say(text), { op: "set_view", depth: "twelve" }, text);
+  assert.deepEqual(say("Show me the equations"), { op: "set_view", depth: "engineer" });
+  assert.deepEqual(say("explain it normally"), { op: "set_view", depth: "curious" });
+  for (const text of ["Explain like i am 10", "explain it to a 7 year old", "Explain this like I'm five", "explain it to a child"]) assert.deepEqual(say(text), { op: "set_view", depth: "twelve" }, text);
+  for (const text of ["explain it like a pirate", "explain it like I'm 40"]) assert.equal(say(text), undefined, text);
 });

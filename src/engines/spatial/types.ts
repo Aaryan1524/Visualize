@@ -86,6 +86,7 @@ export interface StudioStage {
   setCameraPreset(name: string, config: CameraPresetConfig): void;
   getRegisteredIds(): string[];
   getInferredIds(): string[];
+  getAbsentIds(): string[];
   getCameraPresets(): string[];
   getSubjectBounds(): ScreenBounds | null;
   projectAnchor(id: string): ProjectedAnchor | null;
