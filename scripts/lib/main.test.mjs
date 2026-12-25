@@ -46,10 +46,13 @@ test("npm installs a TypeScript that has the parts the code comparison imports",
   await import("../../src/codebase/syntax.mjs");
 });
 
-test("npm gets the same security floors as pnpm", () => {
+// npm runs onnxruntime-node's install script, which pnpm blocks. On Linux it unpacks one archive
+// and works only with tar 7, so npm keeps the version that package asks for.
+test("npm gets the same security floors as pnpm, except for tar", () => {
   const { overrides } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const block = readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8").split(/^overrides:\r?\n/m)[1] ?? "";
   const floors = Object.fromEntries([...block.matchAll(/^ {2}(\S+): (\S+)/gm)].map(([, name, range]) => [name, range]));
-  assert.ok(Object.keys(floors).length);
+  assert.ok(floors.tar);
+  delete floors.tar;
   assert.deepEqual(overrides, floors);
 });
