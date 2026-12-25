@@ -291,6 +291,8 @@ See [the attention lesson](../examples/specs/attention.scene.mjs).
 
 When the subject is a process with rules, run the real rules in the scene instead of drawing their result. [The cache lesson](../examples/specs/cache.scene.mjs) does this, and [its test](../examples/specs/cache.scene.test.mjs) checks that the formula on the page agrees with the running process.
 
+When the subject is an amount, draw things a learner can count, such as coins beside a loaf. [The inflation lesson](../examples/specs/inflation.scene.mjs) places many copies of one shape with a single instanced mesh. Its test checks that everything still fits at every slider setting.
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.
