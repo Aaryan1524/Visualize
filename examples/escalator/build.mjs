@@ -452,7 +452,7 @@ function tensionCarriage() {
   const y = -Rs, x0 = -Rs - 450, x1 = -1180;
   let d = poly([[x0 + 70, y - 70], [x0 - 10, y - 70], [x0 - 10, y + 70], [x0 + 70, y + 70]]); // spring seat on the slide
   d += line([x0 + 70, y], [-110, y]); // pull rod to the bearing block
-  d += poly([[-110, y - 60], [110, y - 60], [110, y + 60], [-110, y + 60]]).replace("Z", "Z");
+  d += poly([[-110, y - 60], [110, y - 60], [110, y + 60], [-110, y + 60]]);
   const n = 9, w = (x0 - 10 - (x1 + 60)) / n;
   let z = `M${pt([x0 - 10, y])}`;
   for (let i = 0; i < n; i++) z += `L${pt([x0 - 10 - w * (i + 0.5), y + (i % 2 ? -60 : 60)])}`;

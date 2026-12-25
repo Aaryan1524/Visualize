@@ -122,13 +122,13 @@ Or clone it for one agent:
 
 ```sh
 # Claude Code
-git clone https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize && cd ~/.claude/skills/visualize && npm install
+git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize && cd ~/.claude/skills/visualize && npm install
 
 # Codex
-git clone https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize && cd ~/.agents/skills/visualize && npm install
+git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize && cd ~/.agents/skills/visualize && npm install
 
 # Antigravity (CLI)
-git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize && cd ~/.gemini/config/skills/visualize && npm install
+git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize && cd ~/.gemini/config/skills/visualize && npm install
 ```
 
 **2. Start a new session and ask for an explanation.**
@@ -255,10 +255,10 @@ Visualize follows the open [Agent Skills](https://agentskills.io) standard — t
 
 | Agent | Install command | Invoke with |
 |---|---|---|
-| **Claude Code** | `git clone https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize` | `/visualize …` |
-| **Codex** | `git clone https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize` | `$visualize …` |
-| **Antigravity (CLI)** | `git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize` | `/visualize …` |
-| **Antigravity (App)** | `git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/antigravity/skills/visualize` | `/visualize …` |
+| **Claude Code** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize` | `/visualize …` |
+| **Codex** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize` | `$visualize …` |
+| **Antigravity (CLI)** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize` | `/visualize …` |
+| **Antigravity (App)** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.gemini/antigravity/skills/visualize` | `/visualize …` |
 | **Single project** | Clone into `.claude/skills/visualize` or `.agents/skills/visualize` inside your repo | as above |
 
 Install dependencies once inside the cloned folder:

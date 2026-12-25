@@ -119,7 +119,7 @@
     const box = $("[data-agents]", main); if (!box) return;
     const show = (k) => {
       const a = AGENTS[k];
-      const t = { clone: `git clone https://github.com/Aaryan1524/Visualize.git ${a.dir}`, deps: `cd ${a.dir} && npm install`, ask: `${a.call} explain how a jet engine works` };
+      const t = { clone: `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ${a.dir}`, deps: `cd ${a.dir} && npm install`, ask: `${a.call} explain how a jet engine works` };
       for (const d of $$("[data-cmd]", main)) d.innerHTML = `<button type="button" class="cmd" data-copy="${esc(t[d.dataset.cmd])}"><code>${esc(t[d.dataset.cmd])}</code><span data-copy-label>copy</span></button>`;
       for (const b of $$("[data-agent]", box)) b.setAttribute("aria-pressed", String(b.dataset.agent === k));
     };

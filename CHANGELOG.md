@@ -2,63 +2,79 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
-## Unreleased
+## [5.0.0] (unreleased) — Lessons You Can Talk To
 
-## [5.0.0] (2026-12-26) — Lessons That Talk, What-Ifs & Credible Sources
+Ask a question, get a working model, then talk to it and watch it change. Lessons now speak while their parts move, answer what-ifs, compare two things side by side and, when asked, explain at other reading levels. A new lesson is only finished once its sources are credible and its drawing has been checked. Nine new lessons show it: a heartbeat, sound, a black hole, electricity, a zipper, attention, a cache, inflation and a web request. The jet engine is rebuilt the same way. Existing v4 lessons, imports and commands keep working.
 
-- The skill started every new question with the V4 starter, so a new lesson could not have what-ifs, comparisons, guesses or a voice that moves the model. Only the ten examples had them. `scripts/new-lesson.mjs` now starts each lesson from the closest example, with all of that already working.
-- One CI run took almost three hours, so fixes waited in line. The same checks now run in parallel, and a test fails if one goes missing. `check` is still the only one that `main` requires.
-- "How AirPods noise cancellation works" came back as a flat chart with no AirPod in it. The lookup knows a fixed list of words and suggested 2D for everything else, which was 45 of 50 everyday questions about physical things. It now names no renderer when it does not know the subject. The agent decides, and shows the thing itself whenever there is one.
-- Agents wrote a lesson at three reading levels before anyone had asked for one. The two extra levels were about a third of each spec, and each needed its own recording. A lesson is now [written once](docs/EXTENDING.md#word-a-lesson-for-different-readers). A reader who wants it simpler or more technical asks, and gets an answer straight away. On a live page the level buttons appear only after someone asks. Lessons that already have levels keep them.
-- An open page could not respond to a follow-up. The reader had to wait for a new build. `scripts/live.mjs` now lets the agent hide parts, frame one, change values and compare on the page that is already open, and lets the reader ask from the page. See [LIVE.md](docs/LIVE.md).
-- Commands did nothing and still reported success on Windows, through a linked skill folder, and in a path with a space. They now run in all three. CI installs with npm and checks this on Windows (#95).
-- Comparing local code failed for anyone who installed with npm, because TypeScript 7.1 moved the parts it imports. The version is now fixed at 7.0.2, and npm now gets the patched `sharp` and `ws` that pnpm already had (#96).
-- The export check could miss a network call in a script closed with a loose tag such as `</script >`. It now reads end tags the way browsers do. On V5 pages the security policy already blocked such calls.
-- A lesson could not show why a change matters. A spec can now ask [a what-if](docs/EXTENDING.md#ask-what-if) and show the chain from cause to effect. A chain only builds if every link depends on the one before it in the model. The jet engine shows a blocked intake and a jammed turbine.
-- Even "take the casing off" waited for the agent. The page now does plain requests at once, and sends the rest on. While the agent works, the model turns to outlines and then builds back in front of the reader, also when the lesson itself was rebuilt.
-- A spec lesson could only use the built-in views, so a detailed 3D model had to give up the shared model, undo and follow-ups. A spec can now [bring its own scene](docs/EXTENDING.md#bring-your-own-scene). The jet engine is the first.
-- “Compare it with a turboprop” had nothing to compare with. A spec can now put [two machines side by side](docs/EXTENDING.md#compare-two-things). The build fails if the side it names as the winner loses anywhere the row says it holds.
-- A lesson had one voice for everyone. It can now be worded for [different readers](docs/EXTENDING.md#word-a-lesson-for-different-readers), from age twelve to engineer, with the same model and the same numbers.
-- Spec lessons were silent, and their Sound button turned on with nothing to play. They now [speak](docs/EXTENDING.md#give-the-lesson-a-voice) every step, what-if, comparison and guide answer at every reading level. Parts light up and sliders move as the voice names them. The agent’s live answers are spoken too. A lesson with no recording hides the button.
-- Two outside audits of the ten new lessons found answers that no longer matched the model. A preset kept a slider the reader had moved, a label pointed at the wrong arc, and the voice read out a verdict that had just stopped being true. A preset now opens exactly as written, and the voice changes its words when the model changes.
-- The voice could solve the challenge while explaining it. The build now refuses that.
-- A switch showed 0 and 1. A control can now name its stops, such as Closed and Open.
-- Three challenges accepted a near miss because they tested a rounded number. They now need the real thing.
-- A preset that answers a question stayed on after the reader moved to another step, so the words described a picture that was not there. It now ends with the step. The guide also puts the model in the state it talks about, and hides the caption when the two would disagree.
-- Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
-- A web request lesson: a page travels from New York to Sydney through a cable of the right length, and a clock shows where the time goes. A line ten times as fast hardly helps.
-- A globe for scenes, with dotted land, real distances and routes that follow the ground.
-- An inflation lesson: a jar of coins that nobody touches buys less bread every year, and a small town shows why. The price is a stack of coins you can count.
-- Titles with an "f" ran into the line below them. They now get more room.
-- A cache lesson that runs a real cache inside: watch hits and misses, then give it one thing too many and see every request miss. A test checks its formula against the running cache in all 98 settings.
-- Asking "What does the chip do?" returned a claim that happened to be called "what". Question words no longer name a claim.
-- The engine could not name things or join them. It now has tiles with crisp lettering, and arcs whose width shows how much passes along them. The attention lesson uses both: watch the word "it" find its meaning, then change one word and see it swing.
-- A 3D part could not change colour as the model changed. A scene can now own a colour through `userData.liveColor`.
-- The engine had no cloth. It can now lay out a woven sheet with real thickness that follows a moving edge. The zipper lesson uses it: look inside the slider, wear it out, lose a tooth, or compare it with buttons.
-- An Engineer formula could not use sine or cosine. It can now.
-- Asking what a part does could return a fact that shared its name. The part now answers for itself.
-- The engine could not show a current. It can now run beads along any bent wire at even spacing, and cut a wire open to show electrons darting between atoms. The electricity lesson uses both, with a circuit you can break, short, or wire for two bulbs.
-- A glow in a scene lost its light, or drew a grey box around itself. Both are fixed for every lesson.
-- The unit checker did not know the ohm sign. It now reads Ω.
-- The engine could not draw what gravity does to light. It can now follow the path of the light behind every pixel, so the arch, the dark patch and the smeared stars around a black hole come from the physics. The black hole lesson uses it, with a beam to aim, two clocks and an explorer who falls in.
-- A guide question ignored what its own step draws. It now keeps the step's settings.
-- Engineer formulas spelled out “lambda” and ran symbols into numbers. They now show λ and a multiplication sign.
-- The critique tool photographed every lesson in the light theme. It now uses the theme the lesson opens in.
-- A lesson about sound was silent about sound. A spec can now name the values that hold a pitch and a level, and [the page plays that note](docs/EXTENDING.md#play-the-note-you-show). It is heard when a slider moves or the voice asks for it, and never when the model says nobody could hear it.
-- The engine could not draw a wave moving through something. It can now fill a space with grains that repeat what the source did a moment ago, so a change travels outward at the right speed. The sound lesson uses it: a speaker, the air and an ear, with water beside it.
-- The evidence check read “343 metres each second” as a length. It now reads a spoken speed as a speed.
-- Numbers ran into their units, as in “130mL”. Spec lessons now put a space before a unit made of letters.
-- A wrong answer in a guide got the same explanation as any other, and the model stood still. Answering now runs the prediction on the model and says what is mistaken about the option the learner chose. The jet engine has a guide.
-- Agents showed lessons they had not looked at. `scripts/critique.mjs` photographs every state beside a published lesson and keeps asking until the weakest picture is better. On the jet engine it found squashed sliders, two labels on one spot, a fan that lost its highlight and a blade behind a button.
-- The jet engine's shaft label circled the page because it was pinned to the spinning shaft. It now stays on the visible length of shaft (#47).
+No subject expert has reviewed the new lessons. Each one says what it simplifies. Phone layouts are not polished yet. A `.spec.json` lesson with its own `.scene.mjs` cannot be published to the community gallery yet. It builds, opens offline and shares as a file. [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-community-lesson) lists what can be.
+
+### Evidence and drawings you can check
+
+- A lesson about caches cited Wikipedia, and nothing stopped it. The final build now needs [credible sources](references/evidence.md#choose-credible-sources), every quotation found in the saved text, an origin for every number, each line read against its evidence, and a note on what the drawing shows. When the evidence changes, the lines that rest on it are due again. `--preview` still builds a labelled draft without any of it.
+- An outside audit got a saved AI answer, a source with no address and an unsourced constant past the research check. Each one now stops the build.
 - A label could go on saying "440 times a second" after the voice had doubled the pitch. A label can now read a slider or a result, as in `{pitchHz}`, and a what-if can have labels of its own. The build refuses a label that reads something the model does not have.
 - The guide went back to a step's close-up but left the opening labels on it, pointing at nothing. They now change together.
 - Labels were placed by a guess at where the panels are, and slid under the challenge or the captions. They now measure the real panels.
 - Mistakes in a drawing were left for a reader to find. [`critique.mjs look`](references/studio-qa.md#look-at-it-yourself-first) now photographs every setting the voice and the presets reach, shows each slider at six settings and each change as a film strip, and finds labels that point at empty space or state a number that has moved on. On its first run it found a black hole that turned into a gold ball when the light bent by a fifth. That is fixed in the engine for every lesson.
 - Those drawing checks could be skipped, so the same mistakes came back in new lessons. A finished lesson with its own drawing now needs a recorded look at that exact drawing, with every measured fault gone or explained. Change the drawing and it is due again.
-- Known limit: a `.spec.json` lesson with its own `.scene.mjs` cannot be published to the community gallery yet. It builds, opens offline and shares as a file. The refusal now says so, and [CONTRIBUTING.md](CONTRIBUTING.md#publish-a-community-lesson) lists what can be published.
-- A lesson about caches cited Wikipedia, and nothing stopped it. The final build now needs [credible sources](references/evidence.md#choose-credible-sources), every quotation found in the saved text, an origin for every number, each line read against its evidence, and a note on what the drawing shows. When the evidence changes, the lines that rest on it are due again. `--preview` still builds a labelled draft without any of it.
-- An outside audit got a saved AI answer, a source with no address and an unsourced constant past the research check. Each one now stops the build.
+
+### Talk to an open lesson
+
+- An open page could not respond to a follow-up. The reader had to wait for a new build. `scripts/live.mjs` now lets the agent hide parts, frame one, change values and compare on the page that is already open, and lets the reader ask from the page. See [LIVE.md](docs/LIVE.md).
+- Even "take the casing off" waited for the agent. The page now does plain requests at once, and sends the rest on. While the agent works, the model turns to outlines and then builds back in front of the reader, also when the lesson itself was rebuilt.
+- A lesson could not show why a change matters. A spec can now ask [a what-if](docs/EXTENDING.md#ask-what-if) and show the chain from cause to effect. A chain only builds if every link depends on the one before it in the model. The jet engine shows a blocked intake and a jammed turbine.
+- “Compare it with a turboprop” had nothing to compare with. A spec can now put [two machines side by side](docs/EXTENDING.md#compare-two-things). The build fails if the side it names as the winner loses anywhere the row says it holds.
+
+### Lessons that speak and teach
+
+- "How AirPods noise cancellation works" came back as a flat chart with no AirPod in it. The lookup knows a fixed list of words and suggested 2D for everything else, which was 45 of 50 everyday questions about physical things. It now names no renderer when it does not know the subject. The agent decides, and shows the thing itself whenever there is one.
+- Agents wrote a lesson at three reading levels before anyone had asked for one. The two extra levels were about a third of each spec, and each needed its own recording. A lesson is now [written once](docs/EXTENDING.md#word-a-lesson-for-different-readers). A reader who wants it simpler or more technical asks, and gets an answer straight away. On a live page the level buttons appear only after someone asks. Lessons that already have levels keep them.
+- Spec lessons were silent, and their Sound button turned on with nothing to play. They now [speak](docs/EXTENDING.md#give-the-lesson-a-voice) every step, what-if, comparison and guide answer at every reading level. Parts light up and sliders move as the voice names them. The agent’s live answers are spoken too. A lesson with no recording hides the button.
+- A lesson had one voice for everyone. It can now be worded for [different readers](docs/EXTENDING.md#word-a-lesson-for-different-readers), from age twelve to engineer, with the same model and the same numbers.
+- A wrong answer in a guide got the same explanation as any other, and the model stood still. Answering now runs the prediction on the model and says what is mistaken about the option the learner chose. The jet engine has a guide.
+- A preset that answers a question stayed on after the reader moved to another step, so the words described a picture that was not there. It now ends with the step. The guide also puts the model in the state it talks about, and hides the caption when the two would disagree.
+- The voice could solve the challenge while explaining it. The build now refuses that.
+- Three challenges accepted a near miss because they tested a rounded number. They now need the real thing.
+- A switch showed 0 and 1. A control can now name its stops, such as Closed and Open.
+
+### Nine new lessons and what they needed
+
+- A spec lesson could only use the built-in views, so a detailed 3D model had to give up the shared model, undo and follow-ups. A spec can now [bring its own scene](docs/EXTENDING.md#bring-your-own-scene). The jet engine is the first.
+- Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
+- A lesson about sound was silent about sound. A spec can now name the values that hold a pitch and a level, and [the page plays that note](docs/EXTENDING.md#play-the-note-you-show). It is heard when a slider moves or the voice asks for it, and never when the model says nobody could hear it.
+- The engine could not draw a wave moving through something. It can now fill a space with grains that repeat what the source did a moment ago, so a change travels outward at the right speed. The sound lesson uses it: a speaker, the air and an ear, with water beside it.
+- The engine could not draw what gravity does to light. It can now follow the path of the light behind every pixel, so the arch, the dark patch and the smeared stars around a black hole come from the physics. The black hole lesson uses it, with a beam to aim, two clocks and an explorer who falls in.
+- The engine could not show a current. It can now run beads along any bent wire at even spacing, and cut a wire open to show electrons darting between atoms. The electricity lesson uses both, with a circuit you can break, short, or wire for two bulbs.
+- A glow in a scene lost its light, or drew a grey box around itself. Both are fixed for every lesson.
+- The engine had no cloth. It can now lay out a woven sheet with real thickness that follows a moving edge. The zipper lesson uses it: look inside the slider, wear it out, lose a tooth, or compare it with buttons.
+- The engine could not name things or join them. It now has tiles with crisp lettering, and arcs whose width shows how much passes along them. The attention lesson uses both: watch the word "it" find its meaning, then change one word and see it swing.
+- A 3D part could not change colour as the model changed. A scene can now own a colour through `userData.liveColor`.
+- A cache lesson that runs a real cache inside: watch hits and misses, then give it one thing too many and see every request miss. A test checks its formula against the running cache in all 98 settings.
+- An inflation lesson: a jar of coins that nobody touches buys less bread every year, and a small town shows why. The price is a stack of coins you can count.
+- A web request lesson: a page travels from New York to Sydney through a cable of the right length, and a clock shows where the time goes. A line ten times as fast hardly helps.
+- A globe for scenes, with dotted land, real distances and routes that follow the ground.
+
+### Checks and fixes
+
+- One CI run took almost three hours, so fixes waited in line. The same checks now run in parallel, and a test fails if one goes missing. `check` is still the only one that `main` requires.
+- Commands did nothing and still reported success on Windows, through a linked skill folder, and in a path with a space. They now run in all three. CI installs with npm and checks this on Windows (#95).
+- Comparing local code failed for anyone who installed with npm, because TypeScript 7.1 moved the parts it imports. The version is now fixed at 7.0.2, and npm now gets the patched `sharp` and `ws` that pnpm already had (#96).
+- The export check could miss a network call in a script closed with a loose tag such as `</script >`. It now reads end tags the way browsers do. On V5 pages the security policy already blocked such calls.
+- Two outside audits of the ten new lessons found answers that no longer matched the model. A preset kept a slider the reader had moved, a label pointed at the wrong arc, and the voice read out a verdict that had just stopped being true. A preset now opens exactly as written, and the voice changes its words when the model changes.
+- Titles with an "f" ran into the line below them. They now get more room.
+- Asking "What does the chip do?" returned a claim that happened to be called "what". Question words no longer name a claim.
+- An Engineer formula could not use sine or cosine. It can now.
+- Asking what a part does could return a fact that shared its name. The part now answers for itself.
+- The unit checker did not know the ohm sign. It now reads Ω.
+- A guide question ignored what its own step draws. It now keeps the step's settings.
+- Engineer formulas spelled out “lambda” and ran symbols into numbers. They now show λ and a multiplication sign.
+- The critique tool photographed every lesson in the light theme. It now uses the theme the lesson opens in.
+- The evidence check read “343 metres each second” as a length. It now reads a spoken speed as a speed.
+- Numbers ran into their units, as in “130mL”. Spec lessons now put a space before a unit made of letters.
+- Agents showed lessons they had not looked at. `scripts/critique.mjs` photographs every state beside a published lesson and keeps asking until the weakest picture is better. On the jet engine it found squashed sliders, two labels on one spot, a fan that lost its highlight and a blade behind a button.
+- The jet engine's shaft label circled the page because it was pinned to the spinning shaft. It now stays on the visible length of shaft (#47).
+- Installing took a long command for each agent, downloaded all history and 539 MB of packages, and ran their install scripts. It is now one command, or one sentence to your agent. `scripts/setup.mjs` then installs 32 locked packages, about 100 MB, without running their scripts. The narrator is optional.
+- The drawing check read an escaped `&lt;` in a label as a less-than sign. It now reads it as a browser shows it.
 
 ## [5.0.0-beta] (2026-12-22) — Lessons as Data, Guided Learning & Community Publishing
 
