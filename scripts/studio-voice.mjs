@@ -12,6 +12,7 @@
 //   { voice, variants: { [name]: [{ duration, type, audio, text }] } }
 
 import { extractStudioConfigFromHtml, normalizeDisplayText } from "../src/contracts/embedded.mjs";
+import { isMain } from "./lib/main.mjs";
 export { extractStudioConfigFromHtml, normalizeDisplayText };
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -351,8 +352,7 @@ async function main() {
   );
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (isMain) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(`studio-voice: ${err?.message ?? err}`);
     process.exit(1);

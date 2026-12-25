@@ -13,6 +13,7 @@ import {
 import { referencePid } from "../domains/pid-control/reference.mjs";
 import { evaluateSpecModel } from "../src/spec/integrators.mjs";
 import { evaluateExpr, parseExpr } from "../src/spec/expr.mjs";
+import { isMain } from "./lib/main.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -118,7 +119,7 @@ export function runGeneralizationEval() {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const report = runGeneralizationEval();
   const pid = report.pidConsistency;
   if (report.failures.length || report.shippedQuality.some(q=>!q.ok) ||

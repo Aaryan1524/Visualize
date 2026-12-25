@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { embeddedModel } from "../src/studio/director.mjs";
 import { extractStudioConfigFromHtml, isSpecPage } from "../src/contracts/embedded.mjs";
+import { isMain } from "./lib/main.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_SCRIPT = resolve(HERE, "studio-review.mjs");
@@ -812,8 +813,7 @@ function main() {
   process.exit(1);
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (isMain) {
+if (isMain(import.meta.url)) {
   try {
     main();
   } catch (err) {

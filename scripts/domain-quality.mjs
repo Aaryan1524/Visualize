@@ -19,6 +19,7 @@ import { runAdversarialSuite } from "../src/validation/adversarial.mjs";
 import { simModel as lruModel } from "../examples/lru-studio/model.mjs";
 import { simModel as schwarzschildModel } from "../examples/schwarzschild/model.mjs";
 import { simulateEngine as turbofanSimulate, VARIANTS as TURBOFAN_VARIANTS } from "../examples/turbofan/model.mjs";
+import { isMain } from "./lib/main.mjs";
 
 function loadSubject(filePath) {
   const abs = resolve(filePath);
@@ -145,7 +146,7 @@ export function runCli(argv = process.argv.slice(2)) {
   throw new Error("Unknown command: " + cmd);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = runCli();
   } catch (err) {
