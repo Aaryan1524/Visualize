@@ -98,17 +98,19 @@ export function directorRuntime(CONFIG, externalSimModel) {
   let sessionOverlays = null;
   let sessionFocusEntity = null;
   let sessionScene = null;
+  // A preset was chosen on this step. It needs the whole machine, not the close-up the step is about.
+  let answering = false;
   // The step's own camera and parts, unless an open comparison brings its own.
   function showAuthoredCamera() {
-    const answer = window.__studio?.causes?.view, camera = STEPS[state.step]?.camera;
+    const answer = window.__studio?.causes?.view, camera = STEPS[answering ? 0 : state.step]?.camera;
     if (answer?.camera) controller?.setCamera?.(answer.camera, undefined);
     else controller?.setCamera?.(camera?.preset ?? "hero", camera?.zoom ?? 1);
   }
-  const authoredReveal = () => window.__studio?.causes?.view ? null : STEPS[state.step]?.reveal ?? null;
+  const authoredReveal = () => answering || window.__studio?.causes?.view ? null : STEPS[state.step]?.reveal ?? null;
   function applySessionFocus() {
     const step = STEPS[state.step];
     const answer = window.__studio?.causes?.view;
-    const ids = sessionFocusEntity ? [sessionFocusEntity] : sessionScene?.frame ?? (answer ? null : step?.focus) ?? null;
+    const ids = sessionFocusEntity ? [sessionFocusEntity] : sessionScene?.frame ?? (answer || answering ? null : step?.focus) ?? null;
     try { controller?.setFocus?.(ids, step?.accents || null); } catch {}
   }
   // </dual-session>
@@ -175,6 +177,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
   function formatControlValue(ctrl, val) {
     const num = Number(val);
     if (!Number.isFinite(num)) return "";
+    // <dual-session>
+    if (ctrl.states) return ctrl.states[Math.round((num - ctrl.min) / ctrl.step)] ?? "";
+    // </dual-session>
     if (ctrl.values) return String(num) + ctrl.unit;
     const stepStr = String(ctrl.step || 1);
     const decimals = stepStr.includes(".") ? stepStr.split(".")[1].length : 0;
@@ -200,6 +205,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
   }
 
   function stopAudio() {
+    // <dual-session>
+    window.__studio?.speech?.stop();
+    // </dual-session>
     if (audioEl) {
       try {
         audioEl.pause();
@@ -235,12 +243,23 @@ export function directorRuntime(CONFIG, externalSimModel) {
     if (wave) wave.style.opacity = state.soundOn ? "1" : "0.2";
   }
 
+  // <dual-session>
+  // A step can also be read aloud on its own, when the reader turns the sound on.
+  let reading = false;
+  // </dual-session>
   function updatePlayUI() {
     if (!playBtn) return;
     playBtn.dataset.playing = String(state.playing);
     playBtn.setAttribute("aria-label", state.playing ? "Pause narration" : "Play narration");
     const label = playBtn.querySelector(".sd-play-label");
     if (label) label.textContent = state.playing ? "Pause" : "Play";
+    // <dual-session>
+    if (reading && !state.playing) {
+      playBtn.dataset.playing = "true";
+      playBtn.setAttribute("aria-label", "Pause narration");
+      if (label) label.textContent = "Pause";
+    }
+    // </dual-session>
   }
 
   function syncSlidersFromParams() {
@@ -256,6 +275,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
       if (input && val != null) {
         input.value = String(ctrl.values ? ctrl.values.indexOf(val) : val);
         if (ctrl.values) input.setAttribute("aria-valuetext", formatControlValue(ctrl, val));
+        // <dual-session>
+        if (ctrl.states) input.setAttribute("aria-valuetext", formatControlValue(ctrl, val));
+        // </dual-session>
       }
       if (out && val != null) out.textContent = formatControlValue(ctrl, val);
     }
@@ -428,6 +450,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
       })));
     }
     const answer = window.__studio?.causes?.view;
+    // A step's labels are written for its own numbers. A change shows the opening ones, as it does the opening view.
+    if (answering && !sessionScene?.frame) list.splice(0, list.length, ...((wording?.steps ?? STEPS)[0].callouts || []).slice(0, 2));
     if (answer?.callouts && !sessionScene?.frame) list.splice(0, list.length, ...answer.callouts);
     // </dual-session>
     const NS = "http://www.w3.org/2000/svg";
@@ -548,7 +572,15 @@ export function directorRuntime(CONFIG, externalSimModel) {
     // <dual-session>
     // Beside the guide, labels share one row above the model. Part them sideways.
     const column = visible.length === 2 && window.__studio?.learning?.layout();
-    if (column) {
+    // One thing above the other: the lower label's line goes round the side, never through the upper one.
+    const [above, below] = [...visible].sort((a, b) => a.ay - b.ay);
+    const subject = column && below.ay - above.ay > 90 && Math.abs(below.ax - above.ax) < 0.6 * (below.ay - above.ay)
+      ? canvas?.__studioStage?.getSubjectBounds?.() : null;
+    if (subject) {
+      below.side = Math.max(minX + 16, subject.left - 16);
+      below.x = Math.max(minX, below.side - below.w / 2);
+      above.x = Math.min(column.left - above.w - 12, Math.max(above.x, below.x + below.w + 16));
+    } else if (column) {
       const [l, r] = [...visible].sort((a, b) => a.ax - b.ax);
       const gap = l.x + l.w + 16 - r.x;
       if (gap > 0) {
@@ -639,6 +671,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
       const d = `M${ax.toFixed(1)},${ay.toFixed(1)} L${elbowX.toFixed(1)},${ey.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`;
       node.line.setAttribute("d", d);
+      // <dual-session>
+      if (box.side) node.line.setAttribute("d", `M${ax.toFixed(1)},${ay.toFixed(1)} L${box.side.toFixed(1)},${ay.toFixed(1)} L${box.side.toFixed(1)},${(y + h).toFixed(1)}`);
+      // </dual-session>
       node.line.style.display = "";
       node.halo.setAttribute("cx", ax.toFixed(1));
       node.halo.setAttribute("cy", ay.toFixed(1));
@@ -686,6 +721,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
     const clip = getVoiceClip(state.step, state.variant);
     // <dual-session>
+    if (window.__studio?.speech) {
+      audioEl = window.__studio.speech.step(state.step, () => {
+        audioEl = null;
+        setProgress(1);
+        onStepMediaFinished();
+      });
+      return;
+    }
     const copyPatch = sessionOverlays?.stepCopy?.[String(state.step)];
     if (wording || (copyPatch && (copyPatch.narration !== undefined || copyPatch.narrationByVariant !== undefined))) {
       silentDuration = Number(clip?.duration) || 5.5;
@@ -748,8 +791,15 @@ export function directorRuntime(CONFIG, externalSimModel) {
     if (!STEPS.length) return;
     const clamped = Math.max(0, Math.min(STEPS.length - 1, Number(k) || 0));
     // <dual-session>
+    window.__studio?.speech?.stop();
     sessionScene = null;
+    answering = false;
     canvas?.__studioStage?.setFinish?.(null);
+    // A preset that answers a question is over once the reader moves on, so each step shows what its words say.
+    if (clamped !== state.step && (CONFIG.spec?.whatIfs || CONFIG.spec?.comparisons) && state.variant !== VARIANTS[0].name) {
+      state.variant = VARIANTS[0].name;
+      syncVariantButtons();
+    }
     // </dual-session>
     state.step = clamped;
     stepStartTime = performance.now();
@@ -820,16 +870,38 @@ export function directorRuntime(CONFIG, externalSimModel) {
   function setVariant(name) {
     const vObj = VARIANTS.find((v) => v.name === name);
     if (!vObj) return;
+    // <dual-session>
+    window.__studio?.speech?.stop();
+    // </dual-session>
     state.variant = vObj.name;
     const next = { ...state.params };
+    // <dual-session>
+    // What a spec lesson says about a preset holds for the preset itself, so it opens as written:
+    // no slider left over from before, and no picture that only the step on screen uses.
+    const exact = Boolean(CONFIG.spec), was = answering;
+    answering = exact && vObj !== VARIANTS[0];
+    if (exact) state.userTouched.clear();
+    // </dual-session>
     for (const [k, val] of Object.entries(vObj.defaults || {})) {
       if (variantKeys.has(k) || (!state.userTouched.has(k) && !Object.hasOwn(STEPS[state.step]?.sim ?? {}, k))) next[k] = val;
     }
+    // <dual-session>
+    if (exact) for (const [k, val] of Object.entries(vObj.defaults || {})) {
+      const own = STEPS[state.step]?.sim ?? {};
+      const ofStep = Object.hasOwn(own, k) && !variantKeys.has(k) && !(answering && CONTROLS.find((c) => c.id === k)?.hidden);
+      next[k] = ofStep ? own[k] : val;
+    }
+    // </dual-session>
     state.params = next;
     syncVariantButtons();
     syncSlidersFromParams();
     updateSubtitle();
     recomputeSim(true);
+    // <dual-session>
+    const [here, first] = [STEPS[state.step], STEPS[0]].map((s) => JSON.stringify([s?.camera ?? null, s?.reveal ?? null, s?.focus ?? null]));
+    if ((answering || was) && here !== first) window.__studio?.refreshView?.();
+    else if (answering || was) rebuildCalloutDom();
+    // </dual-session>
     layoutCallouts();
     if (state.playing) startCurrentStepMedia();
   }
@@ -887,6 +959,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
     }
     if (typeof h.step === "number") {
       seekStep(h.step);
+      // <dual-session>
+      if (h.variant && state.variant !== h.variant) setVariant(h.variant);
+      // </dual-session>
     } else if (h.variant) {
       setVariant(h.variant);
     }
@@ -922,6 +997,13 @@ export function directorRuntime(CONFIG, externalSimModel) {
         }
         return;
       }
+      // Turning the sound on says the step on screen, or goes on with what is being said.
+      if (CONFIG.mode && window.__studio.speech) {
+        // Only a voice moves a paused page, so silence stops it.
+        if (!state.soundOn) window.__studio.speech.stop();
+        else if (!window.__studio.speech.active) window.__studio.speech.step(state.step);
+        return;
+      }
       // </dual-narration>
       if (!state.soundOn) stopAudio();
       else if (state.playing) startCurrentStepMedia();
@@ -939,6 +1021,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
   if (nextBtn) nextBtn.addEventListener("click", () => seekStep(state.step + 1));
   if (playBtn) {
     playBtn.addEventListener("click", () => {
+      // <dual-session>
+      if (reading && !state.playing) return pausePlayback();
+      // </dual-session>
       if (state.playing) pausePlayback();
       else startPlayback();
     });
@@ -1012,6 +1097,9 @@ export function directorRuntime(CONFIG, externalSimModel) {
       seekStep(state.step - 1);
     } else if (e.key === " " && tag !== "BUTTON") {
       e.preventDefault();
+      // <dual-session>
+      if (reading && !state.playing) return pausePlayback();
+      // </dual-session>
       if (state.playing) pausePlayback();
       else startPlayback();
     } else if (e.key === "r" || e.key === "R") {
@@ -1255,12 +1343,21 @@ export function directorRuntime(CONFIG, externalSimModel) {
     },
     setWording: (next) => {
       wording = next;
+      syncSlidersFromParams();
       updateTelemetry();
       evaluateChallenge();
-      updateSubtitle();
+      // Keep the caption being read. It refreshes when the voice stops.
+      if (!window.__studio.speech?.narrating) updateSubtitle();
       rebuildCalloutDom();
       layoutCallouts();
     },
+    refreshCaption: () => updateSubtitle(),
+    setReading: (on) => {
+      reading = Boolean(on);
+      updatePlayUI();
+    },
+    // Say the step again, in new words, if it is playing.
+    restartStep: () => { if (state.playing) startCurrentStepMedia(); else stopAudio(); },
     // An open comparison shows its own view. Leaving it returns to the step.
     refreshView: () => {
       if (!sessionScene?.frame && !sessionScene?.camera) showAuthoredCamera();

@@ -304,7 +304,7 @@ body:has(#sd-subtitle[data-collapsed="false"]) .sd-depth-words { display: none; 
 .sd-causes p { margin: 0; }
 .sd-causes-question { font: 600 15px/1.3 var(--sans); letter-spacing: -0.01em; }
 .sd-causes-list { list-style: none; margin: 10px 0 0; padding: 0; }
-.sd-cause { position: relative; opacity: 0.22; transition: opacity 0.45s ease; }
+.sd-cause { position: relative; opacity: 0.4; transition: opacity 0.45s ease; }
 .sd-cause[data-on] { opacity: 1; }
 .sd-cause::before {
   content: "";
@@ -350,14 +350,14 @@ body:has(#sd-subtitle[data-collapsed="false"]) .sd-depth-words { display: none; 
 .sd-versus th, .sd-versus td { padding: 7px 0 0; text-align: right; white-space: nowrap; }
 .sd-versus thead th { padding: 0 0 5px 10px; font-weight: 600; color: var(--ink-2); }
 .sd-versus-row th { font-weight: 600; text-align: left; }
-.sd-versus-row td { padding-left: 10px; color: var(--ink-2); }
+.sd-versus-row td { padding-left: 10px; color: var(--ink-2); white-space: normal; }
 .sd-versus-row .sd-versus-wins { font-weight: 700; color: var(--ink); }
 .sd-versus .sd-versus-row > * { border-top: 1px solid var(--hair); }
 .sd-versus + .sd-versus-verdict + .sd-causes-note { padding-left: 0; }
 .sd-versus tr.sd-versus-why td { padding: 1px 0 8px; text-align: left; white-space: normal; font-size: 12px; color: var(--ink-2); }
 .sd-causes .sd-versus-verdict { padding-top: 8px; border-top: 1px solid var(--hair); font: 600 13px/1.4 var(--sans); }
 .sd-causes[data-short] .sd-versus-why { display: none; }
-.sd-control[hidden] { display: none !important; }
+.sd-control[hidden], .sd-util-btn[hidden] { display: none !important; }
 /* These readouts describe one engine only. */
 html[data-comparing] .sd-telemetry { visibility: hidden; }
 .sd-causes[data-short] .sd-cause-why, .sd-causes[data-short] .sd-causes-note { display: none; }
@@ -372,6 +372,8 @@ html[data-comparing] .sd-telemetry { visibility: hidden; }
 @media (max-width: 959px), (max-height: 500px) { .sd-causes { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sd-cause, .sd-cause::after { transition: none !important; } }
 .sd-tune, .sd-subtitle-wrap { width: max-content; }
+/* A view with no sliders of its own leaves no empty strip behind. */
+.sd-tune:not(:has(.sd-control:not([hidden]))) { display: none; }
 body[data-mode] .sd-challenge { top: calc(var(--sd-top-height, 130px) + 10px); }
 .sd-tune, .sd-subtitle-wrap { bottom: calc(30px + var(--sd-dock-height, 46px)); }
 body[data-controls-open="true"] .sd-subtitle-wrap {
@@ -1086,11 +1088,18 @@ body[data-inspector] .sd-learn-wrap { display: none; }
 .sd-learn-feedback strong { display: block; font-size: 11.5px; color: var(--ink); margin-bottom: 2px; }
 .sd-learn-feedback p { margin: 0; }
 .sd-learn-feedback p + p { margin-top: 5px; }
+/* The guide describes the model at rest, so it waits while narration moves it. */
+body[data-narrating] #sd-learn-card { visibility: hidden; }
+/* The caption reads the step. An open answer has its own words, and may have changed the numbers. */
+body[data-answering]:not([data-narrating]) .sd-subtitle[data-collapsed="false"] { visibility: hidden; }
+.sd-versus-row[data-said] > * { color: var(--accent); }
 /* Once answered, a short window keeps the reader's option and the right one. */
 @media (max-height: 760px) { .sd-learn-choice[data-answered] .sd-learn-opt:not([data-outcome]) { display: none; } }
 .sd-learn-change { margin: 0 0 8px; }
 .sd-learn-change p { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 3px 2px; font: 450 12.2px/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .sd-learn-change strong { font-weight: 650; color: var(--ink); }
+body[data-guide-talks]:not(:has([data-playing="true"])) .sd-subtitle-wrap { visibility: hidden; }
+.sd-learn-show { align-self: flex-start; }
 .sd-learn-status {
   margin: 0 0 8px;
   padding: 6px 9px;

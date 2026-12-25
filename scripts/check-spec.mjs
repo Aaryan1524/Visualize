@@ -17,7 +17,7 @@ const CASES = [
   { name: "gear-pair", param: { driverTeeth: 12, drivenTeeth: 48 }, ask: "What does driven do?", expectText: /opposite/i },
   { name: "transformer-attention", param: { temperature: 0.25 }, ask: "What should I predict?", expectText: /Temperature/i },
   { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /integral|diverge/i },
-  { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, scene: true },
+  { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, drawn: { fanShare: 35 }, shown: { fanPushPct: 35 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.
@@ -77,6 +77,12 @@ async function checkGuidedLayouts(page, spec, stageCount) {
           window.__studio.learning.goTo(index);
           return window.__studio.learning.state().stageId;
         }, i);
+        // The model has to be in the state the guide is talking about, even right after a comparison.
+        const wrong = await page.evaluate(stage => {
+          const want = STUDIO_SPEC.guidedMoves?.[stage]?.params, now = window.__studio.state().params;
+          return Object.keys(want ?? {}).filter(id => want[id] !== now[id] && !(STUDIO_CONFIG.controls.find(c => c.id === id)?.hidden && STUDIO_SPEC.steps.some(s => id in (s.sim ?? {}))));
+        }, stage);
+        if (wrong.length) issues.push(`step ${step + 1} ${stage} starts with the wrong ${wrong.join(", ")}`);
         const choice = spec.learningLoop[stage + "Choice"];
         for (const option of choice ? [null, (choice.correctIndex + 1) % choice.options.length, choice.correctIndex] : [null]) {
           if (option !== null) {
@@ -131,7 +137,7 @@ try {
   for (const c of own.length ? [] : CASES) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", c.name + ".spec.json"), "utf8"));
     const htmlPath = join(tmp, c.name + ".html");
-    const scenePath = c.scene ? join(ROOT, "examples/specs", c.name + ".scene.mjs") : null;
+    const scenePath = c.drawn ? join(ROOT, "examples/specs", c.name + ".scene.mjs") : null;
     writeFileSync(htmlPath, compileSpecToStudio(spec, { strictVisual: true, scenePath }));
     const url = pathToFileURL(htmlPath).href;
 
@@ -196,10 +202,11 @@ try {
       assert.ok(v.peakWeight > start.visual.peakWeight);
       assert.ok(v.entropy < start.visual.entropy);
       assert.ok(Math.abs(v.weights.reduce((a, b) => a + b, 0) - 1) <= 0.03);
-    } else if (c.scene) {
+    } else if (c.drawn) {
       // The picture is drawn from the same numbers the reader sees.
       for (const id of spec.visual.scene.reads) assert.equal(v.state[id], changed.sim[id], c.name + " drew a different " + id);
-      assert.deepEqual([v.state.fanShare, changed.sim.fanPushPct], [35, 35]);
+      for (const [id, value] of Object.entries(c.drawn)) assert.equal(v.state[id], value, c.name + " " + id);
+      for (const [id, value] of Object.entries(c.shown)) assert.equal(changed.sim[id], value, c.name + " " + id);
     } else if (c.name === "pid-control") {
       assert.ok(v.overshootPct > start.visual.overshootPct);
       assert.equal(changed.sim.settlingS, null);
@@ -277,18 +284,70 @@ try {
       window.__studio.seekStep(1);
     });
     await page.waitForFunction(() => !document.body.dataset.inspector);
+    // A preset opens the same way whatever was moved before, and never keeps a picture that only one step uses.
+    const kept = await page.evaluate(id => {
+      const studio = window.__studio, { variants, controls, steps } = STUDIO_CONFIG, [first, ...others] = variants, wrong = [];
+      // This compares settings, hundreds of times. Without a graphics card, drawing each one would take minutes.
+      const canvas = document.getElementById("studio-canvas");
+      canvas.__studioSkipDraw = true;
+      const open = (step, name, moved) => {
+        studio.setVariant(first.name); studio.seekStep(step);
+        if (moved !== undefined) studio.setSim({ [id]: moved });
+        studio.setVariant(name);
+        return { ...studio.state().params };
+      };
+      const own = controls.find(x => x.id === id);
+      for (let step = 0; step < steps.length; step++) for (const v of others) {
+        const clean = open(step, v.name);
+        for (const moved of [own.min, own.max]) if (JSON.stringify(open(step, v.name, moved)) !== JSON.stringify(clean)) wrong.push(`${v.name} on step ${step + 1} after ${id} ${moved}`);
+        // The next step shows what its words say, not the answer the reader just left.
+        if (STUDIO_SPEC.whatIfs || STUDIO_SPEC.comparisons) {
+          const next = (step + 1) % steps.length;
+          open(step, v.name); studio.seekStep(next);
+          const left = JSON.stringify(studio.state().params);
+          studio.setVariant(first.name); studio.seekStep(step); studio.seekStep(next);
+          if (left !== JSON.stringify(studio.state().params)) wrong.push(`${v.name} on step ${step + 1} stays on after moving to step ${next + 1}`);
+        }
+        for (const [k, value] of Object.entries(v.defaults)) if ((value !== first.defaults[k] || controls.find(x => x.id === k)?.hidden) && clean[k] !== value) wrong.push(`${v.name} on step ${step + 1}: ${k} is ${clean[k]}, not ${value}`);
+      }
+      canvas.__studioSkipDraw = false;
+      studio.setVariant(others[0].name); studio.seekStep(1);
+      return wrong;
+    }, spec.visual.experiment.control);
+    assert.deepEqual(kept, [], c.name + " presets must open as written");
     const preset = await inspect();
     assert.deepEqual(preset.runtimeIssues, []);
-    for (const [id, value] of Object.entries(spec.variants[1].defaults)) {
-      assert.equal(preset.params[id], value, c.name + " lost preset on step transition");
+    // An answer ends with its step. In a lesson without answers, the chosen model stays.
+    const answers = Boolean(spec.whatIfs || spec.comparisons), stays = spec.variants[answers ? 0 : 1];
+    for (const [id, value] of Object.entries({ ...stays.defaults, ...(answers ? spec.steps[1].sim : {}) })) {
+      assert.equal(preset.params[id], value, c.name + (answers ? " kept an answer" : " lost its preset") + " on step transition");
     }
     const { control, observe } = spec.visual.experiment;
     const input = await page.$('input[data-control="' + control + '"]');
+    // A step may hide sliders it does not use. Try the experiment on the first step that shows it.
+    const shows = () => page.$eval('input[data-control="' + control + '"]', n => n.getClientRects().length > 0);
+    for (let step = 2; !(await shows()); step++) {
+      assert.ok(step < spec.steps.length, c.name + " never shows its experiment");
+      await page.evaluate(n => window.__studio.seekStep(n), step);
+    }
+    // An answer ended with its step above, so ask it again on this one.
+    if (c.stillPreset) await page.evaluate(() => window.__studio.setVariant(STUDIO_CONFIG.variants[1].name));
     await input.focus();
     await page.keyboard.press("Home");
-    const minimum = await inspect();
+    let minimum = await inspect();
     await page.keyboard.press("End");
-    const maximum = await inspect();
+    let maximum = await inspect();
+    if (c.stillPreset) {
+      // The second preset switches off the very thing the slider acts on. It must change nothing there, and work elsewhere.
+      assert.equal(minimum.params[c.stillPreset], 1);
+      assert.equal(minimum.sim[observe], maximum.sim[observe], c.name + " experiment should be still");
+      await page.evaluate(() => window.__studio.setVariant(STUDIO_CONFIG.variants[0].name));
+      await input.focus();
+      await page.keyboard.press("Home");
+      minimum = await inspect();
+      await page.keyboard.press("End");
+      maximum = await inspect();
+    }
     assert.notEqual(minimum.params[control], maximum.params[control]);
     assert.notEqual(minimum.sim[observe], maximum.sim[observe], c.name + " experiment is inert");
     assert.notDeepEqual(minimum.visual, maximum.visual);

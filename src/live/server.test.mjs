@@ -118,3 +118,24 @@ test("a rebuilt lesson takes over the open page, and only the agent can send one
   assert.equal(await (await fetch(s.origin + path)).text(), "<p>new</p>");
   page.close();
 });
+
+test("an answer is spoken only while it is still the latest thing said", async t => {
+  const waiting = [];
+  const s = await start(t, { narrate: (text, lesson) => new Promise(done => waiting.push({ text, lesson: String(lesson), done })) });
+  const page = await connect(s), spoken = () => page.seen.filter(([, v]) => v.action === "speak").map(([, v]) => v.text);
+  const settle = () => new Promise(r => setTimeout(r, 40));
+  await s.agent("/send", { say: "First answer." });
+  await s.agent("/send", { say: "Second answer." });
+  assert.deepEqual(waiting.map(w => w.text), ["First answer.", "Second answer."]);
+  assert.equal(waiting[1].lesson, "<p>lesson</p>");
+  waiting[1].done({ "Second answer.": {} });
+  waiting[0].done({ "First answer.": {} });
+  await settle();
+  assert.deepEqual(spoken(), ["Second answer."]);
+  await s.agent("/send", { say: "Third answer." });
+  await s.page("/ask", { text: "Wait, why?" });
+  waiting[2].done({ "Third answer.": {} });
+  await settle();
+  assert.deepEqual(spoken(), ["Second answer."], "a new question silences the old answer");
+  page.close();
+});

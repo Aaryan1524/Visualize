@@ -26,13 +26,15 @@ async function readBytes(req, limit) {
 }
 const readBody = async req => JSON.parse((await readBytes(req, MAX_BODY)).toString("utf8") || "{}");
 
-export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_000 }) {
+// narrate(text, lesson), if given, returns recordings of an answer: { sentence: { duration, type, audio } }.
+export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_000, narrate = null }) {
   const page = "/" + secret(), agentKey = secret();
   let lesson = "/" + secret();
   const pending = new Map();
   const questions = [];
   // What the page did by itself since the agent last looked.
   let handled = [], onReady = null;
+  let spoken = 0;
   let events = null, ready = false, waiter = null, opened = false, graceTimer = null;
 
   const emit = (name, data) => events?.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -115,6 +117,9 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
     // Say it only once the picture shows it, and drop words about an older picture.
     if (note) emit("progress", note);
     else if (words || actions.length) emit("say", words ?? "");
+    // The words show at once. The voice follows when it is ready, unless something newer was said.
+    const turn = ++spoken;
+    if (words && narrate) narrate(words, html).then(clips => clips && turn === spoken && ready && command({ action: "speak", text: words, clips })).catch(() => {});
     send(res, 200, { state: result.state, lesson: result.lesson });
   }
 
@@ -161,10 +166,11 @@ export function createLiveServer({ html, title, timeoutMs = 10_000, graceMs = 5_
         const body = await readBody(req);
         const action = req.url.slice(page.length);
         if (action === "/ready") { ready = true; onReady?.(); onReady = null; }
-        else if (action === "/handled") handled = [...handled.slice(-9), clean(body.text, 500)];
+        else if (action === "/handled") { spoken++; handled = [...handled.slice(-9), clean(body.text, 500)]; }
         else if (action === "/result") pending.get(body.id)?.resolve(body);
         else if (action === "/ask") {
           const text = clean(body.text, 500);
+          spoken++;
           // Tell the page whether the agent has it. The agent stops listening the moment
           // it hears a question, so the page cannot work this out for itself.
           const heard = settleWaiter({ question: text });

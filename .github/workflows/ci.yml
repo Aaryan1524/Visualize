@@ -25,6 +25,7 @@ jobs:
       - run: pnpm check:session
       - run: pnpm check:spec
       - run: pnpm check:live
+      - run: pnpm check:voice
       - run: pnpm check:review-viewer
       - name: Check the PID response and challenge against the independent reference
         run: |

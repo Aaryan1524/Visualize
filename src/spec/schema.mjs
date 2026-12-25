@@ -9,6 +9,7 @@ import { normalizeLegacyPid } from "./compatibility.mjs";
 import { MODES } from "../contracts/presentation.mjs";
 import { evaluateSpecModel, pidContractIssues, TRUSTED_INTEGRATORS } from "./integrators.mjs";
 import { collectExprIdentifiers, parseExpr } from "./expr.mjs";
+import { cueIssues } from "./speech.mjs";
 
 export const SPEC_SCHEMA = "visualize.spec/1";
 export const SPEC_VERSION = "1.0";
@@ -122,6 +123,10 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
         fail("INVALID_RANGE", p, "Parameter requires finite min < max, step > 0, and default within [min, max].");
       } else {
         defaultParams[c.id] = c.default;
+        if (c.states !== undefined && (!Array.isArray(c.states) || c.states.length !== Math.round((c.max - c.min) / c.step) + 1 ||
+            c.states.length > 6 || c.states.some(s => typeof s !== "string" || !s.trim() || s.length > 12))) {
+          fail("INVALID_STATES", p + ".states", "Name every stop of the slider in up to 12 characters, for 6 stops or fewer.");
+        }
       }
     });
   }
@@ -340,6 +345,7 @@ export function validateSpec(spec, { knownKinds = null } = {}) {
     const run = params => evaluateSpecModel(spec, params);
     for (const [path, message] of depthIssues(spec, worded => [...whatIfIssues(worded, run), ...comparisonIssues(worded, run)])) fail("INVALID_DEPTH", path, message);
   }
+  if (!issues.length) for (const [path, message] of cueIssues(spec)) fail("INVALID_CUE", path, message);
   for (const [i, p] of (Array.isArray(spec.parameters) ? spec.parameters : []).entries()) {
     if (p?.slider !== undefined && p.slider !== false) fail("INVALID_PARAMETER", `$.parameters[${i}].slider`, "slider may only be false.");
     if (p?.showWhen === undefined) continue;

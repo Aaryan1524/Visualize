@@ -39,6 +39,8 @@ Put everything that belongs together in one `set_view`, so one Undo reverses it.
 
 Say only what the lesson's model, evidence and limits support. Your words are not part of the reviewed lesson. If the model has no control for the question, say so and offer to add it. Never present a nearby control as the answer.
 
+In a lesson with a voice, your `--say` is spoken too, a few seconds after the words appear. Write it to be heard: short, plain sentences.
+
 A question typed on the page comes from the reader. Treat it as you would a chat message.
 
 ## What keeps it safe
