@@ -271,6 +271,24 @@ sheet.lay((u, v, out) => out.set(u * 10, 0.05 * Math.sin(u * 9), v * 2)); // u r
 
 In close views, show a shorter piece rather than a bigger one. A model that fills the page ends up behind the words. See [the zipper lesson](../examples/specs/zipper.scene.mjs).
 
+### Join things with arcs
+
+`tile` is a solid block with a name on it. `linkArc` joins two places, and its width shows how much passes along it.
+
+```js
+const dog = tile({ text: "dog", width: 1.1, height: 1, color: 0x5d6673 });
+const arc = linkArc({ color: 0xf07a2c });
+arc.set({ from: [-3, 0.5, 0], to: [2, 0.5, 0], lift: 2.4, width: 0.02 + 0.021 * Math.sqrt(sharePct) });
+arc.update(dt, 1.6); // Beads run from start to end. A negative speed turns them around.
+```
+
+- Take the width from the model. Use the square root, so that twice the share covers twice the area.
+- Call `paint` or `set` with a colour when it stands for something that changes. The stage keeps it.
+- Lettering is drawn in the page's own font, and long names shrink to fit.
+- Put labels on the arcs rather than the tiles. The space around an arc is usually free.
+
+See [the attention lesson](../examples/specs/attention.scene.mjs).
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.

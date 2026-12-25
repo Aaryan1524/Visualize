@@ -176,3 +176,4 @@ export { cloth, type Cloth, type ClothOptions } from "../engines/spatial/cloth.t
 export {
   cutRevolve,
 } from "../engines/spatial/shells.ts";
+export { tile, lettering, linkArc, type Tile, type TileOptions, type LinkArc } from "../engines/spatial/links.ts";

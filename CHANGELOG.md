@@ -18,6 +18,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - Three challenges accepted a near miss because they tested a rounded number. They now need the real thing.
 - A preset that answers a question stayed on after the reader moved to another step, so the words described a picture that was not there. It now ends with the step. The guide also puts the model in the state it talks about, and hides the caption when the two would disagree.
 - Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
+- The engine could not name things or join them. It now has tiles with crisp lettering, and arcs whose width shows how much passes along them. The attention lesson uses both: watch the word "it" find its meaning, then change one word and see it swing.
+- A 3D part could not change colour as the model changed. A scene can now own a colour through `userData.liveColor`.
 - The engine had no cloth. It can now lay out a woven sheet with real thickness that follows a moving edge. The zipper lesson uses it: look inside the slider, wear it out, lose a tooth, or compare it with buttons.
 - An Engineer formula could not use sine or cosine. It can now.
 - Asking what a part does could return a fact that shared its name. The part now answers for itself.

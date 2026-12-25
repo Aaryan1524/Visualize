@@ -23,6 +23,7 @@ const CASES = [
   { name: "black-hole", param: { massSuns: 5, clockR: 1.5 }, ask: "What does explorer do?", expectText: /feet first/i, drawn: { massSuns: 5, clockR: 1.5, gasPct: 100 }, shown: { radiusKm: 14.75, farHours: 1.73 } },
   { name: "electricity", param: { cells: 4, bulbOhm: 20 }, ask: "What does switch do?", expectText: /gap in the loop/i, drawn: { cells: 4, currentA: 0.3 }, shown: { batteryV: 6, currentA: 0.3, bulbW: 1.8 } },
   { name: "zipper", param: { closedMm: 30, wallDeg: 14 }, ask: "What does wedge do?", expectText: /splits the two rows/i, drawn: { closedMm: 30, wallDeg: 14 }, shown: { rowPushN: 10, channelMm: 11 } },
+  { name: "attention", param: { sharp: 1 }, ask: "What does pond do?", expectText: /drawn in blue/i, drawn: { dogPct: 58.3 }, shown: { dogPct: 58.3, pondPct: 21.4 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.
