@@ -248,7 +248,7 @@ const filterBar = (list) => {
       </div>
       <p class="none" data-none hidden>Nothing here matches both filters. <button type="button" data-f-reset>Show everything</button></p>`;
 };
-const AGENT_TABS = `<p class="tabs" data-agents><button type="button" aria-pressed="true" data-agent="claude">Claude Code</button><button type="button" aria-pressed="false" data-agent="codex">Codex</button><button type="button" aria-pressed="false" data-agent="agy-cli">Antigravity CLI</button><button type="button" aria-pressed="false" data-agent="agy-app">Antigravity app</button></p>
+const AGENT_TABS = `<p class="tabs" data-agents><button type="button" aria-pressed="true" data-agent="claude">Claude Code</button><button type="button" aria-pressed="false" data-agent="codex">Codex</button><button type="button" aria-pressed="false" data-agent="agy">Antigravity</button></p>
           <div class="cmds"><div data-cmd="clone"></div><div data-cmd="deps"></div><div data-cmd="ask"></div></div>`;
 const COLOPHON = `<footer class="colophon"><p><em>Built by Aaryan Gajula because walls of AI text are a terrible way to learn how machines work. Open source — install it, break it, or publish a lesson.</em></p><p class="soft">Visualize v${esc(VERSION)} · MIT · <a href="${REPO}">source</a></p></footer>`;
 const pageSections = [];
@@ -391,7 +391,7 @@ const pageSections = [];
       <section class="sec" id="install-wrap">
         <h2 id="install">Install</h2>
         <div class="split">
-          <div class="prose"><p>The repository is the skill folder. Clone it into your agent's skills folder, install once, and start a new session. It needs Node 24 or later, and Chrome for the checks. Update any time with <span class="mono">git pull</span>.</p></div>
+          <div class="prose"><p>Run the first command in a terminal, or tell your agent the second line. Then start a new session and ask. It needs Node 24 or later, and Chrome for the checks. Update any time with <span class="mono">npx skills update visualize -g</span>.</p></div>
           <div>${AGENT_TABS}</div>
         </div>
       </section>

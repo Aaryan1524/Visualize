@@ -112,26 +112,17 @@ Select a linked preview to open a lesson, or [browse the interactive gallery](ht
 
 Use **Node.js 24+** and a compatible coding agent. For browser checks, install Chrome or Chromium. If you want to work on Visualize itself, see [Contributing](#contributing).
 
-**1. Install it once.** This command finds your agent for you:
+**1. Install it once.** Run this in a terminal:
 
 ```sh
-npx skills add Aaryan1524/Visualize
+npx skills add Aaryan1524/Visualize -g -y
 ```
 
-Or clone it for one agent:
+Or tell Claude Code, Codex or Antigravity:
 
-```sh
-# Claude Code
-git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize && cd ~/.claude/skills/visualize && npm install
+> Install the Visualize skill from https://github.com/Aaryan1524/Visualize
 
-# Codex
-git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize && cd ~/.agents/skills/visualize && npm install
-
-# Antigravity (CLI)
-git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize && cd ~/.gemini/config/skills/visualize && npm install
-```
-
-**2. Start a new session and ask for an explanation.**
+**2. Start a new session and ask for an explanation.** The first lesson takes a moment longer while Visualize sets itself up.
 
 Try “Show me how changing the bypass ratio affects a jet engine” or “Walk me through how an LRU cache decides what to evict.” An enabled agent can select the skill from your question. Selection depends on the host. To request it explicitly, use `/visualize` or `$visualize` in Codex.
 
@@ -253,21 +244,39 @@ Open either generated HTML file and explore Tune and Evidence. The checker tries
 
 Visualize follows the open [Agent Skills](https://agentskills.io) standard — this repository *is* the skill folder.
 
-| Agent | Install command | Invoke with |
-|---|---|---|
-| **Claude Code** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize` | `/visualize …` |
-| **Codex** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.agents/skills/visualize` | `$visualize …` |
-| **Antigravity (CLI)** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/visualize` | `/visualize …` |
-| **Antigravity (App)** | `git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.gemini/antigravity/skills/visualize` | `/visualize …` |
-| **Single project** | Clone into `.claude/skills/visualize` or `.agents/skills/visualize` inside your repo | as above |
-
-Install dependencies once inside the cloned folder:
-
 ```sh
-cd <your-visualize-folder> && npm install
+npx skills add Aaryan1524/Visualize -g -y
 ```
 
-Start a new agent session and you're ready. Update anytime with `git pull`.
+The open source [skills](https://github.com/vercel-labs/skills) tool finds the agents on your computer and gives them one shared copy. Start a new session, then use `/visualize …` in Claude Code and Antigravity, or `$visualize …` in Codex. Leave out `-g` to install for one project only.
+
+**If you are an agent asked to install Visualize:** run the command above with `npx --yes`, then run `node scripts/setup.mjs` in the installed folder and tell the user to start a new session.
+
+| To | Run |
+|---|---|
+| Update | `npx skills update visualize -g` |
+| Remove | `npx skills remove visualize -g` |
+| Add the narrator, about 450 MB | `node scripts/setup.mjs --voice` in the installed folder |
+
+**What setup does.** The first time your agent uses Visualize, it runs [`scripts/setup.mjs`](scripts/setup.mjs). That installs the exact package versions in `package-lock.json` into the skill's own folder, about 100 MB. npm checks each one against its recorded hash, and none of their install scripts run. It needs no administrator rights.
+
+**What to know first.** A skill runs with your agent's permissions, so install only skills you trust, and check that the name is `Aaryan1524/Visualize`. The skills tool sends anonymous usage data. Put `DISABLE_TELEMETRY=1` before the command to turn that off.
+
+<details>
+<summary><b>Install with Git instead</b></summary>
+
+<br>
+
+Clone into your agent's skills folder: `~/.claude/skills` for Claude Code, `~/.agents/skills` for Codex, `~/.gemini/config/skills` for Antigravity CLI or `~/.gemini/antigravity/skills` for the Antigravity app.
+
+```sh
+git clone --depth 1 https://github.com/Aaryan1524/Visualize.git ~/.claude/skills/visualize
+node ~/.claude/skills/visualize/scripts/setup.mjs
+```
+
+Update with `git pull`, then run setup again.
+
+</details>
 
 <details>
 <summary><b>Troubleshooting: Codex sandbox &amp; Antigravity headless permissions</b></summary>

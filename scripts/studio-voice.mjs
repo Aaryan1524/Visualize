@@ -301,7 +301,7 @@ async function main() {
   try {
     ({ KokoroTTS } = await import("kokoro-js"));
   } catch {
-    console.error("studio-voice: kokoro-js is not installed. Run `pnpm install` in the repo root.");
+    console.error("studio-voice: kokoro-js is not installed. Run `node scripts/setup.mjs --voice` in the skill folder.");
     process.exit(1);
   }
 

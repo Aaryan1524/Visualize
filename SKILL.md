@@ -8,7 +8,7 @@ metadata:
 
 # Visualize Studio (`v5.0`) — Interactive & Studio + Evidence V2 + Local Code Review
 
-For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. Install dependencies once with `pnpm install` or `npm install`.
+For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. In a new session, first run `node <skill>/scripts/setup.mjs`. It returns at once when everything is in place. Add `--voice` before recording narration.
 
 ## Visualize a code change
 

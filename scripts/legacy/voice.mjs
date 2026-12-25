@@ -27,7 +27,7 @@ const { compile } = await import(pathToFileURL(join(ROOT, "src/core/scene.ts")).
 
 let KokoroTTS;
 try { ({ KokoroTTS } = await import("kokoro-js")); }
-catch { console.error("voice: kokoro-js is not installed. Run `pnpm install` in the skill folder."); process.exit(1); }
+catch { console.error("voice: kokoro-js is not installed. Run `node scripts/setup.mjs --voice` in the skill folder."); process.exit(1); }
 const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
 
 const parse = (say) => {
