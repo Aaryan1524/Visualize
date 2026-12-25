@@ -20,6 +20,13 @@ const CASES = [
   { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, drawn: { fanShare: 35 }, shown: { fanPushPct: 35 } },
   { name: "heartbeat", param: { heartRate: 150 }, ask: "What does pacemaker do?", expectText: /beat/i, drawn: { beatsPerMin: 150, fullMl: 78.3 }, shown: { outputL: 6.3 } },
   { name: "sound", param: { pitchHz: 220, distanceM: 4 }, ask: "What does eardrum do?", expectText: /thin skin/i, drawn: { pitchHz: 220, distanceM: 4, airSpeed: 343 }, shown: { wavelengthM: 1.56, heardDb: 48 } },
+  { name: "black-hole", param: { massSuns: 5, clockR: 1.5 }, ask: "What does explorer do?", expectText: /feet first/i, drawn: { massSuns: 5, clockR: 1.5, gasPct: 100 }, shown: { radiusKm: 14.75, farHours: 1.73 } },
+  { name: "electricity", param: { cells: 4, bulbOhm: 20 }, ask: "What does switch do?", expectText: /gap in the loop/i, drawn: { cells: 4, currentA: 0.3 }, shown: { batteryV: 6, currentA: 0.3, bulbW: 1.8 } },
+  { name: "zipper", param: { closedMm: 30, wallDeg: 14 }, ask: "What does wedge do?", expectText: /splits the two rows/i, drawn: { closedMm: 30, wallDeg: 14 }, shown: { rowPushN: 10, channelMm: 11 } },
+  { name: "attention", param: { sharp: 1 }, ask: "What does pond do?", expectText: /drawn in blue/i, drawn: { dogPct: 58.3 }, shown: { dogPct: 58.3, pondPct: 21.4 } },
+  { name: "cache", param: { items: 6, places: 4 }, ask: "What does chip do?", expectText: /waits for each answer/i, drawn: { items: 6, hitPct: 0 }, shown: { hitPct: 0, avgNs: 100 }, stillPreset: "off" },
+  { name: "inflation", param: { growth: 6, years: 12 }, ask: "What does the stall do?", expectText: /bread this small town bakes/i, drawn: { growth: 6, years: 12 }, shown: { priceShown: 2.01, buys: 9.9 } },
+  { name: "web-request", param: { distance: 6000, asks: 2 }, ask: "What does the server do?", expectText: /page/i, drawn: { pathKm: 6000, totalMs: 380 }, shown: { rttMs: 60, trips: 4, totalMs: 380 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.

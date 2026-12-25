@@ -84,3 +84,22 @@ test("answerFollowUp grounds entity, dependency, assumption, delta, and claim an
   assert.equal(a5.kind, "evidence");
   assert.match(a5.answer, /knee/);
 });
+
+test("a claim named after a question word does not answer every question", () => {
+  const spec = {
+    title: "Cache", intent: "mechanism", relationships: [],
+    entities: [{ id: "chip", kind: "stage", label: "Chip", description: "Waits for each answer." }],
+    claims: [{ id: "what", kind: "sourced", text: "A cache keeps copies.", basis: "Textbook." }],
+  };
+  assert.match(answerFollowUp(spec, "What does the chip do?").answer, /Waits for each answer/);
+});
+
+test("a part answers for itself even when a claim has the same name", () => {
+  const spec = {
+    title: "Zip", intent: "mechanism", relationships: [],
+    entities: [{ id: "wedge", kind: "boundary", label: "Wedge", description: "Splits the two rows." }],
+    claims: [{ id: "wedge", kind: "sourced", text: "A narrow wedge multiplies force.", basis: "Textbook.", entityIds: ["wedge"] }],
+  };
+  assert.match(answerFollowUp(spec, "What does the wedge do?").answer, /Splits the two rows/);
+  assert.match(answerFollowUp(spec, "What is the evidence for the wedge?").answer, /multiplies force/);
+});

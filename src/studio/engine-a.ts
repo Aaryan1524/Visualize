@@ -165,5 +165,19 @@ export {
   liveCurve,
 } from "../engines/spatial/waves.ts";
 export {
+  blackHole, CATCH, lightBeam, lightPath, traceLight,
+  type BlackHole, type BlackHoleState,
+} from "../engines/spatial/lensing.ts";
+export {
+  chargeFlow, conductor, wirePath,
+  type ChargeFlow, type Conductor,
+} from "../engines/spatial/currents.ts";
+export { cloth, type Cloth, type ClothOptions } from "../engines/spatial/cloth.ts";
+export {
+  along, EARTH_KM, globe, groundKm, isLand, route, toward,
+  type GlobeOptions, type Place,
+} from "../engines/spatial/globe.ts";
+export {
   cutRevolve,
 } from "../engines/spatial/shells.ts";
+export { tile, lettering, linkArc, type Tile, type TileOptions, type LinkArc } from "../engines/spatial/links.ts";
