@@ -131,6 +131,9 @@ function presentationCss() {
 }
 
 /** Condenses verbose lesson titles to 2-3 meaningful words for the calligraphic V5 header. */
+/** In the title's script, an f reaches 8px lower than any other letter and would run into the line below. */
+const scriptReachesDown = (shown) => Boolean(shown) && shown.includes("f");
+
 function shortDisplayTitle(title, explicit) {
   if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
   let s = String(title ?? "").trim();
@@ -265,7 +268,7 @@ ${directorCss()}${fit(playerCss + diagramCss)}
     <div class="sd-brand">
       <h1 class="sd-title"${config.mode ? ` title="${esc(title)}"` : ""}>${buildBadge}${esc(config.mode ? shortDisplayTitle(title, o.shortTitle) : title)}</h1>
       ${!config.mode && about ? `<p class="sd-about">${esc(about)}</p>` : ""}
-      ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
+      ${hint ? `<span class="sd-hint"${scriptReachesDown(config.mode && shortDisplayTitle(title, o.shortTitle)) ? ' style="margin-top:12px"' : ""}>${esc(hint)}</span>` : ""}
       <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
       <div class="sd-modes" role="group" aria-label="Presentation">
         <button type="button" data-mode="interactive" title="Explore the model">Interactive</button>

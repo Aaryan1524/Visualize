@@ -27,9 +27,12 @@ function findEquation(spec, qNorm) {
   ) ?? null;
 }
 
+const QUESTION_WORDS = new Set(["what", "why", "how", "when", "where", "which", "who", "does", "do", "is", "are", "can", "will", "the"]);
+
 function findClaim(spec, qNorm) {
   const words = new Set(qNorm.split(/\s+/));
-  const exact = (spec.claims ?? []).find(c => words.has(c.id.toLowerCase()));
+  // A claim may be called "what" or "how". Those words open most questions, so they never name a claim.
+  const exact = (spec.claims ?? []).find(c => words.has(c.id.toLowerCase()) && !QUESTION_WORDS.has(c.id.toLowerCase()));
   if (exact) return exact;
   // Keyword overlap match for conceptual "why/how" questions
   const queryTerms = [...words].filter(w => w.length >= 4 && !["does", "what", "when", "where", "which", "with", "from", "that", "this", "into", "about", "current", "value", "compared", "baseline"].includes(w));
@@ -243,8 +246,12 @@ export function answerFollowUp(spec, question, { session = null, sim = null, bas
   }
 
   // 3. Claim / evidence inquiry
-  const claim = findClaim(spec, qNorm);
-  if (claim || /\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm)) {
+  const asksForEvidence = /\b(?:claims?|evidence|sources?|proof|verified)\b/.test(qNorm);
+  const found = findClaim(spec, qNorm);
+  // A claim may be named after the part it is about. "What does the wedge do?" asks about the part.
+  const sharesPartName = found && (spec.entities ?? []).some(e => e.id === found.id);
+  const claim = sharesPartName && !asksForEvidence ? null : found;
+  if (claim || asksForEvidence) {
     const step = session?.view?.step ?? 0;
     const matched = claim ? [claim] : (spec.claims ?? []).filter(c => !c.steps || c.steps.includes(step));
     if (!matched.length) {

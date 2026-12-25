@@ -256,6 +256,45 @@ wire.update(dt, { drift: speed / 2, heat: 0.2 });
 
 See [the electricity lesson](../examples/specs/electricity.scene.mjs).
 
+### Lay out cloth
+
+`cloth` makes one woven sheet. You say where every point goes, as often as you like.
+
+```js
+const sheet = cloth({ along: 90, across: 10, color: 0x35517f, thread: 0x8fa9cf, repeat: [40, 7], thickness: 0.1 });
+sheet.lay((u, v, out) => out.set(u * 10, 0.05 * Math.sin(u * 9), v * 2)); // u runs along, v across
+```
+
+- It has two faces and closed edges, so it casts a shadow and can be seen from the side.
+- The page frames the subject by its size, and that follows each new layout.
+- It is a picture of cloth. It does not simulate weight, folds or stretch.
+
+In close views, show a shorter piece rather than a bigger one. A model that fills the page ends up behind the words. See [the zipper lesson](../examples/specs/zipper.scene.mjs).
+
+### Join things with arcs
+
+`tile` is a solid block with a name on it. `linkArc` joins two places, and its width shows how much passes along it.
+
+```js
+const dog = tile({ text: "dog", width: 1.1, height: 1, color: 0x5d6673 });
+const arc = linkArc({ color: 0xf07a2c });
+arc.set({ from: [-3, 0.5, 0], to: [2, 0.5, 0], lift: 2.4, width: 0.02 + 0.021 * Math.sqrt(sharePct) });
+arc.update(dt, 1.6); // Beads run from start to end. A negative speed turns them around.
+```
+
+- Take the width from the model. Use the square root, so that twice the share covers twice the area.
+- Call `paint` or `set` with a colour when it stands for something that changes. The stage keeps it.
+- Lettering is drawn in the page's own font, and long names shrink to fit.
+- Put labels on the arcs rather than the tiles. The space around an arc is usually free.
+
+See [the attention lesson](../examples/specs/attention.scene.mjs).
+
+When the subject is a process with rules, run the real rules in the scene instead of drawing their result. [The cache lesson](../examples/specs/cache.scene.mjs) does this, and [its test](../examples/specs/cache.scene.test.mjs) checks that the formula on the page agrees with the running process.
+
+When the subject is an amount, draw things a learner can count, such as coins beside a loaf. [The inflation lesson](../examples/specs/inflation.scene.mjs) places many copies of one shape with a single instanced mesh. Its test checks that everything still fits at every slider setting.
+
+For anything that happens between places on Earth, use `globe`, `route` and `groundKm`. Give places in degrees and lengths in kilometers, and the picture keeps the right proportions. [The web request lesson](../examples/specs/web-request.scene.mjs) turns the globe so that the route always faces the learner, and lists every trip in a row below it. When a step is about one part of a process, play only that part, and keep the rest in view.
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.

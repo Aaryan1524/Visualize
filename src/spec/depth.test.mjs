@@ -50,4 +50,5 @@ test("a depth that states its own facts or breaks its promise is refused", () =>
   refuse("engineer", d => { d.steps[2].narration = "Now {warpSpeed}."; }, /not a model value/);
   refuse("engineer", (d, spec) => { spec.requiredCapabilities = spec.requiredCapabilities.filter(c => c !== "depths-v1"); }, /depths-v1/);
   assert.equal(canTypeset(parseExpr("a > 1 ? 2 : 3")), false);
+  assert.equal(canTypeset(parseExpr("cos(a) / (2 * sin(a))")), true);
 });
