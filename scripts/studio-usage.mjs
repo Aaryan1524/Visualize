@@ -2,10 +2,10 @@
 // Local per-deliverable accounting. Read usage metadata only from the current
 // Codex thread. The receipt never includes session IDs, prompts or local paths.
 import { readFileSync, writeFileSync, existsSync, globSync, unlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { homedir } from "node:os";
-import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { isMain } from "./lib/main.mjs";
 
 const pricing = "https://developers.openai.com/api/docs/pricing";
 const rates = { "gpt-6.3-astra": { input:8, cached:0.4, output:40 } };
@@ -216,6 +216,6 @@ function main([cmd,folder,...args]) {
   console.log(JSON.stringify(result,null,2));
 }
 
-if (resolve(process.argv[1] || "") === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try { main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

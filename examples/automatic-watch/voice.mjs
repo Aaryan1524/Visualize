@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MODELS } from "./model.mjs";
 import { script, words } from "./story.mjs";
+import { isMain } from "../../scripts/lib/main.mjs";
 
 export { script, words };
 
@@ -31,7 +32,7 @@ const parse = (say) => {
   return out;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   let KokoroTTS;
   try {
     ({ KokoroTTS } = await import("kokoro-js"));

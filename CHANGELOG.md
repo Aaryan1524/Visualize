@@ -5,6 +5,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 ## Unreleased
 
 - An open page could not respond to a follow-up. The reader had to wait for a new build. `scripts/live.mjs` now lets the agent hide parts, frame one, change values and compare on the page that is already open, and lets the reader ask from the page. See [LIVE.md](docs/LIVE.md).
+- Commands did nothing and still reported success on Windows, through a linked skill folder, and in a path with a space. They now run in all three. CI installs with npm and checks this on Windows (#95).
+- Comparing local code failed for anyone who installed with npm, because TypeScript 7.1 moved the parts it imports. The version is now fixed at 7.0.2, and npm now gets the patched `sharp` and `ws` that pnpm already had (#96).
 - The export check could miss a network call in a script closed with a loose tag such as `</script >`. It now reads end tags the way browsers do. On V5 pages the security policy already blocked such calls.
 - A lesson could not show why a change matters. A spec can now ask [a what-if](docs/EXTENDING.md#ask-what-if) and show the chain from cause to effect. A chain only builds if every link depends on the one before it in the model. The jet engine shows a blocked intake and a jammed turbine.
 - Even "take the casing off" waited for the agent. The page now does plain requests at once, and sends the rest on. While the agent works, the model turns to outlines and then builds back in front of the reader, also when the lesson itself was rebuilt.

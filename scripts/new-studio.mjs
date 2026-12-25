@@ -18,6 +18,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startUsage } from "./studio-usage.mjs";
 import { routeTopic } from "../src/studio/router.mjs";
+import { isMain } from "./lib/main.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = realpathSync(resolve(HERE, ".."));
@@ -780,8 +781,7 @@ function main() {
   console.log(`    7. node ${join(ROOT,"scripts","studio-usage.mjs")} finish ${res.targetDir} --artifact ${htmlPath}`);
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (isMain) {
+if (isMain(import.meta.url)) {
   try {
     main();
   } catch (err) {

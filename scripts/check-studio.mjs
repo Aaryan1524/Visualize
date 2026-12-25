@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
 import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
@@ -29,6 +29,7 @@ import {
   auditStepMeta,
   driftingCallouts,
 } from "../src/validation/studio.mjs";
+import { isMain } from "./lib/main.mjs";
 export * from "../src/validation/studio.mjs";
 export const CHECK_STAMP_FILE = ".studio-check.json";
 
@@ -1009,9 +1010,7 @@ async function main() {
   );
 }
 
-const isDirectRun =
-  process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isDirectRun) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(`FAIL: ${err?.message ?? err}`);
     process.exit(1);

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./lib/main.mjs";
 
 const read = (path, encoding = "utf8") => readFileSync(new URL("../" + path, import.meta.url), encoding);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -156,7 +156,7 @@ async function main(args) {
   } else throw Error("Use --out <new.html>, --offline, --score <run.json> or --compare <left.json> <right.json>.");
 }
 
-if (resolve(process.argv[1] || "") === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try { await main(process.argv.slice(2)); }
   catch (err) { console.error(err.message); process.exitCode = 1; }
 }
