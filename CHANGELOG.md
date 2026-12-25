@@ -18,6 +18,12 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - Three challenges accepted a near miss because they tested a rounded number. They now need the real thing.
 - A preset that answers a question stayed on after the reader moved to another step, so the words described a picture that was not there. It now ends with the step. The guide also puts the model in the state it talks about, and hides the caption when the two would disagree.
 - Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
+- A web request lesson: a page travels from New York to Sydney through a cable of the right length, and a clock shows where the time goes. A line ten times as fast hardly helps.
+- A globe for scenes, with dotted land, real distances and routes that follow the ground.
+- An inflation lesson: a jar of coins that nobody touches buys less bread every year, and a small town shows why. The price is a stack of coins you can count.
+- Titles with an "f" ran into the line below them. They now get more room.
+- A cache lesson that runs a real cache inside: watch hits and misses, then give it one thing too many and see every request miss. A test checks its formula against the running cache in all 98 settings.
+- Asking "What does the chip do?" returned a claim that happened to be called "what". Question words no longer name a claim.
 - The engine could not name things or join them. It now has tiles with crisp lettering, and arcs whose width shows how much passes along them. The attention lesson uses both: watch the word "it" find its meaning, then change one word and see it swing.
 - A 3D part could not change colour as the model changed. A scene can now own a colour through `userData.liveColor`.
 - The engine had no cloth. It can now lay out a woven sheet with real thickness that follows a moving edge. The zipper lesson uses it: look inside the slider, wear it out, lose a tooth, or compare it with buttons.
