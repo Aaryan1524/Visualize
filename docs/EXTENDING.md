@@ -173,6 +173,128 @@ The command loads `<name>.scene.mjs` beside the spec, or the file you name with 
 
 A scene is code that runs in the reader's browser. Read it before you build or share it. No check can tell that a shape is right, so compare each part and motion with the sources during review.
 
+### Draw something soft and hollow
+
+Boxes and lathed parts suit machines. For a heart, a stomach or a pipe that bulges, describe the shape as a formula that is negative inside, and let the engine build and cut it. These come from `src/studio/engine-a.ts`:
+
+```js
+const blood = ellipsoidField([0, 0, 0], [1, 1.4, 1]);
+const squeeze = squeezeAround([0, 0, 0], [1, 1.4, 1], 0, 0.7);
+const pieces = buildTissue({
+  solid: grown(blood, 0.4), hollow: blood,
+  min: [-2, -2, -2], max: [2, 2],
+  regions: [{ id: "chamber", near: () => 0 }],
+  morphs: [squeeze],
+});
+const weight = weightForVolume(blood, squeeze, [-1, -1.4, -1], [1, 1.4, 1]);
+mesh.morphTargetInfluences[0] = weight(leftMl / fullMl);
+```
+
+- `buildTissue` cuts everything in front of z = 0 and closes the cut, so the wall's thickness shows. Each region becomes its own part.
+- `squeezeAround` shrinks the hollow and keeps the wall's volume, so muscle thickens as it squeezes.
+- `weightForVolume` turns a volume from the model into the amount to squeeze. The picture then shows the number on screen.
+- `cellStream` fills connected sections with cells, each standing for a set volume. Move volume from one section to the next with `advance`. Negative amounts run backwards, and `backColor` marks what came back.
+
+Keep `cell` near 0.06 and walls at least 0.1 thick, or thin walls get holes. See [the heartbeat](../examples/specs/heartbeat.scene.mjs).
+
+### Draw a travelling wave
+
+`waveSource` remembers what a source has done. `medium` fills a space with grains, and each grain repeats what the source did when the wave now reaching it set out. Change the pitch and new waves follow the old ones outward, as they do in life.
+
+```js
+const source = waveSource(reach, slowestSpeed);
+const air = medium({ count: 9000, min: [0, -1, -1], max: [reach, 1, 0], color: 0x9db4cc, squeezed: 0x1f4fc4 });
+// each frame
+source.advance(dt, { frequency, speed, amplitude });
+air.follow(source);
+```
+
+- Give frequency and speed in the clock and lengths of the drawing. One wave is then `speed / frequency` long.
+- `source.at(distance)` gives the movement and the squeeze at one place. Use it to move an eardrum, a float or a marker.
+- `slowestSpeed` is the lowest speed you will ever pass, in drawn units. It sets how much history is kept.
+- `cutRevolve` turns an outline half way round the x axis and closes the cut, for speakers, bells and lenses.
+
+See [the sound lesson](../examples/specs/sound.scene.mjs).
+
+### Bend light around a black hole
+
+`blackHole` fills the background of a stage. For every pixel it follows one ray of light backwards, around the hole, to the gas or the sky it came from. Turn the camera and the picture changes as it would in life.
+
+```js
+const hole = blackHole({ axis: [0.13, 0.98, 0] });
+stage.root.add(hole.mesh);
+part.add(hole.extent); // tells the page how big the subject is
+// each frame
+hole.update(dt, { size: 0.46, bend: 1, gas: 1, night, camera: stage.camera });
+```
+
+- Distances are in horizon radii, and `size` is how long one is drawn.
+- `bend` goes from 0, where light flies straight, to 1, as in life. In between is a morph, not physics.
+- `farSide`, `edgeMark` and `shadowMark` point out the back of the gas, the true edge and the dark patch.
+- `lightPath(aim, reach)` gives the path of one ray, and `lightBeam` draws it.
+- It is for a hole that does not spin, seen from far away with the stage's parallel view.
+
+See [the black hole lesson](../examples/specs/black-hole.scene.mjs).
+
+### Move things along a wire
+
+`wirePath` bends a wire through a list of points, with rounded corners. `chargeFlow` runs evenly spaced beads along it. `conductor` draws a length of wire cut open.
+
+```js
+const path = wirePath([[-3, 0, 1], [3, 0, 1], [3, 0, -1], [-3, 0, -1]], 0.2, true); // a closed loop
+const flow = chargeFlow(path, { spacing: 0.23, size: 0.06, color: 0x4aa3ff });
+const wire = conductor({ length: 4.6, radius: 0.7, atom: 0xc9793f, electron: 0x4aa3ff, sheath: 0x5b6472 });
+// each frame
+flow.update(dt, speed);
+wire.update(dt, { drift: speed / 2, heat: 0.2 });
+```
+
+- All beads on one path move together. Use one path for each branch. Where two share a wire, twice as many beads pass.
+- Pass `keep` to `flow.update` to hide beads on part of the path.
+- Real electrons are far smaller, more numerous and slower than this. Say so in the lesson.
+- Set `userData.glows` on a material that gives off light, so the stage keeps its glow when it recolours parts.
+
+See [the electricity lesson](../examples/specs/electricity.scene.mjs).
+
+### Lay out cloth
+
+`cloth` makes one woven sheet. You say where every point goes, as often as you like.
+
+```js
+const sheet = cloth({ along: 90, across: 10, color: 0x35517f, thread: 0x8fa9cf, repeat: [40, 7], thickness: 0.1 });
+sheet.lay((u, v, out) => out.set(u * 10, 0.05 * Math.sin(u * 9), v * 2)); // u runs along, v across
+```
+
+- It has two faces and closed edges, so it casts a shadow and can be seen from the side.
+- The page frames the subject by its size, and that follows each new layout.
+- It is a picture of cloth. It does not simulate weight, folds or stretch.
+
+In close views, show a shorter piece rather than a bigger one. A model that fills the page ends up behind the words. See [the zipper lesson](../examples/specs/zipper.scene.mjs).
+
+### Join things with arcs
+
+`tile` is a solid block with a name on it. `linkArc` joins two places, and its width shows how much passes along it.
+
+```js
+const dog = tile({ text: "dog", width: 1.1, height: 1, color: 0x5d6673 });
+const arc = linkArc({ color: 0xf07a2c });
+arc.set({ from: [-3, 0.5, 0], to: [2, 0.5, 0], lift: 2.4, width: 0.02 + 0.021 * Math.sqrt(sharePct) });
+arc.update(dt, 1.6); // Beads run from start to end. A negative speed turns them around.
+```
+
+- Take the width from the model. Use the square root, so that twice the share covers twice the area.
+- Call `paint` or `set` with a colour when it stands for something that changes. The stage keeps it.
+- Lettering is drawn in the page's own font, and long names shrink to fit.
+- Put labels on the arcs rather than the tiles. The space around an arc is usually free.
+
+See [the attention lesson](../examples/specs/attention.scene.mjs).
+
+When the subject is a process with rules, run the real rules in the scene instead of drawing their result. [The cache lesson](../examples/specs/cache.scene.mjs) does this, and [its test](../examples/specs/cache.scene.test.mjs) checks that the formula on the page agrees with the running process.
+
+When the subject is an amount, draw things a learner can count, such as coins beside a loaf. [The inflation lesson](../examples/specs/inflation.scene.mjs) places many copies of one shape with a single instanced mesh. Its test checks that everything still fits at every slider setting.
+
+For anything that happens between places on Earth, use `globe`, `route` and `groundKm`. Give places in degrees and lengths in kilometers, and the picture keeps the right proportions. [The web request lesson](../examples/specs/web-request.scene.mjs) turns the globe so that the route always faces the learner, and lists every trip in a row below it. When a step is about one part of a process, play only that part, and keep the rest in view.
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.
@@ -253,6 +375,16 @@ This records every sentence the lesson can say: steps, what-ifs, comparisons and
 - Each reading level needs its own cues, because its words come in a different order.
 
 Run `pnpm check:voice`. It plays the whole lesson in Chrome.
+
+### Play the note you show
+
+A lesson about sound can be heard. Require `tone-v1` and name two values of the model, one in Hz and one in dB:
+
+```json
+"tone": { "hz": "pitchHz", "db": "heardDb" }
+```
+
+The page plays a pure tone for a moment when either value changes, and at a cue such as `{ "say": "the note A", "hear": true }`. It drops under the voice, follows the Sound button, and stays silent at 0 dB and below. Quiet and loud are closer together than in life, so say so in the lesson.
 
 ## Compare two things
 

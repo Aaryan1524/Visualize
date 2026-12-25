@@ -522,3 +522,31 @@ export function airfoilWing(opts: AirfoilWingOptions): THREE.Group {
   group.add(mesh);
   return group;
 }
+
+/**
+ * Turn a closed outline half way round the x axis, and close the cut at z = 0.
+ * Each point is [along, radius]. Use it for speakers, bells, nozzles and lenses.
+ */
+export function cutRevolve(outline: [number, number][], segments = 48): THREE.BufferGeometry {
+  const ring = [...outline, outline[0]!], position: number[] = [], index: number[] = [];
+  // Each edge keeps its own points, so corners stay sharp.
+  for (let e = 0; e < outline.length; e++) {
+    const first = position.length / 3;
+    for (let s = 0; s <= segments; s++) {
+      const a = Math.PI * (s / segments);
+      for (const [x, r] of [ring[e]!, ring[e + 1]!]) position.push(x, r * Math.cos(a), -r * Math.sin(a));
+    }
+    for (let s = 0; s < segments; s++) { const k = first + s * 2; index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const flat = outline.map(([x, r]) => new THREE.Vector2(x, r)), faces = THREE.ShapeUtils.triangulateShape(flat, []);
+  for (const side of [1, -1]) {
+    const first = position.length / 3;
+    for (const p of flat) position.push(p.x, p.y * side, 0);
+    for (const f of faces) index.push(first + f[0]!, first + f[1]!, first + f[2]!);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}

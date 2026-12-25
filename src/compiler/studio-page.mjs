@@ -80,6 +80,15 @@ function speechViewBundle() {
   }).outputFiles[0].text);
 }
 
+let cachedToneBundle = null;
+function toneViewBundle() {
+  return cachedToneBundle ??= safeScript(buildSync({
+    entryPoints: [join(HERE, "../runtime/tone-view.mjs")],
+    bundle: true, write: false, platform: "browser", format: "iife",
+    target: "es2022", minify: true, legalComments: "none",
+  }).outputFiles[0].text);
+}
+
 let cachedCauseBundle = null;
 function causeViewBundle() {
   return cachedCauseBundle ??= safeScript(buildSync({
@@ -122,6 +131,9 @@ function presentationCss() {
 }
 
 /** Condenses verbose lesson titles to 2-3 meaningful words for the calligraphic V5 header. */
+/** In the title's script, an f reaches 8px lower than any other letter and would run into the line below. */
+const scriptReachesDown = (shown) => Boolean(shown) && shown.includes("f");
+
 function shortDisplayTitle(title, explicit) {
   if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
   let s = String(title ?? "").trim();
@@ -227,6 +239,7 @@ export function studioPage(o = {}) {
     config.mode && hasAnyChallenge && `\n(${fit(installCompactChallenge.toString())})(window.__studio);`,
     config.mode && `\n${sessionViewBundle()}`,
     config.mode && (config.voice?.lines || o.cues) && `\n${speechViewBundle()}`,
+    config.mode && config.tone && `\n${toneViewBundle()}`,
     config.mode && o.answers && `\n${causeViewBundle()}`,
     config.mode && o.spec?.learningLoop && `\n${learningViewBundle()}`,
   ].filter(Boolean).join("");
@@ -255,7 +268,7 @@ ${directorCss()}${fit(playerCss + diagramCss)}
     <div class="sd-brand">
       <h1 class="sd-title"${config.mode ? ` title="${esc(title)}"` : ""}>${buildBadge}${esc(config.mode ? shortDisplayTitle(title, o.shortTitle) : title)}</h1>
       ${!config.mode && about ? `<p class="sd-about">${esc(about)}</p>` : ""}
-      ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
+      ${hint ? `<span class="sd-hint"${scriptReachesDown(config.mode && shortDisplayTitle(title, o.shortTitle)) ? ' style="margin-top:12px"' : ""}>${esc(hint)}</span>` : ""}
       <button type="button" class="sd-inferred-pill" id="sd-inferred-pill" hidden title="Some internal structures are conceptual reconstructions"><span class="sd-inferred-dot" aria-hidden="true"></span><span class="sd-inferred-text">Translucent parts inferred</span></button>${config.mode ? `
       <div class="sd-modes" role="group" aria-label="Presentation">
         <button type="button" data-mode="interactive" title="Explore the model">Interactive</button>
@@ -269,7 +282,7 @@ ${directorCss()}${fit(playerCss + diagramCss)}
         ${config.evidence ? `<button type="button" class="sd-util-btn" id="sd-evidence-btn" aria-haspopup="dialog" aria-controls="sd-evidence">Evidence</button>` : ""}${config.mode ? `
         <button type="button" class="sd-util-btn sd-session-trigger" id="sd-session-btn" aria-haspopup="dialog" aria-controls="sd-session" aria-label="Compare and session">${ICONS.compare}<span>Compare</span></button>` : ""}
         <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
-        <button type="button" class="sd-util-btn" id="sd-sound-btn"${config.mode && !config.voice ? " hidden" : ""} aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
+        <button type="button" class="sd-util-btn" id="sd-sound-btn"${config.mode && !config.voice && !config.tone ? " hidden" : ""} aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
       </div>
     </div>
   </header>
