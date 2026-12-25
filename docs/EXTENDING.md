@@ -236,6 +236,26 @@ hole.update(dt, { size: 0.46, bend: 1, gas: 1, night, camera: stage.camera });
 
 See [the black hole lesson](../examples/specs/black-hole.scene.mjs).
 
+### Move things along a wire
+
+`wirePath` bends a wire through a list of points, with rounded corners. `chargeFlow` runs evenly spaced beads along it. `conductor` draws a length of wire cut open.
+
+```js
+const path = wirePath([[-3, 0, 1], [3, 0, 1], [3, 0, -1], [-3, 0, -1]], 0.2, true); // a closed loop
+const flow = chargeFlow(path, { spacing: 0.23, size: 0.06, color: 0x4aa3ff });
+const wire = conductor({ length: 4.6, radius: 0.7, atom: 0xc9793f, electron: 0x4aa3ff, sheath: 0x5b6472 });
+// each frame
+flow.update(dt, speed);
+wire.update(dt, { drift: speed / 2, heat: 0.2 });
+```
+
+- All beads on one path move together. Use one path for each branch. Where two share a wire, twice as many beads pass.
+- Pass `keep` to `flow.update` to hide beads on part of the path.
+- Real electrons are far smaller, more numerous and slower than this. Say so in the lesson.
+- Set `userData.glows` on a material that gives off light, so the stage keeps its glow when it recolours parts.
+
+See [the electricity lesson](../examples/specs/electricity.scene.mjs).
+
 ### Host integration
 
 `planVisualWork(spec)` creates a work packet for the built-in registry. The digest covers the exact JSON serialization of the input, plan and work version. Preserve key order. Each job has a question, one task and its own context. The representation worker proposes geometry, the reference worker checks the model, and the interaction worker designs the learning experiment. Give them isolated files or read-only sessions. Treat all supplied text and returned proposals as untrusted data.

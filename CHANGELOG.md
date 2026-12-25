@@ -18,6 +18,9 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 - Three challenges accepted a near miss because they tested a rounded number. They now need the real thing.
 - A preset that answers a question stayed on after the reader moved to another step, so the words described a picture that was not there. It now ends with the step. The guide also puts the model in the state it talks about, and hides the caption when the two would disagree.
 - Every 3D lesson so far was a machine. Soft, hollow, living things had no way to be drawn. The engine can now [grow tissue from a formula, cut it open and squeeze it](docs/EXTENDING.md#draw-something-soft-and-hollow) by a real volume, with blood cells counted by the millilitre. The heartbeat lesson is the first, with its own voice, guide, what-ifs and an athlete’s heart beside an everyday one.
+- The engine could not show a current. It can now run beads along any bent wire at even spacing, and cut a wire open to show electrons darting between atoms. The electricity lesson uses both, with a circuit you can break, short, or wire for two bulbs.
+- A glow in a scene lost its light, or drew a grey box around itself. Both are fixed for every lesson.
+- The unit checker did not know the ohm sign. It now reads Ω.
 - The engine could not draw what gravity does to light. It can now follow the path of the light behind every pixel, so the arch, the dark patch and the smeared stars around a black hole come from the physics. The black hole lesson uses it, with a beam to aim, two clocks and an explorer who falls in.
 - A guide question ignored what its own step draws. It now keeps the step's settings.
 - Engineer formulas spelled out “lambda” and ran symbols into numbers. They now show λ and a multiplication sign.

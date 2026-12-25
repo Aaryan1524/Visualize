@@ -25,6 +25,9 @@ test("parseUnit handles SI base, compound, Unicode superscript, and derived unit
   const accelCaret = parseUnit("m/s^2");
   assert.ok(sameDimension(accel.dims, accelCaret.dims));
 
+  for (const ohm of ["\u03a9", "\u2126", "ohm", "V/A"]) assert.ok(sameDimension(parseUnit(ohm).dims, parseUnit("W/A^2").dims), ohm);
+  assert.equal(parseUnit("k\u03a9").known, false, "a prefix is not guessed");
+
   const unknown = parseUnit("furlongs/fortnight");
   assert.equal(unknown.known, false);
 });
