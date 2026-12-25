@@ -23,6 +23,7 @@ const UNIT_TABLE = Object.freeze({
   req: u(ZERO, 1),
   requests: u(ZERO, 1),
   beats: u(ZERO, 1),
+  db: u(ZERO, 1),
   deg: u(ZERO, Math.PI / 180),
   "°": u(ZERO, Math.PI / 180),
   rad: u(ZERO, 1),

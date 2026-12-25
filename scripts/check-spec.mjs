@@ -19,6 +19,7 @@ const CASES = [
   { name: "pid-control", param: { kp: 10, kd: 0 }, ask: "How does this transfer to a new situation?", expectText: /integral|diverge/i },
   { name: "jet-engine", param: { bypassRatio: 1 }, ask: "What does turbine do?", expectText: /hot gas/i, drawn: { fanShare: 35 }, shown: { fanPushPct: 35 } },
   { name: "heartbeat", param: { heartRate: 150 }, ask: "What does pacemaker do?", expectText: /beat/i, drawn: { beatsPerMin: 150, fullMl: 78.3 }, shown: { outputL: 6.3 } },
+  { name: "sound", param: { pitchHz: 220, distanceM: 4 }, ask: "What does eardrum do?", expectText: /thin skin/i, drawn: { pitchHz: 220, distanceM: 4, airSpeed: 343 }, shown: { wavelengthM: 1.56, heardDb: 48 } },
 ];
 
 // Runs in Chrome after the authored camera and challenge have settled.

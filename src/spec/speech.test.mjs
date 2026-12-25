@@ -7,6 +7,7 @@ import { compileSpecToStudio } from "./compile.mjs";
 import { atDepth, fillWords } from "./depth.mjs";
 import { evaluateSpecModel } from "./integrators.mjs";
 import { validateSpec } from "./schema.mjs";
+import { toneLevel } from "../runtime/tone-view.mjs";
 import { cueIssues, spokenSentences, voiceFor } from "./speech.mjs";
 
 const load = id => JSON.parse(readFileSync(new URL(`../../examples/specs/${id}.spec.json`, import.meta.url)));
@@ -89,7 +90,8 @@ test("a cue has to match the words, a real part and a control narration may move
     [s => (s.steps[0].cues[0].part = "wing"), /Unknown part/],
     [s => (s.steps[3].cues[1].set = { bypassRatio: 2.5 }), /cannot be 2.5/],
     [s => (s.steps[3].cues[1].set = { inletBlockedPct: 30 }), /opens a what-if/],
-    [s => (s.steps[3].cues[1].part = "fan"), /either part or set/],
+    [s => (s.steps[3].cues[1].part = "fan"), /one of part, set or hear/],
+    [s => { delete s.steps[0].cues[0].part; s.steps[0].cues[0].hear = true; }, /lesson with a tone/],
     [s => delete s.depths[0].steps[2].cues, /own words too/],
     [s => { s.steps[6].cues[0].set = { bypassRatio: 1 }; s.steps[6].cues[1].set = { throttlePct: 100 }; }, /may not solve the challenge/],
   ]) {
@@ -98,4 +100,30 @@ test("a cue has to match the words, a real part and a control narration may move
     assert.match(cueIssues(copy).map(i => i[1]).join("\n"), pattern);
     assert.throws(() => validateSpec(copy), /INVALID_CUE/);
   }
+});
+
+test("a lesson about sound names the values that hold its note", () => {
+  const spec = load("sound");
+  validateSpec(spec);
+  const html = compileSpecToStudio(spec, { scenePath: fileURLToPath(new URL("../../examples/specs/sound.scene.mjs", import.meta.url)) });
+  assert.match(html, /"tone":\{"hz":"pitchHz","db":"heardDb"\}/);
+  assert.doesNotMatch(html, /id="sd-sound-btn" hidden/, "it can be muted even with no voice");
+  assert.doesNotMatch(compileSpecToStudio(load("queue-latency")), /AudioContext/, "other lessons do not carry it");
+  for (const [edit, pattern] of [
+    [s => (s.tone.hz = "speed"), /measured in Hz/],
+    [s => (s.tone.db = "nothing"), /measured in dB/],
+    [s => (s.tone.wave = "square"), /takes hz and db/],
+    [s => (s.requiredCapabilities = s.requiredCapabilities.filter(c => c !== "tone-v1")), /Require tone-v1/],
+  ]) {
+    const copy = structuredClone(spec);
+    edit(copy);
+    assert.throws(() => validateSpec(copy), pattern);
+  }
+});
+
+test("quiet notes stay audible and silence stays silent", () => {
+  assert.equal(toneLevel(0), 0);
+  assert.equal(toneLevel(-10), 0);
+  assert.ok(toneLevel(48) > 0.02 && toneLevel(48) < toneLevel(54) && toneLevel(54) < toneLevel(90));
+  assert.ok(toneLevel(200) <= 0.2, "never loud enough to startle");
 });
