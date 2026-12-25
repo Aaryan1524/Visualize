@@ -39,7 +39,7 @@ function main(args) {
     ? spawnSync(["npm", ...npmArguments({ voice })].join(" "), { cwd: ROOT, stdio: "inherit", shell: true })
     : spawnSync("npm", npmArguments({ voice }), { cwd: ROOT, stdio: "inherit" });
   const left = result.status === 0 ? missing(ROOT, { voice }) : ["npm"];
-  if (left.length) { console.error("Setup did not finish" + (result.error ? ": " + result.error.message : ". See the npm message above.")); return 1; }
+  if (left.length) { console.error("Setup did not finish" + (result.error ? ": " + result.error.message : ". If the connection dropped, run it again. Otherwise see the npm message above.")); return 1; }
   console.log("Visualize is ready.");
   return 0;
 }

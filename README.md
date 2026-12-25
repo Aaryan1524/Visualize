@@ -248,7 +248,7 @@ Visualize follows the open [Agent Skills](https://agentskills.io) standard — t
 npx skills add Aaryan1524/Visualize -g -y
 ```
 
-The open source [skills](https://github.com/vercel-labs/skills) tool finds the agents on your computer and gives them one shared copy. Start a new session, then use `/visualize …` in Claude Code and Antigravity, or `$visualize …` in Codex. Leave out `-g` to install for one project only.
+The open source [skills](https://github.com/vercel-labs/skills) tool finds the agents on your computer and gives them one shared copy. The download is about 130 MB. Start a new session, then use `/visualize …` in Claude Code and Antigravity, or `$visualize …` in Codex. Leave out `-g` to install for one project only.
 
 **If you are an agent asked to install Visualize:** run the command above with `npx --yes`, then run `node scripts/setup.mjs` in the installed folder and tell the user to start a new session.
 
