@@ -3,10 +3,10 @@ name: visualize
 description: Use Visualize when someone wants to see how something works, explore a what-if, compare changing inputs, or follow a process visually. Create an interactive offline model or a guided visual lesson for mechanisms, spatial relationships, algorithms, data flow and math. Use it for a requested visual map of a local JavaScript or TypeScript pull request or diff. Respect requests for plain text, Mermaid, raw SVG or another specific format. Skip simple fact lookups, image generation and UI styling.
 license: MIT
 metadata:
-  version: "5.0.0-beta"
+  version: "5.0.0"
 ---
 
-# Visualize Studio (`v5.0 beta`) — Interactive & Studio + Evidence V2 + Local Code Review
+# Visualize Studio (`v5.0`) — Interactive & Studio + Evidence V2 + Local Code Review
 
 For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. Install dependencies once with `pnpm install` or `npm install`.
 

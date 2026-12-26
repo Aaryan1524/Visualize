@@ -4,6 +4,8 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+## [5.0.0] (2026-12-26) — Lessons That Talk, What-Ifs & Credible Sources
+
 - The skill started every new question with the V4 starter, so a new lesson could not have what-ifs, comparisons, guesses or a voice that moves the model. Only the ten examples had them. `scripts/new-lesson.mjs` now starts each lesson from the closest example, with all of that already working.
 - One CI run took almost three hours, so fixes waited in line. The same checks now run in parallel, and a test fails if one goes missing. `check` is still the only one that `main` requires.
 - "How AirPods noise cancellation works" came back as a flat chart with no AirPod in it. The lookup knows a fixed list of words and suggested 2D for everything else, which was 45 of 50 everyday questions about physical things. It now names no renderer when it does not know the subject. The agent decides, and shows the thing itself whenever there is one.

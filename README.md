@@ -12,7 +12,7 @@
   <a href="#install"><img src="https://img.shields.io/badge/Antigravity-skill-1b1b19?style=flat-square" alt="Antigravity skill"></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent_Skills-open_standard-1b1b19?style=flat-square" alt="Agent Skills open standard"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2024-1b1b19?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24 or later"></a>
-  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-5.0.0--beta-c85a17?style=flat-square" alt="Version 5.0.0 beta"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/version-5.0.0-c85a17?style=flat-square" alt="Version 5.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1b1b19?style=flat-square" alt="MIT license"></a>
   <a href="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml"><img src="https://github.com/Aaryan1524/Visualize/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -112,7 +112,13 @@ Select a linked preview to open a lesson, or [browse the interactive gallery](ht
 
 Use **Node.js 24+** and a compatible coding agent. For browser checks, install Chrome or Chromium. If you want to work on Visualize itself, see [Contributing](#contributing).
 
-**1. Run the command for your agent once.**
+**1. Install it once.** This command finds your agent for you:
+
+```sh
+npx skills add Aaryan1524/Visualize
+```
+
+Or clone it for one agent:
 
 ```sh
 # Claude Code
