@@ -2,7 +2,7 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
-## [5.0.0] (unreleased) — Lessons You Can Talk To
+## [5.0.0] (2026-12-26) — Lessons You Can Talk To
 
 Ask a question, get a working model, then talk to it and watch it change. Lessons now speak while their parts move, answer what-ifs, compare two things side by side and, when asked, explain at other reading levels. A new lesson is only finished once its sources are credible and its drawing has been checked. Nine new lessons show it: a heartbeat, sound, a black hole, electricity, a zipper, attention, a cache, inflation and a web request. The jet engine is rebuilt the same way. Existing v4 lessons, imports and commands keep working.
 
@@ -27,10 +27,11 @@ No subject expert has reviewed the new lessons. Each one says what it simplifies
 
 ### Lessons that speak and teach
 
+- The skill started every new question with the V4 starter, so a new lesson could not have what-ifs, comparisons, guesses or a voice that moves the model. Only the ten examples had them. `scripts/new-lesson.mjs` now starts each lesson from the closest example, with all of that already working.
 - "How AirPods noise cancellation works" came back as a flat chart with no AirPod in it. The lookup knows a fixed list of words and suggested 2D for everything else, which was 45 of 50 everyday questions about physical things. It now names no renderer when it does not know the subject. The agent decides, and shows the thing itself whenever there is one.
 - Agents wrote a lesson at three reading levels before anyone had asked for one. The two extra levels were about a third of each spec, and each needed its own recording. A lesson is now [written once](docs/EXTENDING.md#word-a-lesson-for-different-readers). A reader who wants it simpler or more technical asks, and gets an answer straight away. On a live page the level buttons appear only after someone asks. Lessons that already have levels keep them.
-- Spec lessons were silent, and their Sound button turned on with nothing to play. They now [speak](docs/EXTENDING.md#give-the-lesson-a-voice) every step, what-if, comparison and guide answer at every reading level. Parts light up and sliders move as the voice names them. The agent’s live answers are spoken too. A lesson with no recording hides the button.
-- A lesson had one voice for everyone. It can now be worded for [different readers](docs/EXTENDING.md#word-a-lesson-for-different-readers), from age twelve to engineer, with the same model and the same numbers.
+- Spec lessons were silent, and their Sound button turned on with nothing to play. They now [speak](docs/EXTENDING.md#give-the-lesson-a-voice) every step, what-if, comparison and guide answer. Parts light up and sliders move as the voice names them. The agent’s live answers are spoken too. A lesson with no recording hides the button.
+- A lesson had one voice for everyone. When someone asks, it can now be worded for [different readers](docs/EXTENDING.md#word-a-lesson-for-different-readers), from age twelve to engineer, with the same model and the same numbers.
 - A wrong answer in a guide got the same explanation as any other, and the model stood still. Answering now runs the prediction on the model and says what is mistaken about the option the learner chose. The jet engine has a guide.
 - A preset that answers a question stayed on after the reader moved to another step, so the words described a picture that was not there. It now ends with the step. The guide also puts the model in the state it talks about, and hides the caption when the two would disagree.
 - The voice could solve the challenge while explaining it. The build now refuses that.
