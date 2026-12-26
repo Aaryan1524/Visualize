@@ -11,7 +11,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 ## Decide where the code belongs
 
 1. **Find the owner first.** Read the relevant row below, a caller and a nearby test. Search for an existing implementation before creating a file.
-2. **Keep one-off behavior with its lesson.** Use `scripts/new-studio.mjs` for a new lesson. Keep its model, scene, evidence and tests together in `examples/studio/<slug>/`. Edit existing projects in place. Use `projectPath` and `projectDirs` from `scripts/lib/projects.mjs` for lookup and discovery.
+2. **Keep one-off behavior with its lesson.** Use `scripts/new-lesson.mjs` for a new lesson. Keep its spec, scene, evidence and tests together in `examples/studio/<slug>/`. Edit existing projects in place. Use `projectPath` and `projectDirs` from `scripts/lib/projects.mjs` for lookup and discovery.
 3. **Separate subject knowledge from rendering.** A black hole's radius calculation belongs in its lesson model. Independent reference cases belong in `domains/<id>/`, registered in `domains/index.mjs`. A reusable rendering effect belongs in the relevant engine.
 4. **Extend a focused module first.** For example, add a 3D surface finish in `src/engines/spatial/surfaces.ts`. Extract a module when it has a distinct responsibility and a clear interface. Create a directory only when related files need one. Name it for the work it owns. Avoid catch-all helpers, speculative folders and copied implementations.
 5. **Keep the map current.** When an entry point, task or command changes, update the relevant row and linked guide. Keep public instructions in [README.md](README.md) and lesson authoring instructions in [SKILL.md](SKILL.md) consistent with the code.
@@ -23,6 +23,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 | Plan a mechanism or delegate independent visual work | [Extension guide](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), `src/spec/{planning,orchestration}.mjs`, `scripts/spec.mjs` | `node --test src/spec/planning.test.mjs src/spec/orchestration.test.mjs` |
 | Compile and verify declarative views | `examples/specs/`, `src/spec/{schema,compile,model}.mjs`, `src/spec/views/` | `node --test src/spec/*.test.mjs src/spec/views/*.test.mjs`, `pnpm check:spec` and `node scripts/check-studio.mjs <page> --all-steps` |
 | Review the spatial cache experiment | `examples/lru-studio/{recency-frame,spatial,build}.mjs` | `node --test examples/lru-studio/spatial.test.mjs` and check the `--spatial --mode interactive` export with `--evidence` |
+| Start a V5 lesson from a working one | [Skill, step 1](SKILL.md), `scripts/new-lesson.mjs`, `examples/specs/` | `node --test scripts/new-lesson.test.mjs` |
 | Route or scaffold | `src/studio/router.mjs`, `scripts/new-studio.mjs`, `scripts/lib/projects.mjs` | `node --test src/studio/router.test.mjs scripts/new-studio.test.mjs scripts/lib/projects.test.mjs` |
 | 3D geometry, materials, lighting or camera | `src/engines/spatial/` | `node --test src/engines/spatial/*.test.ts src/studio/engine-a*.test.ts` |
 | Soft, hollow or living shapes, and blood cells | [Guide](docs/EXTENDING.md#draw-something-soft-and-hollow), `src/engines/spatial/{tissue,cells}.ts`, `examples/specs/heartbeat.scene.mjs` | `node --test src/engines/spatial/tissue.test.ts`, then `pnpm check:spec` |

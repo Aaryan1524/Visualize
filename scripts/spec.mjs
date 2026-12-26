@@ -14,6 +14,7 @@ import { answerFollowUp } from "../src/spec/followup.mjs";
 import { applySpecEdit, validateSpec } from "../src/spec/schema.mjs";
 import { voiceFor } from "../src/spec/speech.mjs";
 import { readJson, sceneFor, voiceBeside } from "./lib/spec-files.mjs";
+import { leftovers } from "./new-lesson.mjs";
 
 const USAGE = [
   "node scripts/spec.mjs validate <spec.json>",
@@ -108,6 +109,8 @@ function main() {
   if (cmd === "build") {
     if (!values.out || !values.out.endsWith(".html")) throw new Error("Specify --out <new.html>.");
     if (values.preview && values["strict-visual"]) throw new Error("Choose --preview or --strict-visual.");
+    const copied = values["strict-visual"] ? leftovers(spec) : [];
+    if (copied.length) throw Error(copied.length + " sentences still come from the example this lesson was copied from. The first is: " + copied[0]);
     const scenePath = sceneFor(spec, file, values.scene);
     const research = requireResearch(spec, { preview: values.preview, scene: scenePath ? readDrawing(resolve(scenePath)) : undefined, snapshots: sourcesBeside(file, values.sources) });
     for (const w of research.warnings) console.error("Reminder. " + w);
