@@ -1099,7 +1099,7 @@ body[data-answering]:not([data-narrating]) .sd-subtitle[data-collapsed="false"] 
 .sd-learn-change p { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 3px 2px; font: 450 12.2px/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .sd-learn-change strong { font-weight: 650; color: var(--ink); }
 body[data-guide-talks]:not(:has([data-playing="true"])) .sd-subtitle-wrap { visibility: hidden; }
-.sd-learn-show { align-self: flex-start; }
+.sd-learn-show { align-self: flex-start; margin-bottom: 8px; }
 .sd-learn-status {
   margin: 0 0 8px;
   padding: 6px 9px;

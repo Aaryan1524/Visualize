@@ -29,9 +29,19 @@ export interface ChargeFlow {
   /** Move every bead along by `speed` in drawn units a second. `keep` hides beads where it is false. */
   update(dt: number, speed: number, keep?: (at: THREE.Vector3) => boolean): void;
 }
-/** Beads at even spacing along a closed path. They all move together, as charge in a loop does. */
-export function chargeFlow(path: THREE.Curve<THREE.Vector3>, opts: { spacing: number; size: number; color: number; glow?: number; wobble?: number }): ChargeFlow {
-  const length = path.getLength(), count = Math.max(2, Math.round(length / opts.spacing)), samples = path.getSpacedPoints(Math.max(200, count * 4));
+/** Beads at even spacing along a closed path. They all move together, as charge in a loop does.
+ *  Where loops share a wire, `runs` splits the path into lengths that hold a given number of this loop's beads.
+ *  A run with fewer beads for its length has faster ones, so as many pass every point. `first` moves all beads on, in beads. */
+export function chargeFlow(path: THREE.Curve<THREE.Vector3>, opts: { spacing: number; size: number; color: number; glow?: number; wobble?: number; runs?: readonly { length: number; beads: number }[]; first?: number }): ChargeFlow {
+  const length = path.getLength(), { runs, first = 0 } = opts, count = runs ? Math.round(runs.reduce((n, r) => n + r.beads, 0)) : Math.max(2, Math.round(length / opts.spacing));
+  const samples = path.getSpacedPoints(Math.max(200, count * 4)), step = runs ? opts.spacing : length / count;
+  // How far along the path a bead is, from 0 to 1, when `u` of all beads are behind it.
+  const reach = (u: number): number => {
+    if (!runs) return u;
+    let left = u * count, from = 0;
+    for (const r of runs) { if (left < r.beads) return (from + (left / r.beads) * r.length) / length; left -= r.beads; from += r.length; }
+    return 1;
+  };
   const material = new THREE.MeshStandardMaterial({ color: opts.color, emissive: opts.color, emissiveIntensity: opts.glow ?? 0.6, roughness: 0.4 });
   // The stage recolours parts when they are pointed out. These keep their own colour and glow.
   material.userData.lockColor = material.userData.glows = true;
@@ -41,7 +51,7 @@ export function chargeFlow(path: THREE.Curve<THREE.Vector3>, opts: { spacing: nu
   let along = 0, clock = 0;
   const lay = (keep?: (at: THREE.Vector3) => boolean): void => {
     for (let i = 0; i < count; i++) {
-      const u = ((((i + along / (length / count)) / count) % 1) + 1) % 1, k = u * (samples.length - 1), j = Math.min(samples.length - 2, Math.floor(k));
+      const u = ((((i + first + along / step) / count) % 1) + 1) % 1, k = reach(u) * (samples.length - 1), j = Math.min(samples.length - 2, Math.floor(k));
       p.lerpVectors(samples[j]!, samples[j + 1]!, k - j);
       const size = !keep || keep(p) ? 1 : 0;
       p.x += wobble * Math.sin(clock * 9 + i * 2.4); p.y += wobble * Math.sin(clock * 11 + i * 4.1); p.z += wobble * Math.sin(clock * 10 + i * 1.7);
@@ -50,7 +60,7 @@ export function chargeFlow(path: THREE.Curve<THREE.Vector3>, opts: { spacing: nu
     mesh.instanceMatrix.needsUpdate = true;
   };
   lay();
-  return { mesh, update(dt, speed, keep) { along = (along + dt * speed) % length; clock += dt; lay(keep); } };
+  return { mesh, update(dt, speed, keep) { along = (along + dt * speed) % (step * count); clock += dt; lay(keep); } };
 }
 
 export interface Conductor {

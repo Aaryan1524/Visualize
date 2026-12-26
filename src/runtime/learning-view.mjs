@@ -199,10 +199,11 @@ function installLearningView(config, studio) {
   function observed() {
     matched = shows(moves.observe);
     if (matched) return telemetryChips();
+    const note = el("p", "sd-learn-extra", "The model is set differently right now. These words describe the guide’s own starting point.");
     const b = el("button", "sd-learn-nav sd-learn-show", "Show this on the model");
     b.type = "button";
     b.addEventListener("click", () => { run(moves.observe); render(); });
-    return b;
+    return el("div", "sd-learn-start", note, b);
   }
 
   function render() {
@@ -268,7 +269,7 @@ function installLearningView(config, studio) {
     );
     card.append(head);
 
-    card.append(el("h3", "sd-learn-title", stage.title));
+    card.append(el("h3", "sd-learn-title", stage.id === "observe" && !shows(moves.observe) ? "1. Where this guide starts" : stage.title));
 
     if (stage.id === "predict" && stage.choice) {
       card.append(renderChoice(stage, "predict"));

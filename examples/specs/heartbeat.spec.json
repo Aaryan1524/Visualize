@@ -1316,7 +1316,7 @@
         {
           "tab": "Your turn",
           "title": "Move fifteen litres a minute",
-          "narration": "When you climb stairs, your body wants far more blood. A fast heart alone is not enough, because it has too little time to refill. Exercise helps it refill faster too.",
+          "narration": "When you exercise hard, your body wants far more blood. A fast heart alone is not enough, because it has too little time to refill. Exercise helps it refill faster too.",
           "callouts": [
             "Blood coming back",
             "Blood going out"
@@ -1980,7 +1980,7 @@
     {
       "tab": "Your turn",
       "title": "Get fifteen litres a minute",
-      "narration": "Climbing stairs, your body may need fifteen litres a minute. A faster heart rate alone will not get there, because each beat has less time to refill. Exercise also speeds up the refill and strengthens the squeeze.",
+      "narration": "In hard exercise, your body may need fifteen litres a minute or more. A faster heart rate alone will not get there, because each beat has less time to refill. Exercise also speeds up the refill and strengthens the squeeze.",
       "camera": {
         "preset": "hero",
         "zoom": 0.94
@@ -2020,7 +2020,226 @@
       "focus": []
     }
   ],
+  "numbers": {
+    "1000": {
+      "calculated": "1000",
+      "why": "Millilitres in a litre.",
+      "in": [
+        "outputL",
+        "athleteOutputL"
+      ]
+    },
+    "1440": {
+      "calculated": "24 * 60",
+      "why": "Minutes in a day.",
+      "in": [
+        "beatsPerDay",
+        "athleteBeatsPerDay"
+      ]
+    },
+    "60000": {
+      "calculated": "60 * 1000",
+      "why": "Milliseconds in a minute.",
+      "in": [
+        "cycleMs",
+        "athleteCycleMs"
+      ]
+    },
+    "topRate": {
+      "chosen": "A round ceiling for a young adult. The highest rate falls with age and differs between people."
+    },
+    "exerciseShare": {
+      "calculated": "(150 - 75) / (200 - 75)",
+      "why": "Full exercise takes the rate from 75 to 150, out of a possible 75 to 200.",
+      "source": "output",
+      "passage": "In healthy young individuals, HR may increase to 150 bpm during exercise."
+    },
+    "restCycle": {
+      "calculated": "60000 / 75",
+      "why": "At 75 beats a minute, one beat takes 800 ms.",
+      "source": "output",
+      "passage": "An average resting HR would be approximately 75 bpm"
+    },
+    "restSqueeze": {
+      "source": "cycle",
+      "passage": "It may be conveniently divided into two phases, lasting a total of 270 ms."
+    },
+    "fillTime": {
+      "chosen": "Fitted so that the flow levels off between 120 and 160 beats a minute, as the source describes."
+    },
+    "roomMl": {
+      "chosen": "Fitted so that the ventricle holds 130 mL at rest, as the source gives."
+    },
+    "restShare": {
+      "calculated": "100 * 70 / 130",
+      "why": "70 mL sent out of 130 mL.",
+      "source": "cycle",
+      "passage": "the ventricles contain approximately 130 mL blood in a resting adult"
+    },
+    "5.27": {
+      "chosen": "Fitted so that full exercise gives 130 mL a beat at 150 beats, the source's example.",
+      "in": [
+        "refillSpeed"
+      ]
+    },
+    "0.482": {
+      "chosen": "Fitted so that full exercise gives 130 mL a beat at 150 beats, the source's example.",
+      "in": [
+        "ejectPct"
+      ]
+    },
+    "heartRate": {
+      "source": "output",
+      "passage": "An average resting HR would be approximately 75 bpm"
+    },
+    "playbackPct": {
+      "chosen": "Slowed down so that each stage of a beat can be seen."
+    },
+    "athleteBpm": {
+      "chosen": "An example of a very low resting rate. Athletes differ."
+    },
+    "racing.heartRate": {
+      "source": "output",
+      "passage": "As HR increases from 120 to 160 bpm, CO remains stable"
+    },
+    "leaking.leakPct": {
+      "chosen": "A large leak, so the backward flow is easy to see."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "361d84948d16",
+      "saw": "The low-oxygen side is on the viewer’s left. The left wall is about three times as thick, and leaked cells turn yellow and go back up. A test checks the wait of the signal. The order of the valves was read in the scene code, not seen in still pictures."
+    },
+    "parts": [
+      {
+        "part": "right_ventricle",
+        "shows": "The right side sends blood to the lungs, the left side to the body. You see the heart from the front, so its right side is on your left.",
+        "claims": [
+          "two-circuits"
+        ],
+        "simplified": "The heart is cut open. The routes of the vessels are simplified."
+      },
+      {
+        "part": "left_ventricle",
+        "shows": "The left wall is much thicker than the right.",
+        "claims": [
+          "wall"
+        ],
+        "simplified": "Drawn about three times as thick, so the difference is easy to see."
+      },
+      {
+        "part": "inlet_valves",
+        "shows": "The inlet valves shut first, then the outlet valves.",
+        "claims": [
+          "sounds"
+        ],
+        "simplified": "The number and shape of the flaps are simplified."
+      },
+      {
+        "part": "pacemaker",
+        "shows": "A signal that starts at the top, waits, and then runs down to the ventricles.",
+        "claims": [
+          "signal"
+        ],
+        "simplified": "The gold path and the spark are drawn so you can follow it. Nothing glows in a real heart."
+      },
+      {
+        "part": "blue_blood",
+        "shows": "Blood on its way to the lungs is low in oxygen.",
+        "claims": [
+          "two-circuits"
+        ],
+        "simplified": "Blue is only a colour code. Real blood is always red."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "594df2deffc1.9bff76",
+        "step.0.narration": "c635594d7dd2.0d8366",
+        "step.1.labels": "910f23a40dda.a37f87",
+        "step.1.narration": "76084a45255f.50b500",
+        "step.2.labels": "959495c4bdb9.7e54eb",
+        "step.2.narration": "c116e45f20f7.747101",
+        "step.3.labels": "383931fc5f45.b1dab4",
+        "step.3.narration": "4f1582bdadc1.c23b38",
+        "step.4.labels": "43a8e24f733b.7ed230",
+        "step.4.narration": "5d519da8eb55.72b5a9",
+        "step.5.labels": "f651adf4a2b5.69973a",
+        "step.5.narration": "d2391676d6b3.10a78f",
+        "step.6.labels": "fcb033d3f5aa.f086e5",
+        "step.6.narration": "6132efee391c.fc1e28",
+        "step.6.prompt": "3e22398d37a4.b4c49a",
+        "step.6.success": "3e22398d37a4.db5b97",
+        "case.rest": "21bf4a8d05a8.829118",
+        "case.racing": "c37f8aed05b9.af92c9",
+        "case.running": "92a2041f2ed3.66a6fd",
+        "case.rate-alone": "1a2b81520bd6.2d132d",
+        "case.reached": "426f2605a562.f9a493",
+        "case.just-short": "3fb8693670ea.88de6f",
+        "case.leak": "67994383e82f.5b83e4",
+        "case.athlete": "94ab4b167d85.b01b6c",
+        "controls": "d86a4b1557fc.f10266",
+        "about": "c114e0a825ec.660352",
+        "parts": "932646f2103c.a04682",
+        "answer.racing": "6211ba6dd8ba.35a00f",
+        "answer.running": "788b75b216a1.131cfe",
+        "answer.leaking-valve": "8fd48e9c6bf2.7951a6",
+        "answer.athlete": "10f1063c43a4.436765",
+        "guide": "04efd1962716.688275",
+        "twelve.step.0.labels": "ea75e54776ad.f945fa",
+        "twelve.step.0.narration": "85a54d2a3068.3333fb",
+        "twelve.step.1.labels": "910f23a40dda.58a4a8",
+        "twelve.step.1.narration": "1fe71b76545c.4ffcc8",
+        "twelve.step.2.labels": "959495c4bdb9.4b4c51",
+        "twelve.step.2.narration": "c116e45f20f7.860c9b",
+        "twelve.step.3.labels": "383931fc5f45.50f293",
+        "twelve.step.3.narration": "4f1582bdadc1.fb85c5",
+        "twelve.step.4.labels": "052373153ca5.35f44c",
+        "twelve.step.4.narration": "6eb1a4faebe0.090d64",
+        "twelve.step.5.labels": "569e19197bbb.13204f",
+        "twelve.step.5.narration": "d2391676d6b3.b38ca3",
+        "twelve.step.6.labels": "fcb033d3f5aa.9e6272",
+        "twelve.step.6.narration": "6132efee391c.a80ebc",
+        "twelve.step.6.prompt": "3e22398d37a4.b380d0",
+        "twelve.step.6.success": "3e22398d37a4.4bc5a0",
+        "twelve.parts": "e3e2a0878a02.f83107",
+        "twelve.answer.racing": "27b18d185ece.8ea317",
+        "twelve.answer.running": "3c5ef46dd6bf.da6a7d",
+        "twelve.answer.leaking-valve": "4f1f196b2095.0abf87",
+        "twelve.answer.athlete": "5003e031f2d3.14e849",
+        "twelve.guide": "3d1a28d42414.3236a3",
+        "engineer.step.0.labels": "ea75e54776ad.4de81b",
+        "engineer.step.0.narration": "c635594d7dd2.d2375b",
+        "engineer.step.1.labels": "910f23a40dda.a371f7",
+        "engineer.step.1.narration": "76084a45255f.bf394d",
+        "engineer.step.2.labels": "959495c4bdb9.7bacdb",
+        "engineer.step.2.narration": "c116e45f20f7.cf10ad",
+        "engineer.step.3.labels": "383931fc5f45.b6b714",
+        "engineer.step.3.narration": "4f1582bdadc1.435e8c",
+        "engineer.step.4.labels": "c885da251fb9.967aa4",
+        "engineer.step.4.narration": "b12eaadb6d8e.6cda79",
+        "engineer.step.5.labels": "f651adf4a2b5.2a95bf",
+        "engineer.step.5.narration": "d2391676d6b3.05582d",
+        "engineer.step.6.labels": "808be07bdf50.896d8a",
+        "engineer.step.6.narration": "6132efee391c.ef9eb4",
+        "engineer.step.6.prompt": "3e22398d37a4.9638c3",
+        "engineer.step.6.success": "3e22398d37a4.c28bc8",
+        "engineer.answer.racing": "27b18d185ece.1f0721",
+        "engineer.answer.running": "ee6003b14c25.79ad46",
+        "engineer.answer.leaking-valve": "4f1f196b2095.9bfd70",
+        "engineer.answer.athlete": "d641ef6ce8de.91b03a",
+        "engineer.guide": "355d7f826194.ecf4dd",
+        "number.exerciseShare": "db1d3eb9079d",
+        "number.restCycle": "7d4853054a46",
+        "number.restSqueeze": "f94268ee8610",
+        "number.restShare": "6254e0963d12",
+        "number.heartRate": "4f7fd6b7ac03",
+        "number.racing.heartRate": "7db30b3c7999"
+      }
+    },
     "version": 2,
     "sources": [
       {
@@ -2028,36 +2247,40 @@
         "title": "OpenStax Anatomy and Physiology 2e · Heart Anatomy",
         "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-1-heart-anatomy",
         "location": "Dual circulation, ventricle walls, valves and athletes",
-        "accessed": "2026-12-23",
-        "sha256": "bf6af9fb25d7b5461320ab61abf172d8d955284e4d05dc237bc0514076b5ea1f",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "7ff53a28a80594d923862724e5ceac97852b1b90209bf8a6a2158ff9ae430738",
+        "verified": "057099f94565",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "electric",
         "title": "OpenStax Anatomy and Physiology 2e · Cardiac Muscle and Electrical Activity",
         "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-2-cardiac-muscle-and-electrical-activity",
         "location": "Conduction from the sinoatrial node to the ventricles",
-        "accessed": "2026-12-23",
-        "sha256": "c7952488919fa816e9eadf34bea002d438ea5c1c06d742b08ba9e6f8774a0048",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "94cb3fdf830c91462e12c03122b8e114d8149fe0b56db290db80bba415ecb4c0",
+        "verified": "70e2ab561a74",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "cycle",
         "title": "OpenStax Anatomy and Physiology 2e · Cardiac Cycle",
         "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-3-cardiac-cycle",
         "location": "Phases, volumes and heart sounds",
-        "accessed": "2026-12-23",
-        "sha256": "6aaf9830856d2966cf555da5b1fbc1685002ea8323f89ab413e9e437bffc7e9e",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "9823527519089cbd962ae65b6778583ac8f4a80a0fe0559db2094258ac18d7f8",
+        "verified": "823130bf1cbb",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "output",
         "title": "OpenStax Anatomy and Physiology 2e · Cardiac Physiology",
         "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-4-cardiac-physiology",
         "location": "Resting output, exercise and the effect of heart rate",
-        "accessed": "2026-12-23",
-        "sha256": "fe3fbe5583ec85e35eb3b5550c58d500485328ff3400ee0816238014a0e40a02",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "6546eb6b3b24ed33d374ad0bf84f1bd6902e6fd26e9df77a164c4b9dbdfca205",
+        "verified": "953957fd6008",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [
@@ -2469,7 +2692,7 @@
         "cycle"
       ],
       "passages": {
-        "cycle": "S 1 is the sound created by the closing of the atrioventricular valves during ventricular contraction"
+        "cycle": "S1 is the sound created by the closing of the atrioventricular valves during ventricular contraction"
       }
     },
     {

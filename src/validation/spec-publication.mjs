@@ -64,7 +64,9 @@ export function validateSpecPublication(input, { spec, recordBytes, author, sign
       const expected = Buffer.from(compileSpecToStudio(spec,{strictVisual:true}));
       if (!expected.equals(bytes)) fail("STRICT_REBUILD_MISMATCH","HTML differs from the exact strict build.");
     } catch (err) {
-      fail("STRICT_REBUILD_FAILED","Strict build failed. " + err.message);
+      // Rebuilding runs only trusted code, so a scene file from an author cannot be part of it yet.
+      if (/has a custom scene/.test(err.message)) fail("CUSTOM_SCENE","A lesson written as data with its own scene file cannot be published to the gallery yet. Use a built-in view, or build it with new-studio.mjs.");
+      else fail("STRICT_REBUILD_FAILED","Strict build failed. " + err.message);
     }
   }
   const ok = errors.length === 0;

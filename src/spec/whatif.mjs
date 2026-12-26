@@ -50,10 +50,11 @@ export function whatIfIssues(spec, evaluate) {
     const at = `$.whatIfs[${i}]`, count = issues.length;
     if (!record(w) || !/^[a-z][a-z0-9-]{0,39}$/.test(w.id ?? "") || ids.has(w.id)) return fail(at + ".id", "A what-if needs a unique id.");
     ids.add(w.id);
-    const extra = Object.keys(w).find(k => !["id", "question", "asks", "set", "variant", "chain", "note"].includes(k));
+    const extra = Object.keys(w).find(k => !["id", "question", "asks", "set", "variant", "chain", "note", "callouts"].includes(k));
     if (extra) fail(at + "." + extra, "Unknown what-if field.");
     if (!text(w.question, 80)) fail(at + ".question", "Ask the question in up to 80 characters.");
     if (w.note !== undefined && !text(w.note, 140)) fail(at + ".note", "Keep the note to 140 characters.");
+    if (w.callouts !== undefined && (!Array.isArray(w.callouts) || w.callouts.length > 2 || w.callouts.some(c => !parts.has(c?.target) || !text(c.label, 40)))) fail(at + ".callouts", "Use up to 2 callouts on existing parts.");
     if (!Array.isArray(w.asks) || !w.asks.length || w.asks.length > 12 || w.asks.some(a => !text(a, 80))) fail(at + ".asks", "List 1 to 12 ways a reader may ask.");
     if (!record(w.set) || !Object.keys(w.set).length || Object.keys(w.set).length > 3) return fail(at + ".set", "Set 1 to 3 controls.");
     for (const [id, value] of Object.entries(w.set)) {

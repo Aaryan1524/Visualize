@@ -147,6 +147,7 @@ export function validateExportArtifact(input, { allowLocalPaths = false } = {}) 
           warnings.push({ code: "HUMAN_REVIEW_PENDING", message: "Automated checks do not verify the meaning of the lesson. Confirm the explanation against its sources before publication." });
         }
       }
+      if (config.preview) errors.push({ code: "STUDIO_PREVIEW", message: "This page is a draft. Build it again without --preview before export." });
       if (!config.evidence) {
         warnings.push({ code: "MISSING_EVIDENCE", message: "Lesson HTML does not embed an evidence block." });
       }

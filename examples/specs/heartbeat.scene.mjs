@@ -8,6 +8,8 @@ import {
 
 // Drawn sizes at rest. A ventricle is drawn holding 130 mL and an atrium 80 mL.
 const FULL = 130, ATRIUM = 80, SMALL = 0.6;
+// How thick the free walls are drawn. The left is about three times the right.
+export const LEFT_WALL = 0.37, RIGHT_WALL = 0.123;
 const LV = { c: [1.0, -0.72, 0], r: [1.06, 1.62, 1.06], tilt: 15 };
 const RV = { c: [-0.62, -0.5, 0], r: [1.42, 1.5, 1.1], tilt: 12 };
 const RA = { c: [-2.02, 1.12, 0], r: [0.82, 0.92, 0.85], tilt: 8 };
@@ -37,14 +39,14 @@ const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))
 const lift = (x, y) => 0.86 * ease(0.9, 1.5, y) * (1 - 0.45 * ease(0.7, 2.4, x));
 
 const inside = (s, grow = 0) => ellipsoidField(s.c, s.r.map((v) => v + grow), s.tilt);
-const leftOuter = blendFields(0.3, inside(LV, 0.37), ellipsoidField([0.86, 0.12, 0], [1.24, 0.66, 1.1], 4));
+const leftOuter = blendFields(0.3, inside(LV, LEFT_WALL), ellipsoidField([0.86, 0.12, 0], [1.24, 0.66, 1.1], 4));
 const leftHollow = blendFields(0.3, inside(LV), ellipsoidField([0.84, 0.2, 0], [0.98, 0.5, 0.86], 4));
 const ripple = (field, by) => (x, y, z) => field(x, y, z) + by * Math.sin(6.1 * x + 1.3 * y) * Math.sin(5.3 * y - 2 * z) * Math.sin(5.7 * z + 1.7 * x);
 const rightHollow = without(blendFields(0.2, inside(RV), tubeField(OUT_RIGHT)), leftOuter, 0.12);
 
 // How each region moves as its chamber empties. The tip of the heart stays put and the valves come down to it.
 const TIP = [1.42, -2.35, 0];
-function heartMoves() {
+export function heartMoves() {
   const awayFromLeft = (p) => ease(0, 0.4, leftOuter(p[0], p[1], p[2]));
   const down = (amount) => (p, out) => { out[1] -= amount * ease(-2.6, 0.5, p[1]) * (1 - ease(0.7, 2.3, p[1])); };
   const both = (...all) => (p, out) => { for (const f of all) f(p, out); };
@@ -65,13 +67,13 @@ function buildHeart(morphs) {
   const papillary = [tubeField([[1.92, -1.5, -0.5, 0.2], [1.62, -0.78, -0.36, 0.12]]), tubeField([[0.72, -1.7, -0.6, 0.2], [0.95, -0.85, -0.4, 0.11]]), tubeField([[-1.7, -1.3, -0.5, 0.17], [-1.42, -0.72, -0.36, 0.1]])];
   const hollow = without(blendFields(0.1, ripple(leftHollow, 0.03), ripple(rightHollow, 0.045), inside(RA), inside(LA), veins, lungVeins, aorta,
     tubeField([[...MITRAL.c, 0, MITRAL.r], [1.24, 0.1, 0, 0.6]]), tubeField([[-1.6, 0.5, 0, 0.6], [...TRICUSPID.c, 0, TRICUSPID.r], [-1.2, -0.2, 0, 0.62]])), blendFields(0.1, ...papillary), 0.1);
-  const solid = blendFields(0.22, leftOuter, without(blendFields(0.2, inside(RV, 0.14), grown(tubeField(OUT_RIGHT), 0.13)), (x, y) => 1.02 - y), inside(RA, 0.1), inside(LA, 0.11),
+  const solid = blendFields(0.22, leftOuter, without(blendFields(0.2, inside(RV, RIGHT_WALL), grown(tubeField(OUT_RIGHT), 0.13)), (x, y) => 1.02 - y), inside(RA, 0.1), inside(LA, 0.11),
     without(grown(veins, 0.1), (x, y) => (x < -2 ? y + 1.5 : 1)), grown(lungVeins, 0.1), grown(aorta, 0.12));
   return buildTissue({
     solid, hollow, min: [-3.4, -2.9, -1.75], max: [3.2, 3.36], cell: 0.056, morphs, fade: 0.3,
     regions: [
       { id: "left_ventricle", near: leftOuter, color: COLORS.muscle },
-      { id: "right_ventricle", near: (x, y, z) => blendFields(0.2, inside(RV, 0.14), tubeField(OUT_RIGHT))(x, y, z), color: COLORS.muscle },
+      { id: "right_ventricle", near: (x, y, z) => blendFields(0.2, inside(RV, RIGHT_WALL), tubeField(OUT_RIGHT))(x, y, z), color: COLORS.muscle },
       { id: "right_atrium", near: inside(RA, 0.1), color: COLORS.thin },
       { id: "left_atrium", near: inside(LA, 0.11), color: COLORS.thin },
       { id: "body_veins", near: (x, y, z) => veins(x, y, z) + 0.05, color: COLORS.vein },
@@ -81,8 +83,9 @@ function buildHeart(morphs) {
   });
 }
 
-/** When the signal crosses the atria, waits, and then runs down the middle and up the sides. Seconds from the spark; the ventricles squeeze at `start`. */
-export const signalLegs = (start) => [[0, 0.31 * start], [0.72 * start, 0.925 * start], [0.81 * start, start + 0.02]];
+/** When the signal crosses both atria, waits, and then runs down the middle and up the sides. Seconds from the spark; the ventricles squeeze at `start`.
+ *  At rest `start` is 0.18, so the wait lasts 100 ms. The left atrium is further away, so the signal gets there a little later. */
+export const signalLegs = (start) => [[0, 0.25 * start], [0.806 * start, 0.98 * start], [0.866 * start, start + 0.02], [0, 0.4 * start]];
 
 export function mount(canvas, ctx = {}) {
   const stage = createStudioStage(canvas, {
@@ -145,7 +148,7 @@ export function mount(canvas, ctx = {}) {
   };
 }
 
-function createHeart(morphs, pieces, solve) {
+export function createHeart(morphs, pieces, solve) {
   const meshes = [];
   const group = (name) => { const g = new THREE.Group(); g.name = "part_" + name; return g; };
   const solid = (parent, geometry, material) => {
@@ -237,11 +240,13 @@ function createHeart(morphs, pieces, solve) {
   }
 
   // The heart's own wiring, drawn on the cut face.
-  const front = (points) => points.map(([x, y]) => new THREE.Vector3(x, y, 0.05));
+  const front = (points) => points.map(([x, y, z = 0.05]) => new THREE.Vector3(x, y, z));
   const WIRE = [
     front([[-1.42, 1.98], [-1.22, 1.62], [-1.16, 1.2], [-0.98, 0.86], [-0.7, 0.62], [-0.42, 0.42]]),
     front([[-0.42, 0.42], [-0.3, 0.0], [-0.26, -0.6], [-0.1, -1.3], [0.25, -1.95], [0.9, -2.46], [1.6, -2.4], [2.1, -1.8], [2.3, -1.0], [2.25, -0.3]]),
     front([[-0.02, -1.5], [-0.4, -1.92], [-1.2, -1.85], [-1.85, -1.2], [-2.1, -0.5]]),
+    // The branch to the left atrium leaves near the top and passes behind the aorta.
+    front([[-1.42, 1.98], [-1.22, 1.62], [-1.12, 1.26, -0.02], [-0.6, 1.2, -0.6], [0.1, 1.36, -0.68], [0.72, 1.5], [1.2, 1.62], [1.72, 1.5]]),
   ].map((points) => new THREE.CatmullRomCurve3(points, false, "centripetal"));
   parts.pacemaker = group("pacemaker");
   const gold = skin(COLORS.gold, { roughness: 0.35 });
@@ -277,7 +282,7 @@ function createHeart(morphs, pieces, solve) {
       const cycle = 60 / rate, rest = cycle - squeeze;
       seconds += slow;
       clock = (clock + slow / cycle) % 1;
-      const t = clock * cycle, kick = Math.min(0.1, rest * 0.25), start = Math.min(0.16, rest * 0.34), shut = squeeze * 0.18, relax = Math.min(0.07, rest * 0.14);
+      const t = clock * cycle, kick = Math.min(0.1, rest * 0.25), start = Math.min(0.18, rest * 0.34), shut = squeeze * 0.18, relax = Math.min(0.07, rest * 0.14);
       const stroke = full - kept, topUp = 0.25 * stroke;
       // Volume of a ventricle through one beat, in seconds from the spark.
       let volume, filling = 0, pumping = 0;
@@ -310,17 +315,21 @@ function createHeart(morphs, pieces, solve) {
       pulmonary.update(pumping);
       drawCords();
       const carried = (p) => carry(p);
+      // Without a leak nothing goes back, so no cell stays yellow.
+      if (!leak) left.clearMarks();
       right.place(seconds, (p) => { carry(p); const h = lift(p[0], p[1]); if (p[0] > -1.1 && p[1] > 0.88) p[2] += h; });
       lowVein.place(seconds + 9, carried);
       left.place(seconds + 4, carried);
       secondVein.place(seconds + 7, carried);
-      // The signal: across the atria, a pause, then down the middle and up both sides.
-      const legs = signalLegs(start);
+      // The signal: across both atria, a pause, then down the middle and up both sides.
+      const legs = signalLegs(start), leaves = legs[1][0];
       legs.forEach(([a, b], i) => {
-        const u = (t - a) / (b - a), s = sparks[i];
-        s.visible = u >= 0 && u <= 1;
+        // The first spark swells where it waits, until the way down opens.
+        const u = (t - a) / (b - a), s = sparks[i], wait = i ? 0 : ease(b, b + 0.02, t);
+        s.visible = u >= 0 && (i ? u <= 1 : t < leaves);
         if (!s.visible) return;
-        const p = WIRE[i].getPoint(u).toArray();
+        s.scale.setScalar(1 + 0.6 * wait);
+        const p = WIRE[i].getPoint(Math.min(1, u)).toArray();
         carry(p);
         s.position.set(p[0], p[1], p[2] + 0.02);
       });

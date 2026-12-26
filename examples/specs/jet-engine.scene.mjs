@@ -71,4 +71,4 @@ const addition = {
   },
 };
 
-export const mount = (canvas, options = {}) => mountTurbofan(canvas, { ...options, addition });
+export const mount = (canvas, options = {}) => mountTurbofan(canvas, { ...options, addition, oneShaft: true });

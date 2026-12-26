@@ -564,7 +564,7 @@
           "text": "The page is late, but nothing is missing from it."
         }
       ],
-      "note": "Real computers wait a little longer or shorter than one trip before they ask again."
+      "note": "Real computers often wait longer than one trip before they send it again."
     }
   ],
   "comparisons": [
@@ -971,7 +971,7 @@
               "text": "The page is late, but nothing is missing from it."
             }
           ],
-          "note": "Real computers wait a bit longer or shorter before they ask again."
+          "note": "Real computers often wait a bit longer before they send it again."
         },
         "nearby": {
           "question": "What does a copy close by change?",
@@ -1868,71 +1868,267 @@
       ]
     }
   ],
+  "numbers": {
+    "100": {
+      "chosen": "An ordinary home line of 100 megabits a second.",
+      "in": [
+        "lineMbit"
+      ]
+    },
+    "1000": {
+      "chosen": "A fast home line of 1,000 megabits a second, for comparison.",
+      "in": [
+        "lineMbit"
+      ]
+    },
+    "kmPerMs": {
+      "calculated": "1000 / 5",
+      "why": "One kilometre takes 5 µs, so one millisecond covers 200 km.",
+      "source": "fiber",
+      "passage": "Optical fibre cable system, digital transmission 5 µs/km"
+    },
+    "lookupMs": {
+      "chosen": "A round time for asking a name server nearby. Real times vary a lot."
+    },
+    "serverMs": {
+      "chosen": "A round time for a quick server. Real times vary a lot."
+    },
+    "pageMbit": {
+      "chosen": "One megabyte, a round size for a page. Real pages vary a lot."
+    },
+    "secondMs": {
+      "calculated": "1000",
+      "why": "Milliseconds in a second."
+    },
+    "copyKm": {
+      "chosen": "A copy in the same region as the reader."
+    },
+    "distance": {
+      "chosen": "Sydney and New York are 15,989 km apart along the shortest way over the globe, rounded."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "f2033b8a2832",
+      "saw": "Sydney and New York sit at the edges of the globe where they belong, and each tile travels the whole route. The blocks add up to the time shown. The note first said the cable stays under the sea, but its last part crosses North America, so the note was corrected."
+    },
+    "parts": [
+      {
+        "part": "earth",
+        "shows": "Sydney and New York at their real places on the globe.",
+        "simplified": "Both are placed by latitude and longitude. Coasts are drawn with dots. Your computer and the server stand beside the globe, far larger than life."
+      },
+      {
+        "part": "cable",
+        "shows": "A cable along the shortest way over the globe, under the sea for most of it.",
+        "claims": [
+          "sea-floor"
+        ],
+        "simplified": "Real cables take longer routes, so real trips take longer."
+      },
+      {
+        "part": "message",
+        "shows": "Each request goes all the way there, and each answer comes all the way back.",
+        "claims": [
+          "ask-answer"
+        ],
+        "simplified": "One tile stands for a whole message. It is slowed down so you can follow it."
+      },
+      {
+        "part": "clock",
+        "shows": "One block for each trip or pause, as long as the time it takes.",
+        "simplified": "The times at the server and for the address are round numbers chosen for this lesson."
+      },
+      {
+        "part": "copy",
+        "shows": "A copy of the page much closer to you.",
+        "claims": [
+          "copies"
+        ],
+        "simplified": "It is placed 500 km away at most, a distance chosen for this lesson."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "357ab93bd881.a9b51f",
+        "step.0.narration": "6093e4d223a7.92dd25",
+        "step.1.labels": "3d1e03459396.8326e5",
+        "step.1.narration": "6998ff3cd875.37d0a8",
+        "step.2.labels": "12b4a02cf5f4.4a7623",
+        "step.2.narration": "603cb5a9d662.c44ae3",
+        "step.3.labels": "f95b5ba6aed1.6666f5",
+        "step.3.narration": "9ca2a38dc2e8.042e36",
+        "step.4.labels": "27a25dd0e8d5.abcb24",
+        "step.4.narration": "4b3f70333055.ed84e4",
+        "step.5.labels": "5bb7a712bbb4.5635a4",
+        "step.5.narration": "232f99a46bee.2d9144",
+        "step.6.labels": "8b11a80dad76.a4771b",
+        "step.6.narration": "d0f2dabf7511.727c75",
+        "step.6.prompt": "d86895acfcbd.21be53",
+        "step.6.success": "3af55e70be67.e6316f",
+        "case.rest": "44a81b349423.b3e7f6",
+        "case.rtt": "422ec32eeea8.294014",
+        "case.slow-page": "701c9d340660.a73fb0",
+        "case.line": "1d883085c3ef.659e79",
+        "case.open": "753e6da815ca.b7bec4",
+        "case.lost": "1595e0d3c8a6.1a20a6",
+        "case.nearby": "7d7c63c5cf04.2c4494",
+        "case.solved": "7b6c662b60f8.0904e8",
+        "case.solved-too": "d18044f7be2b.5b9eab",
+        "case.unsolved": "9a1ece29833b.a73fb0",
+        "controls": "863f86c4d2a4.dc9d79",
+        "about": "596cac1235f5.4dfeea",
+        "parts": "7a4cc6cd36dd.64188c",
+        "answer.line": "c1929ce29ef3.cfbeb8",
+        "answer.open": "4270ed0f0e4c.41d2d6",
+        "answer.lost": "38aa5e4b76cb.85e224",
+        "answer.nearby": "61725aa099ed.5435d5",
+        "guide": "3cb1bc17a300.8ff239",
+        "twelve.step.0.labels": "357ab93bd881.63d059",
+        "twelve.step.0.narration": "6093e4d223a7.e6b69f",
+        "twelve.step.1.labels": "3d1e03459396.70de79",
+        "twelve.step.1.narration": "6998ff3cd875.a12408",
+        "twelve.step.2.labels": "12b4a02cf5f4.dda0d4",
+        "twelve.step.2.narration": "603cb5a9d662.baf6f2",
+        "twelve.step.3.labels": "f95b5ba6aed1.778836",
+        "twelve.step.3.narration": "9ca2a38dc2e8.fd3914",
+        "twelve.step.4.labels": "27a25dd0e8d5.d0c04b",
+        "twelve.step.4.narration": "4b3f70333055.2a60bd",
+        "twelve.step.5.labels": "5bb7a712bbb4.37b2e1",
+        "twelve.step.5.narration": "232f99a46bee.091c21",
+        "twelve.step.6.labels": "8b11a80dad76.71bb7e",
+        "twelve.step.6.narration": "d0f2dabf7511.fb1044",
+        "twelve.step.6.prompt": "d86895acfcbd.21be53",
+        "twelve.step.6.success": "3af55e70be67.e6316f",
+        "twelve.parts": "9b4875848a70.c20a1b",
+        "twelve.answer.line": "5512d52cd2f2.2b19e9",
+        "twelve.answer.open": "5512d52cd2f2.72f231",
+        "twelve.answer.lost": "d20f6f4b2fe8.426140",
+        "twelve.answer.nearby": "532dd6a40691.3c47a1",
+        "twelve.guide": "9d57fb37f301.cd2e10",
+        "engineer.step.0.labels": "357ab93bd881.e8770c",
+        "engineer.step.0.narration": "6093e4d223a7.b4b3a1",
+        "engineer.step.1.labels": "3d1e03459396.dd9c95",
+        "engineer.step.1.narration": "6998ff3cd875.e500ff",
+        "engineer.step.2.labels": "12b4a02cf5f4.1fef16",
+        "engineer.step.2.narration": "603cb5a9d662.1eb5f7",
+        "engineer.step.3.labels": "8b185c390ff5.661abf",
+        "engineer.step.3.narration": "9ca2a38dc2e8.c22172",
+        "engineer.step.4.labels": "27a25dd0e8d5.95f8df",
+        "engineer.step.4.narration": "4b3f70333055.7057e2",
+        "engineer.step.5.labels": "374c14e173f0.2a07f4",
+        "engineer.step.5.narration": "eb34982a5424.bc419c",
+        "engineer.step.6.labels": "8b11a80dad76.b0162e",
+        "engineer.step.6.narration": "d0f2dabf7511.27c8ae",
+        "engineer.step.6.prompt": "d86895acfcbd.cb021e",
+        "engineer.step.6.success": "3af55e70be67.8c1f10",
+        "engineer.answer.line": "5512d52cd2f2.c2e4ec",
+        "engineer.answer.open": "5512d52cd2f2.7689d0",
+        "engineer.answer.lost": "d20f6f4b2fe8.20897a",
+        "engineer.answer.nearby": "23ca153d494d.6b5a71",
+        "engineer.guide": "0af8e4706a11.48fc99",
+        "number.kmPerMs": "9b2c45268409"
+      }
+    },
     "version": 2,
     "sources": [
       {
         "id": "fiber",
-        "title": "Wikipedia · Optical fiber",
-        "url": "https://en.wikipedia.org/wiki/Optical_fiber",
-        "location": "Refractive index",
-        "accessed": "2026-12-23",
-        "sha256": "c6ba99922077dcbc8b20ca6d64aee72d2b6bbbda47ad382841660636946f1c66",
-        "recheckBy": "2027-12-23"
+        "title": "ITU-T Recommendation G.114 · One-way transmission time",
+        "url": "https://www.itu.int/rec/dologin_pub.asp?lang=e&id=T-REC-G.114-200305-I%21%21PDF-E&type=items",
+        "location": "Table A.1, optical fibre cable system",
+        "type": "standard",
+        "publisher": "International Telecommunication Union",
+        "accessed": "2026-12-25",
+        "sha256": "284da6ce5bdd8149885ba675d4c22d0d093e1048c68f0c8ba85befdb47ba5eb3",
+        "verified": "fb9c205f65af",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "submarine",
-        "title": "Wikipedia · Submarine communications cable",
-        "url": "https://en.wikipedia.org/wiki/Submarine_communications_cable",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "b786693d1d9d97e179747115a9c158b9bbba2c7dea84fd80dc68432fd58df70d",
-        "recheckBy": "2027-12-23"
+        "title": "Launch of international advisory body to support resilience of submarine telecom cables",
+        "url": "https://www.itu.int/en/mediacentre/Pages/PR-2024-11-29-advisory-body-submarine-cable-resilience.aspx",
+        "location": "Statement by the Secretary-General",
+        "type": "institution",
+        "publisher": "International Telecommunication Union",
+        "accessed": "2026-12-25",
+        "sha256": "67d500642e4cb66771e5f52e339c66ebb370f2b6ae120e255f20338a4e67f001",
+        "verified": "5d411f639ea6",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "dns",
-        "title": "Wikipedia · Domain Name System",
-        "url": "https://en.wikipedia.org/wiki/Domain_Name_System",
-        "location": "Function",
-        "accessed": "2026-12-23",
-        "sha256": "a43252d6ec18cde7fe3b07f25e52db57c8b028bca47762435e3f9e1628101313",
-        "recheckBy": "2027-12-23"
+        "title": "RFC 1034 · Domain Names: Concepts and Facilities",
+        "url": "https://www.rfc-editor.org/rfc/rfc1034.txt",
+        "location": "Section 5.2.1",
+        "type": "standard",
+        "publisher": "Internet Engineering Task Force",
+        "accessed": "2026-12-25",
+        "sha256": "d78875b5cd1b9d455cc1042f9cc387d59306785c0248d06ec5e6aa15c858f4c3",
+        "verified": "860a9163ec24",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "tcp",
-        "title": "Wikipedia · Transmission Control Protocol",
-        "url": "https://en.wikipedia.org/wiki/Transmission_Control_Protocol",
-        "location": "Introduction and network function",
-        "accessed": "2026-12-23",
-        "sha256": "1ec6456a2126d8f530973f5c8dd9f8bfcc380f0d1ad41f9b0f498b5b8bef75b0",
-        "recheckBy": "2027-12-23"
+        "title": "RFC 9293 · Transmission Control Protocol",
+        "url": "https://www.rfc-editor.org/rfc/rfc9293.txt",
+        "location": "Sections 2.2 and 3.4.1",
+        "type": "standard",
+        "publisher": "Internet Engineering Task Force",
+        "accessed": "2026-12-25",
+        "sha256": "b679ab6247b972bd6ca980df3ea08044cd82975660808acc6f008fd725139e0b",
+        "verified": "5c1a3dd3f4f1",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "tls",
-        "title": "Wikipedia · Transport Layer Security",
-        "url": "https://en.wikipedia.org/wiki/Transport_Layer_Security",
-        "location": "TLS 1.3 handshake",
-        "accessed": "2026-12-23",
-        "sha256": "0f55064bc641e7fa9221f13a24fabe6d28225b59b700e6c2d3bd14e7b16c4f4a",
-        "recheckBy": "2027-12-23"
+        "title": "RFC 8446 · Transport Layer Security 1.3",
+        "url": "https://www.rfc-editor.org/rfc/rfc8446.txt",
+        "location": "Abstract, and Figure 1 for the trips",
+        "type": "standard",
+        "publisher": "Internet Engineering Task Force",
+        "accessed": "2026-12-25",
+        "sha256": "a9dd47bfb2dff8d4705a042292d919bcbb4e74709ff8c82c30a9df9bfe1a1442",
+        "verified": "0dd7920c0a35",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "http",
-        "title": "Wikipedia · HTTP",
-        "url": "https://en.wikipedia.org/wiki/HTTP",
-        "location": "Introduction and persistent connections",
-        "accessed": "2026-12-23",
-        "sha256": "aa9ad2ef56420d6854476ed6f8f3825a02eab673d6660d38d3301265c517c819",
-        "recheckBy": "2027-12-23"
+        "title": "RFC 9110 · HTTP Semantics",
+        "url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+        "location": "Section 3.4",
+        "type": "standard",
+        "publisher": "Internet Engineering Task Force",
+        "accessed": "2026-12-25",
+        "sha256": "9d1e4a9486dee072d874b9e0e1059fd3bc6432b5c18991f60df287b39dde8acf",
+        "verified": "d65cf19c07c1",
+        "recheckBy": "2027-12-25"
+      },
+      {
+        "id": "connections",
+        "title": "RFC 9112 · HTTP/1.1",
+        "url": "https://www.rfc-editor.org/rfc/rfc9112.txt",
+        "location": "Section 9.3",
+        "type": "standard",
+        "publisher": "Internet Engineering Task Force",
+        "accessed": "2026-12-25",
+        "sha256": "a7faba7c5787f53e436d2bb735d1c16f1f536744832f26c42a802ea79a6accf0",
+        "verified": "253a46819337",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "cdn",
-        "title": "Wikipedia · Content delivery network",
-        "url": "https://en.wikipedia.org/wiki/Content_delivery_network",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "8bdd823ba844c99720d9ba1d8856cb1314ff756f73f894f70d21ed57263787e4",
-        "recheckBy": "2027-12-23"
+        "title": "RFC 3466 · A Model for Content Internetworking",
+        "url": "https://www.rfc-editor.org/rfc/rfc3466.txt",
+        "location": "Section 2.4",
+        "type": "standard",
+        "publisher": "Internet Engineering Task Force",
+        "accessed": "2026-12-25",
+        "sha256": "804628605e69941df42e68009b332114a5a6491b1afbdf93b013cb453bb20b45",
+        "verified": "c111d1ef9dff",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [
@@ -2337,19 +2533,19 @@
   "claims": [
     {
       "id": "phone-call",
-      "kind": "sourced",
+      "kind": "derived",
       "steps": [
         0,
         2,
         6
       ],
       "text": "Sydney and New York are 16,000 kilometers apart. A signal in glass fiber covers about 200,000 kilometers per second.",
-      "basis": "So one way takes at least 80 ms.",
+      "basis": "The standard allows 5 µs for each kilometer, which is 200,000 kilometers per second. The shortest way over the globe between the two cities is 15,989 km. So one way takes at least 80 ms.",
       "sources": [
         "fiber"
       ],
       "passages": {
-        "fiber": "a signal using optical fiber for communication will travel at around 200,000 kilometers per second. Thus, a phone call carried by fiber between Sydney and New York, a 16,000-kilometer distance"
+        "fiber": "Optical fibre cable system, digital transmission 5 µs/km"
       }
     },
     {
@@ -2364,7 +2560,7 @@
         "submarine"
       ],
       "passages": {
-        "submarine": "99% of the data traffic across the oceans"
+        "submarine": "Submarine cables carry over 99 per cent of international data exchanges"
       }
     },
     {
@@ -2379,7 +2575,7 @@
         "dns"
       ],
       "passages": {
-        "dns": "it serves as the phone book for the Internet by translating human-friendly computer hostnames into IP addresses"
+        "dns": "Given a character string, the caller wants one or more 32 bit IP addresses."
       }
     },
     {
@@ -2394,7 +2590,7 @@
         "tcp"
       ],
       "passages": {
-        "tcp": "sender and receiver first need to establish a connection based on agreed parameters"
+        "tcp": "For a connection to be established or initialized, the two TCP peers must synchronize on each other's initial sequence numbers."
       }
     },
     {
@@ -2404,12 +2600,12 @@
         3
       ],
       "text": "A secure connection keeps others from reading along. In its newest version, setting it up takes one trip there and back.",
-      "basis": "Older versions take more.",
+      "basis": "Figure 1 of the standard shows one message each way before the request can go out. Older versions take more.",
       "sources": [
         "tls"
       ],
       "passages": {
-        "tls": "The TLS 1.3 handshake was condensed to only one round trip"
+        "tls": "communicate over the Internet in a way that is designed to prevent eavesdropping, tampering, and message forgery"
       }
     },
     {
@@ -2424,7 +2620,7 @@
         "http"
       ],
       "passages": {
-        "http": "HTTP is a request–response protocol in the client–server model"
+        "http": "A server responds to a client's request by sending one or more \"response\" messages"
       }
     },
     {
@@ -2439,7 +2635,7 @@
         "tcp"
       ],
       "passages": {
-        "tcp": "requests re-transmission of lost data"
+        "tcp": "TCP reliability consists of detecting packet losses (via sequence numbers) and errors (via per-segment checksums), as well as correction via retransmission."
       }
     },
     {
@@ -2451,10 +2647,10 @@
       "text": "An open connection can be used again, which saves the hello.",
       "basis": "The model also skips the address.",
       "sources": [
-        "http"
+        "connections"
       ],
       "passages": {
-        "http": "the client does not need to re-negotiate the TCP 3-Way-Handshake connection after the first request has been sent"
+        "connections": "allowing multiple requests and responses to be carried over a single connection"
       }
     },
     {
@@ -2469,7 +2665,7 @@
         "cdn"
       ],
       "passages": {
-        "cdn": "distributing content geographically closer to end users"
+        "cdn": "A CDN has multiple replicas of each content item being hosted. A request from a browser for a single content item is directed to a \"good\" replica, where \"good\" usually means that the item is served to the client quickly"
       }
     },
     {

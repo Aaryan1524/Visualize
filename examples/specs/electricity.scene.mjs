@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { chargeFlow, conductor, createStudioStage, wirePath } from "../../src/studio/engine-a.ts";
 
-const CHARGE = 0x4aa3ff, FRONT = 1.45, BACK = -1.35, LEFT = -4.05, RIGHT = 3.25, WIRE = 0.1, SECOND = 6.3;
+const CHARGE = 0x4aa3ff, FRONT = 1.45, BACK = -1.35, LEFT = -4.05, RIGHT = 3.25, WIRE = 0.1, SECOND = 6.3, SPACING = 0.23;
 const skin = (color, more = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.05, ...more }); m.userData.lockColor = m.userData.glows = true; return m; };
 const add = (group, geometry, material, [x, y, z] = [0, 0, 0]) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
 const slab = (w, h, d, r) => { const s = new THREE.Shape(), x = w / 2 - r, z = d / 2 - r; s.absarc(x, z, r, 0, Math.PI / 2); s.absarc(-x, z, r, Math.PI / 2, Math.PI); s.absarc(-x, -z, r, Math.PI, 1.5 * Math.PI); s.absarc(x, -z, r, 1.5 * Math.PI, 2 * Math.PI); return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 12 }).rotateX(-Math.PI / 2); };
@@ -60,7 +60,9 @@ function buildBulb() {
   for (const s of [-1, 1]) { const m = add(filament, new THREE.CylinderGeometry(0.014, 0.014, 0.82, 10), post, [s * 0.15, 1.0, 0]); m.rotation.z = -s * 0.16; }
   const coil = []; for (let i = 0; i <= 160; i++) { const u = i / 160, a = u * 2 * Math.PI * 11; coil.push(new THREE.Vector3(-0.21 + 0.42 * u, 1.4 + 0.1 * Math.sin(Math.PI * u) + 0.042 * Math.cos(a), 0.042 * Math.sin(a))); }
   const wire = skin(0x6b6660, { emissive: 0xffa040, emissiveIntensity: 0, roughness: 0.5 });
-  const [left, middle, right] = [[0, 66], [65, 95], [94, 161]].map(([a, b]) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil.slice(a, b)), (b - a) * 2, 0.013, 8), wire));
+  const [left, middle, right] = [[0, 44], [43, 118], [117, 161]].map(([a, b]) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil.slice(a, b)), (b - a) * 2, 0.013, 8), wire));
+  // Each end turns about the tip of its own post, so a broken wire hangs down on both sides of the gap.
+  for (const [end, tip] of [[left, coil[0]], [right, coil[160]]]) { end.geometry.translate(-tip.x, -tip.y, 0); end.position.set(tip.x, tip.y, 0); }
   filament.add(left, middle, right); group.add(filament);
   const spot = new OffscreenCanvas(128, 128), c = spot.getContext("2d"), fade = c.createRadialGradient(64, 64, 0, 64, 64, 64);
   // Falls off smoothly, so the glow has no visible rim.
@@ -69,10 +71,16 @@ function buildBulb() {
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(spot), transparent: true, depthWrite: false, blending: THREE.NormalBlending }));
   halo.position.set(0, 1.45, 0); halo.renderOrder = 6; group.add(halo);
   const light = new THREE.PointLight(0xffc070, 0, 7, 1.6); light.position.set(0, 1.45, 0); group.add(light);
+  const holder = new THREE.Group(); holder.add(group);
   let now = 0;
-  return { group, snap(broken) { middle.visible = !broken; left.rotation.z = broken ? -0.12 : 0; right.rotation.z = broken ? 0.12 : 0; left.position.y = broken ? -0.05 : 0; right.position.y = left.position.y; }, set(glow, k) {
+  return { group: holder, snap(broken) {
+    middle.visible = !broken; left.rotation.z = broken ? -0.55 : 0; right.rotation.z = -left.rotation.z;
+    // The dot of a label sits on the wire. It moves up the glass so it does not cover the gap. The bulb stays put.
+    holder.position.y = broken ? 0.36 : 0; group.position.y = -holder.position.y;
+  }, set(glow, k) {
     now += (glow - now) * k;
-    wire.emissiveIntensity = 7 * now; wire.emissive.setHSL(0.045 + 0.075 * Math.min(1, now), 1, 0.5 + 0.2 * Math.min(1, now));
+    // The stage gives each piece its own copy of the material, so all three are lit.
+    for (const { material } of [left, middle, right]) { material.emissiveIntensity = 7 * now; material.emissive.setHSL(0.045 + 0.075 * Math.min(1, now), 1, 0.5 + 0.2 * Math.min(1, now)); }
     halo.scale.setScalar(0.6 + 2.3 * Math.sqrt(now)); halo.material.opacity = Math.min(0.95, now * 1.1); light.intensity = 15 * now;
   } };
 }
@@ -82,6 +90,19 @@ function buildBulb() {
 const through = (x, z, along) => {
   const foot = (a) => along === "x" ? [x + a, WIRE, z] : [x, WIRE, z + a], up = (a, y) => [x + a, y, z];
   return [foot(0.32), up(0.1, 0.24), up(0.086, 0.6), up(0.214, 1.4), up(-0.214, 1.4), up(-0.086, 0.6), up(-0.1, 0.24), foot(-0.32)];
+};
+
+/** Where two loops share a wire, that wire has the current of both. The electrons run twice as fast there and
+ *  leave in turn, one into each branch. Every branch holds a whole number of them, so none is lost or added. */
+const forked = (paths, bead) => {
+  const [a, b] = paths.map((path) => ({ long: path.getLength(), at: (s) => path.getPoint(s / path.getLength()) }));
+  const apart = (from) => { let s = 0; while (from(a, s).distanceTo(from(b, s)) < bead) s += 0.01; return s; };
+  const out = apart((p, s) => p.at(s)), home = apart((p, s) => p.at(p.long - s));
+  const spacing = (out + home) / 2 / Math.round((out + home) / 2 / SPACING);
+  return [a, b].map(({ long }, i) => {
+    const alone = long - out - home;
+    return { spacing, first: i / 2, runs: [{ length: out, beads: out / 2 / spacing }, { length: alone, beads: Math.round(alone / spacing) }, { length: home, beads: home / 2 / spacing }] };
+  });
 };
 
 /** kind: "one" bulb, two "chain" bulbs in one loop, or "branch" with a loop for each. */
@@ -94,25 +115,27 @@ function buildBoard(kind) {
   const cells = [[0.95, WIRE, BACK], [0.95, 0.42, BACK], [-3.45, 0.42, BACK], [-3.45, WIRE, BACK]];
   const front = [[LEFT, WIRE, BACK], [LEFT, WIRE, FRONT], [-3.0, WIRE, FRONT], [-2.8, 0.24, FRONT], [-2.0, 0.24, FRONT], [-1.8, WIRE, FRONT]];
   const bulbAt = (x, z) => { const b = buildBulb(); b.group.position.set(x, 0, z); bulbs.push(b); return b; };
-  const loop = (points) => {
-    const path = wirePath(points, 0.22, true);
+  const loops = (...routes) => {
+    const paths = routes.map((points) => wirePath(points, 0.22, true)), shared = paths.length > 1 ? forked(paths, 0.124) : [];
+    paths.forEach((path, i) => loop(path, shared[i]));
+  };
+  const loop = (path, shared) => {
     const tube = new THREE.Mesh(new THREE.TubeGeometry(path, 420, 0.082, 12, true), skin(0xbfd6ea, { transparent: true, opacity: 0.15, roughness: 0.15, depthWrite: false }));
     tube.renderOrder = 4; wires.add(tube);
-    const flow = chargeFlow(path, { spacing: 0.23, size: 0.062, color: CHARGE, glow: 0.35, wobble: 0.012 });
+    const flow = chargeFlow(path, { spacing: SPACING, size: 0.062, color: CHARGE, glow: 0.35, wobble: 0.012, ...shared });
     charges.add(flow.mesh); flows.push(flow);
-    return { tube, flow };
   };
   const main = bulbAt(RIGHT, 0.05), right = [[RIGHT, WIRE, FRONT], ...through(RIGHT, 0.05, "z"), [RIGHT, WIRE, BACK]];
   let short = null;
-  if (kind === "chain") { bulbAt(1.2, FRONT); loop([...front, ...through(1.2, FRONT, "x").reverse(), ...right, ...cells]); }
-  else loop([...front, ...right, ...cells]);
-  if (kind === "branch") { bulbAt(1.55, 0.05); loop([...front, [1.55, WIRE, FRONT], ...through(1.55, 0.05, "z"), [1.55, WIRE, BACK], ...cells]); }
+  if (kind === "chain") { bulbAt(1.2, FRONT); loops([...front, ...through(1.2, FRONT, "x").reverse(), ...right, ...cells]); }
+  else if (kind === "branch") { bulbAt(1.55, 0.05); loops([...front, ...right, ...cells], [...front, [1.55, WIRE, FRONT], ...through(1.55, 0.05, "z"), [1.55, WIRE, BACK], ...cells]); }
+  else loops([...front, ...right, ...cells]);
   if (kind === "one") {
     short = new THREE.Group();
     const bare = skin(0xb8552a, { metalness: 0.5, roughness: 0.4, emissive: 0xff3a10, emissiveIntensity: 1.4 });
     add(short, new THREE.CylinderGeometry(0.036, 0.036, FRONT - BACK, 20).rotateX(Math.PI / 2), bare, [1.75, WIRE, (FRONT + BACK) / 2]);
     for (const z of [FRONT, BACK]) add(short, new THREE.SphereGeometry(0.11, 20, 16), bare, [1.75, WIRE, z]);
-    const flow = chargeFlow(wirePath([...front, [1.75, WIRE, FRONT], [1.75, WIRE, BACK], ...cells], 0.22, true), { spacing: 0.23, size: 0.07, color: CHARGE, glow: 0.35, wobble: 0.012 });
+    const flow = chargeFlow(wirePath([...front, [1.75, WIRE, FRONT], [1.75, WIRE, BACK], ...cells], 0.22, true), { spacing: SPACING, size: 0.07, color: CHARGE, glow: 0.35, wobble: 0.012 });
     short.userData.flow = flow; short.userData.bare = bare; short.add(flow.mesh);
   }
   return { board, wires, charges, flows, battery, key, bulbs, main, short };
@@ -160,9 +183,10 @@ export function mount(canvas, ctx = {}) {
       const cells = sim.cells ?? 2, amps = sim.currentA ?? 0.3, watts = sim.bulbW ?? 0.9, shorted = sim.shorted > 0, two = sim.two > 0;
       for (const b of [one, chain, branch]) { b.battery.fill(cells, b === one && sim.flipped > 0, k); b.key.set(sim.open > 0, k); }
       one.main.set(glowOf(watts), k); one.main.snap(sim.burnt > 0);
-      // Nothing sits in the gap of an open switch. In a short circuit almost nothing passes through the bulb, so its beads stand still.
+      // Nothing sits in the gap of an open switch, or between the ends of a snapped wire. In a short circuit almost nothing passes through the bulb, so its beads stand still.
       const joined = (p) => !(sim.open > 0) || p.z < FRONT - 0.2 || p.x < -2.74 || p.x > -2.06;
-      one.flows[0].update(step, shorted ? 0 : pace(amps), (p) => joined(p) && (!shorted || p.x > 1.95));
+      const whole = (p) => !(sim.burnt > 0) || p.x < RIGHT - 0.3 || p.y < 1.33;
+      one.flows[0].update(step, shorted ? 0 : pace(amps), (p) => joined(p) && whole(p) && (!shorted || p.x > 1.95));
       show("shortcut", shorted);
       if (shorted) {
         one.short.userData.flow.update(step, pace(amps), joined);
@@ -177,8 +201,10 @@ export function mount(canvas, ctx = {}) {
       if (two) {
         for (const b of chain.bulbs) b.set(glowOf(sim.chainW ?? 0.23), k);
         for (const b of branch.bulbs) b.set(glowOf(sim.branchW ?? 0.9), k);
-        chain.flows[0].update(step, pace(sim.chainA ?? 0.15), joined);
-        for (const f of branch.flows) f.update(step, pace(sim.branchA ?? 0.3), joined);
+        // The shared wire of the branches is the fastest. If it reaches the limit, every wire slows by the same share.
+        const chainA = sim.chainA ?? 0.15, branchA = sim.branchA ?? 0.3, most = pace(2 * branchA), share = branchA > 0 ? most / (2 * branchA) : 0;
+        chain.flows[0].update(step, share * chainA, joined);
+        for (const f of branch.flows) f.update(step, share * branchA, joined);
       }
       stage.render(step);
     },

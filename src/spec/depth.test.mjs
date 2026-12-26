@@ -44,6 +44,7 @@ test("a depth that states its own facts or breaks its promise is refused", () =>
   refuse("twelve", d => { d.steps.pop(); }, /Word all 7 steps/);
   refuse("twelve", d => { d.answers.turboprop.rows[2].wins = "a"; }, /change words only/);
   refuse("twelve", d => { delete d.answers["restricted-air"]; }, /Word this answer/);
+  refuse("twelve", d => { d.answers["stopped-turbine"].callouts.pop(); }, /Word each callout of this answer/);
   refuse("twelve", d => { d.units = ["%"]; }, /which this depth leaves out/);
   refuse("engineer", d => { d.steps[0].show = ["fuelFlowPct"]; }, /not an equation the page can typeset/);
   refuse("engineer", d => { delete d.symbols.bypassRatio; }, /Give bypassRatio a symbol/);

@@ -24,7 +24,7 @@ const CASES = [
   { name: "electricity", param: { cells: 4, bulbOhm: 20 }, ask: "What does switch do?", expectText: /gap in the loop/i, drawn: { cells: 4, currentA: 0.3 }, shown: { batteryV: 6, currentA: 0.3, bulbW: 1.8 } },
   { name: "zipper", param: { closedMm: 30, wallDeg: 14 }, ask: "What does wedge do?", expectText: /splits the two rows/i, drawn: { closedMm: 30, wallDeg: 14 }, shown: { rowPushN: 10, channelMm: 11 } },
   { name: "attention", param: { sharp: 1 }, ask: "What does pond do?", expectText: /drawn in blue/i, drawn: { dogPct: 58.3 }, shown: { dogPct: 58.3, pondPct: 21.4 } },
-  { name: "cache", param: { items: 6, places: 4 }, ask: "What does chip do?", expectText: /waits for each answer/i, drawn: { items: 6, hitPct: 0 }, shown: { hitPct: 0, avgNs: 100 }, stillPreset: "off" },
+  { name: "cache", param: { items: 6, places: 4 }, ask: "What does chip do?", expectText: /waits for each answer/i, drawn: { items: 6, hitPct: 0 }, shown: { hitPct: 0, avgNs: 80 }, stillPreset: "off" },
   { name: "inflation", param: { growth: 6, years: 12 }, ask: "What does the stall do?", expectText: /bread this small town bakes/i, drawn: { growth: 6, years: 12 }, shown: { priceShown: 2.01, buys: 9.9 } },
   { name: "web-request", param: { distance: 6000, asks: 2 }, ask: "What does the server do?", expectText: /page/i, drawn: { pathKm: 6000, totalMs: 380 }, shown: { rttMs: 60, trips: 4, totalMs: 380 } },
 ];
@@ -435,6 +435,21 @@ try {
           window.__studio.state().telemetry.slice(0, 4).map(t => t.label + ": " + t.value),
         ]);
         assert.deepEqual(chips, expected, c.name + " stale learning metrics after " + operation);
+      }
+      // Opened on another experiment, the guide says that its words start elsewhere, until the reader asks for that start.
+      if (spec.learningLoop.predictChoice) {
+        const guide = () => page.evaluate(() => {
+          return { start: document.querySelector(".sd-learn-start")?.textContent ?? "", chips: document.querySelectorAll(".sd-learn-metric").length };
+        });
+        await page.evaluate(i => { window.__studio.learning.goTo(0); window.__studio.seekStep(i); }, spec.steps.length - 1);
+        const met = await guide();
+        assert.ok(met.start ? !met.chips : met.chips, c.name + " showed readouts beside words about another experiment");
+        if (met.start) {
+          assert.match(met.start, /set differently right now/);
+          await page.click(".sd-learn-show");
+          const shown = await guide();
+          assert.ok(!shown.start && shown.chips, c.name + " did not return to the guide's own start");
+        }
       }
       const issues = await checkGuidedLayouts(page, spec, learnStart.stageCount);
       overlapsDetected = issues.length;

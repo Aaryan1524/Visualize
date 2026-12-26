@@ -2,8 +2,9 @@
 // Local CLI for declarative visualize.spec/1 authoring, validation, follow-up Q&A, and HTML compilation.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { readDrawing, requireResearch } from "../src/evidence/research.mjs";
 import { planVisualWork } from "../src/spec/orchestration.mjs";
 import { exploreRepresentations } from "../src/spec/concept.mjs";
 import { evaluateVisualQuality } from "../src/validation/visual-quality.mjs";
@@ -12,6 +13,7 @@ import { knownComponentKinds } from "../src/spec/components.mjs";
 import { answerFollowUp } from "../src/spec/followup.mjs";
 import { applySpecEdit, validateSpec } from "../src/spec/schema.mjs";
 import { voiceFor } from "../src/spec/speech.mjs";
+import { readJson, sceneFor, voiceBeside } from "./lib/spec-files.mjs";
 
 const USAGE = [
   "node scripts/spec.mjs validate <spec.json>",
@@ -21,35 +23,21 @@ const USAGE = [
   "node scripts/spec.mjs review <spec.json> <strict.html> [--scene scene.mjs]",
   "node scripts/spec.mjs quality <spec.json>",
   "node scripts/spec.mjs plan <spec.json>",
-  "node scripts/spec.mjs build <spec.json> [--strict-visual] [--scene scene.mjs] [--voice voice.json] --out <new.html>",
+  "node scripts/spec.mjs build <spec.json> [--strict-visual | --preview] [--scene scene.mjs] [--voice voice.json] [--sources folder] --out <new.html>",
 ].join("\n");
 
-function readJson(file, limit = 512 * 1024) {
-  const stat = statSync(file);
-  if (!stat.isFile() || !stat.size || stat.size > limit) throw new Error("Expected a regular JSON file up to " + limit + " bytes.");
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file)));
-}
-
-// A custom scene sits beside its spec as <name>.scene.mjs unless --scene names it.
-function sceneFor(spec, file, chosen) {
-  if (spec?.visual?.view !== "scene") return chosen ?? null;
-  const scene = chosen ?? file.replace(/(\.spec)?\.json$/, ".scene.mjs");
-  if (!existsSync(scene)) throw Error("Scene module not found: " + scene + ". Name it with --scene.");
-  return scene;
-}
-
-// Recordings sit beside the spec as <name>.voice.json unless --voice names them.
-function voiceBeside(file, chosen) {
-  const voice = chosen ?? file.replace(/(\.spec)?\.json$/, ".voice.json");
-  if (!existsSync(voice)) { if (chosen) throw Error("Voice file not found: " + voice); return null; }
-  return readJson(voice, 24 * 1024 * 1024);
+// Saved sources sit in .sources/<name>, or in the folder --sources names. They are never published.
+function sourcesBeside(file, chosen) {
+  const dir = chosen ?? join(dirname(file), ".sources", basename(file).replace(/(\.spec)?\.json$/, ""));
+  if (!existsSync(dir)) { if (chosen) throw Error("Saved sources not found: " + dir); return undefined; }
+  return dir;
 }
 
 function main() {
   const str = { type: "string" };
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { "strict-visual": { type:"boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, scene: str, voice: str, out: str, help: { type: "boolean", short: "h" } },
+    options: { "strict-visual": { type:"boolean" }, preview: { type: "boolean" }, op: str, json: str, "dry-run": { type: "boolean" }, question: str, session: str, scene: str, voice: str, sources: str, out: str, help: { type: "boolean", short: "h" } },
   });
   if (values.help || positionals.length < 2) return console.log(USAGE);
   const [cmd, file] = positionals;
@@ -119,8 +107,13 @@ function main() {
 
   if (cmd === "build") {
     if (!values.out || !values.out.endsWith(".html")) throw new Error("Specify --out <new.html>.");
+    if (values.preview && values["strict-visual"]) throw new Error("Choose --preview or --strict-visual.");
+    const scenePath = sceneFor(spec, file, values.scene);
+    const research = requireResearch(spec, { preview: values.preview, scene: scenePath ? readDrawing(resolve(scenePath)) : undefined, snapshots: sourcesBeside(file, values.sources) });
+    for (const w of research.warnings) console.error("Reminder. " + w);
+    if (!research.ready) console.error("Unsourced draft. Do not share it yet.\n" + research.problems.map(p => "  - " + p).join("\n"));
     const spoken = voiceBeside(file, values.voice);
-    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"], scenePath: sceneFor(spec, file, values.scene), voice: spoken });
+    const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"], scenePath, voice: spoken });
     const missing = spoken ? voiceFor(spec, spoken).missing.length : null;
     if (missing !== 0) console.error((spoken ? missing + " sentences have no recording. " : "This lesson is silent. ") + "Run studio-voice.mjs --from-spec " + file + ", then build again.");
     console.error(values["strict-visual"] ? "Review pending. Run spec.mjs review with the spec and built HTML before publication." : "Preview only. Use --strict-visual for export.");

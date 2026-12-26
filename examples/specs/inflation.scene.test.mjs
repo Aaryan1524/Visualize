@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { evaluateModelEquations } from "../../src/spec/expr.mjs";
-import { priceAt } from "./inflation.scene.mjs";
+import { priceAt, slide } from "./inflation.scene.mjs";
 
 const { model, parameters } = JSON.parse(readFileSync(new URL("./inflation.spec.json", import.meta.url), "utf8"));
 const defaults = Object.fromEntries(parameters.map(p => [p.id, p.default]));
@@ -40,4 +40,17 @@ test("a jar that is a crumb short of 15 loaves does not count as 15", () => {
   assert.equal(run({ growth: 4, years: 30, more: 1 }).buys, 14.9);
   assert.equal(run({ growth: 1, years: 28 }).buys, 15.1);
   assert.equal(run({ years: 0 }).buys, 20);
+});
+
+test("spending faster sends the same coins round, all the way through the change", () => {
+  for (let growth = 1; growth <= 8; growth++) for (const years of [0, 12, 24, 30]) for (const calm of [0, 1]) for (const more of [0, 1]) {
+    const usual = run({ growth, years, calm, more }), faster = run({ growth, years, calm, more, faster: 1 }), coins = (shown) => Math.round(4 * shown.money);
+    let shown = slide(null, usual, 0);
+    const start = coins(shown);
+    assert.equal(start, Math.round(4 * usual.moneyTimes), "one coin in the air for each coin in town");
+    for (const next of [faster, usual]) for (let t = 0; t < 3; t += 1 / 60) {
+      shown = slide(shown, next, 1 / 60);
+      assert.equal(coins(shown), start, JSON.stringify({ growth, years, calm, more, faster: next.faster, t }));
+    }
+  }
 });

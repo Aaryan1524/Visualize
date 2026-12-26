@@ -340,6 +340,8 @@ A what-if changes one or more controls and shows what follows, one cause at a ti
 - `moves` says which way the value goes. The build tries every position of the control, and both ends of the others. If the value goes the other way anywhere, the build fails.
 - `still` explains a link that can stay the same, such as a limit not yet reached.
 - `variant` names a preset with the same settings. It gives readers a button. It opens exactly as written, whatever the reader moved before, with the opening view and labels. It ends when the reader moves to another step, so each step shows what its words say. In a lesson without `whatIfs` or `comparisons`, a chosen preset stays on.
+- `callouts` names up to 2 parts while the what-if is open. Without it the opening step's labels stay, so add it when one of those would no longer be true. The reader can still move the slider, so a label must hold at every setting: "Held back here" does, "The fire is out" does not.
+- A label can follow the model, here and in steps and comparisons: `"Shakes at {pitchHz}"` shows the slider or reading with its unit. Use it for any number that can change. The build refuses a name that is not a slider or a reading.
 - `asks` lists other ways to ask. An open lesson answers those at once.
 
 The chain appears on laptops. Smaller screens show the change in the model without it.

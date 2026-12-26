@@ -36,22 +36,61 @@ When the user asks to see a finished lesson differently ("take the casing off", 
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 
 ### 0. Usage Accounting (Always On)
-Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact dist/<slug>.html` and report model, total tokens, active duration, estimated cost (with pricing basis or explicit gaps), and reviewer threads (`--worker <id>`).
+Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact <page>` and report model, total tokens, active duration, estimated cost (with pricing basis or explicit gaps), and reviewer threads (`--worker <id>`).
+
+### The commands, in order
+For a Studio lesson, `<page>` is the HTML path the scaffold prints. The sections below say what to do at each step.
+```sh
+# 1. Scaffold <folder>, with an empty evidence.json. Save each source as <folder>/.sources/<id>.txt and pin its hash. Fill evidence.json, then check it.
+node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" [--dir <folder>] [--engine A|C] [--mode auto|interactive|studio]
+node <skill>/scripts/evidence-sources.mjs --hash <folder>/.sources/<id>.txt
+node <skill>/scripts/evidence-sources.mjs --ready <folder>/evidence.json --sources <folder>/.sources
+# 2. Write the model, scene and steps. Build a draft, map its lines under coverage, remove "draft", and read each line against its evidence.
+node --test <folder>/model.test.mjs && node <folder>/build.mjs --no-voice --preview
+node <skill>/scripts/evidence-sources.mjs --outline <page>
+node <skill>/scripts/evidence-sources.mjs --recheck <folder>/evidence.json --page <page>   # then again with --line <id> for each line you read
+# 3. Look at the draft and correct it. Then build the finished page over it and verify it.
+node <folder>/build.mjs --no-voice --preview
+node <skill>/scripts/critique.mjs look <page> --out <folder>/critique   # open the sheets and strips, fill in notes.json, then: critique.mjs judge <folder>/critique
+node <skill>/scripts/evidence-sources.mjs --picture <folder>/evidence.json   # then again with --saw "<what you saw>" --look <folder>/critique
+node <folder>/build.mjs --no-voice && node <skill>/scripts/evidence-sources.mjs <page> --sources <folder>/.sources
+node <skill>/scripts/check-studio.mjs <page> --fast --evidence [--gpu]
+# 4. Add the voice unless the lesson is silent, then take the final shots.
+node <skill>/scripts/studio-voice.mjs --from-html <page> --out <folder>/voice.json && node <folder>/build.mjs
+node <skill>/scripts/check-studio.mjs <page> --evidence --shots <folder>/shots [--gpu]
+```
+For a declarative spec, save sources in `.sources/<name>` beside `<name>.spec.json`, or pass `--sources <folder>` to each build. Each build needs a new `--out` path.
+```sh
+node <skill>/scripts/spec.mjs plan <name>.spec.json
+node <skill>/scripts/evidence-sources.mjs --ready <name>.spec.json --sources .sources/<name>
+node <skill>/scripts/evidence-sources.mjs --recheck <name>.spec.json   # then again with --line <id>
+node <skill>/scripts/spec.mjs build <name>.spec.json --strict-visual --out <page>   # or --preview for a draft
+```
+If the spec has its own scene, build a `--preview` first, then look and record it as above. The strict build stops without that. For a built-in view, look too and fix what it lists. Then verify and check as above. A spec with no `evidence` record has nothing to recheck or verify.
+
+### Find credible sources first
+Do this before planning, modelling or drawing. Search for the original: a standard, research paper, textbook, government or central bank page, university page, official documentation, manufacturer specification or patent. Encyclopedias, wikis, forums, blogs, video sites, summary sites and AI answers never support a claim or a number. Use them only to find the original. See [where to look](references/evidence.md#choose-credible-sources). If no credible source says it, drop the claim, show your own calculation, or label it illustrative or unknown. Never stretch a quote.
+
+Build from what the sources say, and take the numbers and the wording from the passages. Never finish a lesson and then look for citations that fit it. The final build stops until all of these hold:
+
+- **Every quotation was found.** `--ready` with `--sources` writes a `verified` mark on each source. Run it again after you change a source or a quotation. The mark lets a computer without the saved texts build the lesson.
+- **Every number has an origin.** List it under `numbers` with its source passage, its calculation, or why it was chosen. Say "chosen" when it is. See [where numbers come from](references/evidence.md#say-where-every-number-comes-from).
+- **Every line was read against its evidence.** Correct a line that says more than its passage, then record it. It is due again when anything under it changes. Never record a line you did not read. See [trace every line](references/evidence.md#trace-every-line).
+- **The picture says what it simplifies.** Before drawing, name the parts the explanation depends on under `picture`, at least 2 and usually 3 to 6. For each, name the claims it follows, what is simplified and why, or both. Take where it sits and how it moves from the source. See [the picture note](references/evidence.md#say-what-the-picture-simplifies).
+
+These marks are not signatures. An author could forge them, so a reviewer still reads the sources. A Studio `--preview` page is titled "Draft". `check-studio.mjs` will still run on it, so build the finished page before the final checks.
 
 ### Plan the mechanism
 
 Before building, state the question, a prediction the learner can test, the control and the visible consequence. Then name the thing. If the question involves anything with a body, such as a product, machine, body part, living thing, place or weather, build that thing in 3D, recognizable at first glance, and show the idea happening inside it. "How AirPods noise cancellation works" needs an AirPod in an ear, cut open, with the two waves meeting. Put a plot or trace beside the thing, never in its place. Only a question with nothing physical in it may be a plot, trace or structural diagram alone. Record why. Label simulated, illustrative and inferred elements. Reserve node maps for actual relationships. When no faithful view fits, design a custom scene.
 
-For [declarative builds](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), start the usage timer manually, run `node <skill>/scripts/spec.mjs plan <spec.json>` and inspect `plan.status`. Treat every ordinary spec build as a preview. A ready renderer only matches declared facts. Verify the mechanism and [guided answer references](docs/EXTENDING.md#verify-guided-answers) before release. On a ready plan, an authorized parallel host may delegate the three isolated briefs. Otherwise work serially. Keep one integrator, validate against the current digest and build with `--strict-visual`. Run Studio and evidence checks on the rendered result. Run `node <skill>/scripts/spec.mjs review <spec.json> <strict.html>` for a worksheet bound to those bytes. Keep it local and leave the decision to an independent reviewer. Report missing evidence and human review separately. When a reader may ask what happens if something fails or changes, add [a what-if](docs/EXTENDING.md#ask-what-if) with its chain of causes. When a rival design would sharpen the idea, add [a comparison](docs/EXTENDING.md#compare-two-things). Write the lesson once, in plain words anyone curious can follow. Add [another reading level](docs/EXTENDING.md#word-a-lesson-for-different-readers) only when someone asks for one. Give each step [cues](docs/EXTENDING.md#give-the-lesson-a-voice) so parts light up and sliders move as the voice names them, and record the voice before delivery unless the user wants silence. Give every guided question a reason for each wrong answer ([docs/GUIDED.md](docs/GUIDED.md)).
+For [declarative builds](docs/EXTENDING.md#5-plan-a-mechanism-and-divide-the-work), start the usage timer manually, run the plan and inspect `plan.status`. Treat every ordinary spec build as a preview. A ready renderer only matches declared facts. Verify the mechanism and [guided answer references](docs/EXTENDING.md#verify-guided-answers) before release. On a ready plan, an authorized parallel host may delegate the three isolated briefs. Otherwise work serially. Keep one integrator, validate against the current digest and build with `--strict-visual`. Run Studio and evidence checks on the rendered result. Run `node <skill>/scripts/spec.mjs review <spec.json> <strict.html>` for a worksheet bound to those bytes. Keep it local and leave the decision to an independent reviewer. Report missing evidence and human review separately. When a reader may ask what happens if something fails or changes, add [a what-if](docs/EXTENDING.md#ask-what-if) with its chain of causes. When a rival design would sharpen the idea, add [a comparison](docs/EXTENDING.md#compare-two-things). Write the lesson once, in plain words anyone curious can follow. Add [another reading level](docs/EXTENDING.md#word-a-lesson-for-different-readers) only when someone asks for one. Give each step [cues](docs/EXTENDING.md#give-the-lesson-a-voice) so parts light up and sliders move as the voice names them, and record the voice before delivery unless the user wants silence. Give every guided question a reason for each wrong answer ([docs/GUIDED.md](docs/GUIDED.md)).
 
 ### 1. Route, Scaffold & Ground in Evidence V2
-```sh
-node <skill>/scripts/new-studio.mjs <slug> --topic "<user prompt>" [--dir <folder>] [--engine A|C] [--mode auto|interactive|studio]
-```
 Check the printed engine and mode. Use `--mode` to override the recommendation when the user requests a specific experience. Use the project and output paths printed by the command. Without `--dir`, new projects go to `examples/studio/<slug>/`. Existing examples keep their paths.
 
 Before writing `model.mjs` or `scene.mjs`:
-- **Evidence V2 ([references/evidence.md](references/evidence.md)):** Collect primary sources or supplied artifacts for every material claim. Save permitted excerpts privately in `<folder>/.sources/<id>.txt`, pin snapshots via `evidence-sources.mjs --hash`, map titles/narration/callouts/challenges to claims via `--outline`, set a refresh date, and remove `draft` when complete. Write independent reference cases + nearby wrong answers before coding the model. Mark unknowns explicitly; cite both sides when credible sources disagree; never claim human expert review from AI output.
+- **Evidence V2 ([references/evidence.md](references/evidence.md)):** Use the sources from the research step for every material claim. Save permitted excerpts only. Map titles/narration/callouts/challenges to claims and set a refresh date. Write independent reference cases + nearby wrong answers before coding the model. Mark unknowns explicitly; cite both sides when credible sources disagree; never claim human expert review from AI output.
 - **Physical Grounding (Engine A):** For named machines, vehicles, instruments, hardware, or organs, verify real asymmetric layout, dimensions, flow/load paths, and 3–5 canonical numbers in a `VERIFIED_ARCHITECTURE` header comment. Use sculpted `loftedShell()` / `airfoilWing()` / `curvedRim()` / `tunedStrings()` (never stacked-box proxies). Set `cameraMode: "telephoto"` (`fov: 26`) when product-lens depth fits.
 - **Inspect 1 Golden Reference First:** `examples/turbofan-studio/scene.mjs` (rotary/fluid), `examples/concert-grand-piano/scene.mjs` or `examples/neuralink-n1/scene.mjs` (sculpted KeyShot CAD), `examples/schwarzschild/scene.mjs` (Evidence V2 + shaders), or `examples/lru-studio/scene.mjs` (Engine C). Do **not** read the full 4,500-line engine source files — use the compact cheat-sheets in [references/studio-engines.md](references/studio-engines.md).
 
@@ -59,30 +98,17 @@ Before writing `model.mjs` or `scene.mjs`:
 - Pure `simModel(params, variant, t?)` driving animation, telemetry, and `tryOut` checks + unit tests.
 - Compact `scene.mjs` using locked primitives ([references/studio-engines.md](references/studio-engines.md)). For sim-driven part hiding, set `obj.userData.hiddenBySim = true` (or toggle a child group) so `stage.render()` reveal glides never override it.
 - `build.mjs` with **5–7 steps** via `studioPage()` ([references/studio-director.md](references/studio-director.md)) using exact keys (`about`, `variants[].name`, `controls[].id`, `steps[].accents`, `telemetry[]`, `evidence`). Never override variant-owned keys inside `step.sim`.
-```sh
-node --test <folder>/model.test.mjs && node <folder>/build.mjs --no-voice
-```
 
-### 3. Check, Synthesize Voice & Shoot Final Artifact
+### 3. Check, Look at It Yourself & Add the Voice
 Use `--gpu` locally for fast hardware-accelerated Chrome checks; skip synthesis for silent builds and reuse matching local voice clips only when the transcript still agrees. Test both modes in the final HTML.
-```sh
-node <skill>/scripts/evidence-sources.mjs dist/<slug>.html --sources <folder>/.sources
-node <skill>/scripts/check-studio.mjs dist/<slug>.html --fast --evidence [--gpu]
-node <skill>/scripts/studio-voice.mjs --from-html dist/<slug>.html --out <folder>/voice.json
-node <folder>/build.mjs
-node <skill>/scripts/check-studio.mjs dist/<slug>.html --evidence --shots <folder>/shots [--gpu]
-```
 
-### 3b. Look at It Yourself First
-```sh
-node <skill>/scripts/critique.mjs look dist/<slug>.html --out <folder>/critique
-node <skill>/scripts/critique.mjs judge <folder>/critique
-```
-Open every sheet it writes. For each picture, say what a newcomer would see and its weakest part, and score it. Fix the weakest, rebuild and look again until `judge` says ready, at most 3 rounds. Do this before showing the lesson to anyone. It does not replace the review below.
+Open every sheet `look` writes. For each picture, say what a newcomer would see and its weakest part, and score it. Fix the weakest, rebuild and look again until `judge` says ready, at most 3 rounds.
+
+Then run `--picture` and compare every step and what-if with the note. Are the parts there, in the right place, and moving the right way? Does anything contradict the words or a source? Correct what is wrong, then record what you saw with `--saw "<what you saw>" --look <folder>/critique`. **The finished build stops until this is done for the drawing as it is now**, with every `Fix` that `look` lists either gone or explained under `accepted`. Never record a look you did not take. Do this before showing the lesson to anyone. It does not replace the review below.
 
 ### 4. Dual Parallel Fresh-Context Blind Verifiers (Never Self-Review)
 ```sh
-node <skill>/scripts/studio-review.mjs brief dist/<slug>.html --shots <folder>/shots --model <folder>/model.mjs --out <folder>/review.json
+node <skill>/scripts/studio-review.mjs brief <page> --shots <folder>/shots --model <folder>/model.mjs --out <folder>/review.json
 ```
 Dispatch **both** disjoint read-only verifiers in parallel with zero shared build context (prefer a distinct model family or `pro` tier: Claude Code `Agent`, Codex `spawn_agent` with `fork_turns="none"`, Antigravity `invoke_subagent` with `research` + `Model: "pro"`):
 - **Verifier 1 (Concept, Evidence & Physics Auditor):** inspects `model.mjs`, `STUDIO_CONFIG`, `evidence`, and `step0-light.png` / `mid-focus.png`. Derives real-world constraints first, audits source meaning/scope/counterexamples (`claimChecks`), checks every step (`stepChecks`) and reference case (`caseChecks`), and verifies 3D physical layout fidelity.
@@ -92,7 +118,7 @@ Dispatch **both** disjoint read-only verifiers in parallel with zero shared buil
 ### 5. Seal Review Gate & Deliver
 Merge both passing verdicts into `<folder>/review.json` (`"reviewer": "independent"`) and run:
 ```sh
-node <skill>/scripts/studio-review.mjs verify dist/<slug>.html --review <folder>/review.json --shots <folder>/shots --model <folder>/model.mjs --evidence
+node <skill>/scripts/studio-review.mjs verify <page> --review <folder>/review.json --shots <folder>/shots --model <folder>/model.mjs --evidence
 ```
 Set `evidence.domain` when a project benchmark applies. Agents never sign a review or claim human approval. A Commons submission is published only after the maintainer reviews and merges it; signatures from registered human reviewers ([trust/README.md](trust/README.md)) are optional. Until then, label the lesson a draft. Deliver the verified HTML, usage receipt, key assumptions, and Evidence panel note.
 

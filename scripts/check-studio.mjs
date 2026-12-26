@@ -417,6 +417,12 @@ async function auditViewport(browser, url, vp, { shotsDir, allSteps, parsedConfi
         return Boolean(ok);
       });
       if (!inspector) failures.push("Evidence dialog missing, empty or clipped");
+      // Every part in the picture note has to be in the drawing.
+      const noted = parsedConfig.evidence.picture;
+      if (!noted) warnings.push("No picture note yet. Say what the drawing simplifies. See references/evidence.md.");
+      const drawn = await page.evaluate(() => window.__studio.diagnostics?.().registeredIds ?? null);
+      const absent = drawn ? (noted ?? []).filter(p => !drawn.includes(p.part)).map(p => p.part) : [];
+      if (absent.length) failures.push("The picture note names parts that are not in the drawing: " + absent.join(", "));
     }
 
     // 2. Canvas dimensions & non-blank visual content

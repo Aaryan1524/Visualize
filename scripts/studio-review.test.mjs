@@ -17,6 +17,8 @@ import {
   verifyReviewFile,
 } from "./studio-review.mjs";
 import { embeddedModel } from "../src/compiler/studio-page.mjs";
+import { compileSpecToStudio } from "../src/spec/compile.mjs";
+import { sceneFor, voiceBeside } from "./lib/spec-files.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
@@ -779,4 +781,18 @@ describe("scripts/studio-review.mjs fresh-context final verifier gate", () => {
     assert.equal(badFacts.ok, false);
     assert.ok(badFacts.errors.some((e) => /"conceptual\.verifiedFacts" must be an array/.test(e)));
   });
+});
+
+it("the final review rebuilds a spec that has its own scene and voice", () => {
+  const file = resolve(import.meta.dirname, "../examples/specs/zipper.spec.json"), dir = mkdtempSync(join(tmpdir(), "scene-review-"));
+  try {
+    const page = join(dir, "zipper.html"), review = join(dir, "review.json"), spec = JSON.parse(readFileSync(file, "utf8"));
+    const build = options => writeFileSync(page, compileSpecToStudio(spec, { strictVisual: true, scenePath: sceneFor(spec, file), ...options }));
+    writeFileSync(review, "{}");
+    const errors = () => verifyReviewFile(page, review, { modelPath: file }).errors.filter(e => /rebuild|reproduce/.test(e));
+    build({ voice: voiceBeside(file) });
+    assert.deepEqual(errors(), []);
+    build({});
+    assert.match(errors()[0], /does not reproduce/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

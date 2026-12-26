@@ -449,10 +449,10 @@ export function directorRuntime(CONFIG, externalSimModel) {
           ?? wording?.parts[target] ?? entities.find((e) => e.id === target)?.label ?? target,
       })));
     }
-    const answer = window.__studio?.causes?.view;
+    const named = window.__studio?.causes?.labels;
     // A step's labels are written for its own numbers. A change shows the opening ones, as it does the opening view.
     if (answering && !sessionScene?.frame) list.splice(0, list.length, ...((wording?.steps ?? STEPS)[0].callouts || []).slice(0, 2));
-    if (answer?.callouts && !sessionScene?.frame) list.splice(0, list.length, ...answer.callouts);
+    if (named && !sessionScene?.frame) list.splice(0, list.length, ...named);
     // </dual-session>
     const NS = "http://www.w3.org/2000/svg";
 
@@ -461,7 +461,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
       chip.className = "sd-callout-chip";
       chip.dataset.target = item.target;
       chip.dataset.visible = "false";
-      chip.textContent = item.label;
+      chip.textContent = liveLabel(item.label);
       calloutLayer.appendChild(chip);
 
       const line = document.createElementNS(NS, "path");
@@ -481,6 +481,15 @@ export function directorRuntime(CONFIG, externalSimModel) {
     }
   }
 
+  // "{pitchHz}" in a label shows that slider or reading as it is now.
+  function liveLabel(label) {
+    return label.replace(/\{(\w+)\}/g, (_, id) => {
+      const control = CONTROLS.find((c) => c.id === id);
+      if (control) return formatControlValue(control, state.params[id]);
+      return state.telemetrySnapshot.find((t) => t.id === id)?.value ?? "";
+    });
+  }
+
   function layoutCallouts() {
     if (!calloutNodes.length) {
       state.calloutBoxes = [];
@@ -490,12 +499,37 @@ export function directorRuntime(CONFIG, externalSimModel) {
     const H = window.innerHeight || 720;
     const marginX = 20;
     const minX = Math.max(marginX, (window.__studio?.causes?.right ?? 0) + 12);
-    const minY = 88;
+    // Panels wrap to other heights by lesson and window. Measure the open ones
+    // so a label never slides underneath. A closed panel measures zero.
+    const panel = (el) => {
+      const rect = el?.getBoundingClientRect();
+      return rect?.width ? rect : null;
+    };
+    const minY = Math.max(88, (panel(stepsNav)?.bottom ?? 0) + 8);
     const bottomReserve = state.controlsOpen ? 196 : 144;
-    const maxYBase = Math.max(minY + 40, H - bottomReserve);
+    let maxYBase = H - bottomReserve;
+    for (const el of [tunePanel, subtitleBtn]) {
+      const top = (panel(el)?.top ?? H) - 8;
+      // Two labels need 64px. An open caption on a short phone may not leave it.
+      if (top - minY >= 64) maxYBase = Math.min(maxYBase, top);
+    }
+    maxYBase = Math.max(minY + 40, maxYBase);
+    const challenge = panel(challengeEl);
+    // The left limit for a label at this height. Beside the challenge it is the panel's edge.
+    const startX = (b) => {
+      const beside = challenge && b.y < challenge.bottom + 8 && b.y + b.h > challenge.top - 8;
+      const edge = beside ? challenge.right + 12 : 0;
+      return edge + b.w + marginX <= W ? Math.max(minX, edge) : minX;
+    };
+    const clampBox = (b) => {
+      b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
+      b.x = Math.max(startX(b), Math.min(W - b.w - marginX, b.x));
+    };
 
     const visible = [];
     for (const node of calloutNodes) {
+      const label = liveLabel(node.item.label);
+      if (node.chip.textContent !== label) node.chip.textContent = label;
       let pos = null;
       try {
         pos = controller?.getCalloutPos?.(node.item.target) ?? null;
@@ -528,7 +562,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
         continue;
       }
 
-      const w = node.chip.offsetWidth || Math.min(220, Math.max(90, node.item.label.length * 7.2 + 24));
+      const w = node.chip.offsetWidth || Math.min(220, Math.max(90, label.length * 7.2 + 24));
       const h = node.chip.offsetHeight || 29;
       const place = node.item.place;
       let rawX;
@@ -559,11 +593,6 @@ export function directorRuntime(CONFIG, externalSimModel) {
         rawY = guide.top;
       }
       // </dual-session>
-      const clampBox = (b) => {
-        b.x = Math.max(minX, Math.min(W - b.w - marginX, b.x));
-        b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
-      };
-
       const box = { node, ax, ay, x: rawX, y: rawY, w, h };
       clampBox(box);
       visible.push(box);
@@ -577,26 +606,27 @@ export function directorRuntime(CONFIG, externalSimModel) {
     const subject = column && below.ay - above.ay > 90 && Math.abs(below.ax - above.ax) < 0.6 * (below.ay - above.ay)
       ? canvas?.__studioStage?.getSubjectBounds?.() : null;
     if (subject) {
-      below.side = Math.max(minX + 16, subject.left - 16);
-      below.x = Math.max(minX, below.side - below.w / 2);
+      const start = startX(below);
+      // The challenge can leave only a narrow gap beside the model. Run the line up that gap.
+      const gap = start > minX && subject.left - 16 < start + 16;
+      below.side = gap ? start - 6 : Math.max(start + 16, subject.left - 16);
+      below.x = gap ? start + 6 : Math.max(start, below.side - below.w / 2);
       above.x = Math.min(column.left - above.w - 12, Math.max(above.x, below.x + below.w + 16));
     } else if (column) {
       const [l, r] = [...visible].sort((a, b) => a.ax - b.ax);
       const gap = l.x + l.w + 16 - r.x;
       if (gap > 0) {
         r.x = Math.min(column.left - r.w - 12, r.x + gap / 2);
-        l.x = Math.max(minX, r.x - l.w - 16);
+        l.x = Math.max(startX(l), r.x - l.w - 16);
         r.x = Math.max(r.x, l.x + l.w + 16);
       }
+      // Moved off the challenge, the label no longer sits over its part. Keep its line upright.
+      if (startX(l) > minX && l.ax > l.x + 12 && l.ax < l.x + l.w - 12) l.side = l.ax;
     }
     // </dual-session>
     // Deterministic 2D AABB repulsion when 2 callouts are visible
     if (visible.length === 2) {
       const pad = 14;
-      const clamp = (b) => {
-        b.x = Math.max(minX, Math.min(W - b.w - marginX, b.x));
-        b.y = Math.max(minY, Math.min(maxYBase - b.h, b.y));
-      };
       const [a, b] = visible;
       for (let iter = 0; iter < 6; iter++) {
         const ox = Math.min(a.x + a.w + pad, b.x + b.w + pad) - Math.max(a.x, b.x);
@@ -613,8 +643,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
             b.y -= half;
             a.y += half;
           }
-          clamp(a);
-          clamp(b);
+          clampBox(a);
+          clampBox(b);
         } else {
           const aLeft = a.ax < b.ax || (a.ax === b.ax && a.x <= b.x);
           const half = ox * 0.5 + 1;
@@ -625,8 +655,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
             b.x -= half;
             a.x += half;
           }
-          clamp(a);
-          clamp(b);
+          clampBox(a);
+          clampBox(b);
         }
 
         // If still overlapping after clamping one axis, separate on the alternate axis
@@ -642,8 +672,8 @@ export function directorRuntime(CONFIG, externalSimModel) {
             b.x -= shift;
             a.x += shift;
           }
-          clamp(a);
-          clamp(b);
+          clampBox(a);
+          clampBox(b);
         }
       }
     }
@@ -672,7 +702,10 @@ export function directorRuntime(CONFIG, externalSimModel) {
       const d = `M${ax.toFixed(1)},${ay.toFixed(1)} L${elbowX.toFixed(1)},${ey.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`;
       node.line.setAttribute("d", d);
       // <dual-session>
-      if (box.side) node.line.setAttribute("d", `M${ax.toFixed(1)},${ay.toFixed(1)} L${box.side.toFixed(1)},${ay.toFixed(1)} L${box.side.toFixed(1)},${(y + h).toFixed(1)}`);
+      if (box.side) {
+        const end = box.side < x ? `${(y + h / 2).toFixed(1)} L${x.toFixed(1)},${(y + h / 2).toFixed(1)}` : (y + h).toFixed(1);
+        node.line.setAttribute("d", `M${ax.toFixed(1)},${ay.toFixed(1)} L${box.side.toFixed(1)},${ay.toFixed(1)} L${box.side.toFixed(1)},${end}`);
+      }
       // </dual-session>
       node.line.style.display = "";
       node.halo.setAttribute("cx", ax.toFixed(1));
@@ -684,7 +717,7 @@ export function directorRuntime(CONFIG, externalSimModel) {
 
       snap.push({
         target: node.item.target,
-        label: node.item.label,
+        label: node.chip.textContent,
         x: Math.round(x),
         y: Math.round(y),
         w: Math.round(w),
@@ -914,6 +947,14 @@ export function directorRuntime(CONFIG, externalSimModel) {
     }
     syncSlidersFromParams();
     recomputeSim(true);
+    // <dual-session>
+    // A hidden setting picks the step's own picture. Once it is back, so are its view and its labels.
+    const own = STEPS[state.step]?.sim ?? {}, pickers = CONTROLS.filter((c) => c.hidden && Object.hasOwn(own, c.id) && own[c.id] !== VARIANTS[0]?.defaults?.[c.id]);
+    if (answering && pickers.length && pickers.every((c) => state.params[c.id] === own[c.id])) {
+      answering = false;
+      window.__studio?.refreshView?.();
+    }
+    // </dual-session>
     layoutCallouts();
   }
 

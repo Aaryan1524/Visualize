@@ -94,6 +94,24 @@ function normalizeControls(controls) {
   }));
 }
 
+// "{pitchHz}" in a label follows a slider or a reading, so it has to name one.
+function checkLiveLabels({ steps, controls, telemetry, spec }) {
+  const live = new Set([...controls, ...telemetry].map(r => r.id));
+  const labels = [...steps, ...(spec?.whatIfs ?? []), ...(spec?.comparisons ?? [])].flatMap(s => (s.callouts ?? []).map(c => c.label))
+    .concat((spec?.depths ?? []).flatMap(d => [...(d.steps ?? []), ...Object.values(d.answers ?? {})].flatMap(s => s.callouts ?? [])));
+  for (const label of labels) for (const [token, id] of String(label).matchAll(/\{(\w+)\}/g)) {
+    if (!live.has(id)) throw new Error(`The label “${label}” reads ${token}, which is not a slider or a reading.`);
+  }
+}
+
+const DRAFT = "Draft · ";
+
+/** The parts of a page a reader works with, in the form the finished page holds them. */
+export const normalizeLesson = ({ title, about, steps, variants, controls, telemetry } = {}) => ({
+  title: String(title ?? "").replace(DRAFT, ""), about: String(about ?? ""),
+  steps: normalizeSteps(steps), variants: normalizeVariants(variants), controls: normalizeControls(controls), telemetry: normalizeTelemetry(telemetry),
+});
+
 export function normalizeStudioConfig(o = {}) {
   if ("subtitle" in o && !("about" in o)) {
     throw new Error("studioPage: use 'about' (not 'subtitle').");
@@ -119,7 +137,8 @@ export function normalizeStudioConfig(o = {}) {
       }
     }
   }
-  const title = String(o.title ?? "Studio");
+  // The file has to say it is a draft, whatever its evidence looks like.
+  const title = (o.preview === true ? DRAFT : "") + String(o.title ?? "Studio");
   const about = String(o.about ?? "");
   if (o.engine !== undefined && !["A", "C"].includes(o.engine)) {
     throw new Error("studioPage: engine must be A or C.");
@@ -138,6 +157,8 @@ export function normalizeStudioConfig(o = {}) {
     title,
     about,
     sceneId,
+    ...(o.preview === true ? { preview: true } : {}),
+    ...(o.drawing ? { drawing: String(o.drawing) } : {}),
     ...(o.mode !== undefined ? { mode: requireMode(o.mode), controlLinkVersion: 1, sessionVersion: 1, muted: o.muted ?? false } : {}),
     ...(o.engine ? { engine: o.engine } : {}),
     themeDefault,
@@ -155,6 +176,7 @@ export function normalizeStudioConfig(o = {}) {
   for (const step of steps) {
     if (step.variant && !variants.some(v => v.name === step.variant)) throw new Error("Unknown step variant " + step.variant);
   }
+  checkLiveLabels(config);
   if (config.evidence) validateEvidence(config);
   return config;
 }

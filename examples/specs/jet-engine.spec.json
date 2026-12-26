@@ -714,7 +714,17 @@
           "text": "Less air leaves the back, so push falls. With none, the fire goes out too."
         }
       ],
-      "note": "One shaft here. Airliners often have two or three, so some parts could keep turning."
+      "note": "One shaft here. Airliners often have two or three, so some parts could keep turning.",
+      "callouts": [
+        {
+          "target": "turbine",
+          "label": "Held back here"
+        },
+        {
+          "target": "fan",
+          "label": "Slows with it"
+        }
+      ]
     }
   ],
   "comparisons": [
@@ -1309,7 +1319,11 @@
               "text": "Less air shoots out of the back. With none, the fire goes out too."
             }
           ],
-          "note": "This engine has one rod. Real ones often have two or three, so some parts could keep turning."
+          "note": "This engine has one rod. Real ones often have two or three, so some parts could keep turning.",
+          "callouts": [
+            "Held back here",
+            "Slows with it"
+          ]
         },
         "turboprop": {
           "question": "Fan or propeller?",
@@ -1661,7 +1675,11 @@
               "text": "Thrust follows shaft speed squared. With no mass flow the flame goes out."
             }
           ],
-          "note": "One spool here. Airliners often have two or three, so some parts could keep turning."
+          "note": "One spool here. Airliners often have two or three, so some parts could keep turning.",
+          "callouts": [
+            "Retarding torque",
+            "Same shaft, same speed"
+          ]
         },
         "turboprop": {
           "question": "Turbofan or turboprop?",
@@ -1962,7 +1980,7 @@
     {
       "tab": "Turbine shaft",
       "title": "Hot exhaust powers the front fan",
-      "narration": "The turbines extract power from the hot gas. Shafts carry that power to the compressor and the front fan.",
+      "narration": "The turbines extract power from the hot gas. The shaft carries that power to the compressor and the front fan.",
       "camera": {
         "preset": "turbine_shaft",
         "zoom": 1.26
@@ -2005,7 +2023,7 @@
           "part": "turbine"
         },
         {
-          "say": "Shafts",
+          "say": "The shaft",
           "part": "shaft"
         },
         {
@@ -2064,7 +2082,325 @@
       ]
     }
   ],
+  "numbers": {
+    "6": {
+      "chosen": "The lowest compression the model allows, so the engine keeps running at idle.",
+      "in": [
+        "squeezeFactor"
+      ]
+    },
+    "30": {
+      "chosen": "An illustrative compression at full throttle. Engines differ.",
+      "in": [
+        "squeezeFactor"
+      ]
+    },
+    "1000": {
+      "calculated": "1000",
+      "why": "Grams in a kilogram.",
+      "in": [
+        "gasUncutK",
+        "fuelFlowPct"
+      ]
+    },
+    "intakeK": {
+      "calculated": "273.15 + 15",
+      "why": "15 °C, about the average at sea level."
+    },
+    "turbineLimitK": {
+      "chosen": "A round limit for the lesson. The source says there is a limit set by the material, and it differs between engines."
+    },
+    "fuelHeat": {
+      "chosen": "A round figure for jet fuel. The source says it depends on the fuel."
+    },
+    "gasHeatCapacity": {
+      "chosen": "A common textbook value for hot exhaust gas. The model uses it for the whole range."
+    },
+    "designFuelG": {
+      "chosen": "Set so that full throttle just reaches the turbine limit of 1700 K."
+    },
+    "comparePush": {
+      "chosen": "The same push for both engines, so only the way they make it differs."
+    },
+    "airDensity": {
+      "source": "atmosphere",
+      "passage": "T = 15.04 - .00649 * h p = 101.29 * [(T + 273.1)/288.08]^5.256",
+      "calculated": "101.29 * ((15.04 - 0.00649 * 7000 + 273.1) / 288.08) ^ 5.256 / (0.2869 * (15.04 - 0.00649 * 7000 + 273.1))",
+      "why": "Pressure at 7,000 metres, divided by the gas constant for air and the temperature there."
+    },
+    "soundKmh": {
+      "source": "atmosphere",
+      "passage": "T = 15.04 - .00649 * h p = 101.29 * [(T + 273.1)/288.08]^5.256",
+      "calculated": "3.6 * sqrt(1.4 * 286.9 * (15.04 - 0.00649 * 7000 + 273.1))",
+      "why": "The speed of sound at the temperature 7,000 metres up, in kilometres an hour."
+    },
+    "fanDiameter": {
+      "chosen": "A size in the range of a small airliner's fan, chosen for the comparison."
+    },
+    "propDiameter": {
+      "calculated": "3 * 1.3",
+      "why": "Three times the fan, chosen for the comparison."
+    },
+    "propTipSpin": {
+      "chosen": "Set so that the tips near the speed of sound at about Mach 0.59, close to the limit the source gives for older propellers."
+    },
+    "1.86": {
+      "chosen": "Shaped so that a bypass ratio of 1 gives 35% of the push from the fan, and 8 gives 80%. Illustrative.",
+      "in": [
+        "fanShare"
+      ]
+    },
+    "0.018": {
+      "chosen": "Shaped so that a bypass ratio of 1 gives 35% of the push from the fan, and 8 gives 80%. Illustrative.",
+      "in": [
+        "fanShare"
+      ]
+    },
+    "0.55": {
+      "chosen": "Shaped so that the turbine passes on more of the power as the fan grows, from 55% to about 80%. Illustrative.",
+      "in": [
+        "turbineExtractPct"
+      ]
+    },
+    "0.29": {
+      "chosen": "Shaped so that the turbine passes on more of the power as the fan grows, from 55% to about 80%. Illustrative.",
+      "in": [
+        "turbineExtractPct"
+      ]
+    },
+    "0.285": {
+      "chosen": "Shaped so that the turbine passes on more of the power as the fan grows, from 55% to about 80%. Illustrative.",
+      "in": [
+        "turbineExtractPct"
+      ]
+    },
+    "0.2": {
+      "chosen": "Sets how bright the burner is drawn. It is not a measurement.",
+      "in": [
+        "burnerGlow"
+      ]
+    },
+    "0.8": {
+      "chosen": "Sets how bright the burner is drawn. It is not a measurement.",
+      "in": [
+        "burnerGlow"
+      ]
+    },
+    "0.35": {
+      "chosen": "Sets how fast the fan is drawn. It is not a measurement.",
+      "in": [
+        "fanSpeed"
+      ]
+    },
+    "0.65": {
+      "chosen": "Sets how fast the fan is drawn. It is not a measurement.",
+      "in": [
+        "fanSpeed"
+      ]
+    },
+    "0.4": {
+      "chosen": "In the compressor formula it is the heat ratio of air, 1.4, less 1. In the fuel formula it is the idle share, chosen for the lesson.",
+      "in": [
+        "compressorExitK",
+        "fuelPerAirG"
+      ]
+    },
+    "1.4": {
+      "chosen": "The ratio of specific heats of air, a standard textbook value.",
+      "in": [
+        "compressorExitK"
+      ]
+    },
+    "0.87": {
+      "chosen": "A typical compressor efficiency, chosen for the lesson.",
+      "in": [
+        "compressorExitK"
+      ]
+    },
+    "0.6": {
+      "chosen": "The rest of the fuel above idle, so full throttle uses all of it.",
+      "in": [
+        "fuelPerAirG"
+      ]
+    },
+    "0.99": {
+      "chosen": "Nearly all the fuel burns. The source applies a factor like this for losses.",
+      "in": [
+        "gasUncutK",
+        "fuelFlowPct"
+      ]
+    },
+    "3.6": {
+      "calculated": "3600 / 1000",
+      "why": "Kilometres an hour in one metre a second.",
+      "in": [
+        "fanOutMs",
+        "fanAirKgS",
+        "fanGainKmh",
+        "fanUsefulPct",
+        "propOutMs",
+        "propAirKgS",
+        "propGainKmh",
+        "propUsefulPct"
+      ]
+    },
+    "0.7854": {
+      "calculated": "3.14159265 / 4",
+      "why": "Turns a diameter squared into the area of a circle.",
+      "in": [
+        "fanOutMs",
+        "fanAirKgS",
+        "propOutMs",
+        "propAirKgS"
+      ]
+    },
+    "throttlePct": {
+      "chosen": "A strong setting that still leaves room to move the slider up."
+    },
+    "bypassRatio": {
+      "chosen": "An example of an airliner engine with a large fan. Engines differ."
+    },
+    "flightKmh": {
+      "chosen": "A speed at which both kinds of engine work well, so they can be compared."
+    },
+    "fighter.bypassRatio": {
+      "chosen": "An example of an engine that sends as much air through the core as around it."
+    },
+    "blocked.inletBlockedPct": {
+      "chosen": "Enough of the intake to show the effect clearly."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "f36a3c003ceb",
+      "saw": "Fan, compressor, burner and turbine turn on one shaft, with cool air around the core and hot gas at the back. The red cover grows with the blocked share. When the turbine jams, the flame and both streams stop."
+    },
+    "parts": [
+      {
+        "part": "fan",
+        "shows": "A large fan at the front, driven by the turbine at the back.",
+        "claims": [
+          "core"
+        ],
+        "simplified": "Blade count and blade shape are drawing choices."
+      },
+      {
+        "part": "bypass_flow",
+        "shows": "Air that goes around the core, and air that goes through it.",
+        "claims": [
+          "streams"
+        ],
+        "simplified": "The streams are drawn as coloured haze. Real air cannot be seen."
+      },
+      {
+        "part": "compressor",
+        "shows": "Rows of blades that squeeze the air before it burns.",
+        "claims": [
+          "compress"
+        ],
+        "simplified": "Only a few rows are drawn. The fixed blades between them are left out."
+      },
+      {
+        "part": "combustor",
+        "shows": "Fuel burning in the core, which makes the air hot.",
+        "claims": [
+          "burner-limit"
+        ],
+        "simplified": "The ring of flames is a drawing choice."
+      },
+      {
+        "part": "shaft",
+        "shows": "A shaft that joins the turbine to the compressor and the fan.",
+        "claims": [
+          "core"
+        ],
+        "simplified": "One shaft turns everything here. Real engines can have more than one."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "d864ca199992.843c99",
+        "step.0.narration": "59982b3a985e.9d4ab1",
+        "step.1.labels": "9f13dcb1788f.4ae130",
+        "step.1.narration": "e82d0b0c1d90.97d6e3",
+        "step.2.labels": "d864ca199992.15b329",
+        "step.2.narration": "59982b3a985e.ed022f",
+        "step.3.labels": "e9228ebce0b8.d72f42",
+        "step.3.narration": "eb04bfeac007.de3791",
+        "step.4.labels": "17ae009df01b.79bd5c",
+        "step.4.narration": "ab99d587e7af.36a111",
+        "step.5.labels": "17ae009df01b.a0b344",
+        "step.5.narration": "df639a02efcc.cf2934",
+        "step.6.labels": "6212a9c3a452.7b2ebc",
+        "step.6.narration": "1ec7007ebb86.eea067",
+        "step.6.prompt": "8fa242f3d25a.af38e4",
+        "step.6.success": "a28efd044507.84de1f",
+        "case.airliner-split": "b96a34e236ef.4fc3dc",
+        "case.threshold": "fd3ef8b11ff1.c5b78a",
+        "case.one-below": "e6d3623c8b92.498489",
+        "case.two-to-one": "cc29fe9ebb0e.c59f6f",
+        "case.blocked-hot": "9324e5d6a0fb.183a79",
+        "case.blocked-mild": "420b917a2c5e.e6da47",
+        "case.stopped-turbine": "d4c7f65c68f0.1528a9",
+        "case.half-speed": "8cd59b211067.aa9eec",
+        "case.turboprop-500": "45f740f12ac0.c2bb04",
+        "case.turboprop-700": "3a9ef4113b3a.87ab9b",
+        "case.propeller-mass": "fec07205ba8f.12d913",
+        "case.propeller-average": "26d8935378ad.a592b5",
+        "controls": "177010f1652f.330544",
+        "about": "de9760e33a40.a52231",
+        "parts": "9340fb36684d.906c0a",
+        "answer.restricted-air": "5e26e825f672.1a392c",
+        "answer.stopped-turbine": "58aee6aff238.aaca3b",
+        "answer.turboprop": "526f437cdbb4.fb8c5c",
+        "guide": "91296bc10cc4.edfc45",
+        "twelve.step.0.labels": "d864ca199992.718f31",
+        "twelve.step.0.narration": "59982b3a985e.4715ec",
+        "twelve.step.1.labels": "b248624fe46f.4ffde1",
+        "twelve.step.1.narration": "115f66399d23.813295",
+        "twelve.step.2.labels": "d864ca199992.9843f4",
+        "twelve.step.2.narration": "59982b3a985e.970633",
+        "twelve.step.3.labels": "3da0515b78a4.3d1c5a",
+        "twelve.step.3.narration": "287629dceb87.a5b781",
+        "twelve.step.4.labels": "17ae009df01b.53ecc8",
+        "twelve.step.4.narration": "ab99d587e7af.5d3806",
+        "twelve.step.5.labels": "17ae009df01b.3c95de",
+        "twelve.step.5.narration": "df639a02efcc.812ff5",
+        "twelve.step.6.labels": "49991baed708.192205",
+        "twelve.step.6.narration": "4defd9ae78d0.08b187",
+        "twelve.step.6.prompt": "5a01175f2c55.ec47c2",
+        "twelve.step.6.success": "8265dd336f6f.f77d9c",
+        "twelve.parts": "650e6894a591.ad365e",
+        "twelve.answer.restricted-air": "50b5af79ef93.0f57dd",
+        "twelve.answer.stopped-turbine": "f164bb8ddd36.23bbcc",
+        "twelve.answer.turboprop": "3c3fcaf59544.c6e396",
+        "twelve.guide": "aa2e3871ccb0.5d3697",
+        "engineer.step.0.labels": "d864ca199992.ce2b51",
+        "engineer.step.0.narration": "59982b3a985e.14f861",
+        "engineer.step.1.labels": "d864ca199992.479aab",
+        "engineer.step.1.narration": "59982b3a985e.ca83bd",
+        "engineer.step.2.labels": "d864ca199992.69144e",
+        "engineer.step.2.narration": "59982b3a985e.d75704",
+        "engineer.step.3.labels": "898e339ba0a4.795802",
+        "engineer.step.3.narration": "93d08f934668.8dad07",
+        "engineer.step.4.labels": "17ae009df01b.c7f4fc",
+        "engineer.step.4.narration": "ab99d587e7af.e67eef",
+        "engineer.step.5.labels": "17ae009df01b.025005",
+        "engineer.step.5.narration": "df639a02efcc.931cce",
+        "engineer.step.6.labels": "2f5e05bd52f6.175944",
+        "engineer.step.6.narration": "dc7d42e3ee0e.689cf5",
+        "engineer.step.6.prompt": "5ed4a144cf4b.723aa3",
+        "engineer.step.6.success": "438965025d3f.4679ce",
+        "engineer.answer.restricted-air": "41031a5f6cad.e7e1d8",
+        "engineer.answer.stopped-turbine": "9e5d3220197c.431003",
+        "engineer.answer.turboprop": "3d23242b6b48.8f88ad",
+        "engineer.guide": "0101bc1ed501.4f6b73",
+        "number.airDensity": "2b16ce3e907d",
+        "number.soundKmh": "5fc65dadab5c"
+      }
+    },
     "version": 2,
     "sources": [
       {
@@ -2072,63 +2408,80 @@
         "title": "NASA Glenn · Turbofan Engine",
         "url": "https://www.grc.nasa.gov/www/k-12/BGP/aturbf.html",
         "location": "Fan and core flow, bypass ratio and turbine drive",
-        "accessed": "2026-12-12",
-        "sha256": "ba72ace1e2a2ecb837ea50abec9d81740a5f527b7c1123f7f4f4c37d77dc746a",
-        "recheckBy": "2027-12-12"
+        "accessed": "2026-12-25",
+        "sha256": "2f814ae8e57cf58db14f936226a93dad5e538abf8debd294f63af5cddfe8d5da",
+        "verified": "efaa26a86e32",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "turbine",
         "title": "NASA Glenn · Jet engine operation",
         "location": "Compressor outlet, burner and turbine shaft",
         "url": "https://www.grc.nasa.gov/www/k-12/BGP/turbth.html",
-        "accessed": "2026-12-12",
-        "sha256": "129ee8f5b81618d50d4c151d3769e049140acd1d5b1b26bb2e9f08e67ec1cba1",
-        "recheckBy": "2027-12-12"
+        "accessed": "2026-12-25",
+        "sha256": "099ec32e25577a9e2611d44476da202831d37a07a8577d1f23396faefdbb663b",
+        "verified": "9910d67f8690",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "burner",
         "title": "NASA Glenn · Burner Thermodynamics",
         "location": "Burner temperature ratio and the maximum burner exit temperature",
         "url": "https://www.grc.nasa.gov/www/k-12/airplane/burnth.html",
-        "accessed": "2026-12-22",
-        "sha256": "c9b3d5603d9c768d087fa18cbb5546db8acd91d4073fb71a30f76d616a00c696",
-        "recheckBy": "2027-12-22"
+        "accessed": "2026-12-25",
+        "sha256": "d4611ebe408a173433960f0790d8e2dc636714a58cf659b20eea3cc5bcb94e14",
+        "verified": "5d3326194912",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "inlet-test",
         "title": "NACA RM E54E13 · Unequal air flow from twin inlet ducts",
         "location": "Summary, page 1 of the report text",
         "url": "https://ntrs.nasa.gov/api/citations/19930088075/downloads/19930088075.txt",
-        "accessed": "2026-12-22",
-        "sha256": "e1964a09f1fd583f44b727f0dd7cc2dc0266c5a6fbd9aa742c495a1897b9a7d4",
-        "recheckBy": "2027-12-22"
+        "accessed": "2026-12-25",
+        "sha256": "e8ea5472212c9c6c5b04f9053bbfa3cf06ea41fbf94176397a59c49b5a1cebad",
+        "verified": "bfe4bc113399",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "turboprop",
         "title": "NASA Glenn · Turboprop Engine",
         "location": "How a turboprop works, and why it suits lower speeds",
         "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbp.html",
-        "accessed": "2026-12-23",
-        "sha256": "7dc2eb0fc35ffe4714e8f6091a0dc265f01ccd80b23556854c4f172f0095f235",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "0b3be7556b22b73bb5e817368badc13eff6716936fa8596d0f1f159e7fb6fd77",
+        "verified": "8bed1530f376",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "propeller",
         "title": "NASA Glenn · Propeller Analysis",
         "location": "Simple momentum theory",
         "url": "https://www.grc.nasa.gov/www/k-12/airplane/propanl.html",
-        "accessed": "2026-12-23",
-        "sha256": "abea28945ee42ff050b8fedf3b477fe5b0dce9bf6a4f2c07055e73d6a86080d4",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "76e5a93bc4f026df4fe48993bad6845eaf55935023224a924de9430671dffaaa",
+        "verified": "54ce016844a1",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "fast-propellers",
         "title": "NASA TM-100929 · Advanced Turboprop Technology",
         "location": "Introduction, on propellers above Mach 0.6",
         "url": "https://ntrs.nasa.gov/api/citations/19880015257/downloads/19880015257.txt",
-        "accessed": "2026-12-23",
-        "sha256": "d454fd08730e1d7d266b8fc9fc0cb8f218a07c7c3d64cf9bd5a2d534d7cf4b9d",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "6decc50b8092f6eab69f423a1a5f8f9d98dcc693798c8374ac7040646ea2f1fd",
+        "verified": "9d5a241a610d",
+        "recheckBy": "2027-12-25"
+      },
+      {
+        "id": "atmosphere",
+        "title": "NASA Glenn · Earth Atmosphere Model, Metric Units",
+        "url": "https://www.grc.nasa.gov/www/k-12/airplane/atmosmet.html",
+        "location": "Curve fits for the troposphere",
+        "accessed": "2026-12-25",
+        "sha256": "548581789e170f801d617b77f7dc87f01235aba1c98b094da24bdab90c56a1f1",
+        "verified": "c8a4e9de348f",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [

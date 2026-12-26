@@ -665,7 +665,17 @@
           "text": "Each extra word takes a tiny share, and together that adds up."
         }
       ],
-      "note": "This is why very long texts are costly for a model to read."
+      "note": "This is why very long texts are costly for a model to read.",
+      "callouts": [
+        {
+          "target": "dog_arc",
+          "label": "A smaller share"
+        },
+        {
+          "target": "more",
+          "label": "Read earlier"
+        }
+      ]
     }
   ],
   "comparisons": [
@@ -1061,7 +1071,11 @@
               "text": "Each extra word takes a tiny share. All together, that adds up."
             }
           ],
-          "note": "That is why long texts are hard work for a computer."
+          "note": "That is why long texts are hard work for a computer.",
+          "callouts": [
+            "A smaller share",
+            "Read earlier"
+          ]
         },
         "relay": {
           "question": "How is this different from reading one word at a time?",
@@ -1156,7 +1170,7 @@
         {
           "tab": "Meaning",
           "title": "Words become numbers",
-          "narration": "First, each word turns into a list of numbers for its meaning. The orange bar means a living thing. The blue bar means a place. The word “it” is still empty. It could mean anything.",
+          "narration": "First, each word turns into a list of numbers for its meaning. The orange bar means a living thing. The blue bar means a place. The word “it” has neither yet. It could mean anything.",
           "callouts": [
             "Living",
             "A place"
@@ -1395,7 +1409,11 @@
               "text": "More terms in the denominator dilute the largest weight."
             }
           ],
-          "note": "Memory for the scores grows the same way, unless they are computed in blocks."
+          "note": "Memory for the scores grows the same way, unless they are computed in blocks.",
+          "callouts": [
+            "Diluted weight",
+            "Earlier tokens"
+          ]
         },
         "relay": {
           "question": "How does it compare with a recurrent network?",
@@ -1490,7 +1508,7 @@
         {
           "tab": "Embeddings",
           "title": "Meaning as a vector",
-          "narration": "Each token is embedded as a vector. Orange marks the animate direction and blue marks the place direction. The embedding of “it” carries neither, so it is drawn empty.",
+          "narration": "Each token is embedded as a vector. Orange marks the animate direction and blue marks the place direction. The embedding of “it” carries neither.",
           "callouts": [
             "Animate",
             "Place"
@@ -1686,7 +1704,7 @@
     {
       "tab": "Meaning",
       "title": "Words become numbers",
-      "narration": "First, each word becomes a list of numbers that stands for its meaning. Here, the orange bar means living and the blue bar means a place. The word “it” starts out empty, because it could mean anything.",
+      "narration": "First, each word becomes a list of numbers that stands for its meaning. Here, the orange bar means living and the blue bar means a place. The word “it” starts out with neither, because it could mean anything.",
       "camera": {
         "preset": "hero",
         "zoom": 1
@@ -1911,7 +1929,172 @@
       ]
     }
   ],
+  "numbers": {
+    "3": {
+      "chosen": "The starting strength of the clue. These readings stay hidden until the reader changes something.",
+      "in": [
+        "dogNow",
+        "pondNow",
+        "otherNow"
+      ]
+    },
+    "nounScore": {
+      "chosen": "A small score, so both nouns start level and well ahead of the other words, which score 0."
+    },
+    "fullPct": {
+      "calculated": "100",
+      "why": "The whole is 100 percent."
+    },
+    "shortWords": {
+      "chosen": "The lesson's own sentence has nine words."
+    },
+    "longWords": {
+      "chosen": "Ten times the sentence, so the same scores can be compared in a much longer text."
+    },
+    "dogPlace": {
+      "chosen": "In the lesson's own sentence, the dog is the second word."
+    },
+    "itPlace": {
+      "chosen": "In the lesson's own sentence, “it” is the seventh word."
+    },
+    "keep": {
+      "chosen": "An invented loss for each hand-over, so the fading is easy to see. Real models do not have one fixed share."
+    },
+    "0.1": {
+      "chosen": "Shares below a tenth of a percent show one more decimal place, so they do not read as zero.",
+      "in": [
+        "otherPct"
+      ]
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "7ef6108c0a83",
+      "saw": "At equal strength the dog and pond arcs match, and the dog’s arc thickens with its share. It moves to the pond when the last word is deep. The screen covers only the words after “it”, and the handed-on word fades from 100% to 17%."
+    },
+    "parts": [
+      {
+        "part": "words",
+        "shows": "One tile for each word of the sentence.",
+        "claims": [
+          "compare-all"
+        ],
+        "simplified": "The sentence is short, and each word counts as one piece."
+      },
+      {
+        "part": "dog_arc",
+        "shows": "An arc from each word to “it”. The larger its share, the thicker the arc.",
+        "claims": [
+          "average",
+          "example"
+        ],
+        "simplified": "The scores are chosen for this lesson, not taken from a trained model."
+      },
+      {
+        "part": "it",
+        "shows": "The tile for “it” fills with the colours of the words it takes from.",
+        "claims": [
+          "average"
+        ],
+        "simplified": "Two colours stand in for the hundreds of numbers a real model keeps for each word."
+      },
+      {
+        "part": "hidden",
+        "shows": "A screen in front of the words that have not been read yet.",
+        "claims": [
+          "look-back"
+        ]
+      },
+      {
+        "part": "relay",
+        "shows": "One word handed on at a time, a little weaker at each step.",
+        "claims": [
+          "one-by-one"
+        ],
+        "simplified": "The share that survives each step is chosen."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "7577e5ce0743.63a989",
+        "step.0.narration": "956e33e254f3.192a18",
+        "step.1.labels": "75b358d855c9.1d18f1",
+        "step.1.narration": "75b358d855c9.59c2d2",
+        "step.2.labels": "490080bb9321.4ebac1",
+        "step.2.narration": "490080bb9321.c5b9a2",
+        "step.3.labels": "525632bd7feb.6d42b1",
+        "step.3.narration": "f32809b19d4d.c4d212",
+        "step.4.labels": "7260feb6eda2.045473",
+        "step.4.narration": "14b104d54f8d.9897b6",
+        "step.5.labels": "2896138cba24.c3c7e1",
+        "step.5.narration": "e74b7bb4be28.b62054",
+        "step.6.labels": "740007331025.c1db13",
+        "step.6.narration": "85ca0e080b55.b73b75",
+        "step.6.prompt": "4bce7a1c72d1.4c5fd5",
+        "step.6.success": "4bce7a1c72d1.70b531",
+        "case.rest": "9c704ee37676.b2cded",
+        "case.weak": "5fc70c45fad0.69690b",
+        "case.deep": "5964237745f8.57b4b7",
+        "case.mask": "59f3e12f741f.5cf227",
+        "case.more": "9311362934d2.497491",
+        "case.relay": "ab3ef57e0760.a03f49",
+        "case.sure": "da2283b34023.90ac09",
+        "case.not-sure": "aa76a509701f.4db741",
+        "controls": "bc2cea87f4fe.64a50f",
+        "about": "d0fdfc74a54b.31e9c2",
+        "parts": "8974af4e1112.b22748",
+        "answer.deep": "f391d015e9be.9c80b6",
+        "answer.mask": "afe20bf81cef.a2fbd3",
+        "answer.more": "c8450e0a39e0.270a71",
+        "answer.relay": "eef62133cf49.1065a8",
+        "guide": "b2ec97ceca73.4aeb4f",
+        "twelve.step.0.labels": "7577e5ce0743.87382f",
+        "twelve.step.0.narration": "956e33e254f3.816905",
+        "twelve.step.1.labels": "75b358d855c9.3dbb3f",
+        "twelve.step.1.narration": "75b358d855c9.8ad49e",
+        "twelve.step.2.labels": "490080bb9321.bebc9e",
+        "twelve.step.2.narration": "490080bb9321.9f67c5",
+        "twelve.step.3.labels": "525632bd7feb.ac4b54",
+        "twelve.step.3.narration": "f32809b19d4d.66997d",
+        "twelve.step.4.labels": "7260feb6eda2.72b2c9",
+        "twelve.step.4.narration": "14b104d54f8d.31fe68",
+        "twelve.step.5.labels": "2896138cba24.7bb875",
+        "twelve.step.5.narration": "e74b7bb4be28.c72fc2",
+        "twelve.step.6.labels": "740007331025.24deeb",
+        "twelve.step.6.narration": "85ca0e080b55.fff028",
+        "twelve.step.6.prompt": "4bce7a1c72d1.4c5fd5",
+        "twelve.step.6.success": "4bce7a1c72d1.70b531",
+        "twelve.parts": "3408b93407c7.276120",
+        "twelve.answer.deep": "aace15b839f4.dd39ab",
+        "twelve.answer.mask": "bf455bb5be8c.be9541",
+        "twelve.answer.more": "4dd99352eedc.0d2066",
+        "twelve.answer.relay": "547a476fb706.c80246",
+        "twelve.guide": "dec11cea1c23.8b832e",
+        "engineer.step.0.labels": "5b88de75627c.85873f",
+        "engineer.step.0.narration": "2d371bddf92e.25e505",
+        "engineer.step.1.labels": "75b358d855c9.6ea03a",
+        "engineer.step.1.narration": "75b358d855c9.852909",
+        "engineer.step.2.labels": "490080bb9321.d32bc4",
+        "engineer.step.2.narration": "490080bb9321.78104c",
+        "engineer.step.3.labels": "525632bd7feb.7c9d50",
+        "engineer.step.3.narration": "f32809b19d4d.f13d1e",
+        "engineer.step.4.labels": "c85af92681a2.d92c6f",
+        "engineer.step.4.narration": "aa37081fac88.2e3d63",
+        "engineer.step.5.labels": "2896138cba24.bbe211",
+        "engineer.step.5.narration": "e74b7bb4be28.a9a8a4",
+        "engineer.step.6.labels": "740007331025.3f84be",
+        "engineer.step.6.narration": "85ca0e080b55.c0ca38",
+        "engineer.step.6.prompt": "4bce7a1c72d1.4bc0d6",
+        "engineer.step.6.success": "4bce7a1c72d1.28160a",
+        "engineer.answer.deep": "aace15b839f4.c57f69",
+        "engineer.answer.mask": "bf455bb5be8c.99c8b0",
+        "engineer.answer.more": "4552bc558fcf.e8da96",
+        "engineer.answer.relay": "b66ed301caec.d26df8",
+        "engineer.guide": "d204ca19a475.6ec9f4"
+      }
+    },
     "version": 2,
     "sources": [
       {
@@ -1919,18 +2102,20 @@
         "title": "Google Research · Transformer: A Novel Neural Network Architecture for Language Understanding",
         "url": "https://research.google/blog/transformer-a-novel-neural-network-architecture-for-language-understanding/",
         "location": "The Transformer, and flow of information",
-        "accessed": "2026-12-23",
-        "sha256": "d08e59f6ba3459b61ae093e4128073bbe02130a79cf53540f29fbba9f8fa6156",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "685197257f79faa3b97e9772fe6b40c7b858150d0cbb485d4a27f4ab1d527e36",
+        "verified": "ad64bb79334d",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "paper",
         "title": "Vaswani et al. · Attention Is All You Need",
-        "url": "https://arxiv.org/abs/1706.03762",
+        "url": "https://arxiv.org/html/1706.03762v7",
         "location": "Sections 3.1, 3.2 and 4",
-        "accessed": "2026-12-23",
-        "sha256": "fe1288e9c6f8322156429ab44bf5ced203155f8ecc7ea9fe6cfd125872c72a3b",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "e85293e62a932e32eed61541826e126dfe00333582fe70162fa0925c1bdb7d1e",
+        "verified": "055315b4ef8c",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [

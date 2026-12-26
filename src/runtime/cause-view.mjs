@@ -261,6 +261,7 @@ function installCauses(lesson, studio) {
       pinned = null;
       panel.hidden = !next;
       if (next) build(next);
+      if (next?.callouts || was?.callouts) studio.refreshView();
       document.getElementById("studio-canvas").__studioStage?.reframe?.();
     }
     document.body.toggleAttribute("data-answering", Boolean(next));
@@ -296,7 +297,8 @@ function installCauses(lesson, studio) {
   }
   studio.causes = {
     depth: null, setDepth, words: () => spec,
-    get view() { return comparing && { camera: comparing.camera, callouts: comparing.callouts }; },
+    get view() { return comparing && { camera: comparing.camera }; },
+    get labels() { return (comparing ?? active)?.callouts; },
     get right() { return panel.offsetWidth ? panel.getBoundingClientRect().right : 0; },
     rect: () => panel.offsetWidth ? panel.getBoundingClientRect() : null,
     current: () => comparing ? { id: comparing.id, question: comparing.question, a: comparing.a, b: comparing.b, ...readComparison(spec, comparing, studio.state().params, evaluate) } : active && { id: active.id, question: active.question, links: links.map(({ id, label, before, after, text }) => ({ id, label, before, after, why: text })) },

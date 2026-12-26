@@ -44,8 +44,8 @@ test("static dependency edges cannot launder a dynamic concept into strict topol
   const s=load("gear-pair");
   Object.assign(s,{engine:"C",intent:"explain",parameters:[],variants:undefined,
     relationships:[{from:"motor",to:"pinion",kind:"depends-on"}],
-    steps:[{title:"Connection",narration:"Inspect the connection."}],claims:[]});
-  s.model.equations=[];
+    steps:[{title:"Connection",narration:"Inspect the connection."}],claims:[{id:"joined",text:"The motor is joined to the pinion.",basis:"Drawn that way for this lesson."}]});
+  s.model.equations=[]; delete s.numbers;
   for(const e of s.entities) { delete e.claimIds; delete e.props; }
   s.mechanism={time:"static",links:"dependency-or-containment"};
   s.visual={view:"topology",strategy:"structural",question:"What connects?",why:"Dependency map",

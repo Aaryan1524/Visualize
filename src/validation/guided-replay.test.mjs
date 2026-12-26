@@ -109,6 +109,7 @@ test("unfamiliar guided egg-beater and small-moon lessons compile strictly witho
   // 1. Egg-beater (mesh view): hand crank drives fast whisk pinion with predict + transfer choices
   const beater = load("gear-pair");
   beater.id = "kitchen-egg-beater";
+  delete beater.numbers["high-torque.inputTorqueNm"];
   beater.title = "How a Hand Egg Beater Spins Whisks Faster";
   beater.visual.shortTitle = "Egg beater";
   beater.visual.question = "Why does one slow crank turn spin the beater whisks several times?";
@@ -184,6 +185,12 @@ test("unfamiliar guided egg-beater and small-moon lessons compile strictly witho
   // 2. Small-moon lesson (orbit view): rare passing witness reached via preset + partial params
   const moon = load("orbital-escape");
   moon.id = "small-moon-escape";
+  // A made-up world, so it rests on its own model and cites nothing.
+  delete moon.evidence;
+  moon.selfContained = "An invented small moon. Only the ratios to Earth matter here.";
+  moon.claims = moon.claims.map(({ sources, passages, ...c }) => ({ ...c, kind: c.kind === "sourced" ? "illustrative" : c.kind }));
+  moon.numbers = Object.fromEntries(Object.entries(moon.numbers).map(([key, n]) => [key.replace("super-earth", "tiny-moon"), n]));
+  for (const key of Object.keys(moon.numbers)) moon.numbers[key] = { chosen: "A starting value for the invented moon." };
   moon.title = "Escaping a Small Airless Moon";
   moon.visual.shortTitle = "Small moon";
   moon.visual.question = "How does shrinking planet mass cut escape speed on a small moon?";

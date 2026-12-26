@@ -6,6 +6,7 @@
   "about": "Compare nominal portfolio value against inflation-adjusted real purchasing power.",
   "intent": "simulate",
   "domain": "finance",
+  "selfContained": "The lesson works out interest from its own formula and invented amounts.",
   "engine": "C",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
@@ -86,6 +87,23 @@
       }
     }
   ],
+  "numbers": {
+    "principalUsd": {
+      "chosen": "A round starting sum. The shape of the growth is the same for any other."
+    },
+    "returnPct": {
+      "chosen": "An example rate that the reader can change, not a forecast or a promise."
+    },
+    "inflationPct": {
+      "chosen": "An example rate that the reader can change, not a forecast."
+    },
+    "years": {
+      "chosen": "Long enough for the effect of compounding to show."
+    },
+    "high-inflation.inflationPct": {
+      "chosen": "Twice the starting rate, so the two cases are easy to compare."
+    }
+  },
   "claims": [
     { "id": "compounding-law", "text": "Nominal value grows as P * (1 + r)^t.", "basis": "Discrete annual compounding identity.", "kind": "simulated", "steps": [0], "entityIds": ["compounding"] },
     { "id": "fisher", "text": "Real return follows the Fisher relation (1 + r) / (1 + i) - 1.", "basis": "Exact Fisher equation.", "kind": "simulated", "steps": [1], "entityIds": ["realValue"] }

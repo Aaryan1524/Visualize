@@ -11,6 +11,9 @@ import { planFrame, installFraming } from "../runtime/framing.mjs";
 import { installNavigation } from "../runtime/navigation.mjs";
 import { installCompactChallenge } from "../runtime/challenge-view.mjs";
 import { directorRuntime } from "../runtime/director.mjs";
+import { sourceLabels } from "../evidence/credibility.mjs";
+import { numberOrigins } from "../evidence/numbers.mjs";
+import { pictureNotes } from "../evidence/picture.mjs";
 import { installEvidence } from "../runtime/evidence-view.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -102,6 +105,14 @@ function safeScript(src) {
   return String(src ?? "").replace(/<\/(script)/gi, "<\\/$1");
 }
 
+// The page shows where each number comes from. The record of who checked what stays with the source files.
+function readerEvidence({ trace, uses, numbers, picture, ...evidence }, model) {
+  return { ...evidence, sources: evidence.sources.map(({ verified, ...s }) => s),
+    ...(numbers ? { numbers: Array.isArray(numbers) ? numbers : numberOrigins({ numbers }, { model }) } : {}),
+    ...(picture ? { picture: Array.isArray(picture) ? picture : pictureNotes({ ...evidence, picture }) } : {}),
+  };
+}
+
 export function embeddedModel(src) {
   // CRLF -> LF: the built page must not depend on the checkout's line endings.
   return safeScript(stripExports(String(src ?? "").replace(/\r\n/g, "\n")));
@@ -180,15 +191,17 @@ const ICONS = {
  * @param {boolean} [o.muted]
  * @param {string} [o.modelSrc]
  * @param {string} [o.engineBundle]
+ * @param {boolean} [o.preview] Label the page as a draft. Final checks refuse it.
  */
 export function studioPage(o = {}) {
   const config = normalizeStudioConfig(o);
+  if (config.evidence) config.evidence = readerEvidence(config.evidence, config.modelSrc ?? o.modelSrc);
   const hint = o.hint === undefined ? "Drag to orbit · Scroll to zoom" : String(o.hint ?? "");
   const { title, about, sceneId, themeDefault, variants, controls, steps } = config;
   // Only compiler-generated metadata controls the badge. Never copy a
   // review assertion or markup from an authored spec.
   const strict = config.spec?.buildStatus === "strict";
-  const buildBadge = config.spec ? `<span data-spec-build="${strict ? "strict" : "preview"}" style="display:inline-block;vertical-align:middle;margin-right:10px;padding:4px 7px;border-radius:6px;letter-spacing:.02em;font:600 11px/1.2 var(--sans);color:${strict ? "var(--ink)" : "#743c00"};background:${strict ? "var(--ios-track)" : "#ffe4ac"}">${strict ? "Review pending" : "Preview"}</span>` : "";
+  const buildBadge = config.spec ? `<span data-spec-build="${strict ? "strict" : "preview"}" style="display:inline-block;vertical-align:middle;margin-right:10px;padding:4px 7px;border-radius:6px;letter-spacing:.02em;font:600 11px/1.2 var(--sans);color:${strict ? "var(--ink)" : "#743c00"};background:${strict ? "var(--ios-track)" : "#ffe4ac"}">${strict ? "Review pending" : "Preview"}</span>` : config.preview ? `<span data-draft style="display:inline-block;vertical-align:middle;margin-right:10px;padding:4px 7px;border-radius:6px;font:600 11px/1.2 var(--sans);color:#743c00;background:#ffe4ac">Draft</span>` : "";
   const hasAnyChallenge = steps.some((s) => Boolean(s.tryOut));
   const stepPillsHtml = steps
     .map(
@@ -232,7 +245,7 @@ export function studioPage(o = {}) {
   const diagramCss = shortKeys ? readFileSync(join(HERE, "../engines/diagram/short-keys.css"), "utf8") : "";
   const beforeDirector = config.mode ? `window.addEventListener("hashchange", ${pauseForSilentLink.toString()});\n` : "";
   const extensions = [
-    config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause);`,
+    config.evidence && `(${installEvidence.toString()})(STUDIO_CONFIG, window.__studio, window.__studio.pause, ${JSON.stringify(sourceLabels(config.evidence.sources))});`,
     config.mode && `\n(${installPresentation.toString()})(STUDIO_CONFIG, window.__studio, ${controlPatch.toString()});`,
     config.mode && `\n(${installNavigation.toString()})();`,
     config.mode && `\n(${installFraming.toString()})(window.__studio, ${planFrame.toString()});`,

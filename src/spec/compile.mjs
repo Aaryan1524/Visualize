@@ -4,6 +4,9 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 import { checkSpecDimensions } from "../evidence/dimensions.mjs";
+import { numberOrigins } from "../evidence/numbers.mjs";
+import { drawingMark, pictureNotes, readDrawing } from "../evidence/picture.mjs";
+import { requireResearch } from "../evidence/research.mjs";
 import { evaluateVisualQuality } from "../validation/visual-quality.mjs";
 import { studioPage } from "../compiler/studio-page.mjs";
 import { createComponentRegistry } from "./components.mjs";
@@ -85,6 +88,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     if (!quality.ok) {
       throw Error("Visual quality gate failed. " + quality.blockers.map(b => `${b.code}: ${b.message}`).join("; "));
     }
+    // Every strict page goes through here, so no caller can leave the research out.
+    requireResearch(valid, { scene: scenePath ? readDrawing(resolve(scenePath)) : undefined });
   }
   const spoken = voice && voiceFor(valid, voice);
   if (strictVisual && spoken?.missing.length) throw Error(`${spoken.missing.length} sentences have no recording. Run studio-voice.mjs --from-spec again. First: ${spoken.missing[0]}`);
@@ -144,7 +149,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   }
 
   const moves = guidedMoves(valid);
-  const embeddedSpec = { ...valid, engine: plan.engine, customComponents, ...(moves ? { guidedMoves: moves } : {}) };
+  // What somebody wrote down while looking is for the author. A rebuild from this copy gives the same page.
+  const embeddedSpec = { ...valid, ...(valid.picture ? { picture: { parts: valid.picture.parts } } : {}), engine: plan.engine, customComponents, ...(moves ? { guidedMoves: moves } : {}) };
   if (plan.view === "scene" && !scenePath) throw Error("This lesson has a custom scene. Supply its scene module to build it.");
   if (plan.view !== "scene" && scenePath) throw Error("Only a spec with visual.view \"scene\" accepts a scene module.");
   const runtime = scenePath ? sceneBundle(scenePath) : specRuntimeBundle(plan.view);
@@ -158,6 +164,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     title: valid.title,
     about: valid.about || `${valid.intent} · ${valid.domain}`,
     sceneId: valid.id,
+    ...(scenePath ? { drawing: drawingMark(readDrawing(resolve(scenePath))) } : {}),
     engine: plan.engine,
     shortTitle: valid.visual?.shortTitle,
     mode: valid.mode ?? "interactive",
@@ -169,6 +176,8 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     hint: valid.model.provenance?.kind === "synthetic" ? valid.model.provenance.disclosure : plan.hint,
     ...(valid.evidence ? { evidence: {
       ...valid.evidence, domain: valid.domain, claims: valid.claims,
+      ...(valid.numbers ? { numbers: numberOrigins(valid) } : {}),
+      ...(valid.picture ? { picture: pictureNotes(valid) } : {}),
       limits: [...(valid.model.provenance ? [valid.model.provenance.disclosure] : []), ...valid.model.limits],
     }} : {}),
     variants,

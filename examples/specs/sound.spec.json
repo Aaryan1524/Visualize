@@ -1104,7 +1104,7 @@
           "title": "Shake faster for a higher note",
           "narration": "Listen to this note. The cone shakes 440 times every second. Make it shake twice as fast and the note goes up. The waves get shorter too.",
           "callouts": [
-            "Shakes 440 times a second",
+            "Shakes at {pitchHz}",
             "One wave"
           ],
           "cues": [
@@ -1134,7 +1134,7 @@
           "narration": "All notes travel at the same speed, about 343 metres every second. So a band sounds right even from far away. One wave of this note is 0.78 metres long.",
           "callouts": [
             "One wave",
-            "Moves at 343 m/s"
+            "Moves at {speed}"
           ],
           "cues": [
             {
@@ -1438,7 +1438,7 @@
           "title": "The source sets the frequency",
           "narration": "This tone is 440 hertz. The diaphragm sets that frequency. Double it and the pitch rises one octave, while the period and the wavelength halve.",
           "callouts": [
-            "440 Hz source",
+            "{pitchHz} source",
             "Wavelength"
           ],
           "show": [
@@ -1471,7 +1471,7 @@
           "narration": "At room temperature the speed of sound in air is 343 metres per second. It is nearly independent of frequency. Wavelength is speed over frequency, here 0.78 metres.",
           "callouts": [
             "Wavelength",
-            "343 m/s"
+            "{speed}"
           ],
           "show": [
             "airSpeed",
@@ -1573,7 +1573,7 @@
       "narration": "This is a speaker, cut in half. Its cone moves forward and squeezes the air in front of it. Then it moves back and leaves the air thin.",
       "camera": {
         "preset": "speaker",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "slowX": 400
@@ -1610,7 +1610,7 @@
       "narration": "Squeezed air pushes on the air beside it, so the squeeze moves on. Now watch one gold ball. It rocks back and forth, and always comes back to its post.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "slowX": 400
@@ -1643,7 +1643,7 @@
       "narration": "This is the note A. The cone shakes 440 times each second. Shake it twice as fast and the note jumps up an octave. The waves get shorter too.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "slowX": 400
@@ -1652,7 +1652,7 @@
       "callouts": [
         {
           "target": "cone",
-          "label": "Shakes 440 times a second"
+          "label": "Shakes at {pitchHz}"
         },
         {
           "target": "one_wave",
@@ -1686,7 +1686,7 @@
       "narration": "High and low notes travel at the same speed, about 343 metres each second. That is why a band sounds in time from far away. At that speed, each wave of this note is 0.78 metres long.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "slowX": 400
@@ -1699,7 +1699,7 @@
         },
         {
           "target": "pressure",
-          "label": "Moves at 343 m/s"
+          "label": "Moves at {speed}"
         }
       ],
       "cues": [
@@ -1719,7 +1719,7 @@
       "narration": "One metre from the speaker, this note is 60 decibels. Sound weakens as it spreads out, so at two metres it is 54. A louder sound squeezes the air harder, but it travels no faster.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "slowX": 400
@@ -1795,7 +1795,7 @@
       "narration": "Long waves make low notes. The lowest note here has waves longer than you are tall. Try to stretch each wave to at least two metres.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "slowX": 400
@@ -1828,7 +1828,191 @@
       ]
     }
   ],
+  "numbers": {
+    "10": {
+      "calculated": "10",
+      "why": "The definition of the decibel: ten times the logarithm to base ten.",
+      "in": [
+        "sourceX",
+        "heardDb"
+      ]
+    },
+    "1000": {
+      "calculated": "1000",
+      "why": "Milliseconds in a second.",
+      "in": [
+        "periodMs",
+        "arrivalMs",
+        "waterArrivalMs"
+      ]
+    },
+    "speedAtZero": {
+      "source": "speed",
+      "passage": "Air 331 Carbon dioxide 259"
+    },
+    "zeroK": {
+      "calculated": "273.15",
+      "why": "0 °C is 273.15 kelvin. The source rounds it to 273 too."
+    },
+    "oneMetre": {
+      "chosen": "The distance at which this lesson sets the loudness."
+    },
+    "waterSpeed": {
+      "source": "speed",
+      "passage": "Liquids at 20°C Ethanol 1160 Mercury 1450 Water, fresh 1480"
+    },
+    "pitchHz": {
+      "source": "a440",
+      "passage": "A440 (sometimes called A4) is the 440 Hz tone that serves as the internationally recognized standard for musical pitch."
+    },
+    "loudnessDb": {
+      "chosen": "An example level at one metre that leaves room to go up and down."
+    },
+    "distanceM": {
+      "chosen": "A short distance, across a small room."
+    },
+    "tempC": {
+      "chosen": "Ordinary room temperature, and the temperature at which the source gives 343 m/s."
+    },
+    "slowX": {
+      "chosen": "Slowed down until one shake of the air can be seen."
+    },
+    "far.distanceM": {
+      "chosen": "Twice the starting distance, so the change in loudness is easy to compare."
+    },
+    "hot.tempC": {
+      "chosen": "A very hot day, for comparison with the starting temperature."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "a2dc88cc8aac",
+      "saw": "The cone and the first band of air move together, and bands travel to the ear while the gold balls stay by their posts. One wave halves when the pitch doubles. Water ends at the ear and has much longer waves."
+    },
+    "parts": [
+      {
+        "part": "cone",
+        "shows": "A speaker cone that moves forwards and back.",
+        "claims": [
+          "source"
+        ],
+        "simplified": "It moves much further and far more slowly here than in life."
+      },
+      {
+        "part": "air",
+        "shows": "Crowded and thinned bands of air that travel away from the cone.",
+        "claims": [
+          "source"
+        ],
+        "simplified": "Thousands of balls stand for the air, and each one moves only with the sound."
+      },
+      {
+        "part": "tracer",
+        "shows": "Gold balls that rock about their own post, in line with the sound.",
+        "claims": [
+          "in-place"
+        ],
+        "simplified": "Real air moves far less than the width of a hair."
+      },
+      {
+        "part": "one_wave",
+        "shows": "The length of one wave, on the same scale as the distance to the ear.",
+        "simplified": "The scale follows the model. The speaker and the ear are drawn much larger than it says."
+      },
+      {
+        "part": "eardrum",
+        "shows": "Sound passes the outer ear, the eardrum, the ear bones and the inner ear, in that order.",
+        "claims": [
+          "hearing"
+        ],
+        "simplified": "Shapes are simplified, and everything is much larger than life."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "c3470e8ff458.0bfefb",
+        "step.0.narration": "5bc56fe0e7e7.d44fbb",
+        "step.1.labels": "5224f517faf2.b3e0ec",
+        "step.1.narration": "1becf1ad93cf.082737",
+        "step.2.labels": "4bc54ab8b263.06dc20",
+        "step.2.narration": "e0dc9caf3d97.02c392",
+        "step.3.labels": "8a9825d212a8.f9a2d1",
+        "step.3.narration": "c2fda685b08e.d90ce6",
+        "step.4.labels": "97add6953cd1.1b1e63",
+        "step.4.narration": "24f6f68b0b0f.6dcf7e",
+        "step.5.labels": "d75e660f81e4.5f5133",
+        "step.5.narration": "f484304828f1.62608d",
+        "step.6.labels": "173c63b6e94a.e42fc2",
+        "step.6.narration": "be2e777b6c0a.1e4011",
+        "step.6.prompt": "6938d41019ca.552979",
+        "step.6.success": "2eaef96a11b4.e8dc3a",
+        "case.rest": "42da464fbc7e.9fa814",
+        "case.level": "97cee09fb73a.180418",
+        "case.silent": "a13c435c62f9.67ad92",
+        "case.far": "62c6e52ee901.841f87",
+        "case.hot": "5687dd28dec2.0dd3a9",
+        "case.water": "1bda608e0843.5bc6e2",
+        "case.low": "84a51e03b9c6.757248",
+        "case.lowest": "889898ff563f.cb6f02",
+        "case.not-low": "7bfe4c829c90.57df4e",
+        "controls": "eeb03f77f369.d3a065",
+        "about": "9049da732376.f56d5b",
+        "parts": "feae2acfba72.25a3a9",
+        "answer.no-air": "371ed3a05d04.f4d478",
+        "answer.twice-as-far": "366b13fbb666.9d35e1",
+        "answer.hot-day": "004c7446f507.26c592",
+        "answer.water": "d9c7b1d6d42a.e39aee",
+        "guide": "9efd39f2ed0a.7ba212",
+        "twelve.step.0.labels": "c3470e8ff458.9b20e7",
+        "twelve.step.0.narration": "5bc56fe0e7e7.ba5e3f",
+        "twelve.step.1.labels": "5224f517faf2.8a22bd",
+        "twelve.step.1.narration": "1becf1ad93cf.db53c9",
+        "twelve.step.2.labels": "4bc54ab8b263.b453a6",
+        "twelve.step.2.narration": "e0dc9caf3d97.0c5140",
+        "twelve.step.3.labels": "8a9825d212a8.fcf23b",
+        "twelve.step.3.narration": "044261bf4185.ac33b8",
+        "twelve.step.4.labels": "914a9518e193.2dff45",
+        "twelve.step.4.narration": "1cffb3a187b8.c24ca9",
+        "twelve.step.5.labels": "d75e660f81e4.400f45",
+        "twelve.step.5.narration": "f484304828f1.3fa150",
+        "twelve.step.6.labels": "173c63b6e94a.222e91",
+        "twelve.step.6.narration": "be2e777b6c0a.d2175c",
+        "twelve.step.6.prompt": "6938d41019ca.552979",
+        "twelve.step.6.success": "2eaef96a11b4.e8dc3a",
+        "twelve.parts": "77bc1f6a1015.190341",
+        "twelve.answer.no-air": "28bdfb858991.3d91fd",
+        "twelve.answer.twice-as-far": "41459a497b2c.274c94",
+        "twelve.answer.hot-day": "2de61ac39bfc.a5e163",
+        "twelve.answer.water": "8162ea97f7a3.a239b9",
+        "twelve.guide": "49d3554d7391.ff506e",
+        "engineer.step.0.labels": "c3470e8ff458.8337c6",
+        "engineer.step.0.narration": "5bc56fe0e7e7.a59134",
+        "engineer.step.1.labels": "5224f517faf2.4e845a",
+        "engineer.step.1.narration": "9f3e6e7e0a66.7fbb29",
+        "engineer.step.2.labels": "382f2ca8c67f.26126d",
+        "engineer.step.2.narration": "fbeb13621e73.ddace6",
+        "engineer.step.3.labels": "6e0a79c07d07.4b84fa",
+        "engineer.step.3.narration": "c2fda685b08e.4913cd",
+        "engineer.step.4.labels": "d401a5c0d1a5.b906e7",
+        "engineer.step.4.narration": "d4e3f04c08b2.c65596",
+        "engineer.step.5.labels": "d75e660f81e4.e5cfac",
+        "engineer.step.5.narration": "f484304828f1.146aa8",
+        "engineer.step.6.labels": "298f39ba9a20.6d8a76",
+        "engineer.step.6.narration": "64464de48793.17b042",
+        "engineer.step.6.prompt": "6938d41019ca.d1f956",
+        "engineer.step.6.success": "6938d41019ca.3bf7eb",
+        "engineer.answer.no-air": "28bdfb858991.87c203",
+        "engineer.answer.twice-as-far": "41459a497b2c.9b2cec",
+        "engineer.answer.hot-day": "a1a48996c6f4.b681cf",
+        "engineer.answer.water": "895b0651543f.2cd0da",
+        "engineer.guide": "8ea29850b780.9e926a",
+        "number.speedAtZero": "3d595c5ffe2e",
+        "number.waterSpeed": "2e915105f4b1",
+        "number.pitchHz": "9b1178327464"
+      }
+    },
     "version": 2,
     "sources": [
       {
@@ -1836,45 +2020,54 @@
         "title": "OpenStax University Physics 1 · Sound Waves",
         "url": "https://openstax.org/books/university-physics-volume-1/pages/17-1-sound-waves",
         "location": "Speakers, compressions and the motion of air",
-        "accessed": "2026-12-23",
-        "sha256": "2dbbb8aaade146d80a4e979933632abd9ef4cf1c9e0ac7ae0bc1302ec641c445",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "7560d2e0405d25ee3cf0ae8e5c7c0571ac8c8dcc1dda6a89f3d626c0bac217bd",
+        "verified": "fd4d0a16a179",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "speed",
         "title": "OpenStax University Physics 1 · Speed of Sound",
         "url": "https://openstax.org/books/university-physics-volume-1/pages/17-2-speed-of-sound",
         "location": "Speed in air and water, temperature and frequency",
-        "accessed": "2026-12-23",
-        "sha256": "45228c91ea6eaeacc13effaedfaee6205bd023934b0e02a537f2bd11548a2b06",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "67183e79a197803b7166733e9ed2c15e05778362404effec1c935745ae0ad08d",
+        "verified": "1dc85e12b3ec",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "intensity",
         "title": "OpenStax University Physics 1 · Sound Intensity",
         "url": "https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity",
         "location": "Spreading, decibels and the ear",
-        "accessed": "2026-12-23",
-        "sha256": "b3d11b8226418ec8cce21db47738f6244e0d31fc7c91aca3c9a135abee139c56",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "2f5e9260055e63fad77d446472347805faa281110a220a95e168505f0f89c2d8",
+        "verified": "6017c264391d",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "a440",
-        "title": "Wikipedia · A440 (pitch standard)",
-        "url": "https://en.wikipedia.org/wiki/A440_(pitch_standard)",
-        "location": "Opening paragraph",
-        "accessed": "2026-12-23",
-        "sha256": "36528f6a0c8a3c5bf45081b72982ac6bb61b24b7b1230e501739bb57f04f12d1",
-        "recheckBy": "2027-12-23"
+        "title": "Time and Frequency from A to Z · A440",
+        "url": "https://www.nist.gov/pml/time-and-frequency-division/popular-links/time-frequency-z",
+        "location": "Entry A440",
+        "type": "government",
+        "publisher": "US National Institute of Standards and Technology",
+        "accessed": "2026-12-25",
+        "sha256": "bde2f03751fb05fb3fae21b36e2593dbaf532e98957a5716e8d100855509daa3",
+        "verified": "ee728ce4f83c",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "octave",
-        "title": "Wikipedia · Octave",
-        "url": "https://en.wikipedia.org/wiki/Octave",
-        "location": "Explanation and definition",
-        "accessed": "2026-12-23",
-        "sha256": "871136ee7f51546796a72eeb7238b3c61e4d4b8fdb6e99599621c230e5f2de57",
-        "recheckBy": "2027-12-23"
+        "title": "Physclips · Pitch, loudness and timbre",
+        "url": "https://www.animations.physics.unsw.edu.au/jw/sound-pitch-loudness-timbre.htm",
+        "location": "Pitch and frequency",
+        "type": "institution",
+        "publisher": "School of Physics, University of New South Wales",
+        "accessed": "2026-12-25",
+        "sha256": "3d6cef756898bb5595bd72733ba4ddaef434a9447f52ddc3b079b228945b9bc7",
+        "verified": "54a2a2d8f5fd",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [
@@ -2302,8 +2495,8 @@
         "octave"
       ],
       "passages": {
-        "a440": "the musical pitch corresponding to an audio frequency of 440 Hz",
-        "octave": "An octave is the interval between one musical pitch and another with double or half its frequency"
+        "a440": "A440 (sometimes called A4) is the 440 Hz tone that serves as the internationally recognized standard for musical pitch.",
+        "octave": "880 Hz is the note A5, one octave above A4."
       }
     },
     {
@@ -2333,7 +2526,7 @@
         "speed"
       ],
       "passages": {
-        "speed": "whereas at 20.0 °C 20.0 °C , it is 343 m/s"
+        "speed": "whereas at 20.0°C, it is 343 m/s, less than a 4% increase"
       }
     },
     {
@@ -2539,7 +2732,7 @@
         "speed"
       ],
       "passages": {
-        "speed": "Water, fresh 1480"
+        "speed": "Because liquids and solids are relatively rigid and very difficult to compress, the speed of sound in such media is generally greater than in gases. Medium v (m/s) Gases at 0°C Air 331 Carbon dioxide 259 Oxygen 316 Helium 965 Hydrogen 1290 Liquids at 20°C Ethanol 1160 Mercury 1450 Water, fresh 1480"
       }
     },
     {

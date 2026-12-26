@@ -1,10 +1,12 @@
 // A black hole seen from far away. The picture follows real light paths, so the
 // arch, the shadow and the bright side of the gas come from the physics. The
-// beam, the clocks and the explorer are drawn on top, at true distances.
+// beam, the near clock and the explorer are drawn on top, at true distances. The far
+// clock stands for one very far away, so its place is not to scale.
 import * as THREE from "three";
 import { blackHole, CATCH, createStudioStage, lightBeam, lightPath } from "../../src/studio/engine-a.ts";
 
-const SIZE = 0.465, REACH = 8, SLICE = 0.4, BELOW = -6, TILT = [0.13, 0.98, 0.0];
+const SIZE = 0.465, REACH = 8, SLICE = 0.4, BELOW = -6;
+export const TILT = [0.13, 0.98, 0.0];
 const skin = (color, more = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.05, ...more }); m.userData.lockColor = true; return m; };
 const add = (group, geometry, material, [x, y, z] = [0, 0, 0]) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); group.add(m); return m; };
 
@@ -35,24 +37,43 @@ function buildExplorer() {
   return body;
 }
 
-/** Falls feet first, again and again. `pull` is how hard feet and head are pulled apart at the edge. */
-function buildFall() {
+/** The pull apart that starts to stretch the drawn explorer, as a power of ten. */
+const STRETCHES = 4.6;
+
+/** Falls feet first, again and again. `pull` is how hard feet and head are pulled apart at the edge.
+ *  Someone it does not stretch there crosses the edge whole, and the ball inside the edge hides them. */
+export function buildFall() {
   const body = buildExplorer(), holder = new THREE.Group(), away = new THREE.Vector3(-0.88, 0.46, 0.1).normalize();
   holder.add(body);
+  // Drawn before the explorer. It leaves only its depth, so the dark patch still shows.
+  const within = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  within.renderOrder = -50;
   let r = 6;
   return {
-    holder,
+    holder, within,
     update(dt, size, pull, center) {
+      const whole = pull < 10 ** STRETCHES;
       r -= (dt * 1.9) / Math.sqrt(Math.max(1, r) / 3);
-      if (r < 0.75) r = 6.4;
-      const here = pull / Math.max(1, r) ** 3, long = 1 + 2.6 * Math.min(1, Math.max(0, (Math.log10(Math.max(here, 1e-9)) - 4.6) / 2.6)) ** 1.3;
-      const shown = Math.min(1, Math.max(0.001, (r - 0.8) / 0.5), (6.4 - r) * 2 + 0.001);
+      if (r < (whole ? -0.8 : 0.75)) r = 6.4;
+      const here = pull / Math.max(1, r) ** 3, long = 1 + 2.6 * Math.min(1, Math.max(0, (Math.log10(Math.max(here, 1e-9)) - STRETCHES) / 2.6)) ** 1.3;
+      const shown = Math.min(1, whole ? 1 : Math.max(0.001, (r - 0.8) / 0.5), (6.4 - r) * 2 + 0.001);
       holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), away);
       const tall = 0.82 * (0.3 + (0.7 * size) / SIZE);
       body.scale.set(tall / Math.sqrt(long), tall * long, tall / Math.sqrt(long)).multiplyScalar(shown);
       holder.position.copy(away).multiplyScalar(r * size + 0.46 * tall * long * shown).add(center);
+      within.visible = whole;
+      within.position.copy(center);
+      within.scale.setScalar(size);
     },
   };
+}
+
+/** Where the light from the far side of the gas reaches the viewer. Bent light brings it over the top as an arch.
+ *  Straight light leaves it on the flat ring, behind the hole. In between, the first bit of bending lifts it the most. */
+export function farGas(hole, bend, camera) {
+  const flat = camera.getWorldDirection(new THREE.Vector3()).projectOnPlane(new THREE.Vector3(...TILT).normalize()).normalize();
+  const center = hole.onScreen(0, 0, camera), size = hole.onScreen(0, 1, camera).distanceTo(center);
+  return flat.multiplyScalar(5 * size).add(center).lerp(hole.onScreen(0.4, 3.75, camera), 1 - (1 - bend) ** 3);
 }
 
 export function mount(canvas, ctx = {}) {
@@ -80,11 +101,11 @@ export function mount(canvas, ctx = {}) {
   stage.root.add(before);
   const parts = { edge: spot(), disk: spot(), arch: spot(), shadow: spot(), beam: holder, beams: new THREE.Group(), near_clock: near.clock, far_clock: far.clock, explorer: fall.holder, giant: spot() };
   parts.disk.add(hole.extent);
-  parts.beams.add(...others, straight.mesh); parts.giant.add(fall2.holder, giant.extent);
+  parts.beams.add(...others, straight.mesh); parts.giant.add(fall2.holder, fall2.within, giant.extent);
   const look = { edge: [[0, 0, 0], "cobalt"], disk: [[0, 0, 0], "ember"], arch: [[0, 0, 0], "cobalt"], shadow: [[0, 0, 0], "ember"], beam: [[0, 0, 0], "gold"], beams: [[-6, 4.3, 0], "cobalt"], near_clock: [[-0.3, 0.3, 0], "gold"], far_clock: [[0.3, 0.3, 0], "cobalt"], explorer: [[0, 0.3, 0], "ember"], giant: [[0, 0, 0], "cobalt"] };
   for (const [id, [anchor, accent]] of Object.entries(look)) stage.registerPart(id, parts[id], { anchor, accent });
   const show = (id, on) => { parts[id].userData.hiddenBySim = !on; };
-  let focus = [], hours = 0, nearHours = 0, size = SIZE, aim = 5, nearAt = 2;
+  let focus = [], hours = 0, nearHours = 0, size = SIZE, aim = 5, nearAt = 2, bent = 1;
   const place = (id, lens, across, up) => parts[id].position.copy(lens.onScreen(across, up, camera));
   return {
     engineKind: "A",
@@ -107,7 +128,10 @@ export function mount(canvas, ctx = {}) {
       hole.update(step, { size, bend, gas, night, camera, ...marks, rival: two ? [0, BELOW, 0] : null });
       giant.mesh.visible = two;
       if (two) giant.update(step, { size: SIZE, center: [0, BELOW, 0], bend: 1, gas: 1, night, camera, edgeMark: 1, rival: [0, 0, 0] });
-      place("edge", hole, 0.71, -0.71); place("shadow", hole, -1.84, 1.84); place("disk", hole, 5.7, -1.0); place("arch", hole, 0.4, 3.75); place("giant", giant, -1.84, 1.84);
+      place("edge", hole, 0.71, -0.71); place("shadow", hole, -1.84, 1.84); place("disk", hole, 5.7, -1.0); place("giant", giant, -1.84, 1.84);
+      // The light bends and straightens at the pace of the picture, and the label goes with it.
+      bent = ease(bent, bend, 4.5);
+      parts.arch.position.copy(farGas(hole, bent, camera));
       // The beam and the thin beams around it live in one flat slice through the middle.
       aim = ease(aim, sim.aimX ?? 5, 7);
       for (const id of ["beam", "beams"]) { show(id, light); parts[id].scale.setScalar(SLICE); }

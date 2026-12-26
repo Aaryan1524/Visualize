@@ -58,6 +58,9 @@ test("only the exact strict page and independent signed record can pass publicat
     return validateSpecPublication(bytes,{spec,recordBytes:Buffer.from(JSON.stringify(body)),author:login});
   }
   const result=check(signed);
+  const scene = JSON.parse(readFileSync(join(root,"examples/specs/cache.spec.json")));
+  assert.match(validateSpecPublication(html,{spec:scene,recordBytes:Buffer.from(JSON.stringify(record)),author,signatures:"optional"}).errors.map(e=>e.message).join(),
+    /own scene file cannot be published to the gallery yet/);
   assert.ok(result.ok,JSON.stringify(result));
   assert.equal(result.review.authenticated,true);
   const {reviewPage} = await import(pathToFileURL(join(dir,"src/review/viewer.mjs")));

@@ -400,7 +400,7 @@
       "disclosure": "The town is invented. The rule that links money and prices is the quantity theory of money."
     },
     "limits": [
-      "Real prices also move with wages, energy, trade, taxes and what people expect.",
+      "Real prices also move with wages, energy and what people expect.",
       "New money can also lead to more goods, not only to higher prices.",
       "Real inflation is an average over many goods, and it differs from person to person.",
       "Loaves are rounded down, because coins that fall just short do not buy the next piece."
@@ -643,7 +643,7 @@
           "text": "Prices have not risen here, so nobody has lost anything."
         }
       ],
-      "note": "Both started with 20 coins. In real life, pay often rises later than prices, or not at all."
+      "note": "Both started with 20 coins. In real life, pay can rise later than prices, or not at all."
     }
   ],
   "learningLoop": {
@@ -1029,7 +1029,7 @@
             "Inflation takes most from money that lies still. Pay that keeps up loses nothing. But not everybody's pay does.",
             "Prices have not gone up here, so nobody has lost anything."
           ],
-          "note": "Both started with 20 coins. In real life, pay often goes up later than prices."
+          "note": "Both started with 20 coins. In real life, pay can go up later than prices, or not at all."
         }
       },
       "guide": {
@@ -1218,18 +1218,18 @@
         {
           "tab": "The goal",
           "title": "Why not zero?",
-          "narration": "Most countries have a central bank that looks after the money. Many of them aim for about 2 percent a year. That is slow enough to plan. But after 24 years, the jar still buys fewer than 13 loaves.",
+          "narration": "A central bank looks after a country's money. In rich countries, most of them aim for about 2 percent a year. That is steady enough to plan. But after 24 years, the jar still buys fewer than 13 loaves.",
           "callouts": [
             "Year by year",
             "What the jar buys"
           ],
           "cues": [
             {
-              "say": "a central bank",
+              "say": "A central bank",
               "part": "money"
             },
             {
-              "say": "slow enough",
+              "say": "steady enough",
               "part": "years"
             },
             {
@@ -1393,7 +1393,7 @@
             "Inflation erodes claims that are fixed in nominal terms. Fully indexed income is unaffected.",
             "The price level has not risen, so the real values are equal."
           ],
-          "note": "Both start at 20 coins. In practice, wages adjust with a lag, if at all."
+          "note": "Both start at 20 coins. In practice, wages may lag behind prices, or not adjust at all."
         }
       },
       "guide": {
@@ -1593,7 +1593,7 @@
         {
           "tab": "Target",
           "title": "The inflation target",
-          "narration": "Many central banks target about 2 percent a year, partly to keep a distance from deflation. Cash still loses value. After 24 years, the jar buys fewer than 13 loaves.",
+          "narration": "Most central banks in advanced economies target about 2 percent a year, partly to keep a distance from deflation. Cash still loses value. After 24 years, the jar buys fewer than 13 loaves.",
           "callouts": [
             "Price level",
             "Real savings"
@@ -1876,7 +1876,7 @@
     {
       "tab": "The goal",
       "title": "Why not zero?",
-      "narration": "Many central banks aim for about 2 percent a year. That is slow enough for people to plan, and it leaves some distance to falling prices. But it still adds up. After 24 years, the jar buys fewer than 13 loaves.",
+      "narration": "Most central banks in rich countries aim for about 2 percent a year. That is steady enough for people to plan, and it leaves some distance to falling prices. But it still adds up. After 24 years, the jar buys fewer than 13 loaves.",
       "camera": {
         "preset": "hero",
         "zoom": 1
@@ -1957,62 +1957,269 @@
       ]
     }
   ],
+  "numbers": {
+    "3": {
+      "chosen": "The most that the bakers can add in a year here, so bread can match the starting growth of money.",
+      "in": [
+        "breadPct"
+      ]
+    },
+    "10": {
+      "calculated": "10",
+      "why": "Loaves are counted in tenths.",
+      "in": [
+        "buys",
+        "jarBuys",
+        "payBuys"
+      ]
+    },
+    "startCoins": {
+      "chosen": "Few enough to draw and count, one for each loaf."
+    },
+    "startPrice": {
+      "chosen": "One coin for one loaf, so the price is easy to follow."
+    },
+    "turnYear": {
+      "calculated": "24 / 2",
+      "why": "Halfway through the 24 years, so both rates get the same time."
+    },
+    "0.000001": {
+      "chosen": "Keeps a whole tenth from being lost to computer rounding.",
+      "in": [
+        "buys",
+        "jarBuys",
+        "payBuys"
+      ]
+    },
+    "growth": {
+      "chosen": "At 3 percent, prices double in about 24 years, which is easy to remember."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "adc9ddb0caf9",
+      "saw": "Eight coins fly for four loaves at 2 coins and four at 1 coin. The number changes smoothly along the slider. Ten of twenty loaves are grey at year 24, and the last bar doubles when spending does."
+    },
+    "parts": [
+      {
+        "part": "stall",
+        "shows": "Loaves for sale, each beside the coins it costs.",
+        "simplified": "One good stands for everything people buy. The town and its prices are invented."
+      },
+      {
+        "part": "money",
+        "shows": "Coins on their way to the stall. More money means more coins on the way. Faster spending sends the same coins round faster.",
+        "claims": [
+          "shared-out"
+        ],
+        "simplified": "One flying coin stands for each coin in the town. At the usual pace, that is one for each coin the loaves cost."
+      },
+      {
+        "part": "tray",
+        "shows": "The loaves that the saved coins still buy, and grey shapes for those they no longer buy.",
+        "claims": [
+          "meaning"
+        ],
+        "simplified": "The 20 coins are invented. The loaves are counted from the model."
+      },
+      {
+        "part": "years",
+        "shows": "One bar for each year, as tall as the price in that year.",
+        "simplified": "The prices are invented, but every bar follows the model. All bars shrink together when the last one would not fit."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "9b6217574bca.9942ea",
+        "step.0.narration": "7618278ba5ec.3f3fbe",
+        "step.1.labels": "68a1a517956d.a7f1e5",
+        "step.1.narration": "d3975dd16c65.9b530e",
+        "step.2.labels": "6500e6a02068.2e740a",
+        "step.2.narration": "2a490a6d4d07.420cf4",
+        "step.3.labels": "d6e92de2a705.035e78",
+        "step.3.narration": "6f66183338b8.c01533",
+        "step.4.labels": "cc5db851b3d5.66fb02",
+        "step.4.narration": "9e9389423549.f2ada1",
+        "step.5.labels": "6af51106f7ad.cd0e9f",
+        "step.5.narration": "ed2c882bfc0a.d930bc",
+        "step.6.labels": "0a9acd39ebcc.44aed5",
+        "step.6.narration": "7ffbc2c2fbfc.47646c",
+        "step.6.prompt": "624217fe7a41.f86ff7",
+        "step.6.success": "ae9a4c7f0521.23b397",
+        "case.start": "fe2396ef9193.f4c573",
+        "case.jar-later": "621d6c810f24.104ce2",
+        "case.slower": "7cc4c15aa993.3b69da",
+        "case.two-percent": "5ce25af7dd6c.b575ff",
+        "case.six-percent": "e86029525e7f.4d84d2",
+        "case.unsolved": "a9e4b6ad2f14.af2ba6",
+        "case.faster": "9d5bc7c4a902.c1f909",
+        "case.more": "4a3b0a9a0b76.36db7e",
+        "case.bank": "16cd3515f88f.9bceee",
+        "case.pay": "626405c2ae48.c8fcee",
+        "case.solved": "6e67ba229914.6e56c8",
+        "case.solved-too": "301b32ee8e7b.ad4e87",
+        "controls": "677d2caf7612.beba4c",
+        "about": "894f6f02372b.0782c8",
+        "parts": "394a760ec0d5.e7a1cd",
+        "answer.faster": "b5c356914e45.ed54fc",
+        "answer.more": "34a77aa31031.114a4d",
+        "answer.bank": "e3cab962aa83.03f67a",
+        "answer.keepup": "ea5b4604efa1.5bcd21",
+        "guide": "85a631ce7045.53fce9",
+        "twelve.step.0.labels": "9b6217574bca.289e2a",
+        "twelve.step.0.narration": "7618278ba5ec.5e20a2",
+        "twelve.step.1.labels": "68a1a517956d.268832",
+        "twelve.step.1.narration": "d3975dd16c65.72bbfc",
+        "twelve.step.2.labels": "6500e6a02068.746c61",
+        "twelve.step.2.narration": "2a490a6d4d07.2c92fd",
+        "twelve.step.3.labels": "d6e92de2a705.af8b06",
+        "twelve.step.3.narration": "6f66183338b8.ff85cc",
+        "twelve.step.4.labels": "cc5db851b3d5.55b8a9",
+        "twelve.step.4.narration": "9e9389423549.1e37a5",
+        "twelve.step.5.labels": "6af51106f7ad.0e69a3",
+        "twelve.step.5.narration": "ed2c882bfc0a.630dcc",
+        "twelve.step.6.labels": "0a9acd39ebcc.e0e720",
+        "twelve.step.6.narration": "ccbd911b26e7.8128c1",
+        "twelve.step.6.prompt": "624217fe7a41.f86ff7",
+        "twelve.step.6.success": "ae9a4c7f0521.23b397",
+        "twelve.parts": "56d513e0adca.fa58da",
+        "twelve.answer.faster": "1f5c25566b4b.70f052",
+        "twelve.answer.more": "e282baa38235.fc887c",
+        "twelve.answer.bank": "fc5325c5efc4.5df8b0",
+        "twelve.answer.keepup": "0e5e25bacea1.b3ed3c",
+        "twelve.guide": "943c18cf2bfb.515201",
+        "engineer.step.0.labels": "9b6217574bca.a3750c",
+        "engineer.step.0.narration": "7618278ba5ec.96334f",
+        "engineer.step.1.labels": "68a1a517956d.7ef4ef",
+        "engineer.step.1.narration": "d3975dd16c65.a49928",
+        "engineer.step.2.labels": "02e36c6452b5.d1e9d5",
+        "engineer.step.2.narration": "be535b1804c5.66eef2",
+        "engineer.step.3.labels": "de3b078a3f16.577c1f",
+        "engineer.step.3.narration": "817ed4e923ed.1a52b6",
+        "engineer.step.4.labels": "8c09c89be0d6.be5db1",
+        "engineer.step.4.narration": "e58c31dad010.a08a49",
+        "engineer.step.5.labels": "6af51106f7ad.8955a7",
+        "engineer.step.5.narration": "ed2c882bfc0a.4de30e",
+        "engineer.step.6.labels": "0a9acd39ebcc.869edd",
+        "engineer.step.6.narration": "ccbd911b26e7.8152ef",
+        "engineer.step.6.prompt": "624217fe7a41.ce5fc0",
+        "engineer.step.6.success": "ae9a4c7f0521.97589a",
+        "engineer.answer.faster": "863846e66eee.50d911",
+        "engineer.answer.more": "e282baa38235.9da1f3",
+        "engineer.answer.bank": "fc5325c5efc4.822ecf",
+        "engineer.answer.keepup": "68555d9c88e9.41c2a4",
+        "engineer.guide": "bc224c5431b6.c0137a"
+      }
+    },
     "version": 2,
     "sources": [
       {
-        "id": "inflation",
-        "title": "Wikipedia · Inflation",
-        "url": "https://en.wikipedia.org/wiki/Inflation",
-        "location": "Introduction and causes",
-        "accessed": "2026-12-23",
-        "sha256": "311c094fa442d2107a6a5fbc890da334a7f6b12c97b979e94cf458e6f663c0c7",
-        "recheckBy": "2027-12-23"
+        "id": "fed",
+        "title": "What is inflation, and how does the Federal Reserve evaluate changes in the rate of inflation?",
+        "url": "https://www.federalreserve.gov/faqs/economy_14419.htm",
+        "location": "Answer, first paragraph",
+        "type": "government",
+        "publisher": "US Federal Reserve",
+        "accessed": "2026-12-25",
+        "sha256": "fd29e2620576faedca772f644a69eac154253de86cc9187ec48848984d21c71e",
+        "verified": "2ef67f904bb6",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "quantity",
-        "title": "Wikipedia · Quantity theory of money",
-        "url": "https://en.wikipedia.org/wiki/Quantity_theory_of_money",
+        "id": "fed-target",
+        "title": "Why does the Federal Reserve aim for inflation of 2 percent over the longer run?",
+        "url": "https://www.federalreserve.gov/faqs/economy_14400.htm",
+        "location": "Answer, first paragraph",
+        "type": "government",
+        "publisher": "US Federal Reserve",
+        "accessed": "2026-12-25",
+        "sha256": "bae5a0ea030775960b72e4827769853a40a2abcb551e466c47b99e7bca602ea6",
+        "verified": "9be6cc6e7c93",
+        "recheckBy": "2027-12-25"
+      },
+      {
+        "id": "ecb",
+        "title": "What is inflation?",
+        "url": "https://www.ecb.europa.eu/ecb-and-you/explainers/tell-me-more/html/what_is_inflation.en.html",
+        "location": "Definition and shopping basket",
+        "type": "government",
+        "publisher": "European Central Bank",
+        "accessed": "2026-12-25",
+        "sha256": "bb4c967ec764670b35f7089492871979a28e348eaf32e9f7eeaee715dca55361",
+        "verified": "b5e8798a251d",
+        "recheckBy": "2027-12-25"
+      },
+      {
+        "id": "ecb-stable",
+        "title": "Why are stable prices important?",
+        "url": "https://www.ecb.europa.eu/ecb-and-you/explainers/tell-me-more/html/stableprices.en.html",
         "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "96366fd3840492b765c90d2e36fe83ddb94de98c30f8299b914d5be3a8c25faa",
-        "recheckBy": "2027-12-23"
+        "type": "government",
+        "publisher": "European Central Bank",
+        "accessed": "2026-12-25",
+        "sha256": "eb2df9d5aa4ee47fdcc5b52f9912820aceb6c6b000554be36a2539e9414a25ec",
+        "verified": "c1c075904f28",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "rule72",
-        "title": "Wikipedia · Rule of 72",
-        "url": "https://en.wikipedia.org/wiki/Rule_of_72",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "85fd53393c53b883affb5015e5a6132e33fc3ff9c4d76183806fdd13be0611ea",
-        "recheckBy": "2027-12-23"
+        "id": "velocity",
+        "title": "Principles of Macroeconomics 3e · Pitfalls for Monetary Policy",
+        "url": "https://openstax.org/books/principles-macroeconomics-3e/pages/15-5-pitfalls-for-monetary-policy",
+        "location": "Section 15.5, Unpredictable Movements of Velocity",
+        "type": "textbook",
+        "publisher": "OpenStax, Rice University",
+        "accessed": "2026-12-25",
+        "sha256": "7cda0f19ed135ccb3174d2214712b9b602c859bd0c0cb27cfe1df72df8ebffae",
+        "verified": "8684756c3e2f",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "centralbank",
-        "title": "Wikipedia · Central bank",
-        "url": "https://en.wikipedia.org/wiki/Central_bank",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "2772f6712fb235f41fbc3ce0aacfad07b7cb478b3712edb7ea161bd5f5ed600b",
-        "recheckBy": "2027-12-23"
+        "id": "pressure",
+        "title": "Principles of Economics 3e · How the AD/AS Model Incorporates Growth, Unemployment, and Inflation",
+        "url": "https://openstax.org/books/principles-economics-3e/pages/24-5-how-the-ad-as-model-incorporates-growth-unemployment-and-inflation",
+        "location": "Section 24.5, Inflationary Pressures",
+        "type": "textbook",
+        "publisher": "OpenStax, Rice University",
+        "accessed": "2026-12-25",
+        "sha256": "c1e5b64fdf4e06aa464168a8feba8e97176815328fcdd7dfa28bbf5f0a179222",
+        "verified": "ec1f12d56b84",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "hyper",
-        "title": "Wikipedia · Hyperinflation",
-        "url": "https://en.wikipedia.org/wiki/Hyperinflation",
-        "location": "Causes",
-        "accessed": "2026-12-23",
-        "sha256": "1a1bd980f59d0e987b9c07ea620472fb2f39db97fd79c49b98d93e73a3e4a33f",
-        "recheckBy": "2027-12-23"
+        "id": "zimbabwe",
+        "title": "Globalization and Monetary Policy Institute 2011 Annual Report · Hyperinflation in Zimbabwe",
+        "url": "https://fraser.stlouisfed.org/files/docs/publications/frbdal_gmpi/frbdal_gmpiAR11.pdf",
+        "location": "Article on Zimbabwe, quantity theory of money",
+        "type": "government",
+        "publisher": "Federal Reserve Bank of Dallas",
+        "accessed": "2026-12-25",
+        "sha256": "0a9228066552ac8d1116597eb40bba5c7091a046a2fa78f5f1f8231734801500",
+        "verified": "db1cf654931f",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "cpi",
-        "title": "Wikipedia · Consumer price index",
-        "url": "https://en.wikipedia.org/wiki/Consumer_price_index",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "7eb12df0c2224a93e19d47910f006637e4d0cbb443aa3a2c1ddfecc650ce33f6",
-        "recheckBy": "2027-12-23"
+        "id": "fed-speech",
+        "title": "Federal Reserve Board · The Dual Mandate and the Balance of Risks",
+        "url": "https://www.federalreserve.gov/newsevents/speech/cook20240325a.htm",
+        "location": "Speech by Governor Lisa Cook, section on price stability",
+        "accessed": "2026-12-25",
+        "recheckBy": "2027-12-25",
+        "sha256": "2d79aa4b83f8b624530b99bf06c802a4bcecc9b088e677c004f06ff30b74e95f",
+        "verified": "e5dfb327750a"
+      },
+      {
+        "id": "wages",
+        "title": "Principles of Economics 3e · The Confusion Over Inflation",
+        "url": "https://openstax.org/books/principles-economics-3e/pages/22-4-the-confusion-over-inflation",
+        "location": "Section 22.4, unintended redistributions of purchasing power",
+        "type": "textbook",
+        "publisher": "OpenStax, Rice University",
+        "accessed": "2026-12-25",
+        "recheckBy": "2027-12-25",
+        "sha256": "8a13cf3d5b3768dec842579b5e40a1930ea2aa7116cd86c6284c771647bd42c6",
+        "verified": "68bd2d6d33d1"
       }
     ],
     "coverage": [
@@ -2132,24 +2339,28 @@
         "title": [
           "target",
           "why-target",
-          "two-percent"
+          "two-percent",
+          "plan"
         ],
         "narration": [
           "target",
           "why-target",
-          "two-percent"
+          "two-percent",
+          "plan"
         ],
         "callout.0": [
           "target",
           "why-target",
           "two-percent",
-          "town"
+          "town",
+          "plan"
         ],
         "callout.1": [
           "target",
           "why-target",
           "two-percent",
-          "town"
+          "town",
+          "plan"
         ]
       },
       {
@@ -2476,7 +2687,50 @@
         ],
         "accepted": true
       }
-    ]
+    ],
+    "uses": {
+      "about": [
+        "town",
+        "shared-out",
+        "causes",
+        "basket",
+        "meaning",
+        "expect",
+        "households"
+      ],
+      "parts": [
+        "town",
+        "meaning",
+        "slower"
+      ],
+      "answer.faster": [
+        "spend-faster",
+        "rush",
+        "shared-out"
+      ],
+      "answer.more": [
+        "more-bread",
+        "shared-out"
+      ],
+      "answer.bank": [
+        "in-bank",
+        "bank-loses"
+      ],
+      "answer.keepup": [
+        "pay-keeps-up",
+        "pay-lag",
+        "start"
+      ],
+      "guide": [
+        "start",
+        "jar-later",
+        "doubling",
+        "six-percent",
+        "slower",
+        "goal",
+        "meaning"
+      ]
+    }
   },
   "claims": [
     {
@@ -2489,26 +2743,26 @@
       "text": "Inflation is a rise in the average price of goods and services. Each unit of money then buys less.",
       "basis": "Here, bread stands for everything that people buy.",
       "sources": [
-        "inflation"
+        "ecb"
       ],
       "passages": {
-        "inflation": "each unit of currency buys fewer goods and services"
+        "ecb": "you can buy less for €1 today than you could yesterday. In other words, inflation reduces the value of the currency over time."
       }
     },
     {
       "id": "shared-out",
-      "kind": "sourced",
+      "kind": "derived",
       "steps": [
         1,
         2
       ],
-      "text": "In the quantity theory of money, prices rise in proportion to the money in circulation.",
-      "basis": "It is a theory about the long run. Economists argue about how far it holds in a single year.",
+      "text": "In the quantity theory of money, prices rise in step with the money, as long as it changes hands equally often and there is no more to buy.",
+      "basis": "The money times how often it is spent equals the price times what is bought. If how often it is spent and what is bought stay the same, the price has to rise as fast as the money. In the real economy, neither stays fixed.",
       "sources": [
-        "quantity"
+        "velocity"
       ],
       "passages": {
-        "quantity": "the general price level of goods and services is directly proportional to the amount of money in circulation"
+        "velocity": "Money Supply × velocity = Nominal GDP = Price Level × Real GDP"
       }
     },
     {
@@ -2517,29 +2771,23 @@
       "steps": [
         2
       ],
-      "text": "Inflation is also put down to changes in demand and in supply, such as an energy crisis.",
-      "basis": "The town leaves these out.",
+      "text": "Prices also rise when something that many firms need, such as oil, gets more expensive.",
+      "basis": "Rising demand can do it too. The town leaves these out.",
       "sources": [
-        "inflation"
+        "pressure"
       ],
       "passages": {
-        "inflation": "Changes in inflation are widely attributed to increases in the money supply, fluctuations in real demand for goods and services"
+        "pressure": "An alternative source of inflationary pressures can occur due to a rise in input prices that affects many or most firms across the economy—perhaps an important input to production like oil or labor"
       }
     },
     {
       "id": "doubling",
-      "kind": "sourced",
+      "kind": "derived",
       "steps": [
         3
       ],
-      "text": "Dividing 72 by the rate gives about how many years a doubling takes.",
-      "basis": "72 divided by 3 is 24.",
-      "sources": [
-        "rule72"
-      ],
-      "passages": {
-        "rule72": "The rule number (e.g., 72) is divided by the interest percentage per period (usually years) to obtain the approximate number of periods required for doubling"
-      }
+      "text": "At 3 percent a year, prices double in about 24 years.",
+      "basis": "1.03 multiplied by itself 24 times is 2.03. The shortcut of dividing 72 by the rate gives 24 as well."
     },
     {
       "id": "target",
@@ -2547,13 +2795,17 @@
       "steps": [
         5
       ],
-      "text": "Many central banks aim for inflation close to 2 percent.",
-      "basis": "The lesson uses exactly 2 percent.",
+      "text": "Most central banks in advanced economies aim for inflation of 2 percent, either as the target or as the middle of a target range.",
+      "basis": "The United States and the euro area both name 2 percent. The lesson uses exactly 2 percent.",
       "sources": [
-        "centralbank"
+        "fed-target",
+        "ecb",
+        "fed-speech"
       ],
       "passages": {
-        "centralbank": "many central banks aim for an inflation target close to 2%"
+        "fed-target": "judges that inflation of 2 percent over the longer run",
+        "ecb": "remains low, stable and predictable: 2% over the medium term",
+        "fed-speech": "Most have 2 percent as either the target or the midpoint of a target range."
       }
     },
     {
@@ -2562,13 +2814,15 @@
       "steps": [
         5
       ],
-      "text": "One reason for a 2 percent target is to stay away from zero and from falling prices.",
-      "basis": "It is one of several reasons that are given.",
+      "text": "Central banks also want to avoid a long time of falling prices.",
+      "basis": "A target above zero leaves some distance. It is one of several reasons that are given.",
       "sources": [
-        "inflation"
+        "ecb-stable",
+        "fed-speech"
       ],
       "passages": {
-        "inflation": "the 2% inflation target is needed to prevent the true inflation being close to zero or even deflation"
+        "ecb-stable": "an ongoing period of falling prices (deflation) should also be avoided",
+        "fed-speech": "Near-zero inflation can slide into sustained deflation, which is often associated with significant job losses"
       }
     },
     {
@@ -2580,10 +2834,10 @@
       "text": "When money loses its worth quickly, people spend it at once, and that pushes prices up further.",
       "basis": "The model doubles how often each coin is spent.",
       "sources": [
-        "hyper"
+        "zimbabwe"
       ],
       "passages": {
-        "hyper": "they quickly spend any money they receive, which increases the velocity of money flow"
+        "zimbabwe": "the velocity of money increased as people opted to spend immediately rather than hold on to depreciating cash. This rise in velocity as well as the increase in the stock of money through printing of new currency produced the exponential increase in prices"
       }
     },
     {
@@ -2595,10 +2849,10 @@
       "text": "Real inflation is measured with a basket of many goods, not with bread alone.",
       "basis": "The town has only bread.",
       "sources": [
-        "cpi"
+        "fed"
       ],
       "passages": {
-        "cpi": "the weighted average price of a market basket of consumer goods and services"
+        "fed": "Inflation cannot be measured by an increase in the cost of one product or service, or even several products or services."
       }
     },
     {
@@ -2816,6 +3070,81 @@
       ],
       "text": "The town, its prices and its 20 coins are invented. 1 coin for 1 loaf is chosen because it is easy to follow.",
       "basis": "Real prices also move for many other reasons. The stall shows 4 loaves at the start, and one flying coin for each of them."
+    },
+    {
+      "id": "plan",
+      "kind": "sourced",
+      "steps": [
+        5
+      ],
+      "text": "Inflation that is low and predictable helps people plan.",
+      "basis": "This is another reason that central banks give for a target.",
+      "sources": [
+        "ecb-stable"
+      ],
+      "passages": {
+        "ecb-stable": "This target is clear and predictable. It helps you plan better for the future, knowing how much you can expect prices to change"
+      }
+    },
+    {
+      "id": "pay-lag",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "Pay can rise later than prices, or not at all.",
+      "basis": "Over long periods, pay and prices have mostly risen by similar amounts.",
+      "sources": [
+        "wages"
+      ],
+      "passages": {
+        "wages": "prices might rise while wages do not rise at all, or where wages rise more slowly than prices"
+      }
+    },
+    {
+      "id": "bank-loses",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "Money in a bank still loses worth when its interest is lower than inflation.",
+      "basis": "The source uses 4% interest and 5% inflation. The lesson uses 1 and 3 percent.",
+      "sources": [
+        "wages"
+      ],
+      "passages": {
+        "wages": "if a person has money in a bank account that pays 4% interest, but inflation rises to 5%, then the real rate of return for the money invested in that bank account is negative 1%"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "expect",
+      "steps": [
+        2
+      ],
+      "text": "Prices also rise because people expect them to.",
+      "basis": "The town leaves this out.",
+      "sources": [
+        "pressure"
+      ],
+      "passages": {
+        "pressure": "these expectations will cause prices, wages and interest rates to increase annually by the amount of the inflation expected"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "households",
+      "steps": [
+        2
+      ],
+      "text": "Inflation is not the same for everybody, because people buy different things.",
+      "basis": "The official figure uses the average of all households.",
+      "sources": [
+        "ecb"
+      ],
+      "passages": {
+        "ecb": "Every household has different spending habits"
+      }
     }
   ]
 }
