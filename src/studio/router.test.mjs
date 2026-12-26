@@ -262,7 +262,7 @@ describe("Studio 2-Engine Topic Router", () => {
     assert.ok(unknown.confidence < 0.6);
     assert.equal(unknown.ambiguous, true);
     assert.deepEqual(unknown.matchedSignals, []);
-    assert.match(unknown.reason, /defaulting to Engine C/i);
+    assert.match(unknown.reason, /not a recommendation/);
 
     const empty = routeTopic("");
     assert.equal(empty.engine, "C");

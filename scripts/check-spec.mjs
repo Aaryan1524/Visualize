@@ -129,7 +129,14 @@ async function checkGuide(browser, spec, html) {
   assert.deepEqual([...errors, ...issues], [], spec.id + " guide");
 }
 
-const own = process.argv.slice(2);
+// --part 2/8 checks every eighth lesson, so CI can share the list between machines.
+const args = process.argv.slice(2);
+const partAt = args.indexOf("--part");
+const [part, parts] = partAt < 0 ? [1, 1] : args.splice(partAt, 2)[1]?.split("/").map(Number) ?? [];
+assert.ok(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts && parts <= CASES.length,
+  "--part needs a value such as 2/8, up to " + CASES.length + " parts");
+const own = args;
+const cases = own.length ? [] : CASES.filter((_, i) => i % parts === part - 1);
 let browser;
 const tmp = mkdtempSync(join(tmpdir(), "vz-check-spec-"));
 try {
@@ -143,7 +150,7 @@ try {
     await checkGuide(browser, spec, html);
     console.log("spec: passed · " + spec.id + " guide is clear at four laptop sizes");
   }
-  for (const c of own.length ? [] : CASES) {
+  for (const c of cases) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", c.name + ".spec.json"), "utf8"));
     const htmlPath = join(tmp, c.name + ".html");
     const scenePath = c.drawn ? join(ROOT, "examples/specs", c.name + ".scene.mjs") : null;
@@ -449,7 +456,7 @@ try {
   }
   // The guide must stay clear of every built-in view, and of the longest axis labels.
   const guide = JSON.parse(readFileSync(join(ROOT, "examples/specs/queue-latency.spec.json"), "utf8")).learningLoop;
-  for (const name of own.length ? [] : ["gear-pair", "orbital-escape", "compound-growth"]) {
+  for (const name of own.length || part > 1 ? [] : ["gear-pair", "orbital-escape", "compound-growth"]) {
     const spec = JSON.parse(readFileSync(join(ROOT, "examples/specs", name + ".spec.json"), "utf8"));
     if (name === "compound-growth") {
       for (const p of spec.parameters) if (p.id !== "inflationPct") p.default = p.max;
@@ -462,7 +469,7 @@ try {
     writeFileSync(html, compileSpecToStudio(spec));
     await checkGuide(browser, spec, html);
   }
-  if (!own.length) console.log(`spec: passed · ${CASES.length} declarative specs compiled, live expression models, Compare deltas, Follow-Up Q&A and undo verified offline`);
+  if (!own.length) console.log(`spec: passed · ${cases.length} of ${CASES.length} declarative specs compiled (${cases.map(c => c.name).join(", ")}), live expression models, Compare deltas, Follow-Up Q&A and undo verified offline`);
 } finally {
   try { await browser?.close(); } finally { rmSync(tmp, { recursive: true, force: true }); }
 }

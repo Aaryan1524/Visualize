@@ -2,6 +2,7 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -23,7 +24,49 @@ jobs:
       - run: npm install
       - run: node --test scripts/lib/main.test.mjs scripts/domain-quality.test.mjs "src/codebase/*.test.mjs"
 
-  check:
+  # Each part runs on its own machine. In a single job they took almost three hours.
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: core
+            run: |
+              pnpm test
+              pnpm typecheck
+              pnpm check:reproducible
+              pnpm check:session
+              pnpm check:live
+              pnpm check:review-viewer
+              pnpm check:quality
+              pnpm check:export
+              pnpm check:codebase
+          - { name: studio, run: "pnpm check:studio" }
+          - { name: spec-1, run: "pnpm check:spec --part 1/8" }
+          - { name: spec-2, run: "pnpm check:spec --part 2/8" }
+          - { name: spec-3, run: "pnpm check:spec --part 3/8" }
+          - { name: spec-4, run: "pnpm check:spec --part 4/8" }
+          - { name: spec-5, run: "pnpm check:spec --part 5/8" }
+          - { name: spec-6, run: "pnpm check:spec --part 6/8" }
+          - { name: spec-7, run: "pnpm check:spec --part 7/8" }
+          - { name: spec-8, run: "pnpm check:spec --part 8/8" }
+          - { name: voice, run: "pnpm check:voice" }
+          # The PID response and challenge against the independent reference.
+          - name: pid
+            run: |
+              node scripts/spec.mjs build examples/specs/pid-control.spec.json --strict-visual --out "$RUNNER_TEMP/pid-grid.html"
+              node scripts/check-pid-grid.mjs "$RUNNER_TEMP/pid-grid.html"
+          - name: lessons
+            run: |
+              node examples/schwarzschild/build.mjs && node scripts/check-studio.mjs dist/schwarzschild.html --evidence
+              node scripts/check-studio.mjs gallery/lessons/nvidia-rubin-nvl72.html --evidence
+              pnpm check:embed
+          - name: verify
+            run: |
+              pnpm verify
+              pnpm verify:controls
+          - { name: drawing, run: "pnpm check:drawing" }
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,31 +79,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Google Chrome is preinstalled on GitHub's Ubuntu runners; scripts/lib/browser.mjs finds it.
-      - run: pnpm test
-      - run: pnpm typecheck
-      - run: pnpm check:reproducible
-      - run: pnpm check:studio
-      - run: pnpm check:session
-      - run: pnpm check:spec
-      - run: pnpm check:live
-      - run: pnpm check:voice
-      - run: pnpm check:review-viewer
-      - name: Check the PID response and challenge against the independent reference
-        run: |
-          node scripts/spec.mjs build examples/specs/pid-control.spec.json --strict-visual --out "$RUNNER_TEMP/pid-grid.html"
-          node scripts/check-pid-grid.mjs "$RUNNER_TEMP/pid-grid.html"
-      - run: pnpm check:quality
-      - run: pnpm check:export
-      - run: pnpm check:codebase
-      - run: node examples/schwarzschild/build.mjs && node scripts/check-studio.mjs dist/schwarzschild.html --evidence
-      - run: node scripts/check-studio.mjs gallery/lessons/nvidia-rubin-nvl72.html --evidence
-      - run: pnpm verify
-      - run: pnpm verify:controls
-      - run: pnpm check:embed
-      - run: pnpm check:drawing
+      - run: ${{ matrix.run }}
       - name: Keep screenshots and contact sheets for review
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shots
+          name: shots-${{ matrix.name }}
           path: shots/
+
+  # The one check that main requires. It passes only when every part did.
+  check:
+    needs: [install, part]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.install.result }} ${{ needs.part.result }}" = "success success"
