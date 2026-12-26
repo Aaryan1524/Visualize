@@ -67,6 +67,22 @@
     "Make a tutorial about a break-even point.",
     "Give me a deep dive into how a consensus protocol works."
   ],
+  "unlisted": [
+    "teach me how AirPods noise cancellation works",
+    "How do headphones work?",
+    "How does an iPhone touchscreen work?",
+    "How does wireless charging work?",
+    "How does a vaccine work?",
+    "How does a toilet flush?",
+    "How do planes fly?",
+    "How does a volcano erupt?",
+    "How does photosynthesis work?",
+    "How does a light bulb work?",
+    "How does an airbag inflate?",
+    "How do magnets work?",
+    "How does git merge work?",
+    "How does compound interest work?"
+  ],
   "clarify": [
     "Show me how it works.",
     "Help me understand a transformer.",

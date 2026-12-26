@@ -9,6 +9,16 @@
 
 import { requireMode } from "../contracts/presentation.mjs";
 
+// No word list can name every object, so an unknown word says nothing about the
+// subject. The agent knows what an AirPod is. This is the rule it decides with.
+export const CHOOSE_ENGINE =
+  "Decide from the question, without asking the user which renderer to use. " +
+  "If it involves something with a body (a product, machine, body part, living thing, place or weather), " +
+  "use --engine A and show that thing with the idea happening inside it, even when the question asks about a principle. " +
+  "Put a plot or trace beside it, never in its place. " +
+  "Use --engine C when there is nothing physical to show. " +
+  "Ask only when the question names no subject.";
+
 export const ENGINES = Object.freeze({
   A: Object.freeze({
     engine: "A",
@@ -438,7 +448,7 @@ function routeEngine(prompt, opts) {
   if (winner.score === 0) {
     return buildResult("C", {
       reason:
-        "No domain-specific physical signals detected; defaulting to Engine C (2D Tactile Conceptual Studio) for clean conceptual diagrams.",
+        `No known word matched, so Engine C is a placeholder and not a recommendation. ${CHOOSE_ENGINE}`,
       confidence: 0.35,
       matchedSignals: [],
     });

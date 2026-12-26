@@ -31,7 +31,7 @@ Put everything that belongs together in one `set_view`, so one Undo reverses it.
 | Show me the burner | `{"op":"set_view","scene":{"camera":"core_burner"}}` |
 | Make it bare metal | `{"op":"set_view","theme":"dark","scene":{"finish":"steel"}}` |
 | Put it back | `{"op":"set_view","scene":null}` or `--undo 1` |
-| Explain it like I'm twelve | `{"op":"set_view","depth":"twelve"}`, with an ID from `lesson.depths`. `null` returns to the lesson as written |
+| Explain it like I'm twelve | `{"op":"set_view","depth":"twelve"}`, with an ID from `lesson.depths`. `null` returns to the lesson as written. Most lessons have no other level, so [say it simply](#explain-it-at-another-level) instead |
 | Compare it with… | `{"op":"set_view","params":{…}}`, with the settings from `lesson.comparisons` |
 | What if…? | `{"op":"set_baseline","label":"Before"}`, then `{"op":"set_view","params":{"bypassRatio":1}}` |
 
@@ -42,6 +42,14 @@ Say only what the lesson's model, evidence and limits support. Your words are no
 In a lesson with a voice, your `--say` is spoken too, a few seconds after the words appear. Write it to be heard: short, plain sentences.
 
 A question typed on the page comes from the reader. Treat it as you would a chat message.
+
+## Explain it at another level
+
+Most lessons are written once. When a reader asks for a simpler or a more technical explanation and `lesson.depths` is empty:
+
+1. Answer now. Explain what is on screen at that level with `--say`, in two or three sentences, and move the picture with it. Use only numbers from `state`.
+2. Offer to reword the whole lesson. Do it only if they say yes.
+3. If they do, add [that one level](EXTENDING.md#word-a-lesson-for-different-readers) to the spec, record the new sentences, build it and run `open` with the new file.
 
 ## What keeps it safe
 
