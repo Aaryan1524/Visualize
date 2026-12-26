@@ -4,6 +4,7 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 
 ## Unreleased
 
+- Agents wrote a lesson at three reading levels before anyone had asked for one. The two extra levels were about a third of each spec, and each needed its own recording. A lesson is now [written once](docs/EXTENDING.md#word-a-lesson-for-different-readers). A reader who wants it simpler or more technical asks, and gets an answer straight away. On a live page the level buttons appear only after someone asks. Lessons that already have levels keep them.
 - An open page could not respond to a follow-up. The reader had to wait for a new build. `scripts/live.mjs` now lets the agent hide parts, frame one, change values and compare on the page that is already open, and lets the reader ask from the page. See [LIVE.md](docs/LIVE.md).
 - Commands did nothing and still reported success on Windows, through a linked skill folder, and in a path with a space. They now run in all three. CI installs with npm and checks this on Windows (#95).
 - Comparing local code failed for anyone who installed with npm, because TypeScript 7.1 moved the parts it imports. The version is now fixed at 7.0.2, and npm now gets the patched `sharp` and `ws` that pnpm already had (#96).

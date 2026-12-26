@@ -163,9 +163,12 @@ try {
     // The same picture and numbers in other words.
     const numbers = async () => (await current()).whatIf.rows.map(r => [r.a, r.b].map(v => /\d/.test(v) && v));
     const before = await numbers();
+    // The reader can ask for another level, so its buttons wait until someone does.
+    assert.equal(await frame.$(".sd-depth"), null, "no level buttons before anyone asks");
     await typed("Explain it like I'm twelve");
     await frame.waitForFunction(() => /Fan or propeller/.test(document.getElementById("sd-causes").textContent));
     assert.deepEqual(await numbers(), before);
+    assert.equal(await frame.$eval('.sd-depth [aria-pressed="true"]', n => n.dataset.depth), "twelve", "the buttons lead back");
     await shot("twelve-turboprop");
     await live("send", ...view({ variant: "airliner", step: 3 }));
     await frame.waitForFunction(() => /this much of the push now: 80%/.test(document.querySelector(".sd-depth-words")?.textContent));
