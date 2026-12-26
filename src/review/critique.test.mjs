@@ -61,7 +61,7 @@ test("measured problems stay open until fixed or explained, and rounds are limit
   const dead = { changed: 0.2, controls: [{ id: "mu", label: "Friction", visible: false }] };
   const one = { facts: facts(dead), notes: notes({ open: 3 }) };
   const again = verdict([one, { facts: facts(dead), notes: notes() }]);
-  assert.match(again.problems[0], /Moving “Friction” from end to end changes nothing/);
+  assert.match(again.problems[0], /Moving “Friction” changes nothing/);
   const why = { "page.dead-mu": "Friction only matters while braking, and step two shows that" };
   assert.equal(verdict([one, { facts: facts(dead), notes: notes({}, { accepted: why }) }]).status, "ready");
   const stuck = Array(MAX_ROUNDS).fill({ facts: facts(dead), notes: notes() });

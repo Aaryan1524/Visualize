@@ -461,6 +461,14 @@ describe("the research gate in a generated build", () => {
     stops(dir, /^Add a picture note/);
   });
 
+  it("lists on a draft what the finished build will ask for", () => {
+    const dir = spoiled("early");
+    writeFileSync(join(dir, "model.mjs"), readFileSync(join(dir, "model.mjs"), "utf8") + "\nexport const unexplained = 47.3;\n");
+    const draft = run(join(dir, "build.mjs"), "--preview", "--out", join(dir, "early.html"));
+    assert.equal(draft.status, 0, draft.stderr);
+    assert.match(draft.stderr, /Still needed for the finished build:[^]*47\.3 \(model\.mjs\) has no origin/);
+  });
+
   it("stops when the drawing changes after somebody looked at it", () => {
     const dir = spoiled("drawing");
     writeFileSync(join(dir, "scene.mjs"), readFileSync(join(dir, "scene.mjs"), "utf8") + "\nglobalThis.moved = true;\n");

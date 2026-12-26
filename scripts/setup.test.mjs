@@ -30,7 +30,7 @@ test("setup finds what is missing or at another version", t => {
 });
 
 test("the npm lock matches package.json and the pnpm lock, and every package has a hash from the npm registry", () => {
-  const pkg = JSON.parse(read("package.json")), { packages } = JSON.parse(read("package-lock.json")), pnpm = read("pnpm-lock.yaml");
+  const pkg = JSON.parse(read("package.json")), { packages } = JSON.parse(read("package-lock.json")), pnpm = read("pnpm-lock.yaml").replaceAll("\r\n", "\n");
   assert.deepEqual(packages[""].dependencies, pkg.dependencies);
   assert.deepEqual(packages[""].devDependencies, pkg.devDependencies);
   for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {

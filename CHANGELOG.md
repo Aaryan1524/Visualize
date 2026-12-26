@@ -11,6 +11,7 @@ No subject expert has reviewed the new lessons. Each one says what it simplifies
 ### Evidence and drawings you can check
 
 - A lesson about caches cited Wikipedia, and nothing stopped it. The final build now needs [credible sources](references/evidence.md#choose-credible-sources), every quotation found in the saved text, an origin for every number, each line read against its evidence, and a note on what the drawing shows. When the evidence changes, the lines that rest on it are due again. `--preview` still builds a labelled draft without any of it.
+- A fresh agent built a lesson on toilets with only the skill. A slider that ends where it began was called dead, and missing number origins came up only at the last build. Both are fixed.
 - An outside audit got a saved AI answer, a source with no address and an unsourced constant past the research check. Each one now stops the build.
 - A label could go on saying "440 times a second" after the voice had doubled the pitch. A label can now read a slider or a result, as in `{pitchHz}`, and a what-if can have labels of its own. The build refuses a label that reads something the model does not have.
 - The guide went back to a step's close-up but left the opening labels on it, pointing at nothing. They now change together.

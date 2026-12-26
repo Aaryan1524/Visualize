@@ -300,7 +300,7 @@ async function look(html, out) {
     return [{ id, rows: rows.map(([title]) => title) }];
   }
 
-  // Move each slider from end to end and see whether the picture itself responds. Every try starts from a
+  // Move each slider through its settings and see whether the picture itself responds. Every try starts from a
   // fresh page with its clock held, so a picture that moves by itself cannot hide or fake a change.
   async function tryControls() {
     const page = await open(browsers[1], clock, true), tried = [], rows = [];
@@ -323,9 +323,12 @@ async function look(html, out) {
         await page.evaluate(p => { window.__studio.setSim(p); window.__studio.settle(60, 0.05); }, { [c.id]: v });
         between.push(await still(page));
       }
-      const high = await frames({ [c.id]: settings.at(-1) }), changed = await differ(low, high);
+      const high = await frames({ [c.id]: settings.at(-1) }), enough = Math.max(0.0015, 1.5 * noise);
+      let changed = await differ(low, high);
+      // A flush or a turn can end where it began, so try the settings in between before calling a slider dead.
+      for (const v of settings.slice(1, -1)) if (changed <= enough) changed = await differ(low, await frames({ [c.id]: v }));
       rows.push([c.label, [low[1], ...between, high[1]].map((data, i) => [String(settings[i]), data])]);
-      tried.push({ id: c.id, label: c.label, changed, noise, visible: changed > Math.max(0.0015, 1.5 * noise) });
+      tried.push({ id: c.id, label: c.label, changed, noise, visible: changed > enough });
     }
     return { controls: tried, sliders: await keep("sliders", rows) };
   }
