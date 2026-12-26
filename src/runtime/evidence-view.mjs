@@ -1,5 +1,5 @@
 // Serialized with the Director. Only create text nodes for author-provided copy.
-export function installEvidence(config, studio, pause) {
+export function installEvidence(config, studio, pause, labels = {}) {
   const dialog = document.getElementById("sd-evidence");
   const button = document.getElementById("sd-evidence-btn");
   const body = document.getElementById("sd-evidence-body");
@@ -37,6 +37,8 @@ export function installEvidence(config, studio, pause) {
       for (const ref of c.sources ?? []) {
         const s = sources.find(s => s.id === ref);
         const link = add(s.url ? "a" : "p", s.title + " · " + s.location + " · " + (s.accessed || s.revision), block);
+        const about = [labels[s.id], s.publisher].filter(Boolean).join(" · ");
+        if (about) add("small", about, block);
         if (c.passages?.[ref]) add("blockquote", "“" + c.passages[ref] + "”", block);
         if (s.recheckBy && today >= s.recheckBy) add("strong", "Source due for recheck since " + s.recheckBy, block);
         if (s.url) {
@@ -57,6 +59,31 @@ export function installEvidence(config, studio, pause) {
           for (const rule of t.checks) add("code", rule.field + " " + (rule.eq !== undefined ? "= " + rule.eq :
             "in [" + (rule.min ?? "−∞") + ", " + (rule.max ?? "∞") + "]"), details);
         }
+      }
+    }
+    const picture = config.evidence.picture;
+    if (Array.isArray(picture) && picture.length) {
+      add("h3", "What’s real, what’s simplified");
+      for (const p of picture) {
+        const block = add("article", "");
+        add("strong", p.label, block);
+        add("p", p.shows, block);
+        const from = p.sources.map(id => sources.find(s => s.id === id)?.title).filter(Boolean);
+        if (from.length) add("small", "Follows " + from.join(" · "), block);
+        if (p.simplified) add("p", "Simplified. " + p.simplified, block);
+      }
+    }
+    const numbers = config.evidence.numbers;
+    if (Array.isArray(numbers) && numbers.length) {
+      add("h3", "Numbers in the model");
+      const details = add("details", "");
+      add("summary", "Where all " + numbers.length + " come from", details);
+      for (const n of numbers) {
+        add("strong", n.label + " · " + n.value, details);
+        const s = sources.find(s => s.id === n.source);
+        add("small", n.from, details);
+        if (n.note) add("p", n.note, details);
+        if (s) add("p", s.title + " · “" + n.passage + "”", details);
       }
     }
     add("h3", "Model limits");

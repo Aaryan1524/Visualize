@@ -222,3 +222,39 @@ export function parseSnapshots({ before, after, blobs }) {
     try { snapshot?.dispose(); } finally { api.close(); }
   }
 }
+
+// A model file on its own, for the evidence gate. The parser knows a number from a
+// comment, a pattern, a template or a string, and reads every way of writing one.
+const seen = new Map();
+export function numbersInCode(text) {
+  if (seen.has(text)) return seen.get(text);
+  const files = new Map([["/v/model.mjs", text], ["/v/tsconfig.json", JSON.stringify({ files: ["model.mjs"],
+    compilerOptions: { allowJs: true, noResolve: true, noEmit: true, noLib: true, types: [], moduleDetection: "force" } })]]);
+  const api = new API({ fs: {
+    fileExists: path => files.has(path), directoryExists: path => path === "/" || path === "/v", readFile: path => files.get(path) ?? null,
+    getAccessibleEntries: () => ({ files: [], directories: [] }), realpath: path => path,
+  } });
+  let snapshot;
+  try {
+    snapshot = api.updateSnapshot({ openProjects: ["/v/tsconfig.json"] });
+    const { program } = snapshot.getProjects()[0], src = program.getSourceFile("/v/model.mjs");
+    const broken = program.getSyntacticDiagnostics()[0];
+    if (broken) throw new Error("model.mjs has a syntax error on line " + lineAt(src, broken.pos) + ".");
+    const found = [];
+    const visit = (n, parent) => {
+      if (n.kind === K.NumericLiteral || n.kind === K.BigIntLiteral) {
+        const negative = parent?.kind === K.PrefixUnaryExpression && parent.operator === K.MinusToken;
+        const call = parent?.kind === K.CallExpression && parent.expression !== n && parent.expression.name?.text;
+        const role = ["toFixed", "toPrecision"].includes(call) ? "digits"
+          : parent?.kind === K.BinaryExpression && parent.right === n && parent.operatorToken.kind === K.SlashToken ? "divisor" : "value";
+        found.push({ value: Number(n.text.replace(/n$/, "")) * (negative ? -1 : 1), role });
+      }
+      n.forEachChild(child => visit(child, n));
+    };
+    visit(src);
+    seen.set(text, found);
+    return found;
+  } finally {
+    try { snapshot?.dispose(); } finally { api.close(); }
+  }
+}

@@ -36,6 +36,21 @@ test("beads keep their spacing and move at the speed they are given", () => {
   places(flow.mesh).forEach((p, i) => assert.equal(sizeOf(flow.mesh, i), p.x > 0 ? 1 : 0));
 });
 
+test("a run with half the beads for its length has beads twice as fast and twice as far apart", () => {
+  const path = square(), length = path.getLength(), out = 3, spacing = out / 2 / 6, beads = Math.round((length - out) / spacing);
+  const flow = (first: number): ReturnType<typeof chargeFlow> => chargeFlow(path, { spacing, size: 0.05, color: 1, first, runs: [{ length: out, beads: 6 }, { length: length - out, beads }] });
+  const one = flow(0), other = flow(0.5), front = places(one.mesh).filter((p) => p.z === 1 && p.x > -1.6 && p.x < 1).map((p) => p.x);
+  assert.equal(one.mesh.count, 6 + beads);
+  front.slice(1).forEach((x, i) => assert.ok(Math.abs(x - front[i]! - 2 * spacing) < 0.01));
+  const between = places(other.mesh).filter((p) => p.z === 1 && p.x > front[0]! && p.x < front[1]!);
+  assert.equal(between.length, 1, "a second loop fits its beads in between");
+  assert.ok(Math.abs(between[0]!.x - front[0]! - spacing) < 0.01);
+  const at = places(one.mesh).findIndex((p) => p.x === front[1]), back = places(one.mesh).findIndex((p) => p.z === -1 && Math.abs(p.x) < 0.5), was = places(one.mesh);
+  one.update(0.2, 0.5);
+  assert.ok(Math.abs(places(one.mesh)[at]!.x - was[at]!.x - 0.2) < 0.01, "twice the speed it is given");
+  assert.ok(Math.abs(was[back]!.x - places(one.mesh)[back]!.x - 0.1) < 0.01);
+});
+
 test("electrons stay in the wire and drift only when pushed", () => {
   const run = (drift: number): number => {
     const wire = conductor({ length: 4, radius: 0.7, atom: 1, electron: 2, sheath: 3, electrons: 200 });

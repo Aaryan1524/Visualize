@@ -15,6 +15,16 @@ export function priceAt(year, { growth, calm = 0, breadPct = 0 }) {
   return ((1 + growth / 100) ** early * (1 + slower / 100) ** late) / (1 + breadPct / 100) ** year;
 }
 
+/** Slide from one state to the next, so the learner can watch the change. */
+export function slide(shown, sim, step) {
+  const want = { years: sim.years ?? 24, growth: sim.growth ?? 3, price: sim.priceNow ?? 1, bread: sim.breadTimes ?? 1, saved: sim.savedCoins ?? 20, buys: sim.buys ?? 20, pay: sim.payCoins ?? 20 };
+  // The coins in town. Spending them faster, or baking more, changes the price and not their number.
+  want.money = want.price * want.bread / (sim.faster > 0 ? 2 : 1);
+  if (!shown) return want;
+  for (const k in want) shown[k] = Math.abs(want[k] - shown[k]) < 0.004 ? want[k] : shown[k] + (want[k] - shown[k]) * (1 - Math.exp(-step * 4));
+  return shown;
+}
+
 /** Many copies of one shape. Each frame says where they are; the rest stay hidden. */
 function crowd(group, geometry, material, most) {
   const mesh = new THREE.InstancedMesh(geometry, material, most), m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -84,9 +94,8 @@ export function mount(canvas, ctx = {}) {
     resize: () => stage.resize(),
     getCalloutPos: (id) => stage.projectAnchor(id),
     update(dt, sim = {}) {
-      const step = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0.016, want = { years: sim.years ?? 24, growth: sim.growth ?? 3, price: sim.priceNow ?? 1, bread: sim.breadTimes ?? 1, saved: sim.savedCoins ?? 20, buys: sim.buys ?? 20, pay: sim.payCoins ?? 20 };
-      // Slide from one state to the next, so the learner can watch the change.
-      if (!shown) shown = { ...want }; else for (const k in want) shown[k] = Math.abs(want[k] - shown[k]) < 0.004 ? want[k] : shown[k] + (want[k] - shown[k]) * (1 - Math.exp(-step * 4));
+      const step = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0.016;
+      shown = slide(shown, sim, step);
       const { price } = shown;
       loaves.start(); costs.start();
       const baked = 4 * shown.bread;
@@ -99,7 +108,7 @@ export function mount(canvas, ctx = {}) {
       tag.write(`${few(price)} ${few(price) === "1" ? "coin" : "coins"} each`); tag.group.position.set(STALL, FLOOR + Math.max(1.55 + (baked > 4.02 ? 0.45 : 0), price * COIN + 0.55), 0.1);
       out.set({ from: [STALL - 2.3, FLOOR + 0.25, -0.6], to: [STALL + 2.3, FLOOR + 0.25, -0.6], lift: 3.0, width: 0.02 });
       // One coin on the way for each coin in town. Faster spending means the same coins come by more often.
-      const speed = sim.faster > 0 ? 2 : 1, many = Math.round(4 * price * shown.bread / speed); turn = (turn + step * 0.07 * speed) % 1;
+      const speed = sim.faster > 0 ? 2 : 1, many = Math.round(4 * shown.money); turn = (turn + step * 0.07 * speed) % 1;
       going.start(); for (let i = 0; i < many; i++) { out.at((turn + i / many) % 1, at); going.put(at.x, at.y, at.z + 0.06, 0.92); } going.end();
       saved.start(); for (let i = 0, left = shown.saved; left > 0.04 && i < 4; i++, left -= 10) stack(saved, Math.min(10, left), JAR + (i % 2 ? 0.27 : -0.27), FLOOR + 0.04, i < 2 ? 0.2 : -0.28); saved.end();
       const spot = (i, z = 0.05) => [TRAY + ((i % 5) - 2) * 0.62, FLOOR + Math.floor(i / 5) * 0.42, z];
@@ -107,7 +116,7 @@ export function mount(canvas, ctx = {}) {
       for (let i = 0; i < 30; i++) { const part = clamp(shown.buys - i, 0, 1); if (part > 0.04) bought.put(...spot(i), 0.92 * Math.cbrt(part)); else if (i < 20) { const [x, y] = spot(i); gaps.put(x, y + 0.16, -0.1, 0.8); } }
       bought.end(); gaps.end();
       // The bars keep one scale until they would leave the picture. Years at the lower rate are blue.
-      const rule = { growth: shown.growth, calm: sim.calm ?? 0, breadPct: sim.breadPct ?? 0 }, last = Math.round(want.years), tall = 1.3 / Math.max(2.6, price, priceAt(last, rule));
+      const rule = { growth: shown.growth, calm: sim.calm ?? 0, breadPct: sim.breadPct ?? 0 }, last = Math.round(sim.years ?? 24), tall = 1.3 / Math.max(2.6, price, priceAt(last, rule));
       bars.start(); slower.start(); for (let y = 0; y < last; y++) (rule.calm > 0 && y > TURN ? slower : bars).put(barX(y), STRIP, 0, 1, priceAt(y, rule) * tall, 1); bars.end(); slower.end();
       today.position.set(barX(last), STRIP, 0); today.scale.y = price * tall;
       const pay = sim.pay > 0; parts.pay.userData.hiddenBySim = !pay; parts.years.userData.hiddenBySim = pay;

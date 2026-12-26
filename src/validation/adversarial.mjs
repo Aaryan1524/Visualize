@@ -1,6 +1,9 @@
 // Seeded-defect adversarial evaluation suite for Milestone 4.4 Domain Quality.
 // Tests both clean baselines (verifying zero false positives) and 16 realistic planted faults
 // across evidence, semantic review, benchmarks, dimensional checks, signatures, freshness, and spec edits.
+import { numberIssues } from "../evidence/numbers.mjs";
+import { pictureIssues } from "../evidence/picture.mjs";
+import { markChecked, traceReport } from "../evidence/trace.mjs";
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { validateEvidence } from "../evidence/validate.mjs";
@@ -18,6 +21,21 @@ import { validateExportArtifact } from "./export-gate.mjs";
 import { compileSpecToStudio } from "../spec/compile.mjs";
 
 export const ADVERSARIAL_SCHEMA = "visualize.adversarial/1";
+
+// A one-step lesson whose only number is worked out from its source.
+function tracedFixture(patch = () => {}) {
+  const passage = "Cache 3 cycles. Memory 240 cycles.";
+  const doc = {
+    schema: "visualize.spec/1", parameters: [], steps: [{ title: "The wait", narration: "Main memory takes 80 nanoseconds." }],
+    model: { constants: [{ id: "memNs", label: "Memory", value: 80, unit: "ns" }], equations: [] },
+    numbers: { memNs: { source: "paper", passage, calculated: "240 / 3", why: "At 3 cycles a nanosecond." } },
+    evidence: { sources: [{ id: "paper", url: "https://doi.org/10.1/x", sha256: "a".repeat(64) }], coverage: [{ title: ["slow"], narration: ["slow"] }], cases: [] },
+    claims: [{ id: "slow", kind: "derived", text: "Memory takes 80 ns.", basis: "240 / 3", steps: [0], sources: ["paper"], passages: { paper: passage } }],
+  };
+  patch(doc);
+  return doc;
+}
+function refuse(problems) { if (problems.length) throw new Error(problems.join(" ")); }
 
 function buildCleanLessonFixture() {
   return {
@@ -39,6 +57,9 @@ function buildCleanLessonFixture() {
           title: "Schwarzschild Metric Reference",
           location: "Section 3.1",
           url: "https://example.org/schwarzschild",
+          type: "textbook",
+          publisher: "Example University Press",
+          why: "Stands in for a graduate textbook in this fixture.",
           accessed: "2026-01-10",
           recheckBy: "2027-06-01",
           sha256: "1".repeat(64),
@@ -223,6 +244,48 @@ export function runAdversarialSuite({ models = {} } = {}) {
         cfg.evidence.claims[0].text = "At 10 solar masses, the Schwarzschild radius is 31.5 km.";
         validateEvidence(cfg);
       },
+    },
+    {
+      id: "encyclopedia-as-only-source",
+      category: "semantic",
+      description: "Rest a claim on an encyclopedia page declared as a textbook",
+      expectMatch: /needs a credible source/i,
+      expectFailure: () => {
+        const cfg = buildCleanLessonFixture();
+        cfg.evidence.sources[0].url = "https://en.wikipedia.org/wiki/Schwarzschild_radius";
+        validateEvidence(cfg);
+      },
+    },
+    {
+      id: "model-number-without-origin",
+      category: "numerical",
+      description: "Change a constant without changing the calculation behind it",
+      expectMatch: /but 240 \/ 3 gives 80/,
+      expectFailure: () => refuse(numberIssues(tracedFixture(d => { d.model.constants[0].value = 100; }))),
+    },
+    {
+      id: "source-changed-under-a-line",
+      category: "freshness",
+      description: "Repin a source without rereading the lines that rest on it",
+      expectMatch: /step\.0\.narration/,
+      expectFailure: () => {
+        const doc = tracedFixture();
+        markChecked(doc, traceReport(doc).due.map(l => l.id));
+        doc.evidence.sources[0].sha256 = "b".repeat(64);
+        refuse(traceReport(doc).due.map(l => l.id));
+      },
+    },
+    {
+      id: "picture-true-to-no-source",
+      category: "provenance",
+      description: "Call part of a drawing true without a claim that has a source",
+      expectMatch: /which has no source/,
+      expectFailure: () => refuse(pictureIssues(tracedFixture(d => {
+        d.visual = { view: "scene" };
+        d.claims.push({ id: "guess", kind: "illustrative", text: "The cache sits beside the chip." });
+        d.entities = [{ id: "chip" }, { id: "cache" }, { id: "memory" }];
+        d.picture = { parts: d.entities.map(e => ({ part: e.id, shows: "Where this part really is.", claims: ["guess"] })) };
+      }))),
     },
     {
       id: "unaccounted-number-in-narration",

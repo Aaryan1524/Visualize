@@ -51,6 +51,7 @@ test("a chain the model does not support cannot be built", () => {
   refuse(w => { w.set.inletBlockedPct = 20; }, /preset with the same settings/);
   refuse(w => { w.set = { inletBlockedPct: 0 }; }, /away from its default/);
   refuse(w => { w.chain[0].part = "wing"; }, /a part to show/);
+  refuse(w => { w.callouts = [{ target: "wing", label: "Here" }]; }, /up to 2 callouts on existing parts/);
   refuse(w => { w.html = "<b>"; }, /Unknown what-if field/);
   refuse((w, spec) => { spec.requiredCapabilities = spec.requiredCapabilities.filter(c => c !== "what-ifs-v1"); }, /Require what-ifs-v1/);
 });

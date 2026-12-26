@@ -6,6 +6,7 @@
   "about": "Explore how arrival rate and service capacity drive M/M/1 queueing delay.",
   "intent": "simulate",
   "domain": "systems",
+  "selfContained": "Every result follows from the stated formula for an ideal queue.",
   "engine": "A",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "conditional-readouts-v1", "session-v1"],
@@ -88,6 +89,24 @@
       }
     }
   ],
+  "numbers": {
+    "1000": {
+      "calculated": "1000",
+      "why": "Milliseconds in a second.",
+      "in": [
+        "waitMs"
+      ]
+    },
+    "arrival": {
+      "chosen": "An example load well below the limit."
+    },
+    "capacity": {
+      "chosen": "A round capacity, so the load reads directly as a percentage."
+    },
+    "knee.arrival": {
+      "chosen": "Close to the limit, where the wait starts to climb steeply."
+    }
+  },
   "claims": [
     { "id": "knee", "text": "Mean queueing wait scales with rho / (1 - rho) under M/M/1 assumptions.", "basis": "Standard M/M/1 steady-state waiting time formula.", "kind": "simulated", "steps": [0, 1], "entityIds": ["queue"] },
     { "id": "saturation", "text": "When arrival rate equals or exceeds capacity, steady-state queue length diverges.", "basis": "Stability condition rho < 1.", "kind": "simulated", "steps": [1], "entityIds": ["gate"] }

@@ -46,7 +46,7 @@ const html = studioPage({
   camera: { preset: "core_burner", zoom: 1.45 },
   sim: { throttlePct: 100 },                 // Step overrides ONLY — never override variant-owned keys!
   callouts: [                                // HARD MAX 2 (Engine A) / MAX 1 outer-margin (Engine C)
-    { target: "compressor", label: "30× compressor", place: "top" }, // place: "top"|"bottom"|"left"|"right"
+    { target: "compressor", label: "{squeeze} compressor", place: "top" }, // {id} shows a slider or reading live. place: "top"|"bottom"|"left"|"right"
   ],
   tryOut: {                                  // Include 1-2 verified challenges (usually on final step)
     prompt: "Reach ≥ 90% throttle in Fighter mode.",

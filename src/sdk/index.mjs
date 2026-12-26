@@ -6,6 +6,11 @@ export { resolveLessonLink } from "./links.mjs";
 export { normalizeStudioConfig } from "../contracts/studio.mjs";
 export { studioPage, embeddedModel } from "../compiler/studio-page.mjs";
 export { extractStudioConfigFromHtml } from "../contracts/embedded.mjs";
+export { SOURCE_TYPES, classifySource } from "../evidence/credibility.mjs";
+export { researchReport, requireResearch } from "../evidence/research.mjs";
+export { modelNumbers, numberIssues } from "../evidence/numbers.mjs";
+export { lessonLines, markChecked, traceReport } from "../evidence/trace.mjs";
+export { markLooked, pictureIssues, pictureNotes, pictureWarnings, readDrawing } from "../evidence/picture.mjs";
 export { validateEvidence } from "../evidence/validate.mjs";
 export { verifySources, requireCurrent } from "../evidence/source-proof.mjs";
 export {

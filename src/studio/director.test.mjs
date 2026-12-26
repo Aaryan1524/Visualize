@@ -228,6 +228,7 @@ test("embedded runtime exposes window.__studio, evaluates live tryOut, and resol
       querySelector() { return null; },
       querySelectorAll() { return []; },
       closest() { return null; },
+      getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; },
     };
     return el;
   };
@@ -338,6 +339,10 @@ function runRuntime(spec, opts = {}) {
       querySelector() { return null; },
       querySelectorAll() { return []; },
       closest() { return null; },
+      getBoundingClientRect() {
+        const [left, top, right, bottom] = (!this.hidden && this.rect) || [0, 0, 0, 0];
+        return { left, top, right, bottom, width: right - left, height: bottom - top };
+      },
     };
   };
 
@@ -350,6 +355,7 @@ function runRuntime(spec, opts = {}) {
       "sd-prev", "sd-play", "sd-next", "sd-reset-btn",
     ].map((id) => [id, makeEl()]),
   );
+  for (const [id, rect] of Object.entries(opts.rects ?? {})) ids.get(id).rect = rect;
 
   const documentMock = {
     documentElement: makeEl("html"),
@@ -363,8 +369,8 @@ function runRuntime(spec, opts = {}) {
   };
 
   const windowMock = {
-    innerWidth: 1280,
-    innerHeight: 720,
+    innerWidth: opts.size?.[0] ?? 1280,
+    innerHeight: opts.size?.[1] ?? 720,
     devicePixelRatio: 2,
     location: { hash: opts.hash ?? "" },
     addEventListener() {},
@@ -405,6 +411,98 @@ function runRuntime(spec, opts = {}) {
     sandbox,
   };
 }
+
+function labelScene(anchors) {
+  const spec = sampleSpec();
+  spec.engineBundle = `
+    globalThis.STUDIO_SCENE = { mount: () => ({
+      update() {}, setCamera() {}, setFocus() {}, setReveal() {}, setTheme() {}, resetCamera() {},
+      getCalloutPos: (target) => (${JSON.stringify(anchors)})[target] ?? null,
+    }) };
+  `;
+  return spec;
+}
+
+test("labels stay clear of an open challenge and keep their place below it", () => {
+  const rects = { "sd-challenge": [20, 135, 250, 262] };
+  const at = (y) => {
+    const { api } = runRuntime(labelScene({ nozzle: { x: 300, y } }), { rects });
+    api.seekStep(1);
+    return api.state().callouts[0];
+  };
+  const beside = at(220);
+  assert.ok(beside.y < 262 && beside.y + beside.h > 135, "the label should sit at the height of the panel");
+  assert.ok(beside.x >= 250, `label at x ${beside.x} is under the challenge`);
+  assert.equal(at(420).x, 300 - 54 - 130, "a label below the panel should not move");
+});
+
+test("when the guide brings back a step's own picture, its labels come back too", () => {
+  const spec = labelScene({ fan: { x: 634, y: 204 }, nozzle: { x: 300, y: 420 } });
+  spec.mode = "studio";
+  spec.spec = { steps: [] };
+  spec.controls.push({ id: "view", label: "View", min: 0, max: 4, step: 1, hidden: true });
+  const [first, second] = spec.variants;
+  first.defaults.view = second.defaults.view = 0;
+  spec.steps[0].callouts = [{ target: "fan", label: "Opening label" }];
+  spec.steps[1].callouts = [{ target: "nozzle", label: "Close-up label" }];
+  spec.steps[1].sim = { view: 4 };
+  const { api } = runRuntime(spec), shown = () => api.state().callouts.map((c) => c.label).join();
+  api.seekStep(1);
+  api.setVariant(second.name);
+  assert.equal(shown(), "Opening label");
+  api.setSim({ view: 4 });
+  assert.equal(shown(), "Close-up label");
+  // An answer with labels of its own shows those.
+  api.setVariant(second.name);
+  api.causes = { labels: [{ target: "fan", label: "It has stopped" }] };
+  api.refreshView();
+  api.settle(1);
+  assert.equal(shown(), "It has stopped");
+});
+
+test("a label can follow a slider or a reading, and may only name one that exists", () => {
+  const spec = labelScene({ nozzle: { x: 300, y: 420 } }), id = spec.controls[0].id;
+  spec.steps[1].callouts = [{ target: "nozzle", label: `Now {${id}}` }];
+  const { api } = runRuntime(spec);
+  api.seekStep(1);
+  const before = api.state().callouts[0].label;
+  api.setSim({ [id]: spec.controls[0].max });
+  api.settle(1);
+  assert.match(before, /^Now \d/);
+  assert.notEqual(api.state().callouts[0].label, before);
+  spec.steps[1].callouts[0].label = "Now {nothing}";
+  assert.throws(() => runRuntime(spec), /reads \{nothing\}, which is not a slider or a reading/);
+});
+
+test("a label in the row beside the guide clears the challenge, and its line runs between panel and model", () => {
+  const spec = labelScene({ fan: { x: 634, y: 204 }, core: { x: 465, y: 526 } });
+  spec.mode = "studio"; // The guide only exists in lessons with both views.
+  spec.steps[1].callouts = spec.steps[0].callouts.slice(0, 2);
+  const { api, sandbox } = runRuntime(spec, { rects: { "sd-challenge": [20, 135, 250, 262] } });
+  api.learning = { layout: () => ({ left: 964, top: 123, plotTop: 720 }) };
+  sandbox.document.getElementById("studio-canvas").__studioStage = { getSubjectBounds: () => ({ left: 264 }) };
+  api.seekStep(1);
+  const core = api.state().callouts.find((c) => c.target === "core");
+  assert.equal(core.y, 123, "the label should share the guide's row");
+  assert.ok(core.x >= 250, `label at x ${core.x} is under the challenge`);
+  const lines = sandbox.document.getElementById("sd-callout-svg").children.map((n) => n.getAttribute("d")).filter(Boolean);
+  const turn = Number(lines[1].split("L")[1].split(",")[0]);
+  assert.ok(turn > 250 && turn < 264, `line at x ${turn} should run between 250 and 264`);
+});
+
+test("phone labels stay between the step strip and Tune", () => {
+  const { api } = runRuntime(labelScene({ fan: { x: 250, y: 235 }, core: { x: 138, y: 369 } }), {
+    size: [360, 640],
+    rects: { "sd-steps": [54, 180, 306, 214], "sd-tune": [20, 375, 340, 529], "sd-subtitle": [160, 344, 200, 369] },
+  });
+  api.toggleControls(true);
+  const boxes = api.state().callouts;
+  assert.equal(boxes.length, 2);
+  for (const { label, y, h } of boxes) {
+    assert.ok(y >= 214, `"${label}" at y ${y} is under the step strip`);
+    assert.ok(y + h <= 344, `"${label}" ends at y ${y + h}, under Tune or captions`);
+  }
+});
 
 test("diagnostics() exposes rawCalloutCount, registeredIds, cameraPresets, controls, and clean compile state", () => {
   const spec = sampleSpec();

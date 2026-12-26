@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { validateExportArtifact } from "../src/validation/export-gate.mjs";
+import { buildReviewBrief, verifyReviewFile } from "./studio-review.mjs";
 import { extractStudioConfigFromHtml } from "./studio-voice.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -104,8 +106,12 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       assert.ok(!buildSrc.includes(JSON.stringify(ROOT)), "Builds must not embed a local checkout path");
       assert.ok(buildSrc.includes(`hint: ${JSON.stringify(tc.hint)}`), `build.mjs must set hint to ${JSON.stringify(tc.hint)}`);
 
+      // Without sources the build stops and says what is missing.
+      assert.throws(() => execFileSync(process.execPath, [join(projDir, "build.mjs")], { stdio: "pipe" }),
+        err => /Finish the research before building/.test(String(err.stderr)));
+
       // 3. Running build.mjs WITHOUT --out for an external --dir must write into <dir>/dist/<slug>.html (never repo dist/)
-      execFileSync(process.execPath, [join(projDir, "build.mjs")], {
+      execFileSync(process.execPath, [join(projDir, "build.mjs"), "--preview"], {
         stdio: "pipe",
         cwd: TMP_ROOT,
       });
@@ -114,7 +120,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
 
       // 4. Also verify explicit --out works and inspect extracted STUDIO_CONFIG
       const outHtml = join(TMP_ROOT, `${tc.slug}.html`);
-      execFileSync(process.execPath, [join(projDir, "build.mjs"), "--out", outHtml], {
+      execFileSync(process.execPath, [join(projDir, "build.mjs"), "--preview", "--out", outHtml], {
         stdio: "pipe",
         cwd: ROOT,
       });
@@ -139,7 +145,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       assert.equal(cfg.engine, tc.engine);
       assert.equal(cfg.mode, tc.slug === "raft-demo" ? "studio" : "interactive");
       if (tc.slug === "raft-demo") {
-        execFileSync(process.execPath, [join(projDir, "build.mjs"), "--mode", "interactive", "--out", outHtml]);
+        execFileSync(process.execPath, [join(projDir, "build.mjs"), "--preview", "--mode", "interactive", "--out", outHtml]);
         const other = extractStudioConfigFromHtml(readFileSync(outHtml, "utf8"));
         assert.deepEqual(other, { ...cfg, mode: "interactive" });
       }
@@ -147,6 +153,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
       assert.equal(cfg.evidence, undefined);
       const evidence = JSON.parse(readFileSync(join(projDir, "evidence.json"), "utf8"));
       assert.equal(evidence.draft, true);
+      assert.deepEqual(evidence.picture, { parts: [] }, "a new project starts with an empty picture note");
       assert.equal(evidence.version, 2);
       assert.deepEqual(evidence.coverage, []);
       assert.deepEqual(evidence.cases, []);
@@ -200,7 +207,7 @@ describe("scripts/new-studio.mjs 2-Engine scaffolder", () => {
     assert.match(stdout, /Engine C/);
     assert.ok(existsSync(join(dirOk, "scene.mjs")));
     execFileSync(process.execPath, ["--test", join(dirOk, "model.test.mjs")], { stdio: "pipe", cwd: ROOT });
-    execFileSync(process.execPath, [join(dirOk, "build.mjs")], { stdio: "pipe", cwd: TMP_ROOT });
+    execFileSync(process.execPath, [join(dirOk, "build.mjs"), "--preview"], { stdio: "pipe", cwd: TMP_ROOT });
     assert.ok(existsSync(join(dirOk, "dist", "flib-ok.html")));
   });
 
@@ -246,7 +253,7 @@ describe("opening view flags", () => {
     assert.doesNotMatch(instructions, /studio-voice\.mjs/);
     writeFileSync(join(folder, "voice.json"), JSON.stringify({ marker: "cached-voice-fixture" }));
     const build = (...args) => {
-      execFileSync(process.execPath, [join(folder, "build.mjs"), "--out", out, ...args], { cwd: ROOT });
+      execFileSync(process.execPath, [join(folder, "build.mjs"), "--preview", "--out", out, ...args], { cwd: ROOT });
       return extractStudioConfigFromHtml(readFileSync(out, "utf8"));
     };
     const silent = build();
@@ -265,9 +272,9 @@ describe("opening view flags", () => {
     const stdout = run(NEW_STUDIO, "mode-options", "--topic", "LRU cache", "--mode=studio", "--dir", folder);
     assert.match(stdout, /Mode:\s+studio/);
     const generated = join(folder, "build.mjs");
-    run(generated, "--out", out);
+    run(generated, "--preview", "--out", out);
     assert.equal(config().mode, "studio");
-    run(generated, "--mode=interactive", "--out", out);
+    run(generated, "--preview", "--mode=interactive", "--out", out);
     assert.equal(config().mode, "interactive");
     const existing = join(ROOT, "examples/lru-studio/build.mjs");
     run(existing, "--mode=studio", "--out", out);
@@ -286,5 +293,180 @@ describe("opening view flags", () => {
       assert.throws(() => buildMode(flags), /interactive.*studio/);
     }
     assert.throws(() => buildMode(["--mode=auto"]), /interactive.*studio/);
+  });
+});
+
+// One finished lesson, made only with the commands an author runs. Each case spoils its own copy.
+describe("the research gate in a generated build", () => {
+  const DONE = join(TMP_ROOT, "gate-done"), SOURCES = join(ROOT, "scripts/evidence-sources.mjs");
+  const run = (...args) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd: TMP_ROOT, encoding: "utf8" });
+    return { status, stdout, stderr };
+  };
+  const ok = (...args) => {
+    const result = run(...args);
+    assert.equal(result.status, 0, result.stderr);
+    return result;
+  };
+  const build = (dir, ...flags) => run(join(dir, "build.mjs"), ...flags);
+  const edit = (dir, file, from, to) => {
+    const before = readFileSync(join(dir, file), "utf8"), after = before.replace(from, to);
+    assert.notEqual(after, before, `${file} holds ${from}`);
+    writeFileSync(join(dir, file), after);
+  };
+  const editEvidence = (dir, change) => {
+    const file = join(dir, "evidence.json"), doc = JSON.parse(readFileSync(file, "utf8"));
+    change(doc);
+    writeFileSync(file, JSON.stringify(doc, null, 2) + "\n");
+  };
+  // Read what is due, then name every line of it.
+  const recheck = dir => {
+    const args = [SOURCES, "--recheck", join(dir, "evidence.json"), "--page", join(dir, "preview.html")];
+    const ids = [...ok(...args).stdout.matchAll(/^(\S+) \((?:new|changed|reworded)\)$/gm)].map(m => m[1]);
+    assert.match(ok(...args, ...ids.flatMap(id => ["--line", id])).stdout, / 0 still due/);
+    return ids;
+  };
+  // Stands in for critique.mjs look, which needs a browser.
+  const looked = dir => {
+    const preview = join(dir, "preview.html"), round = join(dir, "critique/round-1");
+    ok(join(dir, "build.mjs"), "--preview", "--out", preview);
+    mkdirSync(round, { recursive: true });
+    writeFileSync(join(round, "facts.json"), JSON.stringify({ drawing: extractStudioConfigFromHtml(readFileSync(preview, "utf8")).drawing, findings: [] }));
+    writeFileSync(join(round, "notes.json"), "{}");
+    ok(SOURCES, "--picture", join(dir, "evidence.json"), "--saw", "The rail holds its tiles and one arc joins the key to its tile.", "--look", join(dir, "critique"));
+  };
+  const spoiled = name => {
+    const dir = join(TMP_ROOT, "gate-" + name);
+    cpSync(DONE, dir, { recursive: true });
+    rmSync(join(dir, "dist"), { recursive: true, force: true });
+    return dir;
+  };
+  // The build stops for exactly these reasons, and writes no page.
+  const stops = (dir, ...reasons) => {
+    const { status, stderr } = build(dir);
+    assert.equal(status, 1, "The build must stop. " + stderr);
+    assert.match(stderr, /^Finish the research before building\./);
+    const found = [...stderr.matchAll(/^ {2}- (.*)$/gm)].map(m => m[1]);
+    assert.equal(found.length, reasons.length, stderr);
+    reasons.forEach((reason, i) => assert.match(found[i], reason));
+    assert.equal(existsSync(join(dir, "dist")), false, "A stopped build writes no page");
+  };
+
+  before(() => {
+    ok(NEW_STUDIO, "gate-done", "--topic", "Gate fixture", "--engine", "C", "--dir", DONE);
+    edit(DONE, "build.mjs", "push intensity into the peak operating zone", "push intensity to 85% or more");
+    const evidence = join(DONE, "evidence.json"), preview = join(DONE, "preview.html"), saved = join(DONE, ".sources");
+    ok(join(DONE, "build.mjs"), "--preview", "--out", preview);
+    const { coverage } = JSON.parse(ok(SOURCES, "--outline", preview).stdout);
+    for (const fields of coverage) for (const field of Object.keys(fields)) {
+      fields[field] = Object.hasOwn(fields, "prompt") && field !== "title" ? ["rail", "peak"] : ["rail"];
+    }
+    mkdirSync(saved);
+    writeFileSync(join(saved, "bench.txt"), "Invented text for this test.\nThe rail follows its input directly.\nThe bench ran at 60 units.\n");
+    const sha256 = ok(SOURCES, "--hash", join(saved, "bench.txt")).stdout.trim();
+    const gain = { field: "gain", min: 1.4 };
+    const origins = ["1.45", "10", "100", "0.5", "90", "1.2", "94", "65", "0.28", "42", "96", "0.45", "1.15", "40", "80"];
+    writeFileSync(evidence, JSON.stringify({
+      version: 2,
+      sources: [{ id: "bench", title: "Invented bench notes", location: "Whole text", url: "https://www.nasa.gov/visualize-test-fixture",
+        accessed: "2026-01-02", recheckBy: "2999-01-01", sha256 }],
+      limits: ["This lesson only exists for a test."],
+      claims: [
+        { id: "rail", kind: "sourced", text: "The rail follows its input.", basis: "The notes say so.", steps: [0, 1, 2],
+          sources: ["bench"], passages: { bench: "The rail follows its input directly." } },
+        { id: "peak", kind: "derived", text: "High-Output at 85% or more reaches the peak.", basis: "The challenge asks for both.", steps: [2],
+          when: "success", checks: [gain, { field: "intensity", min: 85 }] },
+      ],
+      numbers: { 60: { source: "bench", passage: "The bench ran at 60 units." },
+        ...Object.fromEntries(origins.map(n => [n, { chosen: "Chosen to keep the test model simple." }])) },
+      picture: { parts: [{ part: "core", shows: "The rail with its tiles.", claims: ["rail"] },
+        { part: "flow", shows: "A link from key to tile.", simplified: "The link is drawn as one plain arc." }] },
+      coverage,
+      cases: [["passes", "boosted", 1.45, true], ["fails", "baseline", 1, false]].map(([id, variant, eq, accepted]) => (
+        { id, claim: "peak", step: 2, variant, params: { intensity: 90 }, accepted, basis: "Set by the preset.", checks: [{ field: "gain", eq }] })),
+    }, null, 2) + "\n");
+    assert.match(ok(SOURCES, "--ready", evidence, "--sources", saved).stdout, /Every quotation is in its saved source/);
+    ok(join(DONE, "build.mjs"), "--preview", "--out", preview);
+    assert.ok(recheck(DONE).includes("step.2.narration"));
+    looked(DONE);
+    const { status, stderr } = build(DONE);
+    assert.equal(status, 0, stderr);
+  });
+
+  it("builds a finished lesson that the source check and the export gate accept", () => {
+    const page = join(DONE, "dist/gate-done.html"), config = extractStudioConfigFromHtml(readFileSync(page, "utf8"));
+    assert.equal(config.title, "Gate fixture");
+    assert.equal(config.preview, undefined);
+    assert.equal(JSON.parse(ok(SOURCES, page, "--sources", join(DONE, ".sources")).stdout).matches.length, 1);
+    assert.deepEqual(validateExportArtifact(readFileSync(page)).errors, []);
+  });
+
+  it("titles a preview Draft, and no final check takes it", () => {
+    const page = join(DONE, "preview.html"), config = extractStudioConfigFromHtml(readFileSync(page, "utf8"));
+    assert.equal(config.title, "Draft · Gate fixture");
+    const { status, stderr } = run(SOURCES, page, "--sources", join(DONE, ".sources"));
+    assert.equal(status, 1);
+    assert.match(stderr, /This page is a preview/);
+    assert.deepEqual(validateExportArtifact(readFileSync(page)).errors.map(e => e.code), ["STUDIO_PREVIEW"]);
+    assert.throws(() => buildReviewBrief({ htmlPath: page }), /This page is a preview/);
+    assert.match(verifyReviewFile(page, null).errors[0], /This page is a preview/);
+  });
+
+  it("stops until every line has been read against its evidence", () => {
+    const dir = spoiled("unread");
+    editEvidence(dir, doc => { delete doc.trace; });
+    stops(dir, /^\d+ lines are due for a check against the evidence/);
+  });
+
+  it("stops for a model number without an origin", () => {
+    const dir = spoiled("number");
+    edit(dir, "model.mjs", "intensity * gain * 1.2", "intensity * gain * 1.2 + 7.25");
+    recheck(dir);
+    stops(dir, /^The number 7\.25 \(model\.mjs\) has no origin/);
+  });
+
+  for (const [name, from, to, line] of [
+    ["sentence", "push intensity to 85% or more", "push intensity to 95% or more", "step\\.2\\.narration"],
+    ["label", 'label: "Intensity"', 'label: "Intensity, tested to 500"', "controls"],
+    ["default", "defaults: { gain: 1.45,", "defaults: { gain: 1.5,", "controls"],
+  ]) {
+    it(`stops when a ${name} changes under a line that was already read`, () => {
+      const dir = spoiled(name);
+      edit(dir, "build.mjs", from, to);
+      stops(dir, new RegExp(`^1 line is due for a check against the evidence: ${line}\\.`));
+    });
+  }
+
+  it("only reminds the author when a label is reworded without a figure", () => {
+    const dir = spoiled("reworded");
+    edit(dir, "build.mjs", 'label: "Intensity"', 'label: "Strength"');
+    const { status, stderr } = build(dir);
+    assert.equal(status, 0, stderr);
+    assert.match(stderr, /Reminder\. Reworded .*: controls\./);
+  });
+
+  it("stops for an invented quotation, with or without the saved source", () => {
+    const dir = spoiled("quotation");
+    editEvidence(dir, doc => { doc.claims[0].passages.bench = "The rail never fails anywhere."; });
+    recheck(dir);
+    const unread = /^The quotations from bench have not been compared with its saved text/;
+    stops(dir, unread, /^rail quotes bench, but its saved text does not say that/);
+    rmSync(join(dir, ".sources"), { recursive: true });
+    stops(dir, unread);
+  });
+
+  it("stops without a picture note", () => {
+    const dir = spoiled("picture");
+    editEvidence(dir, doc => { delete doc.picture; });
+    stops(dir, /^Add a picture note/);
+  });
+
+  it("stops when the drawing changes after somebody looked at it", () => {
+    const dir = spoiled("drawing");
+    writeFileSync(join(dir, "scene.mjs"), readFileSync(join(dir, "scene.mjs"), "utf8") + "\nglobalThis.moved = true;\n");
+    stops(dir, /^The drawing or its evidence has changed since somebody last looked at it/);
+    assert.match(run(SOURCES, "--picture", join(dir, "evidence.json"), "--saw", "I did not look at it again, but I am sure that it is fine.", "--look", join(dir, "critique")).stderr, /not of this drawing/);
+    looked(dir);
+    assert.equal(build(dir).status, 0);
   });
 });

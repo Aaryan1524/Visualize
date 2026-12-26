@@ -21,6 +21,8 @@ export interface CellStream {
   mesh: THREE.InstancedMesh;
   /** Volume that crossed each gate: into the first section, between sections, out of the last. Negative runs backwards. */
   advance(crossed: number[]): void;
+  /** Give every marked cell its own colour back. */
+  clearMarks(): void;
   /** Volume inside each section now. */
   volumes(): number[];
   /** Place the cells. displace moves a point with the walls around it. */
@@ -91,6 +93,7 @@ export function cellStream(o: CellStreamOptions): CellStream {
         if (crossed[k]) slipping[k] = crossed[k]! < 0;
       }
     },
+    clearMarks: () => slipped.forEach((range) => range.fill(0)),
     volumes: () => o.sections.map((_, k) => gate[k]! - gate[k + 1]!),
     place(seconds, displace) {
       // A marked cell keeps its own colour, also while the rest of the blood is dimmed.

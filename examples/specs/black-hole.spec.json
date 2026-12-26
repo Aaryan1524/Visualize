@@ -551,7 +551,17 @@
           "text": "So more time passes far away during each hour there."
         }
       ],
-      "note": "To hover there you would need an engine far stronger than any we can build."
+      "note": "To hover there you would need an engine far stronger than any we can build.",
+      "callouts": [
+        {
+          "target": "near_clock",
+          "label": "Slower here"
+        },
+        {
+          "target": "far_clock",
+          "label": "Far away, not to scale"
+        }
+      ]
     },
     {
       "id": "sun",
@@ -642,7 +652,7 @@
       "callouts": [
         {
           "target": "shadow",
-          "label": "10 Suns"
+          "label": "Small hole"
         },
         {
           "target": "giant",
@@ -974,7 +984,11 @@
               "text": "So more time goes by far away for each hour there."
             }
           ],
-          "note": "To float there, you would need an engine stronger than any we can build."
+          "note": "To float there, you would need an engine stronger than any we can build.",
+          "callouts": [
+            "Slower here",
+            "Far away, not to scale"
+          ]
         },
         "sun": {
           "question": "What if it weighed as much as the Sun?",
@@ -1005,7 +1019,7 @@
           "a": "Small",
           "b": "Giant",
           "callouts": [
-            "10 Suns",
+            "Small hole",
             "4 million Suns"
           ],
           "rows": [
@@ -1172,7 +1186,7 @@
           "narration": "Strong gravity slows down time. The gold clock floats near the hole, and the silver one is far away. One hour on the gold clock takes 1.41 hours on the silver one.",
           "callouts": [
             "Near",
-            "Far away"
+            "Far away, not to scale"
           ],
           "cues": [
             {
@@ -1210,7 +1224,7 @@
           "narration": "The closer the gold clock gets, the slower it runs. Move it until one hour there lasts at least 2 hours far away. How close must it go?",
           "callouts": [
             "Move this clock",
-            "Far away"
+            "Far away, not to scale"
           ],
           "prompt": "Make one hour on the gold clock last at least 2 hours far away. Use Clock distance in Tune.",
           "success": "One hour there now lasts at least 2 hours far away.",
@@ -1291,7 +1305,11 @@
               "text": "The far interval is the local one divided by that rate."
             }
           ],
-          "note": "This is for a hovering clock. One in free fall or in orbit also slows because of its speed."
+          "note": "This is for a hovering clock. One in free fall or in orbit also slows because of its speed.",
+          "callouts": [
+            "Hovering clock",
+            "Distant clock, not to scale"
+          ]
         },
         "sun": {
           "question": "What if it had one solar mass?",
@@ -1322,7 +1340,7 @@
           "a": "Stellar",
           "b": "Supermassive",
           "callouts": [
-            "10 solar masses",
+            "Stellar mass",
             "4 million solar masses"
           ],
           "rows": [
@@ -1492,7 +1510,7 @@
           "narration": "The gold clock hovers outside the horizon, and the silver one is far away. One hour of proper time on the gold clock corresponds to 1.41 hours on the silver one.",
           "callouts": [
             "Hovering clock",
-            "Far away"
+            "Distant clock, not to scale"
           ],
           "show": [
             "farHours"
@@ -1536,7 +1554,7 @@
           "narration": "The rate depends only on radius measured in horizon radii. Find a hover radius where one local hour lasts at least 2 hours far away.",
           "callouts": [
             "Hovering clock",
-            "Distant clock"
+            "Distant clock, not to scale"
           ],
           "show": [
             "clockRate"
@@ -1564,7 +1582,7 @@
       "narration": "This is a black hole. Its gravity is so strong that nothing gets back out, not even light. The glow you see comes from hot gas that circles around it.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 0,
@@ -1599,7 +1617,7 @@
       "narration": "Light flies straight until gravity bends it. Here a beam passes a black hole and turns. Aim it closer and it turns more. Closer still, and it never comes back out.",
       "camera": {
         "preset": "front",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 1,
@@ -1642,7 +1660,7 @@
       "narration": "The gas lies flat, like the rings of Saturn. Take away the bending and a flat ring is all you see. Bring it back, and light from behind the hole climbs over the top as an arch.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 2,
@@ -1689,7 +1707,7 @@
       "narration": "The white ring is the real edge, called the event horizon. This black hole weighs as much as 10 Suns, yet it is only 59 kilometres across. The dark patch is 2.6 times as wide, because light that passes too close gets caught as well.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 3,
@@ -1724,7 +1742,7 @@
       "narration": "Strong gravity slows time itself. The gold clock hovers close to the hole, and the silver one is far away. While one hour passes on the gold clock, 1.41 hours pass on the silver one.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 4,
@@ -1739,7 +1757,7 @@
         },
         {
           "target": "far_clock",
-          "label": "Far away"
+          "label": "Far away, not to scale"
         }
       ],
       "cues": [
@@ -1759,7 +1777,7 @@
       "narration": "This explorer falls in feet first. The feet are closer, so they are pulled harder than the head. Near a small black hole like this one, that stretches a body long and thin before it even gets to the edge.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 5,
@@ -1794,7 +1812,7 @@
       "narration": "The closer the gold clock gets, the slower it runs. Move it until one hour there lasts at least 2 hours far away. How close does it have to go?",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 4,
@@ -1809,7 +1827,7 @@
         },
         {
           "target": "far_clock",
-          "label": "Far away"
+          "label": "Far away, not to scale"
         }
       ],
       "tryOut": {
@@ -1829,7 +1847,193 @@
       ]
     }
   ],
+  "numbers": {
+    "kmPerSun": {
+      "source": "einstein",
+      "passage": "(1.99×10^30kg)(3.0×10^8m/s)^2=2.95×10^3m",
+      "calculated": "2.95e3 / 1000",
+      "why": "The radius for one Sun of mass, from metres to kilometres."
+    },
+    "catchAim": {
+      "calculated": "sqrt(27) / 2",
+      "why": "The closest aim that escapes is √27 ÷ 2 edge distances."
+    },
+    "fullTurn": {
+      "calculated": "2 * 3.14159265",
+      "why": "A full circle in radians."
+    },
+    "degPerRad": {
+      "calculated": "180 / 3.14159265",
+      "why": "Degrees in one radian."
+    },
+    "fit1": {
+      "chosen": "Fitted so the turn agrees with a step-by-step calculation of the ray's path."
+    },
+    "fit2": {
+      "chosen": "Fitted so the turn agrees with a step-by-step calculation of the ray's path."
+    },
+    "fit3": {
+      "chosen": "Fitted so the turn agrees with a step-by-step calculation of the ray's path."
+    },
+    "fit4": {
+      "chosen": "Fitted so the turn agrees with a step-by-step calculation of the ray's path."
+    },
+    "oneHour": {
+      "chosen": "One hour on the clock makes the other clock's reading easy to compare."
+    },
+    "lightKmS": {
+      "chosen": "The speed of light is 299,792 km/s, rounded to a number that is easy to follow."
+    },
+    "bodyKm": {
+      "chosen": "An explorer 2 metres tall, a round figure for an adult."
+    },
+    "gravityKmS2": {
+      "source": "earth-facts",
+      "passage": "Surface gravity (mean) (m/s^2) 9.820",
+      "calculated": "9.820 / 1000",
+      "why": "From metres to kilometres, rounded."
+    },
+    "giantMass": {
+      "source": "einstein",
+      "passage": "it is estimated that a black hole of about 4 million solar masses resides at the center"
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "f4653fe82a77",
+      "saw": "The dark patch stays black at every bending setting; it used to turn gold at about a fifth. The gas moving towards you is brighter, light from behind arches over the top, and the silver clock runs ahead of the gold one."
+    },
+    "parts": [
+      {
+        "part": "shadow",
+        "shows": "A dark patch that is larger than the event horizon.",
+        "claims": [
+          "shadow-source"
+        ],
+        "simplified": "The black hole in the model does not spin."
+      },
+      {
+        "part": "disk",
+        "shows": "A flat ring of hot gas. The side that moves towards you is brighter.",
+        "claims": [
+          "gas",
+          "bright-side"
+        ],
+        "simplified": "Its colours, its streaks and its two sharp edges are chosen."
+      },
+      {
+        "part": "arch",
+        "shows": "Light from the gas behind the hole, bent over the top.",
+        "claims": [
+          "arch"
+        ],
+        "simplified": "Each ray of light is worked out, but only for a hole that does not spin."
+      },
+      {
+        "part": "near_clock",
+        "shows": "A clock near the hole that runs slower than one far away.",
+        "claims": [
+          "slow-time"
+        ],
+        "simplified": "Both clocks are drawn far larger than life. The silver one stands for a clock very far away, much further than the picture reaches."
+      },
+      {
+        "part": "explorer",
+        "shows": "A falling explorer who is stretched along the way.",
+        "claims": [
+          "tides",
+          "ripped"
+        ],
+        "simplified": "Drawn far larger than life. The explorer only stretches here. Near a small black hole a person would be torn apart."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "ee75822552e8.b4b979",
+        "step.0.narration": "8f12f7759a1e.d4c223",
+        "step.1.labels": "eb2ee58c1c3a.d6b9ba",
+        "step.1.narration": "adb9adb7a1a5.35cf4a",
+        "step.2.labels": "34f70a4c7f7a.30f41c",
+        "step.2.narration": "4c6ed1ddc2cd.1afdf9",
+        "step.3.labels": "b23aa6dfdd3a.c24903",
+        "step.3.narration": "3560a60aa819.84aab4",
+        "step.4.labels": "49640c89dc24.36edb1",
+        "step.4.narration": "9b175e4d8ce5.46ac5a",
+        "step.5.labels": "9c6490fa9d52.4af31f",
+        "step.5.narration": "2d40596fef52.d4cec3",
+        "step.6.labels": "01438b3a6094.cb68e5",
+        "step.6.narration": "178da5c0ecfc.e85ee5",
+        "step.6.prompt": "3f5482d57fd6.4d91cf",
+        "step.6.success": "3f5482d57fd6.974df6",
+        "case.rest": "51e409b0d192.83c13b",
+        "case.patch": "03ff9714014f.8ea8cd",
+        "case.slow": "458cb200a3dc.0e487f",
+        "case.close": "5435db272859.0f08ed",
+        "case.sun": "2dfb3a8cc144.252e4e",
+        "case.dark": "19321ef42290.00e84e",
+        "case.giant": "1a8ef060d7a7.7cba5a",
+        "case.beam": "c84c6b7caec3.c03b07",
+        "case.caught": "8d8ecffda441.a92d66",
+        "case.half": "3c5ccea1cebe.d7d1ef",
+        "case.not-half": "a625b1712850.4c7068",
+        "controls": "8815fc1c43c9.3e5943",
+        "about": "a5b5fe3f61f2.75b438",
+        "parts": "84d8ededcda9.68d129",
+        "answer.closer": "b49bfe383891.81cc72",
+        "answer.sun": "f910a23f3726.8d8b66",
+        "answer.no-gas": "d2a36be500a6.342887",
+        "answer.giant": "3e25b6494d9a.b2afec",
+        "guide": "915c176b3fee.790ab0",
+        "twelve.step.0.labels": "ee75822552e8.7d2dd1",
+        "twelve.step.0.narration": "8f12f7759a1e.4a1204",
+        "twelve.step.1.labels": "eb2ee58c1c3a.46a233",
+        "twelve.step.1.narration": "adb9adb7a1a5.2c770b",
+        "twelve.step.2.labels": "34f70a4c7f7a.210cf9",
+        "twelve.step.2.narration": "4c6ed1ddc2cd.42aaa2",
+        "twelve.step.3.labels": "b23aa6dfdd3a.e7c4c7",
+        "twelve.step.3.narration": "3560a60aa819.7e8113",
+        "twelve.step.4.labels": "49640c89dc24.618937",
+        "twelve.step.4.narration": "9b175e4d8ce5.264ea0",
+        "twelve.step.5.labels": "9c6490fa9d52.6ed24e",
+        "twelve.step.5.narration": "f1b52b7faa3a.0f8811",
+        "twelve.step.6.labels": "01438b3a6094.5484b8",
+        "twelve.step.6.narration": "178da5c0ecfc.934fec",
+        "twelve.step.6.prompt": "3f5482d57fd6.4d91cf",
+        "twelve.step.6.success": "3f5482d57fd6.974df6",
+        "twelve.parts": "37606a047dd2.881f61",
+        "twelve.answer.closer": "fc465d3b9bd4.975e99",
+        "twelve.answer.sun": "03c652dbb0f3.8636d0",
+        "twelve.answer.no-gas": "600d31ed5b2e.127613",
+        "twelve.answer.giant": "5dabf5356b5b.275394",
+        "twelve.guide": "c0bf07724bae.cff049",
+        "engineer.step.0.labels": "ee75822552e8.a8bfab",
+        "engineer.step.0.narration": "8f12f7759a1e.998dfe",
+        "engineer.step.1.labels": "b545ab9bcd91.7b3b9a",
+        "engineer.step.1.narration": "e3551d17dfa0.a1f6f2",
+        "engineer.step.2.labels": "f2ee5199846f.47e701",
+        "engineer.step.2.narration": "c8eeeaecb328.0849bd",
+        "engineer.step.3.labels": "b23aa6dfdd3a.da7648",
+        "engineer.step.3.narration": "3560a60aa819.d2f571",
+        "engineer.step.4.labels": "49640c89dc24.0162c7",
+        "engineer.step.4.narration": "9b175e4d8ce5.752992",
+        "engineer.step.5.labels": "9c6490fa9d52.b6130c",
+        "engineer.step.5.narration": "f1b52b7faa3a.00fb47",
+        "engineer.step.6.labels": "01438b3a6094.560d87",
+        "engineer.step.6.narration": "178da5c0ecfc.7f6fe7",
+        "engineer.step.6.prompt": "3f5482d57fd6.65256b",
+        "engineer.step.6.success": "3f5482d57fd6.953745",
+        "engineer.answer.closer": "3898b35e0c92.de4596",
+        "engineer.answer.sun": "03c652dbb0f3.4fdc46",
+        "engineer.answer.no-gas": "600d31ed5b2e.08832a",
+        "engineer.answer.giant": "ac857e4ad9d9.3d9b62",
+        "engineer.guide": "41b227464925.e362fe",
+        "number.kmPerSun": "5365df3b5369",
+        "number.gravityKmS2": "fabfeaf08aa7",
+        "number.giantMass": "693a718a8841"
+      }
+    },
     "version": 2,
     "sources": [
       {
@@ -1837,54 +2041,73 @@
         "title": "NASA Science · Anatomy of a Black Hole",
         "url": "https://science.nasa.gov/universe/black-holes/anatomy/",
         "location": "Event horizon, disk, shadow and Doppler beaming",
-        "accessed": "2026-12-23",
-        "sha256": "b554ef8d9c2a11fd14ebeecc8009d75c7262a75ce6ef372eea3b7c0379284a53",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "3112ea5717f50ce10863a1132e4421ca08c2a4ee89752f5984886b568b3d1193",
+        "verified": "d69a1929ca84",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "astronomy",
         "title": "OpenStax Astronomy 2e · Black Holes",
         "url": "https://openstax.org/books/astronomy-2e/pages/24-5-black-holes",
         "location": "The event horizon and a trip into a black hole",
-        "accessed": "2026-12-23",
-        "sha256": "3dbcc57afcd5a3f3b577b51acd89d0b0b4aba92a68f8e8f79e48d229e078532a",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "c06b2c476c3a8822105cc2f390cdb848d94ca2c3f6477876be05b58d395cb6c6",
+        "verified": "c97680a3a4ea",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "einstein",
         "title": "OpenStax University Physics 1 · Einstein's Theory of Gravity",
         "url": "https://openstax.org/books/university-physics-volume-1/pages/13-7-einsteins-theory-of-gravity",
         "location": "Schwarzschild radius and the centre of the Milky Way",
-        "accessed": "2026-12-23",
-        "sha256": "c25fad3b887e2ab76bbcb19bc559a2cfe60cebd909b5f6a4e4b493dff1adb9a8",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "f8c7d14e66f1b3a37c70124f75944501796d132a31ddcca0d6af7bfd89c043d0",
+        "verified": "84c5aeb8428f",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "time",
         "title": "OpenStax Astronomy 2e · Time in General Relativity",
         "url": "https://openstax.org/books/astronomy-2e/pages/24-4-time-in-general-relativity",
         "location": "Gravity and the pace of time",
-        "accessed": "2026-12-23",
-        "sha256": "ec7ead6800cf94b35fac616e557c07e3cbce19041755a6aec12c8c63037be71a",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "56f1c5964ad35414aea4196c2c3f45395189bf71661c66d644192c9d8bac2100",
+        "verified": "3cb0b70ade59",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "dilation",
-        "title": "Wikipedia · Gravitational time dilation",
-        "url": "https://en.wikipedia.org/wiki/Gravitational_time_dilation",
-        "location": "Outside a non-rotating sphere",
-        "accessed": "2026-12-23",
-        "sha256": "32470820506a2e8bc2ea29d6a26efee999436647e11fb3ffbc9c98aa54a01223",
-        "recheckBy": "2027-12-23"
+        "id": "shell-clock",
+        "title": "Exploring Black Holes · Curving",
+        "url": "https://www.eftaylor.com/pub/chapter2.pdf",
+        "location": "Chapter 2, section 9, clock at rest on a shell",
+        "type": "textbook",
+        "publisher": "Edwin F. Taylor and John Archibald Wheeler",
+        "why": "University textbook on general relativity by physicists at MIT and Princeton, published on the author's own site.",
+        "accessed": "2026-12-25",
+        "sha256": "a5ab2b489aecb5ba72b39195974d117748823fcbfa581a1b530815ca8c272812",
+        "verified": "b67bffb17670",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "gas",
         "title": "OpenStax Astronomy 2e · Evidence for Black Holes",
         "url": "https://openstax.org/books/astronomy-2e/pages/24-6-evidence-for-black-holes",
         "location": "The accretion disk",
-        "accessed": "2026-12-23",
-        "sha256": "126123ea38abce0097ff58398d07425613a86b7b75da344312320c745b1e6cd8",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "f5caac0ce66232cdbc03a88d183d1dbaf97a3caaec7c50fa7ecdd5866effeccc",
+        "verified": "e4c99f606b1c",
+        "recheckBy": "2027-12-25"
+      },
+      {
+        "id": "earth-facts",
+        "title": "NASA · Earth Fact Sheet",
+        "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html",
+        "location": "Bulk parameters, surface gravity",
+        "accessed": "2026-12-25",
+        "sha256": "f37e183275b374b3ccefd7683b534d26f04789c485feada31aa60e3670d520cd",
+        "verified": "3badfa89baba",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [
@@ -2499,11 +2722,11 @@
       "basis": "The model uses the formula for a clock that hovers in one place.",
       "sources": [
         "time",
-        "dilation"
+        "shell-clock"
       ],
       "passages": {
         "time": "the stronger the gravity, the slower the pace of time",
-        "dilation": "A common equation used to determine gravitational time dilation is derived from the Schwarzschild metric"
+        "shell-clock": "the time dtshell between pulses emitted by the clock is smaller at emission than their red-shifted value dt when received at a great distance"
       }
     },
     {
@@ -2689,7 +2912,7 @@
         5,
         6
       ],
-      "text": "The black hole, gas, clock and beam distances share one scale. The clocks and the explorer are drawn far larger than life.",
+      "text": "The black hole, the gas, the near clock and the beam share one scale of distance. The silver clock stands for one very far away, so its place is not to scale. The clocks and the explorer are drawn far larger than life.",
       "basis": "Gas colours, stars and the speed of falling are chosen to be easy to see. The far sky is a flat backdrop."
     }
   ]

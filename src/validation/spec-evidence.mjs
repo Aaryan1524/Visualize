@@ -12,7 +12,7 @@ export function auditSpecEvidence(spec) {
     controls: spec.parameters.map(({ id, min, max, step }) => ({ id, min, max, step })),
     variants: variants.map((v) => ({ name: v.name, defaults: { ...defaults, ...v.defaults } })),
     steps: spec.steps,
-    evidence: { ...spec.evidence, domain: spec.domain, claims: spec.claims, limits: spec.model.limits },
+    evidence: { ...spec.evidence, domain: spec.domain, claims: spec.claims, numbers: spec.numbers, limits: spec.model.limits },
   };
   checkLesson(config);
   if (spec.learningLoop && spec.learningChecks?.version === undefined) {

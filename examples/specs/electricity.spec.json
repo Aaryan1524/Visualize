@@ -266,7 +266,7 @@
       "The wires have no resistance.",
       "The resistance inside the batteries counts only in a short circuit.",
       "The two boards with two bulbs have every battery the right way round.",
-      "The wire is copper, 1 square millimetre across."
+      "The wire is copper. Its cut end measures 1 square millimetre."
     ],
     "equations": [
       {
@@ -533,7 +533,17 @@
           "still": "The bulb was dark already."
         }
       ],
-      "note": "The batteries are still full and the electrons are still there. Only the path is missing."
+      "note": "The batteries are still full and the electrons are still there. Only the path is missing.",
+      "callouts": [
+        {
+          "target": "battery",
+          "label": "Still pushing"
+        },
+        {
+          "target": "bulb",
+          "label": "The wire has snapped"
+        }
+      ]
     },
     {
       "id": "flipped",
@@ -997,7 +1007,11 @@
               "still": "The bulb was dark already."
             }
           ],
-          "note": "The batteries are still full. Only the path is missing."
+          "note": "The batteries are still full. Only the path is missing.",
+          "callouts": [
+            "Still pushing",
+            "The wire has snapped"
+          ]
         },
         "flipped": {
           "question": "What if one battery is in backwards?",
@@ -1326,7 +1340,11 @@
               "still": "The bulb already dissipated nothing."
             }
           ],
-          "note": "The full battery voltage now appears across the break."
+          "note": "The full battery voltage now appears across the break.",
+          "callouts": [
+            "Open-circuit voltage",
+            "Open filament"
+          ]
         },
         "flipped": {
           "question": "What if one cell is reversed?",
@@ -1613,7 +1631,7 @@
       "narration": "Two batteries, a switch and a bulb are joined in one loop of wire. The batteries push electrons around it. They leave at the minus end, pass through the bulb and come back at the plus end.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 0
@@ -1654,7 +1672,7 @@
       "narration": "Open the switch and the bulb goes out. Electrons cannot jump the gap, so the flow stops all around the loop, almost at once. Close it, and it starts again.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 0
@@ -1695,7 +1713,7 @@
       "narration": "Each battery adds 1.5 volts of push. Add a third and a fourth, and more electrons pass every second. That flow is called current, and the bulb shines brighter.",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 0
@@ -1740,7 +1758,7 @@
       "narration": "Here is the same wire, cut open. The copper atoms stay in place while electrons dart between them. Overall they drift only about 8 centimetres an hour. Yet the bulb lights at once, because the push runs around the loop at nearly the speed of light.",
       "camera": {
         "preset": "wire",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 1
@@ -1816,7 +1834,7 @@
       "narration": "Push harder, or make the bulb easier to get through. Both send more current around the loop. Can you get at least 3 watts into the bulb?",
       "camera": {
         "preset": "hero",
-        "zoom": 1.0
+        "zoom": 1
       },
       "sim": {
         "view": 0
@@ -1849,7 +1867,152 @@
       ]
     }
   ],
+  "numbers": {
+    "cellVolts": {
+      "chosen": "The voltage printed on ordinary AA and AAA batteries."
+    },
+    "cellOhm": {
+      "chosen": "A small round value, so a short circuit gives a large current that is still limited. Real batteries vary with type and age."
+    },
+    "driftPerAmp": {
+      "source": "conduction",
+      "passage": "vd=InqA=20.00A(8.34×10^28/m^3)(−1.60×10^−19C)(3.30×10^−6m^2)=−4.54×10^−4m/s",
+      "calculated": "360000 / (8.34e28 * 1.602e-19 * 1e-6)",
+      "why": "One ampere shared by 8.34 × 10²⁸ electrons per cubic metre of copper, each with a charge of 1.602 × 10⁻¹⁹ coulombs, in a wire of 1 square millimetre, in centimetres an hour."
+    },
+    "bulbOhm": {
+      "chosen": "A round value that gives small, easy numbers with two batteries."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "7817b9fd3cd8",
+      "saw": "One gap stops every bead and the bulb goes dark. The broken wire hangs on both sides of its gap. A bare wire carries the beads past a dark bulb, and two bulbs in one loop are dimmer than two in branches.",
+      "kept": [
+        "The model runs behind “Interactive Studio”. Only the soft glow around the bulb reaches under the switch in this close-up, and its words stay readable."
+      ]
+    },
+    "parts": [
+      {
+        "part": "switch",
+        "shows": "One closed loop. An open switch leaves a gap, and everything stops.",
+        "claims": [
+          "closed"
+        ],
+        "simplified": "The model switches the whole loop at once."
+      },
+      {
+        "part": "electrons",
+        "shows": "The same flow in every part of the loop.",
+        "claims": [
+          "same"
+        ],
+        "simplified": "Drawn far larger, fewer and faster than life."
+      },
+      {
+        "part": "inside",
+        "shows": "Electrons that zigzag between the atoms and slowly drift along the wire.",
+        "claims": [
+          "collide"
+        ],
+        "simplified": "A few dozen atoms stand for a real wire, and the drift is sped up."
+      },
+      {
+        "part": "bulb",
+        "shows": "A thin wire that glows when current heats it.",
+        "claims": [
+          "glow"
+        ],
+        "simplified": "The brightness follows the power in the bulb."
+      },
+      {
+        "part": "branch",
+        "shows": "Two bulbs in one loop, beside two bulbs in separate branches.",
+        "claims": [
+          "same",
+          "two-source"
+        ]
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "66bac94ed938.bd0c42",
+        "step.0.narration": "32ff86b85fc6.1329d1",
+        "step.1.labels": "d78d343dd6e6.316006",
+        "step.1.narration": "f6d2a8d8d075.2f8a41",
+        "step.2.labels": "cbf013b5cf6d.f232fa",
+        "step.2.narration": "1b9b81ed37d6.9eb889",
+        "step.3.labels": "b9bffd5b6039.b1c507",
+        "step.3.narration": "9d0fcbc924cf.147879",
+        "step.4.labels": "917a8a3db09e.b85fe6",
+        "step.4.narration": "d0ac416b6ed8.27a79c",
+        "step.5.labels": "df967e2282d5.da1ee3",
+        "step.5.narration": "e231dccac7b7.6e8119",
+        "step.5.prompt": "ef066fbbaafe.861d2a",
+        "step.5.success": "ef066fbbaafe.192ebb",
+        "case.rest": "d988d31dbe7b.25859b",
+        "case.gap": "777fe6514cac.e58592",
+        "case.burnt": "17ec4d7d075c.891315",
+        "case.flipped": "eb4ec3b8396a.e231b7",
+        "case.four": "8fd14e23d3d6.b908e3",
+        "case.drift": "16051ae98b80.274a7a",
+        "case.short": "33f3032412f1.1c6d1d",
+        "case.two": "fec4e9cbf0ab.5521f3",
+        "case.bright": "c784691cd854.a15b31",
+        "case.easier": "5b85b0698177.352ba4",
+        "case.not-bright": "d0fb40f6f37e.e30201",
+        "controls": "88cd5f3045e3.bc3772",
+        "about": "baef44272a62.09f1f8",
+        "parts": "94ad696b648e.021129",
+        "answer.burnt": "d0b3f2c15a61.51bdb9",
+        "answer.flipped": "897006754936.d1ba2e",
+        "answer.short": "c600591dd53e.6e5833",
+        "answer.two": "3d9d2b674d38.64ee6b",
+        "guide": "79742c0dc434.c146db",
+        "twelve.step.0.labels": "66bac94ed938.e52ffb",
+        "twelve.step.0.narration": "32ff86b85fc6.b0562e",
+        "twelve.step.1.labels": "d78d343dd6e6.18b6cb",
+        "twelve.step.1.narration": "f6d2a8d8d075.6f86a5",
+        "twelve.step.2.labels": "cbf013b5cf6d.b66c1b",
+        "twelve.step.2.narration": "1b9b81ed37d6.b3c9d5",
+        "twelve.step.3.labels": "b9bffd5b6039.002c99",
+        "twelve.step.3.narration": "9d0fcbc924cf.437120",
+        "twelve.step.4.labels": "d863ab380659.a6e544",
+        "twelve.step.4.narration": "1df2f0ae34fe.277a2a",
+        "twelve.step.5.labels": "df967e2282d5.34748f",
+        "twelve.step.5.narration": "e231dccac7b7.59187b",
+        "twelve.step.5.prompt": "ef066fbbaafe.f3797f",
+        "twelve.step.5.success": "ef066fbbaafe.192ebb",
+        "twelve.parts": "7474dff09b7f.c5f906",
+        "twelve.answer.burnt": "531367f55181.c90741",
+        "twelve.answer.flipped": "1668a15412a7.a04f16",
+        "twelve.answer.short": "14f6969832a0.be31cc",
+        "twelve.answer.two": "7863425a2cf1.26ee8f",
+        "twelve.guide": "753a97edbe5b.10b90b",
+        "engineer.step.0.labels": "66bac94ed938.c2b72d",
+        "engineer.step.0.narration": "32ff86b85fc6.9a15da",
+        "engineer.step.1.labels": "b784556d1e00.c74f8a",
+        "engineer.step.1.narration": "f6d2a8d8d075.0143b3",
+        "engineer.step.2.labels": "cbf013b5cf6d.82a14c",
+        "engineer.step.2.narration": "1b9b81ed37d6.44bc39",
+        "engineer.step.3.labels": "b9bffd5b6039.4ca3ba",
+        "engineer.step.3.narration": "9d0fcbc924cf.659fff",
+        "engineer.step.4.labels": "394e73c47933.6c5a2f",
+        "engineer.step.4.narration": "8e3f1019123e.db2c78",
+        "engineer.step.5.labels": "125a6bcb8eb3.c4be0b",
+        "engineer.step.5.narration": "e231dccac7b7.4fc64d",
+        "engineer.step.5.prompt": "ef066fbbaafe.9824fb",
+        "engineer.step.5.success": "ef066fbbaafe.192ebb",
+        "engineer.answer.burnt": "a21c26a2acca.8a5ca5",
+        "engineer.answer.flipped": "1668a15412a7.dd38ea",
+        "engineer.answer.short": "14f6969832a0.fb4da6",
+        "engineer.answer.two": "e85fd7a98b9b.b634bb",
+        "engineer.guide": "ce04fbe3610f.a900b2",
+        "number.driftPerAmp": "353790322fdd"
+      }
+    },
     "version": 2,
     "sources": [
       {
@@ -1857,63 +2020,70 @@
         "title": "OpenStax University Physics 2 · Electrical Current",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/9-1-electrical-current",
         "location": "A simple circuit with a lamp",
-        "accessed": "2026-12-23",
-        "sha256": "3a0a1f9711ece1860a6567b880bdb8cf15935da3730d20c3cef7d2e22c110676",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "072ff74c58fdbe46256b932b763b60c987b674f3139ec0a3660953babb687860",
+        "verified": "397c28f8e5bd",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "conduction",
         "title": "OpenStax University Physics 2 · Model of Conduction in Metals",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/9-2-model-of-conduction-in-metals",
         "location": "Drift, signal speed and the filament",
-        "accessed": "2026-12-23",
-        "sha256": "5e1749427d9214633d09c10164dd647e10f05eed12b626585da2eedb16923069",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "32b7ab9f00cfaed643a77079ae9ad4148c065be9c863524a52b9b0ccf72a798c",
+        "verified": "411bb15bea7b",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "ohm",
         "title": "OpenStax University Physics 2 · Ohm's Law",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/9-4-ohms-law",
         "location": "Current and voltage",
-        "accessed": "2026-12-23",
-        "sha256": "f2e9387b8df9703c781c7a418c33b24150c0fcd9641bfba1acfd4a7852763707",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "afb4d5c19695ec89b529fe20cf3fd139596634091c4698d4373bf0254b76d815",
+        "verified": "0d7e3a4aae37",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "power",
         "title": "OpenStax University Physics 2 · Electrical Energy and Power",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/9-5-electrical-energy-and-power",
         "location": "Power in a bulb",
-        "accessed": "2026-12-23",
-        "sha256": "6d616edb5ac24f55349e43f8c27084475923604668e2773964e4fb3c47d67a44",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "9b339a399897c879aa5699b09e28e247ebc375efb65291690a8e05deb73f93b5",
+        "verified": "21843e1edb65",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "emf",
         "title": "OpenStax University Physics 2 · Electromotive Force",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/10-1-electromotive-force",
         "location": "Internal resistance",
-        "accessed": "2026-12-23",
-        "sha256": "632afdacf4ea81ba893ca8e8275143b3bbe4ff2f12f5823cebb2f640fe181f85",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "5b7ff1142ad7e1b0ab78576e8cf984b6cd915a19ab67f79d54aec1af4d9d0dbe",
+        "verified": "295a9594fc20",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "series",
         "title": "OpenStax University Physics 2 · Resistors in Series and Parallel",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/10-2-resistors-in-series-and-parallel",
         "location": "Current and potential drop",
-        "accessed": "2026-12-23",
-        "sha256": "82197bf490965d7a567ab9940bfdf207d7d0d79955550cc86d6df84afb185394",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "9fa0ffba7a3247fefae66c7eded3bdfb50e5cd64601e2e3c967d35f76be7ec29",
+        "verified": "a4e0063915f3",
+        "recheckBy": "2027-12-25"
       },
       {
         "id": "safety",
         "title": "OpenStax University Physics 2 · Household Wiring and Electrical Safety",
         "url": "https://openstax.org/books/university-physics-volume-2/pages/10-6-household-wiring-and-electrical-safety",
         "location": "Short circuits",
-        "accessed": "2026-12-23",
-        "sha256": "7affdc3c0567b8f83753d6db3f467b17ea9a24ad7137d7117afd6ec7a40c69f0",
-        "recheckBy": "2027-12-23"
+        "accessed": "2026-12-25",
+        "sha256": "8145557e3cd270f3ef74ab525668babdf346c92499a317b2f8ffbc317b3066b0",
+        "verified": "e8b0d53a2353",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [

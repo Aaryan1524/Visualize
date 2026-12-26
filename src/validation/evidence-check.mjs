@@ -3,6 +3,7 @@ import { normalizeDisplayText } from "../contracts/embedded.mjs";
 import { sentences } from "../contracts/speech.mjs";
 
 export function checkLesson(config) {
+  if (config.preview) throw new Error("This page is a preview. Finish the research and build it without --preview.");
   validateEvidence(config);
   const variants = config.variants?.length ? config.variants.map(v => v.name) : ["default"];
   if (config.evidence.version === 2) {

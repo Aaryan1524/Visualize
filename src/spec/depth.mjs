@@ -19,11 +19,11 @@ export function atDepth(spec, id) {
   const named = item => depth.labels?.[item.id ?? item.name] ? { ...item, label: depth.labels[item.id ?? item.name] } : item;
   const answer = (base, own) => own ? {
     ...base, ...own,
+    ...(base.callouts ? { callouts: base.callouts.map((c, i) => ({ ...c, label: own.callouts?.[i] ?? c.label })) } : {}),
     ...(base.chain ? { chain: base.chain.map((link, i) => ({ ...link, ...own.chain?.[i] })) } : {}),
     ...(base.rows ? {
       rows: base.rows.map((row, i) => ({ ...row, ...own.rows?.[i] })),
       verdicts: base.verdicts.map((v, i) => ({ ...v, text: own.verdicts?.[i] ?? v.text })),
-      ...(base.callouts ? { callouts: base.callouts.map((c, i) => ({ ...c, label: own.callouts?.[i] ?? c.label })) } : {}),
     } : {}),
   } : base;
   return {
@@ -66,7 +66,7 @@ function visible(spec) {
   for (const p of spec.parameters) if (p.slider !== false) add("labels." + p.id, p.label);
   for (const v of list(spec.variants)) add("labels." + v.name, v.label);
   for (const e of spec.model.equations) if (shown.has(e.id)) add("labels." + e.id, e.label);
-  for (const w of list(spec.whatIfs)) add("answers." + w.id, w.question, w.note, ...w.chain.flatMap(l => [l.text, l.still]));
+  for (const w of list(spec.whatIfs)) add("answers." + w.id, w.question, w.note, ...w.chain.flatMap(l => [l.text, l.still]), ...list(w.callouts).map(x => x.label));
   for (const c of list(spec.comparisons)) add("answers." + c.id, c.question, c.note, c.a, c.b, ...c.rows.flatMap(r => [r.label, r.text, r.none]), ...c.verdicts.map(v => v.text), ...list(c.callouts).map(x => x.label));
   for (const [k, v] of Object.entries(spec.learningLoop ?? {})) add("guide." + k, ...(typeof v === "string" ? [v] : [v.prompt, ...v.options, v.explanation, ...list(v.whyNot)]));
   return words;
@@ -130,6 +130,7 @@ export function depthIssues(spec, checkAnswers = () => []) {
         if (!record(entry) || Object.keys(entry).some(f => !fields.includes(f))) fail(`${here}.${key}[${k}]`, "A depth can change words only.");
         for (const f of fields) if ((base[key][k][f] !== undefined) !== (entry?.[f] !== undefined)) fail(`${here}.${key}[${k}].${f}`, "Word the same fields as the lesson.");
       });
+      if (list(own.callouts).length !== list(base.callouts).length || list(own.callouts).some(c => !text(c, 40))) fail(here + ".callouts", "Word each callout of this answer.");
       if (base.verdicts && list(own.verdicts).length !== base.verdicts.length) fail(here + ".verdicts", "Word each verdict.");
     }
     for (const [k, base] of Object.entries(spec.learningLoop ?? {})) {

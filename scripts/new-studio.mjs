@@ -576,6 +576,7 @@ function generateBuildMjs({
   title,
   route,
   directorImport,
+  researchImport,
   modeImport,
   pkgJsonRel,
   insideRepoExamples,
@@ -589,13 +590,18 @@ function generateBuildMjs({
   return `#!/usr/bin/env node
 // Standalone HTML Studio builder for "${slug}" (${route.name}).
 //
-//   node build.mjs [--out <page.html>] [--mode interactive|studio] [--voice|--no-voice]
+//   node build.mjs [--out <page.html>] [--mode interactive|studio] [--voice|--no-voice] [--preview]
 //
+// It stops until evidence.json has credible sources, every number in model.mjs has an origin, the
+// picture note says what is simplified, somebody has looked at the drawing, every quotation has been found in its saved source, and
+// every line has been checked against its evidence.
+// --preview builds a draft without that. The file says so, and the final checks refuse it.
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioPage } from "${directorImport}";
+import { readDrawing, requireResearch } from "${researchImport}";
 import { buildMode } from "${modeImport}";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -609,6 +615,20 @@ const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : ${defaultOutExpr};
 // A silent request must not pick up a previously generated narration file.
 const voicePath = join(HERE, "voice.json");
 const evidence = JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8"));
+const preview = process.argv.includes("--preview");
+const saved = join(HERE, ".sources");
+function research(work) {
+  try {
+    const { warnings, drawing } = requireResearch(evidence, { preview, snapshots: existsSync(saved) ? saved : undefined, ...work });
+    if (work) for (const w of warnings) console.error("Reminder. " + w);
+    if (evidence.draft === true && !preview) throw new Error("Finish evidence.json and remove draft, or pass --preview.");
+    return drawing;
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+}
+research();
 const muted = process.argv.includes("--no-voice") || (${JSON.stringify(route.muted)} && !process.argv.includes("--voice"));
 const VOICE = !muted && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
 
@@ -630,15 +650,9 @@ const ALL_PARTS = ["housing", "core", "flow"];
 
 ${generateStepsBlock(route, title)}
 
-const html = studioPage({
-  title: (evidence.draft === true ? "Draft · " : "") + ${JSON.stringify(title)},
+const PAGE = {
+  title: ${JSON.stringify(title)},
   about: ${JSON.stringify(subtitle)},
-  hint: ${JSON.stringify(hint)},
-  sceneId: ${JSON.stringify(slug)},
-  engine: ${JSON.stringify(route.engine)},${route.engine === "C" ? "\n  shortKeys: true," : ""}
-  mode: buildMode(process.argv, ${JSON.stringify(route.mode)}),
-  muted,
-  themeDefault: "light",
   variants: [
     { name: "baseline", label: "Baseline", defaults: { gain: 1.0, intensity: 60 } },
     { name: "boosted", label: "High-Output", defaults: { gain: 1.45, intensity: 60 } },
@@ -651,6 +665,20 @@ const html = studioPage({
     { id: "efficiencyPct", label: "Efficiency", formatSrc: "(s) => \`\${s.efficiencyPct}%\`" },
     { id: "activeStage", label: "Regime", formatSrc: "(s) => String(s.activeStage)" },
   ],
+};
+
+const drawing = research({ model: modelSrc, steps: STEPS, page: PAGE, scene: readDrawing(join(HERE, "scene.mjs")) });
+
+const html = studioPage({
+  preview: preview || evidence.draft === true,
+  drawing,
+  hint: ${JSON.stringify(hint)},
+  sceneId: ${JSON.stringify(slug)},
+  engine: ${JSON.stringify(route.engine)},${route.engine === "C" ? "\n  shortKeys: true," : ""}
+  mode: buildMode(process.argv, ${JSON.stringify(route.mode)}),
+  muted,
+  themeDefault: "light",
+  ...PAGE,
   evidence: evidence.draft === true ? null : evidence,
   steps: STEPS,
   voice: VOICE,
@@ -708,7 +736,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, mode, dir, force 
     : join(realTargetDir, "dist", `${slug}.html`);
 
   const files = {
-    "evidence.json": JSON.stringify({ version: 2, draft: true, sources: [], limits: [], claims: [], coverage: [], cases: [] }, null, 2) + "\n",
+    "evidence.json": JSON.stringify({ version: 2, draft: true, sources: [], limits: [], claims: [], picture: { parts: [] }, coverage: [], cases: [] }, null, 2) + "\n",
     "model.mjs": generateModelMjs(slug, route),
     "model.test.mjs": generateModelTestMjs(slug),
     "scene.mjs": sceneSrc,
@@ -717,6 +745,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, mode, dir, force 
       title,
       route,
       directorImport,
+      researchImport: relImport(realTargetDir, join(ROOT, "src/evidence/research.mjs")),
       modeImport: relImport(realTargetDir, join(ROOT, "scripts/lib/presentation.mjs")),
       pkgJsonRel,
       insideRepoExamples,
@@ -766,19 +795,30 @@ function main() {
   for (const f of res.files) {
     console.log(`    - ${f}`);
   }
-  console.log("  Next steps (replace the demonstration, complete evidence.json and remove draft):");
-  console.log(`    1. node --test ${modelTestPath} && node ${buildPath} --no-voice`);
-  console.log(`       node ${join(ROOT, "scripts", "evidence-sources.mjs")} ${htmlPath} --sources ${join(res.targetDir, ".sources")}`);
+  const evidenceScript = join(ROOT, "scripts", "evidence-sources.mjs");
+  const evidencePath = join(res.targetDir, "evidence.json");
+  const sourcesDir = join(res.targetDir, ".sources");
+  console.log("  Next steps. Research first. Save each source in .sources, put it in evidence.json with the claims it supports, then check:");
+  console.log(`    1. node ${evidenceScript} --hash ${join(sourcesDir, "<id>.txt")}   (once for each source, for its sha256)`);
+  console.log(`       node ${evidenceScript} --ready ${evidencePath} --sources ${sourcesDir}`);
+  console.log("    2. Replace the demonstration and build a draft. Map its lines in evidence.json, remove draft, then read each line against its evidence:");
+  console.log(`       node --test ${modelTestPath} && node ${buildPath} --no-voice --preview`);
+  console.log(`       node ${evidenceScript} --outline ${htmlPath}`);
+  console.log(`       node ${evidenceScript} --recheck ${evidencePath} --page ${htmlPath}   (then again with --line <id> for each line you read)`);
+  console.log("    3. Look at the drawing. Fix what it finds, then build the finished page over the draft and check it:");
+  console.log(`       node ${join(ROOT, "scripts", "critique.mjs")} look ${htmlPath} --out ${join(res.targetDir, "critique")}   (open the pictures and fill in notes.json)`);
+  console.log(`       node ${evidenceScript} --picture ${evidencePath}   (compare the pictures with the note, then again with --saw "<what you saw>" --look ${join(res.targetDir, "critique")})`);
+  console.log(`       node ${buildPath} --no-voice && node ${evidenceScript} ${htmlPath} --sources ${sourcesDir}`);
   if (res.route.muted) {
-    console.log("    2. Play silently with captions. This build omits cached narration unless you explicitly pass --voice.");
+    console.log("    4. Play silently with captions. This build omits cached narration unless you explicitly pass --voice.");
   } else {
-    console.log(`    2. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
+    console.log(`    4. Optional voice: node ${voiceScript} --from-html ${htmlPath} --out ${voiceOutPath} && node ${buildPath}`);
   }
-  console.log(`    3. node ${checkScript} ${htmlPath} --evidence --shots ${shotsDir}`);
-  console.log(`    4. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);
-  console.log("    5. Dispatch both independent reviewers and save their verdicts using the printed schema.");
-  console.log(`    6. node ${reviewScript} verify ${htmlPath} --review ${reviewPath} --shots ${shotsDir} --model ${modelPath} --evidence`);
-  console.log(`    7. node ${join(ROOT,"scripts","studio-usage.mjs")} finish ${res.targetDir} --artifact ${htmlPath}`);
+  console.log(`    5. node ${checkScript} ${htmlPath} --evidence --shots ${shotsDir}`);
+  console.log(`    6. node ${reviewScript} brief ${htmlPath} --shots ${shotsDir} --model ${modelPath} --out ${reviewPath}`);
+  console.log("    7. Dispatch both independent reviewers and save their verdicts using the printed schema.");
+  console.log(`    8. node ${reviewScript} verify ${htmlPath} --review ${reviewPath} --shots ${shotsDir} --model ${modelPath} --evidence`);
+  console.log(`    9. node ${join(ROOT,"scripts","studio-usage.mjs")} finish ${res.targetDir} --artifact ${htmlPath}`);
 }
 
 if (isMain(import.meta.url)) {

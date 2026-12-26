@@ -84,18 +84,27 @@ function buildEar() {
   return { outer, drum, bones, inner };
 }
 
-function buildLane(color, squeezed, thin, slowest) {
-  const speaker = buildSpeaker(), ear = buildEar(), source = waveSource(REACH, slowest);
+const ROOM = 0.13, fade = (d) => 1 / (0.75 + (0.25 * d) / METRE);
+/** How far the cone moves. A long wave would need more room than the speaker has, so there only loudness changes it. */
+function coneTravel(push, frequency, airSpeed) {
+  return Math.min((fade(0) * push * airSpeed * METRE) / Math.max(0.01, frequency) / (2 * Math.PI), ROOM * Math.sqrt(push / 0.9));
+}
+
+export function buildLane(color, squeezed, thin, slowest) {
+  // Both waves leave together. One moves the balls as far as the cone, the other says how hard they are squeezed.
+  const speaker = buildSpeaker(), ear = buildEar(), moves = waveSource(REACH, slowest), squeezes = waveSource(REACH, slowest);
+  const source = { at(d) { const w = squeezes.at(d); w.shift = moves.at(d).shift; return w; } };
   const air = medium({ count: 9000, min: [0, -HALF, -1.25], max: [REACH, HALF, 0.02], size: 0.03, color, squeezed, thin });
   let near = 0;
   return {
     speaker, ear, air, source,
-    update(dt, { frequency, speed, push, distance, present }) {
+    update(dt, { frequency, speed, airSpeed, push, distance, present }) {
       const wave = (speed * METRE) / Math.max(0.01, frequency) / (2 * Math.PI);
-      source.advance(dt, { frequency, speed: speed * METRE, amplitude: push * wave });
+      squeezes.advance(dt, { frequency, speed: speed * METRE, amplitude: push * wave });
+      // The same cone moves water no further than air.
+      moves.advance(dt, { frequency, speed: speed * METRE, amplitude: coneTravel(push, frequency, airSpeed) / fade(0) });
       const x = distance * METRE;
       near += (x - near) * (near ? Math.min(1, dt * 5) : 1);
-      const fade = (d) => 1 / (0.75 + (0.25 * d) / METRE);
       air.follow(source, { fade, present, hide: (px, y, z) => {
         const u = (px - near) / EAR; y /= EAR; z /= EAR;
         if (u < -0.35) return false;
@@ -104,7 +113,7 @@ function buildLane(color, squeezed, thin, slowest) {
         return u > 0.02 && Math.abs(y - 0.02) > r || u > 0.02 && z < -r || u <= 0.02 && Math.abs(y) > 0.42 && Math.abs(y) < 1.36 && z > -0.5;
       } });
       const limit = (v, most) => most * Math.tanh(v / most);
-      speaker.cone.position.x = limit(source.at(0).shift, 0.13);
+      speaker.cone.position.x = source.at(0).shift * fade(0);
       for (const part of Object.values(ear)) { part.position.x = near + (part === ear.drum ? 1.17 * EAR : 0); part.scale.setScalar(EAR); }
       // With no air the cone still shakes, but nothing carries that to the ear.
       const beat = limit(source.at(near + 1.2).shift * fade(near) * 0.6 * present, 0.07);
@@ -176,7 +185,7 @@ export function mount(canvas, ctx = {}) {
     update(dt, sim = {}) {
       const step = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0.016, slow = sim.slowX ?? 400, pitch = sim.pitchHz ?? 440, speed = sim.airSpeed ?? 343;
       const distance = sim.distanceM ?? 2, present = (sim.airPct ?? 100) / 100, push = 0.3 + (0.6 * ((sim.loudnessDb ?? 60) - 40)) / 50;
-      const near = main.update(step, { frequency: pitch / slow, speed: speed / slow, push, distance, present });
+      const near = main.update(step, { frequency: pitch / slow, speed: speed / slow, airSpeed: speed / slow, push, distance, present });
       for (const d of dots) {
         d.dot.position.x = d.x + main.source.at(d.x).shift;
         d.dot.visible = d.post.visible = present > 0.05 && d.x < near - 0.35;
@@ -190,7 +199,7 @@ export function mount(canvas, ctx = {}) {
       bar.scale.x = one; bar.position.x = one / 2; ends[1].position.x = one;
       const wet = sim.water > 0;
       still.hiddenBySim = !wet;
-      if (wet) water.update(step, { frequency: pitch / slow, speed: (sim.waterSpeedNow ?? 1480) / slow, push, distance, present: 1 });
+      if (wet) water.update(step, { frequency: pitch / slow, speed: (sim.waterSpeedNow ?? 1480) / slow, airSpeed: speed / slow, push, distance, present: 1 });
       stage.render(step);
     },
   };

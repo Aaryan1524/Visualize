@@ -106,7 +106,10 @@ float streaks(float r, float a, float seed) {
 }
 // Gas crossed at this angle along the ray. Near side first, then the far images.
 vec4 disk(vec3 e, float aim, float angle, float passed) {
-  float u = mix(passed > .5 ? 0. : max(0., sin(angle)) / aim, inverseDistance(aim, angle), bend);
+  float curved = inverseDistance(aim, angle);
+  // A ray that has fallen in never comes round again, however little the light bends.
+  if (passed > .5 && curved > .99) return vec4(0.);
+  float u = mix(passed > .5 ? 0. : max(0., sin(angle)) / aim, curved, bend);
   if (u < 1. / outer || u > 1. / (inner * .97)) return vec4(0.);
   float r = 1. / u;
   vec3 toward = cos(angle) * -forward + sin(angle) * e;

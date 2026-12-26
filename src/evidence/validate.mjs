@@ -1,3 +1,6 @@
+import { canonicalHost, citationIssue } from "./credibility.mjs";
+import { shortened } from "./figures.mjs";
+
 // Plain data only. A claim can cite a publication or a local artifact without
 // embedding that artifact or contacting any service when opening the lesson.
 export const kinds = ["sourced", "observed", "derived", "simulated", "estimated",
@@ -96,7 +99,7 @@ const exactKeys = (obj, keys) => obj && typeof obj === "object" && !Array.isArra
 const canonical = s => {
   if (!s.url) return "local:" + s.sha256;
   const u = new URL(s.url);
-  return u.hostname + u.pathname.replace(/\/+$/, "");
+  return canonicalHost(u.hostname) + u.pathname.replace(/\/+$/, "");
 };
 
 export function onGrid(c, value) {
@@ -116,7 +119,7 @@ function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
       check(s.accessed <= today && date(s.recheckBy) && s.recheckBy > s.accessed,
         s.id + " needs a valid access date and later recheckBy date");
     }
-    check(e.claims.some(c => c.sources?.includes(s.id)), s.id + " is unused");
+    check(e.claims.some(c => c.sources?.includes(s.id)) || Object.values(e.numbers ?? {}).some(n => n?.source === s.id), s.id + " is unused");
   }
   for (const c of claims.values()) {
     const refs = c.sources ?? [];
@@ -127,9 +130,11 @@ function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
       check(text(passage) && passage.trim().length >= 8 && passage.length <= 350, c.id + " needs a short exact excerpt for " + ref);
       if (c.kind === "observed") check(text(sources.get(ref).revision), c.id + " needs an observed revision");
     }
+    const issue = citationIssue(c, sources);
+    check(!issue, issue);
     if (c.kind === "sourced" || c.kind === "observed") {
-      for (const n of numbers(c.text)) check(Object.values(c.passages).some(p => numbers(p).includes(n)),
-        c.id + " claims a number missing from the cited text: " + n);
+      const n = unsupported(c.text, Object.values(c.passages));
+      check(n === undefined, c.id + " claims a number missing from the cited text: " + n);
     }
     if (c.kind === "disputed") {
       check(new Set(refs.map(id => canonical(sources.get(id)))).size >= 2 &&
@@ -151,7 +156,8 @@ function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
       if (field === "success") check(matched.some(c => c.when === "success"), where + " needs a success claim");
       // A number must be traceable to evidence on that particular line.
       const support = matched.flatMap(c => [c.text, c.basis, JSON.stringify(c.checks ?? []), ...Object.values(c.passages ?? {})]);
-      for (const number of numbers(line)) check(support.some(t => numbers(t).includes(number)), where + " has an unaccounted number " + number);
+      const number = unsupported(line, support);
+      check(number === undefined, where + " has an unaccounted number " + number);
     }
   }
 
@@ -187,6 +193,13 @@ function validateRecord({ evidence: e, steps, controls = [] }, sources, names) {
   }
 }
 
+// The first figure in a line that nothing under it states. A page may write 10 ms where the line says ten milliseconds.
+function unsupported(line, support) {
+  const stated = new Set(support.flatMap(t => [...numbers(t), ...numbers(shortened(t))]));
+  const missing = numbers(line).find(n => !stated.has(n));
+  return missing === undefined || numbers(shortened(line)).every(n => stated.has(n)) ? undefined : missing;
+}
+
 function numbers(text) {
   // Preserve sign, exponent and common units. A textual match is only
   // a trace to a number, not a check of causality, precision or meaning.
@@ -195,7 +208,9 @@ function numbers(text) {
   const amount = /(?<![\p{L}\d])[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+−-]?\d+)?/u;
   const pattern = new RegExp("(" + amount.source + ")(?:\\s*(" + unit.source + "))?", "gu");
   // A voice says "343 metres each second" where a table prints 343 m/s.
-  const spoken = String(text).replace(/\b(kilomet|met)(?:re|er)s? (?:per|each|every|an?) (second|hour)\b/g, (_, length, time) => (length === "met" ? "m" : "km") + "/" + time[0]);
+  const spoken = String(text).replace(/\b(kilomet|met)(?:re|er)s? (?:per|each|every|an?) (second|hour)\b/g, (_, length, time) => (length === "met" ? "m" : "km") + "/" + time[0])
+    // A table may give the unit in its heading, as in "Escape velocity (km/s) 11.186".
+    .replace(new RegExp("\\((" + unit.source + ")\\)\\s*(" + amount.source + ")(?!\\s*" + unit.source + ")", "gu"), (_, suffix, value) => value + " " + suffix);
   return [...spoken.matchAll(pattern)].map(([, value, suffix = ""]) =>
     value.replaceAll("−", "-").replaceAll(",", "") + (aliases[suffix.replace(/s$/, "")] ?? suffix));
 }

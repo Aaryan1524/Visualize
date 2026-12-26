@@ -552,11 +552,12 @@ export function mount(canvas, ctx = {}) {
 
       // Spin rotors & shaft continuously from throttle
       const omegaFan = (1.35 + 2.65 * fanSpeed) * turning * safeDt;
-      const omegaCore = omegaFan * 1.65;
+      // Many engines turn the core faster, on a shaft of its own. A lesson with one shaft turns every part together.
+      const omegaCore = omegaFan * (ctx.oneShaft ? 1 : 1.65);
       frontFan.rotation.x += omegaFan;
       shaftObj.rotation.x += omegaFan;
       for (const s of compStages) s.rotation.x += omegaCore;
-      for (const s of turbineStages) s.rotation.x += omegaFan * 1.25;
+      for (const s of turbineStages) s.rotation.x += omegaFan * (ctx.oneShaft ? 1 : 1.25);
 
       // Throttle-reactive volumetric combustor flames + lively flicker
       for (let i = 0; i < flameMeshes.length; i++) {

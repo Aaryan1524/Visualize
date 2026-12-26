@@ -8,6 +8,7 @@ const load = name => JSON.parse(readFileSync(new URL("../../examples/specs/" + n
 for (const name of ["gear-pair", "queue-latency", "compound-growth", "orbital-escape"]) {
   test(name + " requires both a solution and a counterexample without evidence", () => {
     const spec = load(name);
+    delete spec.evidence;
     for (const expr of ["1 > 0", "1 < 0"]) {
       spec.steps.at(-1).tryOut.expr = expr;
       assert.throws(() => compileSpecToStudio(spec, { strictVisual: true }), /challenge/i);

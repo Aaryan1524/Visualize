@@ -3,7 +3,7 @@
   "schemaVersion": "1.0",
   "id": "cache",
   "title": "How a Cache Saves a Chip from Waiting",
-  "about": "See why a tiny memory beside the chip makes everything fast, and when it fails.",
+  "about": "See why a tiny memory on the chip makes everything fast, and when it fails.",
   "intent": "explain",
   "domain": "general",
   "engine": "A",
@@ -30,7 +30,7 @@
     "question": "How can a tiny memory make a whole computer faster?",
     "view": "scene",
     "strategy": "structural",
-    "why": "Chip, cache and main memory stand at their relative distances, and a simulated cache decides which way each request takes.",
+    "why": "The core and the cache share one chip, main memory stands apart, and a simulated cache decides which way each request takes.",
     "alternatives": [
       {
         "strategy": "mathematical",
@@ -72,7 +72,7 @@
       "id": "cache",
       "kind": "stage",
       "label": "Cache",
-      "description": "A small, fast memory beside the chip. It keeps copies of what was used last.",
+      "description": "A small, fast memory on the chip itself. It keeps copies of what was used last.",
       "props": {
         "metric": "placesOn"
       }
@@ -90,7 +90,7 @@
       "id": "fast",
       "kind": "stage",
       "label": "The short way",
-      "description": "From the cache to the chip.",
+      "description": "From the cache to the core, the part that asks.",
       "props": {
         "metric": "hitPct"
       }
@@ -111,7 +111,7 @@
       "id": "cache_bit",
       "kind": "stage",
       "label": "One bit of cache",
-      "description": "Six transistors hold a single bit.",
+      "description": "Six transistors usually hold a single bit.",
       "props": {
         "metric": "cacheParts"
       }
@@ -235,7 +235,7 @@
       "The program asks for the same things in turn, around and around.",
       "The cache throws out what was used longest ago.",
       "The numbers count requests after the first round.",
-      "A hit takes 1 ns and a miss takes 100 ns."
+      "A hit takes 1 ns and a miss takes 80 ns."
     ],
     "equations": [
       {
@@ -378,7 +378,7 @@
       {
         "id": "memNs",
         "label": "Wait for main memory",
-        "value": 100,
+        "value": 80,
         "unit": "ns"
       },
       {
@@ -390,10 +390,10 @@
     ],
     "provenance": {
       "kind": "illustrative",
-      "disclosure": "The rules are standard. The waiting times are round numbers from the typical range."
+      "disclosure": "The rules are standard. The waiting times are Intel's cycle counts for one processor, at a clock of 3 GHz that we chose."
     },
     "limits": [
-      "Real programs repeat things less neatly, so their hit rate falls gradually and not all at once.",
+      "Real programs repeat things less neatly than this one.",
       "Real chips have several caches, one behind another.",
       "Real caches move whole blocks and often fetch the next one early.",
       "The numbers count what happens once the cache has filled up, not the first requests."
@@ -488,7 +488,7 @@
           "observe": "avgNs",
           "part": "chip",
           "moves": "up",
-          "text": "The chip waits 100 times longer for each answer.",
+          "text": "The chip waits 80 times longer for each answer.",
           "still": "So the wait is as long as before."
         }
       ],
@@ -569,7 +569,7 @@
           "still": "No request finds a copy here, so the chip always gets the new value."
         }
       ],
-      "note": "Real systems have rules that replace such copies or throw them out."
+      "note": "Real processors watch for this and mark the old copy as invalid, so the new value is fetched."
     }
   ],
   "comparisons": [
@@ -627,7 +627,7 @@
           "b": "memoryRoom",
           "wins": "b",
           "better": "high",
-          "text": "In a real computer the gap is far larger."
+          "text": "On workstations in 2007, main memory was about 1,000 times larger."
         }
       ],
       "verdicts": [
@@ -645,8 +645,8 @@
       "prompt": "The program needs 5 things, and 4 fit. What happens to the average wait?",
       "options": [
         "It stays at 1 ns",
-        "It rises to about 20 ns",
-        "It rises to 100 ns"
+        "It rises to about 17 ns",
+        "It rises to 80 ns"
       ],
       "correctIndex": 2,
       "whyNot": [
@@ -674,7 +674,7 @@
         "The first pieces have to come from main memory as well.",
         null
       ],
-      "explanation": "No piece is asked for twice, so no request is a hit. The average wait stays at 100 ns."
+      "explanation": "No piece is asked for twice, so no request is a hit. The average wait stays at 80 ns."
     }
   },
   "learningChecks": {
@@ -717,14 +717,14 @@
         "checks": [
           {
             "field": "avgNs",
-            "eq": 100,
+            "eq": 80,
             "unit": "ns"
           }
         ],
         "choiceChecks": [
           "avgNs < 2",
           "avgNs > 10 && avgNs < 50",
-          "avgNs > 90"
+          "avgNs > 70"
         ]
       },
       {
@@ -800,7 +800,7 @@
         "checks": [
           {
             "field": "avgNs",
-            "eq": 100,
+            "eq": 80,
             "unit": "ns"
           }
         ],
@@ -819,7 +819,7 @@
           },
           {
             "field": "avgNs",
-            "eq": 100,
+            "eq": 80,
             "unit": "ns"
           }
         ],
@@ -897,7 +897,7 @@
         },
         "cache": {
           "label": "Cache",
-          "description": "A small, fast memory next to the chip. It keeps copies."
+          "description": "A small, fast memory on the chip. It keeps copies."
         },
         "memory": {
           "label": "Main memory",
@@ -905,7 +905,7 @@
         },
         "fast": {
           "label": "The short way",
-          "description": "From the cache to the chip."
+          "description": "From the cache to the core, the part that asks."
         },
         "slow": {
           "label": "The long way",
@@ -917,7 +917,7 @@
         },
         "cache_bit": {
           "label": "One bit of cache",
-          "description": "It needs six tiny switches."
+          "description": "It usually needs six tiny switches."
         },
         "memory_bit": {
           "label": "One bit of main memory",
@@ -936,7 +936,7 @@
               "still": "The cache found nothing here anyway."
             },
             {
-              "text": "The chip waits 100 times longer for each answer.",
+              "text": "The chip waits 80 times longer for each answer.",
               "still": "So the wait is just as long as before."
             }
           ],
@@ -970,7 +970,7 @@
               "still": "No request finds a copy here. So the chip always gets the new value."
             }
           ],
-          "note": "Real computers have rules to swap old copies or throw them away."
+          "note": "Real computers notice this and stop using the old copy."
         },
         "cells": {
           "question": "Why not make all memory as fast as the cache?",
@@ -991,7 +991,7 @@
             },
             {
               "label": "Room in this picture",
-              "text": "In a real computer the difference is far bigger."
+              "text": "On office computers in 2007, main memory was about 1,000 times bigger."
             }
           ],
           "verdicts": [
@@ -1007,8 +1007,8 @@
           "prompt": "The program needs 5 things, and 4 fit. What happens to the average wait?",
           "options": [
             "It stays at 1 ns",
-            "It rises to about 20 ns",
-            "It rises to 100 ns"
+            "It rises to about 17 ns",
+            "It rises to 80 ns"
           ],
           "whyNot": [
             "One thing does not fit any more. So something is always missing.",
@@ -1034,14 +1034,14 @@
             "The first pieces come from main memory, too.",
             null
           ],
-          "explanation": "Nothing is asked for twice, so there are no hits. The average wait stays at 100 ns."
+          "explanation": "Nothing is asked for twice, so there are no hits. The average wait stays at 80 ns."
         }
       },
       "steps": [
         {
           "tab": "Wait",
           "title": "A fast chip, a slow memory",
-          "narration": "A chip can do something new every nanosecond. That is a billionth of a second! Its main memory is big, but an answer takes about 100 nanoseconds. Without help, the chip would mostly wait. The small memory between them is that help.",
+          "narration": "A chip can take 3 steps every nanosecond. That is a billionth of a second! Its main memory is big, but an answer takes about 80 nanoseconds. Without help, the chip would mostly wait. A small memory on the chip itself is that help.",
           "callouts": [
             "Asks",
             "Answers slowly"
@@ -1060,7 +1060,7 @@
               "part": "slow"
             },
             {
-              "say": "The small memory",
+              "say": "A small memory",
               "part": "cache"
             }
           ]
@@ -1068,7 +1068,7 @@
         {
           "tab": "Copy",
           "title": "Keep a copy close by",
-          "narration": "So there is a small, fast memory right next to the chip. It is called a cache. The first time, a thing comes all the way from main memory. A copy stays in the cache.",
+          "narration": "So there is a small, fast memory right on the chip. It is called a cache. The first time, a thing comes all the way from main memory. A copy stays in the cache.",
           "callouts": [
             "Keeps copies",
             "The first trip"
@@ -1195,7 +1195,7 @@
         {
           "tab": "Your turn",
           "title": "Get rid of the wait",
-          "narration": "The program uses 5 things in turn, and the cache has 4 places. Every request takes 100 nanoseconds. Bring the average wait below 2 nanoseconds. There is more than one way.",
+          "narration": "The program uses 5 things in turn, and the cache has 4 places. Every request takes 80 nanoseconds. Bring the average wait below 2 nanoseconds. There is more than one way.",
           "callouts": [
             "Things in use",
             "Room for copies"
@@ -1313,7 +1313,7 @@
               "still": "No access hits here, so every read returns the new value."
             }
           ],
-          "note": "Coherence protocols invalidate or update such lines."
+          "note": "Coherence protocols such as MESI invalidate such lines."
         },
         "cells": {
           "question": "How do the memory cells compare?",
@@ -1334,7 +1334,7 @@
             },
             {
               "label": "Capacity drawn here",
-              "text": "Real capacities differ by several orders of magnitude."
+              "text": "Real capacities differ by more. On workstations in 2007 the factor was about 1,000."
             }
           ],
           "verdicts": [
@@ -1350,8 +1350,8 @@
           "prompt": "A cyclic working set of 5 meets 4 lines. What is the average access time?",
           "options": [
             "It stays at 1 ns",
-            "It rises to about 20 ns",
-            "It rises to 100 ns"
+            "It rises to about 17 ns",
+            "It rises to 80 ns"
           ],
           "whyNot": [
             "The working set exceeds the capacity, so there must be misses.",
@@ -1377,21 +1377,21 @@
             "Those are compulsory misses.",
             null
           ],
-          "explanation": "Without reuse the hit rate is zero, and the average access time is 100 ns."
+          "explanation": "Without reuse the hit rate is zero, and the average access time is 80 ns."
         }
       },
       "steps": [
         {
           "tab": "Latency",
           "title": "The memory gap",
-          "narration": "A core can start new work every nanosecond, but a read from main memory takes about 100 nanoseconds. Without a cache, the core would stall on almost every load. The small memory between them prevents that.",
+          "narration": "At 3 gigahertz, a core runs 3 cycles every nanosecond, but a read from main memory takes about 80 nanoseconds. Without a cache, the core would stall on almost every load. The small memory between them prevents that.",
           "callouts": [
             "Core",
             "High latency"
           ],
           "cues": [
             {
-              "say": "A core",
+              "say": "a core",
               "part": "chip"
             },
             {
@@ -1543,7 +1543,7 @@
         {
           "tab": "Your turn",
           "title": "Stop the thrashing",
-          "narration": "A cyclic working set of 5 meets a cache of 4 lines, and every access takes 100 nanoseconds. Bring the average access time below 2 nanoseconds. There is more than one way.",
+          "narration": "A cyclic working set of 5 meets a cache of 4 lines, and every access takes 80 nanoseconds. Bring the average access time below 2 nanoseconds. There is more than one way.",
           "callouts": [
             "Working set",
             "Cache lines"
@@ -1575,7 +1575,7 @@
     {
       "tab": "Wait",
       "title": "A fast chip, a slow memory",
-      "narration": "A chip can do something new every nanosecond, which is a billionth of a second. Its main memory is large, but an answer from there takes about 100 nanoseconds. Without help, the chip would mostly wait. The small memory between them is that help.",
+      "narration": "A chip can take 3 steps every nanosecond, which is a billionth of a second. Its main memory is large, but an answer from there takes about 80 nanoseconds. Without help, the chip would mostly wait. A small memory on the chip itself is that help.",
       "camera": {
         "preset": "hero",
         "zoom": 1
@@ -1609,7 +1609,7 @@
           "part": "slow"
         },
         {
-          "say": "The small memory",
+          "say": "A small memory",
           "part": "cache"
         }
       ]
@@ -1617,7 +1617,7 @@
     {
       "tab": "Copy",
       "title": "Keep a copy close by",
-      "narration": "So there is a small, fast memory right beside the chip, called a cache. The first time a thing is needed, it comes all the way from main memory. A copy stays in the cache.",
+      "narration": "So there is a small, fast memory right on the chip, called a cache. The first time a thing is needed, it comes all the way from main memory. A copy stays in the cache.",
       "camera": {
         "preset": "hero",
         "zoom": 1
@@ -1630,7 +1630,8 @@
       "callouts": [
         {
           "target": "cache",
-          "label": "Keeps copies"
+          "label": "Keeps copies",
+          "place": "right"
         },
         {
           "target": "slow",
@@ -1710,7 +1711,8 @@
       "callouts": [
         {
           "target": "cache",
-          "label": "Room for copies"
+          "label": "Room for copies",
+          "place": "right"
         },
         {
           "target": "memory",
@@ -1798,7 +1800,8 @@
         },
         {
           "target": "cache",
-          "label": "Copies held"
+          "label": "Copies held",
+          "place": "right"
         }
       ],
       "cues": [
@@ -1819,7 +1822,7 @@
     {
       "tab": "Your turn",
       "title": "Get rid of the wait",
-      "narration": "The program goes around 5 things, and the cache has 4 places. Every request takes 100 nanoseconds. Bring the average wait below 2 nanoseconds. There is more than one way to do it.",
+      "narration": "The program goes around 5 things, and the cache has 4 places. Every request takes 80 nanoseconds. Bring the average wait below 2 nanoseconds. There is more than one way to do it.",
       "camera": {
         "preset": "hero",
         "zoom": 1
@@ -1836,7 +1839,8 @@
         },
         {
           "target": "cache",
-          "label": "Room for copies"
+          "label": "Room for copies",
+          "place": "right"
         }
       ],
       "tryOut": {
@@ -1860,62 +1864,198 @@
       ]
     }
   ],
+  "numbers": {
+    "6": {
+      "source": "memory",
+      "passage": "one cell requires six transistors. There are variants with four transistors but they have disadvantages.",
+      "in": [
+        "cacheParts"
+      ]
+    },
+    "36": {
+      "chosen": "Six rows of six tiles, enough to look much larger than the cache. In a real computer the difference is far greater.",
+      "in": [
+        "memoryRoom"
+      ]
+    },
+    "hitNs": {
+      "source": "memory",
+      "passage": "These are the numbers Intel lists for a Pentium M: To Where Cycles Register ≤ 1 L1d ∼ 3 L2 ∼ 14 Main Memory ∼ 240",
+      "calculated": "3 / 3",
+      "why": "3 cycles for the nearest cache, at 3 cycles a nanosecond. The 3 GHz clock is our choice."
+    },
+    "memNs": {
+      "source": "memory",
+      "passage": "These are the numbers Intel lists for a Pentium M: To Where Cycles Register ≤ 1 L1d ∼ 3 L2 ∼ 14 Main Memory ∼ 240",
+      "calculated": "240 / 3",
+      "why": "240 cycles for main memory, at 3 cycles a nanosecond. The 3 GHz clock is our choice."
+    },
+    "fullPct": {
+      "calculated": "100",
+      "why": "The whole is 100 percent."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "a16cdfc45188",
+      "saw": "The cache sits beside the core on one chip and main memory stands apart. Copies arrive in order, and with more things than places nearly every request turns orange. The six and the one transistor match the table."
+    },
+    "parts": [
+      {
+        "part": "chip",
+        "shows": "One chip holds the core that asks and the cache.",
+        "claims": [
+          "on-chip",
+          "slow-memory"
+        ],
+        "simplified": "A real chip has more parts, and more than one cache."
+      },
+      {
+        "part": "cache",
+        "shows": "A few places for copies. The one used longest ago is thrown out.",
+        "claims": [
+          "what",
+          "lru"
+        ],
+        "simplified": "Room for 2 to 8 things. A real cache holds far more."
+      },
+      {
+        "part": "memory",
+        "shows": "A much larger store, away from the chip.",
+        "claims": [
+          "sizes"
+        ],
+        "simplified": "Always drawn with room for 36 things, and closer than life. In a real computer it is far larger beside the cache."
+      },
+      {
+        "part": "slow",
+        "shows": "The long way from main memory. A trip along it takes longer.",
+        "claims": [
+          "slow-memory"
+        ],
+        "simplified": "A trip here takes about three times as long as the short way. In the model it takes 80 times as long."
+      },
+      {
+        "part": "cache_bit",
+        "shows": "The usual six transistors for one bit of cache, beside one transistor and a store of charge.",
+        "claims": [
+          "cells-cache",
+          "cells"
+        ],
+        "simplified": "Blocks stand for the transistors. The real layout looks different."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "87cc5c9126b6.170fdb",
+        "step.0.narration": "6c7cd283cf6f.89d8ab",
+        "step.1.labels": "87b56edf43d1.661dc7",
+        "step.1.narration": "f8c2fbb2df01.ce402f",
+        "step.2.labels": "fa8cdaba9e3e.b36ffa",
+        "step.2.narration": "9f4f13e98713.c03742",
+        "step.3.labels": "fd526b4aa34b.dc25fe",
+        "step.3.narration": "b972e37f7dcc.a7c565",
+        "step.4.labels": "48d8212baf67.361458",
+        "step.4.narration": "df8a5c57c6c7.ab27b9",
+        "step.5.labels": "70deefc3b4fb.e623f1",
+        "step.5.narration": "d33982a8e135.ba1e38",
+        "step.6.labels": "179016287684.44f008",
+        "step.6.narration": "ee21e274a083.eab3e4",
+        "step.6.prompt": "9d23e1d571a2.420582",
+        "step.6.success": "bf68034139c1.710612",
+        "case.rest": "cdf21033a05c.e14100",
+        "case.toomany": "0bd64ffe0114.2eade2",
+        "case.off": "9a537c6faf11.d8bfcf",
+        "case.once": "ffe486f66838.cd979f",
+        "case.stale": "981e5e4dd9b7.bb53e2",
+        "case.cells": "ebb93a2674d0.fbdf84",
+        "case.solved": "218e6dd43aab.391cff",
+        "case.solved-too": "ced10818630c.071891",
+        "case.unsolved": "1c55b6fb7419.25da05",
+        "controls": "79b253a35611.a25d20",
+        "about": "281d2a567bcc.8412cc",
+        "parts": "1f7d8ca1fef2.9055f1",
+        "answer.off": "3b634a22fcd3.9ae34e",
+        "answer.once": "7f795709ef54.905757",
+        "answer.stale": "0d68069a8976.cb6279",
+        "answer.cells": "c6c84cce376f.cfb287",
+        "guide": "830289fbeba7.884b21",
+        "twelve.step.0.labels": "87cc5c9126b6.da9cb2",
+        "twelve.step.0.narration": "6c7cd283cf6f.a57eae",
+        "twelve.step.1.labels": "87b56edf43d1.cf49f1",
+        "twelve.step.1.narration": "f8c2fbb2df01.08ad1b",
+        "twelve.step.2.labels": "fa8cdaba9e3e.06b701",
+        "twelve.step.2.narration": "9f4f13e98713.4f5c8a",
+        "twelve.step.3.labels": "fd526b4aa34b.cdae14",
+        "twelve.step.3.narration": "b972e37f7dcc.76bcb9",
+        "twelve.step.4.labels": "48d8212baf67.aba4a9",
+        "twelve.step.4.narration": "df8a5c57c6c7.0ee955",
+        "twelve.step.5.labels": "70deefc3b4fb.e806af",
+        "twelve.step.5.narration": "d33982a8e135.8061cc",
+        "twelve.step.6.labels": "179016287684.158edd",
+        "twelve.step.6.narration": "ee21e274a083.d7388f",
+        "twelve.step.6.prompt": "9d23e1d571a2.420582",
+        "twelve.step.6.success": "bf68034139c1.710612",
+        "twelve.parts": "aabd8072ccc5.e1c0cd",
+        "twelve.answer.off": "b701e469bb52.269971",
+        "twelve.answer.once": "cbbcff04ad64.3fd437",
+        "twelve.answer.stale": "e397ad2b1b0c.1bde36",
+        "twelve.answer.cells": "4cc3d32c2ce3.5726b6",
+        "twelve.guide": "fed8648926b6.15463c",
+        "engineer.step.0.labels": "87cc5c9126b6.c25172",
+        "engineer.step.0.narration": "ce705fb0830c.0d3506",
+        "engineer.step.1.labels": "87b56edf43d1.3e62f8",
+        "engineer.step.1.narration": "f8c2fbb2df01.90732d",
+        "engineer.step.2.labels": "fa8cdaba9e3e.e3c307",
+        "engineer.step.2.narration": "9f4f13e98713.0a4ada",
+        "engineer.step.3.labels": "51ac472d0daf.28a0dd",
+        "engineer.step.3.narration": "39a509d14a2c.f0b221",
+        "engineer.step.4.labels": "48d8212baf67.718826",
+        "engineer.step.4.narration": "d5a027e09f83.6a918b",
+        "engineer.step.5.labels": "70deefc3b4fb.b0f0a0",
+        "engineer.step.5.narration": "d33982a8e135.cdd2f3",
+        "engineer.step.6.labels": "179016287684.7b687f",
+        "engineer.step.6.narration": "ee21e274a083.96c28a",
+        "engineer.step.6.prompt": "9d23e1d571a2.ad3a32",
+        "engineer.step.6.success": "bf68034139c1.c31ee9",
+        "engineer.answer.off": "d60d8d1ec77c.4980db",
+        "engineer.answer.once": "cbbcff04ad64.fa73e5",
+        "engineer.answer.stale": "e397ad2b1b0c.cde408",
+        "engineer.answer.cells": "41021c316c07.602c13",
+        "engineer.guide": "2bb390c49812.d9ad90",
+        "number.6": "1a41162f4f5c",
+        "number.hitNs": "446dbbf5a6c8",
+        "number.memNs": "634d17f16dd9"
+      }
+    },
     "version": 2,
     "sources": [
       {
-        "id": "cpu",
-        "title": "Wikipedia · CPU cache",
-        "url": "https://en.wikipedia.org/wiki/CPU_cache",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "f4e5eb77e625ea05192aecd8c54ece1b734eb5ecbdb949235c12e6fb803e9d88",
-        "recheckBy": "2027-12-23"
+        "id": "memory",
+        "title": "Ulrich Drepper · What Every Programmer Should Know About Memory",
+        "url": "https://www.akkadia.org/drepper/cpumemory.pdf",
+        "location": "Sections 2.1, 3, 3.2 and 3.3.5",
+        "type": "paper",
+        "publisher": "Ulrich Drepper, Red Hat",
+        "why": "Technical paper by a maintainer of the GNU C library, with measured access times and the hardware explained in full.",
+        "accessed": "2026-12-25",
+        "sha256": "f02f9e3a0457535ded6fa49395130eaf5bae20de26e0d830eb4850dfd1f518f8",
+        "verified": "ec0927a86c9e",
+        "recheckBy": "2027-12-25"
       },
       {
-        "id": "cache",
-        "title": "Wikipedia · Cache (computing)",
-        "url": "https://en.wikipedia.org/wiki/Cache_(computing)",
-        "location": "Introduction and operation",
-        "accessed": "2026-12-23",
-        "sha256": "d2118147d65ccb495873b54ecc8a5a1c465e28f708d8c2db4a51ad80d8a761f9",
-        "recheckBy": "2027-12-23"
-      },
-      {
-        "id": "policy",
-        "title": "Wikipedia · Cache replacement policies",
-        "url": "https://en.wikipedia.org/wiki/Cache_replacement_policies",
-        "location": "LRU and MRU",
-        "accessed": "2026-12-23",
-        "sha256": "9e34df9965b7806995538674301e2b09db71cf482acd2d10d586c3a28e7f58ec",
-        "recheckBy": "2027-12-23"
-      },
-      {
-        "id": "locality",
-        "title": "Wikipedia · Locality of reference",
-        "url": "https://en.wikipedia.org/wiki/Locality_of_reference",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "711b5d06b4eba026fccee1be9364d23e729b02688e64d1f0b51411d6220849e9",
-        "recheckBy": "2027-12-23"
-      },
-      {
-        "id": "sram",
-        "title": "Wikipedia · Static random-access memory",
-        "url": "https://en.wikipedia.org/wiki/Static_random-access_memory",
-        "location": "Design",
-        "accessed": "2026-12-23",
-        "sha256": "987a4b06532760324631669f6571e5f4d7389f222f3a1d11fb7057132e3b63a5",
-        "recheckBy": "2027-12-23"
-      },
-      {
-        "id": "dram",
-        "title": "Wikipedia · Dynamic random-access memory",
-        "url": "https://en.wikipedia.org/wiki/Dynamic_random-access_memory",
-        "location": "Introduction",
-        "accessed": "2026-12-23",
-        "sha256": "226de95c48390dd6959a6c3b678bd5cea1e78fa07b4a7532fa6dc29eb7305054",
-        "recheckBy": "2027-12-23"
+        "id": "ostep",
+        "title": "Operating Systems: Three Easy Pieces · Beyond Physical Memory: Policies",
+        "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf",
+        "location": "Chapter 22, sections 22.1, 22.6 and 22.11",
+        "type": "textbook",
+        "publisher": "Arpaci-Dusseau, University of Wisconsin–Madison",
+        "accessed": "2026-12-25",
+        "sha256": "44d2b93411cede6c0219c86a7bae46a795bb6de6ac75582f8d184ff4629b3c46",
+        "verified": "9c8946fb2a0e",
+        "recheckBy": "2027-12-25"
       }
     ],
     "coverage": [
@@ -1924,47 +2064,60 @@
           "what",
           "slow-memory",
           "speeds",
-          "no-cache"
+          "no-cache",
+          "sizes"
         ],
         "narration": [
           "what",
           "slow-memory",
           "speeds",
-          "no-cache"
+          "no-cache",
+          "sizes",
+          "on-chip"
         ],
         "callout.0": [
           "what",
           "slow-memory",
           "speeds",
           "no-cache",
-          "drawing"
+          "drawing",
+          "sizes"
         ],
         "callout.1": [
           "what",
           "slow-memory",
           "speeds",
           "no-cache",
-          "drawing"
+          "drawing",
+          "sizes"
         ]
       },
       {
         "title": [
           "what",
-          "hit-miss"
+          "hit-miss",
+          "on-chip",
+          "first-miss"
         ],
         "narration": [
           "what",
-          "hit-miss"
+          "hit-miss",
+          "on-chip",
+          "first-miss"
         ],
         "callout.0": [
           "what",
           "hit-miss",
-          "drawing"
+          "drawing",
+          "on-chip",
+          "first-miss"
         ],
         "callout.1": [
           "what",
           "hit-miss",
-          "drawing"
+          "drawing",
+          "on-chip",
+          "first-miss"
         ]
       },
       {
@@ -2019,24 +2172,28 @@
         "title": [
           "lru",
           "cycle",
-          "too-many"
+          "too-many",
+          "thrashing"
         ],
         "narration": [
           "lru",
           "cycle",
-          "too-many"
+          "too-many",
+          "thrashing"
         ],
         "callout.0": [
           "lru",
           "cycle",
           "too-many",
-          "drawing"
+          "drawing",
+          "thrashing"
         ],
         "callout.1": [
           "lru",
           "cycle",
           "too-many",
-          "drawing"
+          "drawing",
+          "thrashing"
         ]
       },
       {
@@ -2121,7 +2278,7 @@
           },
           {
             "field": "speedUp",
-            "eq": 100
+            "eq": 80
           }
         ]
       },
@@ -2147,7 +2304,7 @@
           },
           {
             "field": "avgNs",
-            "eq": 100
+            "eq": 80
           },
           {
             "field": "speedUp",
@@ -2169,7 +2326,7 @@
           "stale": 0,
           "cells": 0
         },
-        "basis": "No places, so every request takes 100 ns.",
+        "basis": "No places, so every request takes 80 ns.",
         "checks": [
           {
             "field": "hitPct",
@@ -2177,7 +2334,7 @@
           },
           {
             "field": "avgNs",
-            "eq": 100
+            "eq": 80
           }
         ]
       },
@@ -2203,7 +2360,7 @@
           },
           {
             "field": "avgNs",
-            "eq": 100
+            "eq": 80
           }
         ]
       },
@@ -2327,12 +2484,71 @@
         "checks": [
           {
             "field": "avgNs",
-            "eq": 100
+            "eq": 80
           }
         ],
         "accepted": false
       }
-    ]
+    ],
+    "uses": {
+      "about": [
+        "what",
+        "lru",
+        "speeds",
+        "habit",
+        "drawing",
+        "neighbours",
+        "slow-memory",
+        "blocks"
+      ],
+      "parts": [
+        "what",
+        "slow-memory",
+        "hit-miss",
+        "cells",
+        "cells-cache",
+        "drawing",
+        "on-chip"
+      ],
+      "answer.off": [
+        "no-cache",
+        "speeds"
+      ],
+      "answer.once": [
+        "new-only",
+        "habit",
+        "neighbours",
+        "blocks"
+      ],
+      "answer.stale": [
+        "stale",
+        "one-old"
+      ],
+      "answer.cells": [
+        "cells",
+        "cells-cache",
+        "cells-count",
+        "sizes",
+        "speeds",
+        "drawing",
+        "on-chip",
+        "area",
+        "cost",
+        "refresh"
+      ],
+      "guide": [
+        "fits",
+        "too-many",
+        "goal",
+        "new-only",
+        "lru",
+        "cycle",
+        "hit-miss",
+        "speeds",
+        "first-miss",
+        "thrashing"
+      ]
+    }
   },
   "claims": [
     {
@@ -2344,12 +2560,12 @@
         5
       ],
       "text": "A cache is a smaller, faster memory close to the processor that keeps copies of data that is used often.",
-      "basis": "The drawing puts it between the chip and main memory.",
+      "basis": "The paper also calls it a small amount of high-speed memory. The drawing puts it on the chip, between the core and main memory.",
       "sources": [
-        "cpu"
+        "memory"
       ],
       "passages": {
-        "cpu": "A cache is a smaller, faster memory, located closer to a processor core, which stores copies of the data from frequently used main memory locations"
+        "memory": "SRAM is used to make temporary copies of (to cache, in other words) data in main memory which is likely to be used soon by the processor."
       }
     },
     {
@@ -2358,26 +2574,32 @@
       "steps": [
         0
       ],
-      "text": "Main memory can be tens to hundreds of times slower than the cache.",
-      "basis": "The lesson uses 1 ns and 100 ns.",
+      "text": "For one processor, Intel lists about 3 cycles for the nearest cache and about 240 for main memory.",
+      "basis": "240 divided by 3 is 80, so main memory is 80 times slower.",
       "sources": [
-        "cpu"
+        "memory"
       ],
       "passages": {
-        "cpu": "main memory which may be tens to hundreds of times slower to access"
+        "memory": "These are the numbers Intel lists for a Pentium M: To Where Cycles Register ≤ 1 L1d ∼ 3 L2 ∼ 14 Main Memory ∼ 240"
       }
     },
     {
       "id": "speeds",
-      "kind": "illustrative",
+      "kind": "derived",
       "steps": [
         0,
         2,
         4,
         6
       ],
-      "text": "An answer takes 1 ns from the cache and 100 ns from main memory.",
-      "basis": "Round numbers, chosen within the range given by the source. Real times differ from chip to chip."
+      "text": "At 3 GHz, 3 cycles take 1 ns and 240 cycles take 80 ns.",
+      "basis": "The cycle counts are Intel's for one processor. The clock is our choice, close to the 2.933 GHz of another processor in the paper. Real times differ from chip to chip.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "These are the numbers Intel lists for a Pentium M: To Where Cycles Register ≤ 1 L1d ∼ 3 L2 ∼ 14 Main Memory ∼ 240"
+      }
     },
     {
       "id": "hit-miss",
@@ -2390,10 +2612,10 @@
       "text": "A request that finds its data in the cache is a hit, and one that does not is a miss.",
       "basis": "The strip shows a simulated cache at work.",
       "sources": [
-        "cache"
+        "ostep"
       ],
       "passages": {
-        "cache": "A cache hit occurs when the requested data can be found in a cache, while a cache miss occurs when it cannot"
+        "ostep": "the number of cache hits, i.e., the number of times a page that is accessed is found in memory"
       }
     },
     {
@@ -2406,10 +2628,10 @@
       "text": "This kind of cache throws out the least recently used item first.",
       "basis": "Real caches often use a cheaper rule that comes close.",
       "sources": [
-        "policy"
+        "memory"
       ],
       "passages": {
-        "policy": "Discards least recently used items first"
+        "memory": "Most caches evict the Least Recently Used (LRU)"
       }
     },
     {
@@ -2419,13 +2641,13 @@
         4,
         6
       ],
-      "text": "When more data than fits is scanned around and around, throwing out the newest item gives more hits than throwing out the oldest.",
-      "basis": "The lesson shows the loop that is worst for this rule.",
+      "text": "When a program loops over slightly more than fits, throwing out the oldest item first finds nothing at all.",
+      "basis": "The book loops over 50 pages with room for 49. The lesson loops over 5 things with room for 4.",
       "sources": [
-        "policy"
+        "ostep"
       ],
       "passages": {
-        "policy": "repeated scans over large datasets (also known as cyclic access patterns), MRU cache algorithms have more hits than LRU"
+        "ostep": "even with a cache of size 49, a looping-sequential workload of 50 pages results in a 0% hit rate"
       }
     },
     {
@@ -2438,10 +2660,10 @@
       "text": "Programs tend to use the same memory again within a short time.",
       "basis": "The model repeats a fixed set of things in turn.",
       "sources": [
-        "locality"
+        "memory"
       ],
       "passages": {
-        "locality": "Temporal locality refers to the reuse of specific data and/or resources within a relatively small time duration"
+        "memory": "there is a high chance that the same data will be reused before long (temporal locality)"
       }
     },
     {
@@ -2473,7 +2695,7 @@
         4,
         6
       ],
-      "text": "With 5 things and 4 places, no request is a hit, and each takes 100 ns.",
+      "text": "With 5 things and 4 places, no request is a hit, and each takes 80 ns.",
       "basis": "A test runs the simulated cache and finds the same.",
       "when": "preset",
       "variant": "rest",
@@ -2484,7 +2706,7 @@
         },
         {
           "field": "avgNs",
-          "eq": 100
+          "eq": 80
         }
       ]
     },
@@ -2510,7 +2732,7 @@
       "steps": [
         0
       ],
-      "text": "Without a cache, every request takes 100 ns.",
+      "text": "Without a cache, every request takes 80 ns.",
       "basis": "Nothing is found close by.",
       "when": "preset",
       "variant": "off",
@@ -2521,7 +2743,7 @@
         },
         {
           "field": "avgNs",
-          "eq": 100
+          "eq": 80
         }
       ]
     },
@@ -2542,7 +2764,7 @@
         },
         {
           "field": "avgNs",
-          "eq": 100
+          "eq": 80
         }
       ]
     },
@@ -2553,12 +2775,12 @@
         1
       ],
       "text": "If something else changes main memory, the copy in the cache can be out of date.",
-      "basis": "The model marks one copy.",
+      "basis": "The model marks one copy. Real processors watch for this and drop the old copy.",
       "sources": [
-        "cache"
+        "memory"
       ],
       "passages": {
-        "cache": "in which case the copy in the cache may become out-of-date or stale"
+        "memory": "If a write access is detected and the processor has a clean copy of the cache line in its cache, this cache line is marked invalid."
       }
     },
     {
@@ -2584,15 +2806,28 @@
       "steps": [
         0
       ],
-      "text": "A bit of main memory needs one transistor and a capacitor. A bit of cache usually needs six transistors.",
+      "text": "A bit of main memory needs one transistor and a capacitor.",
       "basis": "The drawing shows the parts, not their real layout.",
       "sources": [
-        "sram",
-        "dram"
+        "memory"
       ],
       "passages": {
-        "sram": "A typical SRAM cell is made up of six MOSFETs",
-        "dram": "only one transistor and a capacitor are required per bit, compared to four or six transistors in SRAM"
+        "memory": "All it consists of is one transistor and one capacitor. This huge difference in complexity of course means that it functions very differently than static RAM."
+      }
+    },
+    {
+      "id": "cells-cache",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "A bit of cache usually takes six transistors. Some designs use four.",
+      "basis": "The drawing shows the parts, not their real layout.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "one cell requires six transistors. There are variants with four transistors but they have disadvantages."
       }
     },
     {
@@ -2636,8 +2871,144 @@
         5,
         6
       ],
-      "text": "Real caches hold thousands of pieces, and real memories hold billions. The picture shows 4 and 36.",
-      "basis": "A miss is drawn about three times as slow as a hit. In the model it is 100 times as slow."
+      "text": "The picture shows room for 4 things in the cache and 36 in main memory.",
+      "basis": "Real ones hold far more. A miss is drawn about three times as slow as a hit. In the model it is 80 times as slow."
+    },
+    {
+      "id": "sizes",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "On workstations, a cache was for years about 1/1000th of the size of main memory.",
+      "basis": "The author wrote this in 2007, looking back at workstations over the years.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "the cache size has always been around 1/1000th of the size of the main memory (today: 4MB cache and 4GB main memory)"
+      }
+    },
+    {
+      "id": "neighbours",
+      "kind": "sourced",
+      "steps": [
+        2
+      ],
+      "text": "Real caches can fetch data before it is needed.",
+      "basis": "This helps when a program reads things in order. The model leaves it out.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "This prefetching would remove some of the costs of accessing main memory since it happens asynchronously"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "on-chip",
+      "steps": [
+        0,
+        1
+      ],
+      "text": "Cache memory is built into the processor chip.",
+      "basis": "The paper describes main memory as separate chips, reached through a memory controller.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "SRAM is currently used in CPU caches and on-die where the connections are small"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "first-miss",
+      "steps": [
+        1
+      ],
+      "text": "The first request for a thing has to be a miss.",
+      "basis": "The book calls it a compulsory miss.",
+      "sources": [
+        "ostep"
+      ],
+      "passages": {
+        "ostep": "occurs because the cache is empty to begin with"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "thrashing",
+      "steps": [
+        4
+      ],
+      "text": "When things do not all fit and a computer keeps swapping them in and out of main memory, that is called thrashing. The lesson uses the word for a cache too, because the same thing happens there.",
+      "basis": "The book says it of main memory and disk. The word is used for caches in the same sense.",
+      "sources": [
+        "ostep"
+      ],
+      "passages": {
+        "ostep": "the system will constantly be paging, a condition sometimes referred to as thrashing"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "area",
+      "steps": [
+        0
+      ],
+      "text": "A bit of cache takes up much more of a chip than a bit of main memory.",
+      "basis": "The parts for one bit are counted in the comparison.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "needed for one DRAM cell is many times smaller than that of an SRAM"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "cost",
+      "steps": [
+        0
+      ],
+      "text": "Memory as fast as the processor costs far more than main memory.",
+      "basis": "That is why there is only a little of it.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "RAM as fast as current CPU cores is orders of magnitude more expensive than any dynamic RAM"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "refresh",
+      "steps": [
+        0
+      ],
+      "text": "A bit of main memory has to be refreshed all the time.",
+      "basis": "Its charge leaks away.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "a DRAM cell must be constantly refreshed"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "blocks",
+      "steps": [
+        0
+      ],
+      "text": "Real caches load a whole block of neighbouring data at once.",
+      "basis": "The paper calls the block a cache line. The model loads one thing at a time.",
+      "sources": [
+        "memory"
+      ],
+      "passages": {
+        "memory": "the entire cache line is loaded into the L1d"
+      }
     }
   ]
 }

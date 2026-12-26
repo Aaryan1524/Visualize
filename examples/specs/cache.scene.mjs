@@ -1,11 +1,11 @@
-// A chip, a small shelf of copies beside it, and a big memory far away. A real
-// least-recently-used cache runs inside: the tiles you see on the shelf are what
-// it holds, and each request is a hit or a miss because of that.
+// One chip that holds a core and a small shelf of copies, and a big memory far away. A
+// real least-recently-used cache runs inside: the tiles you see on the shelf are what it
+// holds, and each request is a hit or a miss because of that.
 import * as THREE from "three";
 import { createStudioStage, lettering, linkArc, tile } from "../../src/studio/engine-a.ts";
 
-const HIT = 0x22a06b, MISS = 0xef7b2e, USED = 0x3472d8, PLAIN = 0x5f6875, STALE = 0xb8489a, DARK = 0x262c36;
-const NAMES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", CHIP = -4.75, SHELF = -1.45, WALL = 4.25, TILE = 0.62, PITCH = 0.76, BIT = -4.6;
+const HIT = 0x22a06b, MISS = 0xef7b2e, USED = 0x3472d8, PLAIN = 0x5f6875, STALE = 0xb8489a, DARK = 0x262c36, PALE = 0xc9d2de;
+const NAMES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", CORE = -4.05, SHELF = -1.75, WALL = 4.25, TILE = 0.62, PITCH = 0.76, BIT = -4.6;
 const FAST = 0.75, SLOW = 2.1, LOG = 15;
 const skin = (color, more = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.42, ...more }); m.userData.lockColor = m.userData.glows = true; m.userData.liveColor = m.color.clone(); return m; };
 const add = (group, geometry, material, [x, y, z] = [0, 0, 0]) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
@@ -35,12 +35,17 @@ const wallAt = (i) => [WALL + ((i % 6) - 2.5) * 0.66, (2.5 - Math.floor(i / 6)) 
 
 function buildChip() {
   const group = new THREE.Group();
-  const plate = tile({ text: "", width: 2.1, height: 2.1, depth: 0.42, color: DARK, round: 0.14 }); group.add(plate.group);
+  // One plate under the core and the cache, because both are built into the same chip.
+  const [w, h, x, y, z] = [4.8, 4.1, -2.82, -0.13, -0.62];
+  const plate = tile({ text: "", width: w, height: h, depth: 0.42, color: DARK, round: 0.14 }); plate.group.position.set(x, y, z); group.add(plate.group);
   const pins = skin(0xc9a24a, { metalness: 0.75, roughness: 0.3 }), rod = new THREE.BoxGeometry(0.1, 0.24, 0.1), bar = new THREE.BoxGeometry(0.24, 0.1, 0.1);
-  for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.27; for (const s of [-1, 1]) { add(group, rod, pins, [a, s * 1.14, 0]); add(group, bar, pins, [s * 1.14, a, 0]); } }
-  const core = tile({ text: "", width: 1.25, height: 1.25, depth: 0.16, color: 0x46505f, letters: 0.72 }); core.group.position.z = 0.27; group.add(core.group);
-  const name = lettering({ text: "chip", width: 1.6, height: 0.34, letters: 0.24, ink: 0xc9d2de }); name.mesh.position.set(0, -0.82, 0.24); group.add(name.mesh);
-  group.position.x = CHIP; return { group, core };
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 13; i++) add(group, rod, pins, [x + (i - 6) * 0.35, y + s * (h / 2 + 0.09), z]);
+    for (let i = 0; i < 11; i++) add(group, bar, pins, [x + s * (w / 2 + 0.09), y + (i - 5) * 0.35, z]);
+  }
+  const core = tile({ text: "", width: 1.35, height: 1.35, depth: 0.3, color: 0x46505f, letters: 0.76 }); core.group.position.set(CORE, 0.76, -0.24); group.add(core.group);
+  for (const [text, size, at] of [["core", 0.26, -0.18], ["chip", 0.34, -1.76]]) { const l = lettering({ text, width: 1.6, height: 0.46, letters: size, ink: PALE }); l.mesh.position.set(CORE, at, -0.38); group.add(l.mesh); }
+  return { group, core };
 }
 /** One bit of each kind of memory, magnified: transistors as posts, and a store of charge as a can. */
 function buildBit(posts, can) {
@@ -67,13 +72,13 @@ export function mount(canvas, ctx = {}) {
     const [x, y] = slotAt(i), tray = tile({ text: "", width: 0.7, height: 0.7, depth: 0.14, color: 0x2b323d }); tray.group.position.set(x, y, -0.2); parts.cache.add(tray.group); trays.push(tray);
     const copy = tile({ text: "", width: TILE, height: TILE, depth: 0.3, color: USED, letters: 0.38 }); copy.group.position.set(x, y, 0.04); parts.cache.add(copy.group); copies.push(copy);
   }
-  const caption = (text, x, y) => lettering({ text, width: 2.6, height: 0.44, letters: 0.3, ink: 0x2a313c }), names = [["cache", SHELF], ["main memory", WALL]].map(([text, x], i) => { const l = caption(text); l.mesh.position.set(x, i ? -2.28 : -1.86, 0.1); parts[i ? "memory" : "cache"].add(l.mesh); return l; });
+  const caption = (text, x, y) => lettering({ text, width: 2.6, height: 0.44, letters: 0.3, ink: 0x2a313c }), names = [["cache", SHELF], ["main memory", WALL]].map(([text, x], i) => { const l = caption(text); l.mesh.position.set(x, i ? -2.28 : -1.86, i ? 0.1 : -0.38); parts[i ? "memory" : "cache"].add(l.mesh); return l; });
   // Main memory: many tiles, and the program needs only the first few.
   const wall = [...NAMES].map((text, i) => { const [x, y] = wallAt(i), t = tile({ text, width: 0.56, height: 0.56, depth: 0.28, color: PLAIN, letters: 0.32 }); t.group.position.set(x, y, 0); parts.memory.add(t.group); return t; });
   const fast = linkArc({ color: HIT, beads: 0 }), slow = linkArc({ color: MISS, beads: 0 }); parts.fast.add(fast.group); parts.slow.add(slow.group);
   const mover = tile({ text: "", width: 0.6, height: 0.6, depth: 0.3, color: MISS, letters: 0.36 }); stage.root.add(mover.group);
   const log = Array.from({ length: LOG }, (_, i) => { const t = tile({ text: "", width: 0.5, height: 0.5, depth: 0.22, color: PLAIN, letters: 0.28 }); t.group.position.set((i - (LOG - 1) / 2) * 0.62, -3.05, 0); parts.history.add(t.group); return t; });
-  const anchors = { chip: [[CHIP - 0.7, 1.05, 0.2], "cobalt"], cache: [[SHELF - 0.8, 0.85, 0], "cobalt"], memory: [[WALL - 1.65, 1.9, 0.1], "cobalt"], fast: [[(CHIP + SHELF) / 2, 2.62, 0], "teal"], slow: [[(WALL + SHELF) / 2, 3.12, 0], "ember"], history: [[-4.3, -3.25, 0.1], "cobalt"], cache_bit: [[-1.2, 0.2, 0.75], "cobalt"], memory_bit: [[1, 0.75, 0.2], "gold"] };
+  const anchors = { chip: [[CORE - 0.55, 1.25, 0], "cobalt"], cache: [[SHELF + 0.84, 0.76, 0], "cobalt"], memory: [[WALL - 1.65, 1.9, 0.1], "cobalt"], fast: [[(CORE + SHELF) / 2, 2.5, 0], "teal"], slow: [[(WALL + SHELF) / 2, 3.12, 0], "ember"], history: [[-4.3, -3.25, 0.1], "cobalt"], cache_bit: [[-1.2, 0.2, 0.75], "cobalt"], memory_bit: [[1, 0.75, 0.2], "gold"] };
   for (const [id, [anchor, accent]] of Object.entries(anchors)) stage.registerPart(id, parts[id], { anchor, accent });
   const show = (id, on) => { parts[id].userData.hiddenBySim = !on; };
   let key = "", cache = makeCache(4), n = 0, now = null, clock = 0, past = [], cold = false, shelf = [], changed = false;
@@ -106,7 +111,7 @@ export function mount(canvas, ctx = {}) {
       if (clock >= long) { past = [...past, now].slice(-LOG); if (cold && n > 14) key = ""; next(items, once); }
       const u = clamp(clock / (now.hit ? FAST : SLOW), 0, 1), stale = sim.stale > 0, name = (item, fresh) => nameOf(item) + (stale && item === 0 && fresh ? "2" : ""), letter = name(now.item, now.fresh);
       // The two ways. The far one is as wide as the share of requests that must take it.
-      const miss = 100 - (sim.hitPct ?? 100), chipTop = [CHIP, 1.3, 0], shelfTop = [SHELF, 1.62, 0];
+      const miss = 100 - (sim.hitPct ?? 100), chipTop = [CORE, 1.48, 0], shelfTop = [SHELF, 1.62, 0];
       fast.set({ from: shelfTop, to: chipTop, lift: 1.0, width: places ? 0.075 : 0 });
       slow.set({ from: [WALL, 1.98, 0], to: places ? shelfTop : chipTop, lift: places ? 1.3 : 1.6, width: cold || miss > 0 ? 0.03 + 0.012 * Math.sqrt(cold ? 60 : miss) : 0.018, color: cold || miss > 0 ? MISS : 0x9aa5b3 });
       // One tile on its way. A miss first travels to the shelf, then on to the chip.
@@ -126,7 +131,7 @@ export function mount(canvas, ctx = {}) {
       wall.forEach((t, i) => { const mine = once ? page + i === now.item : i < items; t.paint(!now.hit && page + i === now.item && u < 0.5 ? MISS : stale && i === 0 ? STALE : mine ? USED : PLAIN); t.write(name(page + i, true)); });
       log.forEach((t, i) => { const r = past[i]; t.write(r ? name(r.item, r.fresh) : ""); t.paint(r ? (r.hit ? HIT : MISS) : theme === "dark" ? 0x2b323d : 0xc4c8cd); });
       // Empty places keep their room, so the view does not jump as the strip fills.
-      const ink = theme === "dark" ? 0xe8edf4 : 0x2a313c; names[0].write("cache", ink); names[1].write("main memory", ink);
+      const ink = theme === "dark" ? 0xe8edf4 : 0x2a313c; names[0].write("cache", PALE); names[1].write("main memory", ink);
       show("cache", places > 0); show("fast", places > 0); show("cache_bit", sim.cells > 0); show("memory_bit", sim.cells > 0); show("history", !(sim.cells > 0));
       stage.render(step);
     },

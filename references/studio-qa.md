@@ -2,12 +2,12 @@
 
 ## 1. End-to-End Verification Sequence
 
-Build a silent preview first, verify pinned sources and Evidence V2, synthesize offline Kokoro voiceover, rebuild the final file, and run full Chrome QA + 4 screenshots (`check-studio.mjs` auto-uses native GPU on local macOS with virtual-clock settling and prints pre-review `[lint]` HUD-clearance advisories; pass `--software` to force SwiftShader, as in Linux CI):
+Finish the research and the line check first, as in [SKILL.md](../SKILL.md#the-commands-in-order). Then build the finished page without voice, verify pinned sources and Evidence V2, synthesize offline Kokoro voiceover, rebuild the final file, and run full Chrome QA + 4 screenshots (`check-studio.mjs` auto-uses native GPU on local macOS with virtual-clock settling and prints pre-review `[lint]` HUD-clearance advisories; pass `--software` to force SwiftShader, as in Linux CI):
 
 ```bash
 node --test <dir>/model.test.mjs
 node <dir>/build.mjs --no-voice
-node scripts/evidence-sources.mjs dist/<slug>.html --sources <dir>/.sources
+node scripts/evidence-sources.mjs dist/<slug>.html --sources <dir>/.sources   # refuses a --preview page
 node scripts/check-studio.mjs dist/<slug>.html --fast --evidence --gpu
 node scripts/studio-voice.mjs --from-html dist/<slug>.html --out <dir>/voice.json
 node <dir>/build.mjs
@@ -29,9 +29,15 @@ node scripts/critique.mjs look dist/<slug>.html --out <dir>/critique
 node scripts/critique.mjs judge <dir>/critique
 ```
 
-`look` photographs every step, dark mode, a busy short window, each what-if, comparison, reading level and guided question. It puts them on sheets beside a published lesson. It also measures what it can: labels in the way, text cut off, the model behind a button, two steps with the same picture, a slider or an answer that changes nothing.
+`look` photographs every step and each setting its voice moves to, dark mode, a busy short window, each preset, what-if, comparison, reading level and guided question. It puts them on sheets beside a published lesson. It also measures what it can: labels in the way, text cut off, the model behind a button, two steps with the same picture, a slider or an answer that changes nothing, a label that points at empty space, and a label whose number is wrong once a slider, a preset or the voice has moved.
 
-Open the sheets and fill in `notes.json`. Score each picture from 1 to 5, name the weakest and say what you will change. `judge` refuses empty notes and asks for another round until the weakest picture is better, nothing measured is worse and every picture scores at least 4. After 3 rounds it stops, and you hand over a draft with what is still open. If a measured problem is right for this lesson, say why under `accepted`.
+It also makes three strips, for what a single picture hides:
+
+- `sliders.png` shows each slider at six settings. Faults often sit between the ends.
+- `changes.png` follows each preset and each voice cue over 3 seconds.
+- `motion.png` follows each step over a second and a half.
+
+Open the sheets and strips and fill in `notes.json`. For each picture say whether it `matches` the words filled in under `says`: the right number of things, in the right order, moving the right way. For each strip, follow one part along a row and write what vanishes, jumps or passes through something solid, or that nothing does. Score each picture from 1 to 5, name the weakest and say what you will change. `judge` refuses empty notes and asks for another round until the weakest picture is better, nothing measured is worse and every picture scores at least 4. After 3 rounds it stops, and you hand over a draft with what is still open. If a measured problem is right for this lesson, say why under `accepted`.
 
 The scores are your own judgment. They are not a review.
 

@@ -44,6 +44,8 @@ Build and review the lesson as usual, then ask your agent to run `/visualize pub
 3. **You get an answer on the pull request.** Either it is merged, or you are told what to change. There is no fixed turnaround.
 4. **Merging publishes it.** The site rebuilds and credits you. The card says “Community · reviewed by maintainer”.
 
+One kind of lesson cannot be published yet: a `.spec.json` lesson with its own `.scene.mjs`. The check rebuilds a data lesson from trusted code only. Lessons made with `new-studio.mjs`, and data lessons that use a built-in view, can be published.
+
 If you change the lesson, repeat the final review and update the pull request, because the record covers one exact file. Two signatures from [registered reviewers](trust/README.md) are optional and change the label to “Community · expert verified”.
 
 **For the maintainer:** when the check passes, download `lessons-to-review` from its run page and open the file. It holds the submitted lesson, sandboxed and offline as it will be on the site.

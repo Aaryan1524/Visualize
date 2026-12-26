@@ -6,6 +6,7 @@
   "about": "Compare driver and driven gear tooth counts to see how external meshing reverses direction, reduces speed, and multiplies torque while conserving ideal power.",
   "intent": "simulate",
   "domain": "gear-pair",
+  "selfContained": "Every result follows from counting teeth on two ideal gears.",
   "engine": "A",
   "mode": "interactive",
   "requiredCapabilities": ["expressions-v1", "visual-plan-v1", "session-v1"],
@@ -100,6 +101,24 @@
       }
     }
   ],
+  "numbers": {
+    "0.104719755": {
+      "calculated": "2 * 3.14159265 / 60",
+      "why": "One turn a minute in radians a second.",
+      "in": [
+        "inputOmegaRadS"
+      ]
+    },
+    "inputRpm": {
+      "chosen": "A round example speed that the reader can change."
+    },
+    "inputTorqueNm": {
+      "chosen": "A round example torque that the reader can change."
+    },
+    "high-torque.inputTorqueNm": {
+      "chosen": "The strongest input the slider allows, to show the largest output."
+    }
+  },
   "claims": [
     {
       "id": "gear-ratio",

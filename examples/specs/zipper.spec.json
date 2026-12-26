@@ -429,11 +429,11 @@
     ],
     "provenance": {
       "kind": "illustrative",
-      "disclosure": "The ramp formula is standard mechanics. Sizes are typical, and wear is chosen for the lesson."
+      "disclosure": "The ramp formula is standard mechanics. The sizes and the wear are chosen for the lesson."
     },
     "limits": [
-      "Real sliders lose much of your pull to rubbing, so the true push is smaller.",
-      "Zips have many tooth shapes. Coil zips lock with loops of plastic thread.",
+      "In a real slider, rubbing takes part of your pull, so the true push is smaller.",
+      "Zips have many tooth shapes. Some have coils in place of separate teeth.",
       "The model has no breaking point for teeth or cloth."
     ]
   },
@@ -553,7 +553,7 @@
           "text": "The heads never get past each other. The slider moves along, but the rows open again behind it."
         }
       ],
-      "note": "The teeth are fine. Squeezing the slider gently with pliers can sometimes repair it."
+      "note": "The teeth are fine. People squeeze the slider with pliers to close it up again. That can work, but it can also break the slider."
     },
     {
       "id": "lost",
@@ -584,11 +584,11 @@
           "observe": "gripCount",
           "part": "upper_teeth",
           "moves": "down",
-          "text": "The teeth next to it are held from one side only, so a zip tends to burst here first.",
+          "text": "The teeth next to it are held from one side only, so this is the weakest place.",
           "still": "The space is still in the open part of the zip, so nothing there has to hold yet."
         }
       ],
-      "note": "The slider still runs over a small gap. A few missing teeth in a row would let the zip open."
+      "note": "In this model the slider still runs over the gap. More missing teeth would leave a wider one."
     },
     {
       "id": "tug",
@@ -624,7 +624,7 @@
           "still": "These teeth never locked, so they carry nothing and the two sides just part."
         }
       ],
-      "note": "A straight pull only presses the heads against each other. Bending the rows is what frees them."
+      "note": "A straight pull only presses the heads against each other. The wedge in the slider is what parts the rows."
     }
   ],
   "comparisons": [
@@ -687,10 +687,10 @@
       ],
       "verdicts": [
         {
-          "text": "A zip closes faster and leaves no gaps. But if its slider fails, all of it fails, while a lost button is one lost button."
+          "text": "One pull closes a zip, and it leaves no gaps. But if its slider fails, all of it fails, while a lost button is one lost button."
         }
       ],
-      "note": "These buttons sit 2 cm apart. On most clothes they are further apart than that. The picture shows about 5 cm of each."
+      "note": "These buttons sit 2 cm apart, which we chose. Further apart, the gaps would be wider still. The picture shows about 5 cm of each."
     }
   ],
   "learningLoop": {
@@ -729,7 +729,7 @@
         null,
         "A good zip stays shut. Something is not pressing the rows together."
       ],
-      "explanation": "The walls are 0.4 mm too far apart, so the heads never get past each other. A gentle squeeze with pliers can fix it."
+      "explanation": "The walls are 0.4 mm too far apart, so the heads never get past each other. Squeezing the slider closed can fix it, but it can also break it."
     }
   },
   "learningChecks": {
@@ -973,7 +973,7 @@
               "text": "The heads never get past each other. So the rows open again behind the slider."
             }
           ],
-          "note": "The teeth are fine. A gentle squeeze with pliers can sometimes fix the slider."
+          "note": "The teeth are fine. Some people squeeze the slider with pliers. That can fix it, but it can also break it."
         },
         "lost": {
           "question": "What if one tooth is missing?",
@@ -982,11 +982,11 @@
               "text": "The missing tooth leaves a space twice as wide."
             },
             {
-              "text": "The teeth next to it are held on one side only. A zip often bursts here first.",
+              "text": "The teeth next to it are held on one side only. This is the weakest place.",
               "still": "The space is still in the open part. Nothing there has to hold yet."
             }
           ],
-          "note": "The slider can still run over a small gap."
+          "note": "Here, the slider still runs over the gap."
         },
         "tug": {
           "question": "What if you pull the two sides apart?",
@@ -999,7 +999,7 @@
               "still": "These teeth never locked, so they hold nothing. The two sides just come apart."
             }
           ],
-          "note": "A straight pull only presses the heads together. Bending the rows sets them free."
+          "note": "A straight pull only presses the heads together. The wedge in the slider sets them free."
         },
         "buttons": {
           "question": "How is a zip different from buttons?",
@@ -1024,9 +1024,9 @@
             }
           ],
           "verdicts": [
-            "A zip is faster and leaves no gaps. But if its slider breaks, the whole zip fails."
+            "One pull closes a zip and leaves no gaps. But if its slider breaks, the whole zip fails."
           ],
-          "note": "On most clothes the buttons are further apart than here. The picture shows about 5 cm of each."
+          "note": "We chose how far apart the buttons are. Further apart, the gaps would be even wider. The picture shows about 5 cm of each."
         }
       },
       "guide": {
@@ -1169,8 +1169,8 @@
         },
         {
           "tab": "Hold",
-          "title": "Only an angle lets go",
-          "narration": "Why does a zip stay shut? Pull it straight apart, and the wide heads catch on each other. They let go only when the rows bend away. That is the slider's job.",
+          "title": "The wedge sets them free",
+          "narration": "Why does a zip stay shut? Pull it straight apart, and the wide heads catch on each other. Even if you fold it almost double, the rows stay locked. It takes the wedge in the slider to part them.",
           "callouts": [
             "Wide head",
             "Caught behind it"
@@ -1310,7 +1310,7 @@
               "text": "The heads do not pass each other, so the chain separates behind the slider."
             }
           ],
-          "note": "Closing the rear of the slider by a fraction of a millimetre can restore the fit."
+          "note": "Squeezing the channel closed can restore the fit, but it often comes out uneven and can break the slider."
         },
         "lost": {
           "question": "What if one element is missing?",
@@ -1323,7 +1323,7 @@
               "still": "The gap is still in the open section, so nothing there carries load yet."
             }
           ],
-          "note": "The slider bridges a single gap, because its channel guides several elements at once."
+          "note": "In this model the slider bridges a single gap, because its channel guides several elements at once."
         },
         "tug": {
           "question": "What if the chain is loaded crosswise?",
@@ -1336,7 +1336,7 @@
               "still": "No elements are engaged, so they carry no load and the tapes separate."
             }
           ],
-          "note": "Even sharing is assumed. In practice the elements near the point of load carry more."
+          "note": "Even sharing is assumed. A real chain need not share it evenly."
         },
         "buttons": {
           "question": "How do discrete fasteners compare?",
@@ -1363,7 +1363,7 @@
           "verdicts": [
             "The chain spreads load and closes the edge, but it has a single point of failure in the slider."
           ],
-          "note": "Garment buttons usually have a wider spacing than this. The picture shows about 5 cm of each."
+          "note": "The button spacing is chosen. A wider one would leave larger gaps. The picture shows about 5 cm of each."
         }
       },
       "guide": {
@@ -1398,7 +1398,7 @@
           "whyNot": [
             "They passed through it, but without full engagement.",
             null,
-            "An engaged chain cannot separate without bending."
+            "A sound chain stays engaged until the wedge parts it."
           ],
           "explanation": "With 0.4 mm of wear, closure stops short and the heads do not engage."
         }
@@ -1505,8 +1505,8 @@
         },
         {
           "tab": "Lock",
-          "title": "Crosswise load cannot open it",
-          "narration": "In a straight chain, a crosswise load presses each head against its neighbours. Release needs local bending, and in normal use only the slider supplies it.",
+          "title": "A crosswise load does not open it",
+          "narration": "In a straight chain, a crosswise load presses each head against its neighbours. The chain stays locked even when it is folded almost double. To open it, the wedge in the slider has to force the rows apart.",
           "callouts": [
             "Head",
             "Opposite head"
@@ -1737,8 +1737,8 @@
     },
     {
       "tab": "Hold",
-      "title": "Only an angle lets go",
-      "narration": "Why does a zip stay shut? Pull the cloth straight apart and the wide heads catch on each other. They let go only when the rows bend away from each other, and that is what the slider is for.",
+      "title": "The wedge sets them free",
+      "narration": "Why does a zip stay shut? Pull the cloth straight apart and the wide heads catch on each other. Even folded almost double, the rows stay locked. It takes the wedge in the slider to part them.",
       "camera": {
         "preset": "teeth",
         "zoom": 1.6
@@ -1859,47 +1859,261 @@
       ]
     }
   ],
+  "numbers": {
+    "95": {
+      "chosen": "The drawn heads need almost the full overlap to lock. Real zips have their own limit.",
+      "in": [
+        "lockedTeeth"
+      ]
+    },
+    "pitchMm": {
+      "chosen": "Wide enough to draw single teeth clearly. Zips come in many sizes."
+    },
+    "radPerDeg": {
+      "calculated": "3.14159265 / 180",
+      "why": "One degree in radians."
+    },
+    "handN": {
+      "chosen": "A light pull, about the weight of half a litre of water."
+    },
+    "mouthMm": {
+      "chosen": "Drawn wide enough for one row of these teeth to pass."
+    },
+    "wearMm": {
+      "chosen": "Enough wear that the drawn teeth no longer lock."
+    },
+    "hookMm": {
+      "chosen": "How far the drawn heads reach past each other."
+    },
+    "lengthMm": {
+      "chosen": "A length that is easy to picture, for comparing with buttons."
+    },
+    "buttonMm": {
+      "chosen": "A round, close spacing, so the comparison is kind to the buttons."
+    },
+    "testN": {
+      "chosen": "A firm pull, about the weight of 10 kilograms."
+    },
+    "holeMm": {
+      "calculated": "5.5 * pitchMm",
+      "why": "Five and a half steps from the closed end, so the space is easy to see."
+    },
+    "closedMm": {
+      "chosen": "Most of the drawn zip is closed, with some teeth still open."
+    },
+    "wallDeg": {
+      "chosen": "A fairly steep slope, so there is room to make it gentler."
+    },
+    "gentle.wallDeg": {
+      "chosen": "At this slope each row is pressed with twice the pull."
+    },
+    "tug.tugN": {
+      "chosen": "A firm pull, about the weight of 10 kilograms."
+    }
+  },
+  "picture": {
+    "looked": {
+      "of": "da90abd25f01",
+      "saw": "Every head sits behind the heads across from it. The sloping walls close the rows and the wedge opens them. A worn slider leaves the rows unlocked, and a lost tooth leaves one wider step. Nothing contradicts the words."
+    },
+    "parts": [
+      {
+        "part": "upper_teeth",
+        "shows": "Two rows of teeth, half a step apart. Each head sits behind the heads across from it.",
+        "claims": [
+          "nest",
+          "hold"
+        ],
+        "simplified": "Flat teeth with a neck and a head. The patent’s teeth are small cups, and coil zips look different again."
+      },
+      {
+        "part": "slider",
+        "shows": "A channel shaped like a Y, with both rows running through it.",
+        "claims": [
+          "rows"
+        ],
+        "simplified": "Its lid is clear, so you can look inside."
+      },
+      {
+        "part": "walls",
+        "shows": "Sloping sides that press the rows together as the slider moves forward.",
+        "claims": [
+          "one-by-one"
+        ],
+        "simplified": "The push follows a ramp without any rubbing."
+      },
+      {
+        "part": "wedge",
+        "shows": "A wedge between the arms of the Y that parts the rows on the way back.",
+        "claims": [
+          "part"
+        ]
+      },
+      {
+        "part": "cloth",
+        "shows": "The teeth are clamped to a strip along the edge of the cloth.",
+        "claims": [
+          "clamped"
+        ],
+        "simplified": "The zip is drawn about ten times larger than life."
+      }
+    ]
+  },
   "evidence": {
+    "trace": {
+      "checked": {
+        "step.0.labels": "7d1abff0c070.051cfc",
+        "step.0.narration": "2cf0fdc0f03f.6335e2",
+        "step.1.labels": "0f4c643b63d4.916961",
+        "step.1.narration": "d6c3a917c5b8.615943",
+        "step.2.labels": "8661d91c9159.76ad29",
+        "step.2.narration": "43c1c9750d12.b168ab",
+        "step.3.labels": "1ee3f560a0dd.c591f0",
+        "step.3.narration": "9399fb5969ca.6f6385",
+        "step.4.labels": "9fbee9cc485f.d4434a",
+        "step.4.narration": "ec4a9da92004.9ec36e",
+        "step.5.labels": "d084b37ced24.90ba97",
+        "step.5.narration": "96a57feed945.346f93",
+        "step.6.labels": "023f270539ba.5768dd",
+        "step.6.narration": "9d62333f988c.db550f",
+        "step.6.prompt": "071247460ec1.a610e4",
+        "step.6.success": "12e32e975b31.1cf40d",
+        "case.rest": "ff9b7d99e796.d22519",
+        "case.gentle": "a6a99a7e4172.915bf1",
+        "case.worn": "54b6f4fbd885.65191d",
+        "case.lost": "46d3791333e7.29ecc0",
+        "case.tug": "27dd9e7c369a.9ea593",
+        "case.buttons": "55a3539e0b98.0617ef",
+        "case.double": "bc6ce037077b.35b2b8",
+        "case.not-double": "7f32436217e1.60f072",
+        "controls": "506df7a49a54.7aace2",
+        "about": "6bc50a3f5d20.2d51e8",
+        "parts": "b30586448d88.2b7a51",
+        "answer.worn": "c4c45d51952b.307f68",
+        "answer.lost": "be58ba3273d6.1f3cd3",
+        "answer.tug": "78ace9ef3f58.7deddc",
+        "answer.buttons": "91bd602c7aa4.eaab3f",
+        "guide": "4c7b5a4672fe.d87e51",
+        "twelve.step.0.labels": "7d1abff0c070.a9da2b",
+        "twelve.step.0.narration": "2cf0fdc0f03f.0cc5ff",
+        "twelve.step.1.labels": "0f4c643b63d4.56a2d9",
+        "twelve.step.1.narration": "d6c3a917c5b8.4a5f70",
+        "twelve.step.2.labels": "8661d91c9159.a47742",
+        "twelve.step.2.narration": "43c1c9750d12.449383",
+        "twelve.step.3.labels": "1ee3f560a0dd.25acf8",
+        "twelve.step.3.narration": "9399fb5969ca.97641b",
+        "twelve.step.4.labels": "9fbee9cc485f.35dce6",
+        "twelve.step.4.narration": "ec4a9da92004.6328d3",
+        "twelve.step.5.labels": "fb740b958cc5.33e1ce",
+        "twelve.step.5.narration": "15d185b31e6c.943d96",
+        "twelve.step.6.labels": "023f270539ba.5b7711",
+        "twelve.step.6.narration": "9d62333f988c.56dc33",
+        "twelve.step.6.prompt": "da2c4c3cb006.f34b0d",
+        "twelve.step.6.success": "12e32e975b31.81ad07",
+        "twelve.parts": "4800b91d9bf2.c73c5d",
+        "twelve.answer.worn": "6286c288eb02.89b8a8",
+        "twelve.answer.lost": "16c785aa5581.1187e4",
+        "twelve.answer.tug": "1c4cf8c188c0.d83b8b",
+        "twelve.answer.buttons": "3ecde4c12a39.e07558",
+        "twelve.guide": "7d41a33c81eb.dc75fb",
+        "engineer.step.0.labels": "c5bd48813a96.8f1e8f",
+        "engineer.step.0.narration": "2cf0fdc0f03f.c941ff",
+        "engineer.step.1.labels": "0f4c643b63d4.314d25",
+        "engineer.step.1.narration": "3c45e1875fe3.df3117",
+        "engineer.step.2.labels": "8661d91c9159.394282",
+        "engineer.step.2.narration": "a744d540f986.90b887",
+        "engineer.step.3.labels": "1ee3f560a0dd.bc9d74",
+        "engineer.step.3.narration": "9399fb5969ca.5d0461",
+        "engineer.step.4.labels": "9fbee9cc485f.663f45",
+        "engineer.step.4.narration": "ec4a9da92004.5658cf",
+        "engineer.step.5.labels": "ee5cf11cfc6f.8a7475",
+        "engineer.step.5.narration": "0517c9e8e15d.dd3e66",
+        "engineer.step.6.labels": "023f270539ba.6fe83b",
+        "engineer.step.6.narration": "9d62333f988c.1bcd55",
+        "engineer.step.6.prompt": "da2c4c3cb006.bc2c01",
+        "engineer.step.6.success": "12e32e975b31.cd76f1",
+        "engineer.answer.worn": "6286c288eb02.947597",
+        "engineer.answer.lost": "16c785aa5581.44d929",
+        "engineer.answer.tug": "37d76de03d54.924752",
+        "engineer.answer.buttons": "37402e1137ea.a95f27",
+        "engineer.guide": "588d58e244f3.03e843"
+      }
+    },
     "version": 2,
     "sources": [
       {
-        "id": "zipper",
-        "title": "Wikipedia · Zipper",
-        "url": "https://en.wikipedia.org/wiki/Zipper",
-        "location": "Description, mechanism and repairs",
-        "accessed": "2026-12-23",
-        "sha256": "eebe1593d0a529e4304a439eff53ba079102eff483be32605962e0ef311a19e4",
-        "recheckBy": "2027-12-23"
+        "id": "patent",
+        "title": "US Patent 1,219,881 · Separable Fastener",
+        "url": "https://patentimages.storage.googleapis.com/b5/a6/50/9899aceccf7a6a/US1219881.pdf",
+        "location": "Pages 1 to 3, passages copied by hand from the scanned pages",
+        "type": "patent",
+        "publisher": "Gideon Sundback, 1917",
+        "accessed": "2026-12-25",
+        "sha256": "02437dba9d7738c5b82599e8f805828e0e75463e0055d69826075acc61cb31b8",
+        "verified": "b82b34337170",
+        "recheckBy": "2027-12-25",
+        "why": "The original patent by the engineer who designed this zip, in the scan of the printed document."
       },
       {
         "id": "wedge",
-        "title": "Wikipedia · Wedge",
-        "url": "https://en.wikipedia.org/wiki/Wedge",
-        "location": "Mechanical advantage",
-        "accessed": "2026-12-23",
-        "sha256": "b374a10b2e3795d34c850cbdb7fc1dff26777152eed724abd679184a599fc3d8",
-        "recheckBy": "2027-12-23"
+        "title": "Physics · Simple Machines",
+        "url": "https://openstax.org/books/physics/pages/9-3-simple-machines",
+        "location": "Section 9.3, inclined planes and wedges",
+        "type": "textbook",
+        "publisher": "OpenStax, Rice University",
+        "accessed": "2026-12-25",
+        "sha256": "f048c7a825a5c8af3cfcaeebeeb93ef9bf8324566dedb71cd3d93db805720591",
+        "verified": "32cce7fbaacb",
+        "recheckBy": "2027-12-25"
+      },
+      {
+        "id": "slider-wear",
+        "title": "US Patent Application 2010/0269312 · Slide Fastener Assembly",
+        "url": "https://patents.google.com/patent/US20100269312A1/en",
+        "location": "Background, how zips fail",
+        "type": "patent",
+        "publisher": "US Patent and Trademark Office",
+        "accessed": "2026-12-25",
+        "recheckBy": "2027-12-25",
+        "sha256": "461c7026151bc4bae811a3505a46d751f06f5995a34a53fd8d10ba2b7a77711b",
+        "verified": "9abb577799db"
+      },
+      {
+        "id": "slider-repair",
+        "title": "US Patent 6,839,949 · Zipper Repair Tool",
+        "url": "https://patents.google.com/patent/US6839949B1/en",
+        "location": "Detailed description, damaged slider",
+        "type": "patent",
+        "publisher": "US Patent and Trademark Office",
+        "accessed": "2026-12-25",
+        "recheckBy": "2027-12-25",
+        "sha256": "be3f2382da53dedd13e80c6b666dfb437e2697a3c4fa10f36d745ff738da1539",
+        "verified": "48254183080a"
       }
     ],
     "coverage": [
       {
         "title": [
           "rows",
-          "nest"
+          "nest",
+          "clamped"
         ],
         "narration": [
           "rows",
-          "nest"
+          "nest",
+          "clamped"
         ],
         "callout.0": [
           "rows",
           "nest",
-          "drawing"
+          "drawing",
+          "clamped"
         ],
         "callout.1": [
           "rows",
           "nest",
-          "drawing"
+          "drawing",
+          "clamped"
         ]
       },
       {
@@ -1941,37 +2155,49 @@
       {
         "title": [
           "one-by-one",
-          "wedge"
+          "wedge",
+          "part"
         ],
         "narration": [
           "one-by-one",
-          "wedge"
+          "wedge",
+          "part"
         ],
         "callout.0": [
           "one-by-one",
           "wedge",
-          "drawing"
+          "drawing",
+          "part"
         ],
         "callout.1": [
           "one-by-one",
           "wedge",
-          "drawing"
+          "drawing",
+          "part"
         ]
       },
       {
         "title": [
-          "hold"
+          "hold",
+          "fold",
+          "part"
         ],
         "narration": [
-          "hold"
+          "hold",
+          "fold",
+          "part"
         ],
         "callout.0": [
           "hold",
-          "drawing"
+          "drawing",
+          "fold",
+          "part"
         ],
         "callout.1": [
           "hold",
-          "drawing"
+          "drawing",
+          "fold",
+          "part"
         ]
       },
       {
@@ -2239,7 +2465,56 @@
         ],
         "accepted": false
       }
-    ]
+    ],
+    "uses": {
+      "about": [
+        "rows",
+        "hold",
+        "ramp",
+        "worn",
+        "drawing",
+        "pitch",
+        "coils"
+      ],
+      "parts": [
+        "rows",
+        "nest",
+        "part",
+        "wedge",
+        "drawing",
+        "clamped"
+      ],
+      "answer.worn": [
+        "worn",
+        "worn-source",
+        "pliers"
+      ],
+      "answer.lost": [
+        "lost",
+        "weakest"
+      ],
+      "answer.tug": [
+        "tug",
+        "hold",
+        "part"
+      ],
+      "answer.buttons": [
+        "buttons",
+        "worn-source",
+        "one-by-one"
+      ],
+      "guide": [
+        "ramp",
+        "gentle",
+        "goal",
+        "wedge",
+        "worn",
+        "worn-source",
+        "pliers",
+        "hold",
+        "part"
+      ]
+    }
   },
   "claims": [
     {
@@ -2252,26 +2527,20 @@
       "text": "A zip is two rows of teeth that interlock, moved by a slider with a Y-shaped channel.",
       "basis": "The drawing shows flat teeth with a neck and a head. Metal and coil zips have other shapes that lock in the same way.",
       "sources": [
-        "zipper"
+        "patent"
       ],
       "passages": {
-        "zipper": "contains a Y-shaped channel that, by moving along the rows of teeth, meshes or separates them, depending on the direction of the slider's movement"
+        "patent": "Y-shaped channel forming a tongue"
       }
     },
     {
       "id": "pitch",
-      "kind": "sourced",
+      "kind": "illustrative",
       "steps": [
         0
       ],
-      "text": "Teeth sit about 2.5 mm apart.",
-      "basis": "The drawing uses this spacing.",
-      "sources": [
-        "zipper"
-      ],
-      "passages": {
-        "zipper": "ten or eleven (around every 2.5 mm)"
-      }
+      "text": "The teeth are drawn 2.5 mm apart.",
+      "basis": "Chosen for this lesson. Zips come in many sizes."
     },
     {
       "id": "nest",
@@ -2283,10 +2552,10 @@
       "text": "Each tooth nests behind its neighbours, and the two rows alternate.",
       "basis": "The rows are drawn half a step apart.",
       "sources": [
-        "zipper"
+        "patent"
       ],
       "passages": {
-        "zipper": "the outside of one member nests within the recess of an adjoining member when in locked relation"
+        "patent": "the outside of one member nests within the recess of an adjoining member when in locked relation. Consequently, it will be seen that the members on one stringer alternate with those on the other"
       }
     },
     {
@@ -2296,13 +2565,13 @@
         2,
         3
       ],
-      "text": "The slider acts on the teeth one by one and can lock or unlock them.",
+      "text": "Moving the slider one way locks the teeth, and moving it back unlocks them.",
       "basis": "In the drawing the walls and the wedge follow the same curve as the teeth.",
       "sources": [
-        "zipper"
+        "patent"
       ],
       "passages": {
-        "zipper": "acts on the teeth one-by-one"
+        "patent": "the locking being effected by movement in one direction and unlocking by an opposite movement"
       }
     },
     {
@@ -2311,13 +2580,44 @@
       "steps": [
         4
       ],
-      "text": "The pull of worn clothes cannot unlock the teeth.",
+      "text": "Locked rows have practically no room to part.",
       "basis": "The model has no force at which the teeth break.",
       "sources": [
-        "zipper"
+        "patent"
       ],
       "passages": {
-        "zipper": "the forces which act on the zipper when the garment it is sewn on is worn cannot unlock the teeth"
+        "patent": "when engaged, the stringers have practically no movement of separation"
+      }
+    },
+    {
+      "id": "fold",
+      "kind": "sourced",
+      "steps": [
+        4
+      ],
+      "text": "The rows stay locked even when the zip is folded almost double.",
+      "basis": "The inventor says this of his own design.",
+      "sources": [
+        "patent"
+      ],
+      "passages": {
+        "patent": "remain locked even while the fastener is almost doubled on itself"
+      }
+    },
+    {
+      "id": "part",
+      "kind": "sourced",
+      "steps": [
+        3,
+        4
+      ],
+      "text": "A tongue inside the slider separates and unlocks the teeth.",
+      "basis": "The lesson calls this tongue the wedge.",
+      "sources": [
+        "patent"
+      ],
+      "passages": {
+        "patent": "the said slide having a separating tongue adapted to engage the free ends of the said interlocking members to separate and unlock the members on moving the slide in one direction"
       }
     },
     {
@@ -2360,19 +2660,19 @@
     },
     {
       "id": "wedge",
-      "kind": "sourced",
+      "kind": "derived",
       "steps": [
         3,
         5,
         6
       ],
       "text": "The smaller the angle of a wedge, the more it multiplies the force.",
-      "basis": "A push on both sides halves the share of each.",
+      "basis": "A wedge is two ramps. The gentler the ramp, the further it moves for the same lift, so the force grows. A push on both sides halves the share of each.",
       "sources": [
         "wedge"
       ],
       "passages": {
-        "wedge": "the smaller the angle α the greater the ratio of the lifting force to the applied force on the wedge"
+        "wedge": "A wedge is simply two inclined planes back to back."
       }
     },
     {
@@ -2422,13 +2722,13 @@
       "steps": [
         0
       ],
-      "text": "A zip most often fails because its slider is worn or bent and cannot press the teeth together.",
-      "basis": "The amount of wear is chosen for this lesson.",
+      "text": "A worn slider does not press the two rows together properly, so the teeth do not lock.",
+      "basis": "The source says the gaps in the slider widen slightly with repeated use. The amount of wear here is chosen for the lesson.",
       "sources": [
-        "zipper"
+        "slider-wear"
       ],
       "passages": {
-        "zipper": "the zipper fails to close due to a worn or bent slider not being able to apply the necessary force to the sides of the teeth"
+        "slider-wear": "When a damaged or worn slider does not push the chain halves together precisely, the teeth are prevented from engaging one another. With repeated use, a slight widening of critical slider gaps in the two separate planes can occur"
       }
     },
     {
@@ -2508,6 +2808,61 @@
       ],
       "text": "The zip is drawn about ten times larger than life, with a clear lid on the slider.",
       "basis": "The gap behind a worn slider and the gaping cloth are drawn wide so you can see them."
+    },
+    {
+      "id": "pliers",
+      "kind": "sourced",
+      "steps": [
+        0
+      ],
+      "text": "People squeeze a spread slider closed with pliers. It often ends up uneven, and sometimes the slider breaks.",
+      "basis": "The source is a patent for a better tool, so it has a reason to stress the risk.",
+      "sources": [
+        "slider-repair"
+      ],
+      "passages": {
+        "slider-repair": "people use tools such as pliers to squeeze the grooves closed. This procedure is clumsy at best. Closing the grooves by such means often results in unbalanced grooves. These must be reopened and then squeezed down again until the repair is complete. Occasionally, the use of such tools breaks the zipper guide"
+      }
+    },
+    {
+      "id": "weakest",
+      "kind": "derived",
+      "steps": [
+        0
+      ],
+      "text": "Next to a missing tooth, the zip is weakest.",
+      "basis": "Every other tooth is held from both sides. The teeth beside the space are held from one."
+    },
+    {
+      "kind": "sourced",
+      "id": "clamped",
+      "steps": [
+        0
+      ],
+      "text": "The teeth are clamped onto a strip of tape along the edge of the cloth.",
+      "basis": "The tape is then fastened to the garment.",
+      "sources": [
+        "patent"
+      ],
+      "passages": {
+        "patent": "contractible jaw portions which are clamped upon the tape"
+      }
+    },
+    {
+      "kind": "sourced",
+      "id": "coils",
+      "steps": [
+        0,
+        1
+      ],
+      "text": "Some zips have coils in place of separate teeth.",
+      "basis": "The lesson draws separate teeth.",
+      "sources": [
+        "slider-wear"
+      ],
+      "passages": {
+        "slider-wear": "in the form of slide fastener coils or interlocking teeth fastened thereto"
+      }
     }
   ]
 }

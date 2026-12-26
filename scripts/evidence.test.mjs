@@ -49,7 +49,7 @@ function currentFixture() {
 const original = "The test trace contains one line for each pair.";
 function sourcedFixture() {
   const c = currentFixture();
-  c.evidence.sources.push({id:"trace", revision:"abc123", title:"Fixture", location:"Line one", sha256:sourceHash(original)});
+  c.evidence.sources.push({id:"trace", type:"artifact", why:"The log this lesson was recorded from.", revision:"abc123", title:"Fixture", location:"Line one", sha256:sourceHash(original)});
   Object.assign(c.evidence.claims[0], {kind:"observed",sources:["trace"],passages:{trace:"one line for each pair"}});
   return c;
 }
@@ -232,7 +232,7 @@ test("source matching rejects missing passages and drift even when an excerpt su
 test("citation identity, expiry and evidence versions fail closed", () => {
   const c = sourcedFixture();
   const s = c.evidence.sources[0];
-  Object.assign(s,{url:"https://example.org/a",accessed:"2025-01-02",recheckBy:"2026-01-01"});
+  Object.assign(s,{url:"https://example.org/a",type:"documentation",publisher:"Example publisher",why:"Stands in for a real publication in this test.",accessed:"2025-01-02",recheckBy:"2026-01-01"});
   validateEvidence(c);
   requireCurrent(c.evidence,"2025-12-31");
   assert.throws(() => requireCurrent(c.evidence,"2026-01-01"),/due for source/);
@@ -371,7 +371,7 @@ test("CLI, gallery, catalog and MCP agree on signed, incomplete and stale review
   check("revoked", signed, { revoked: true });
   check("expired", signed, { expires: "2021-01-01" });
   check("changed", signed, {}, html + " ");
-  Object.assign(c.evidence.sources[0], { url: "https://example.org", accessed: "2020-01-01", recheckBy: "2021-01-01" });
+  Object.assign(c.evidence.sources[0], { url: "https://example.org", type:"documentation",publisher:"Example publisher",why:"Stands in for a real publication in this test.", accessed: "2020-01-01", recheckBy: "2021-01-01" });
   const overdue = studioPage(c);
   check("source_due", { ...record, htmlSha256: sha256(overdue) }, {}, overdue);
 });
