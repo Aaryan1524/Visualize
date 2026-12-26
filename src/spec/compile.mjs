@@ -54,6 +54,7 @@ function sceneBundle(scenePath) {
       globalThis.STUDIO_SCENE = adaptScene(mount, globalThis.STUDIO_SPEC);`,
     resolveDir: HERE, sourcefile: "scene-runtime.mjs" },
     bundle: true, write: false, platform: "browser", format: "iife", absWorkingDir: resolve(SRC, ".."),
+    nodePaths: [resolve(SRC, "../node_modules")], // For a lesson saved outside this repository.
     target: "es2022", minify: true, legalComments: "none", metafile: true,
   });
   for (const [file, { imports }] of Object.entries(metafile.inputs)) {
@@ -160,8 +161,10 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
   // Verify default simulation runs cleanly before emitting HTML.
   evaluateSpecModel(valid, defaults);
 
+  // Like new-studio.mjs, a preview may open before its evidence is complete. A strict build may not.
+  const draft = !strictVisual && valid.evidence?.draft === true;
   return studioPage({
-    title: valid.title,
+    title: (draft ? "Draft · " : "") + valid.title,
     about: valid.about || `${valid.intent} · ${valid.domain}`,
     sceneId: valid.id,
     ...(scenePath ? { drawing: drawingMark(readDrawing(resolve(scenePath))) } : {}),
@@ -174,7 +177,7 @@ export function compileSpecToStudio(spec, { registry = createComponentRegistry()
     cues: valid.steps.some(s => s.cues),
     themeDefault: valid.themeDefault === "dark" ? "dark" : "light",
     hint: valid.model.provenance?.kind === "synthetic" ? valid.model.provenance.disclosure : plan.hint,
-    ...(valid.evidence ? { evidence: {
+    ...(valid.evidence && !draft ? { evidence: {
       ...valid.evidence, domain: valid.domain, claims: valid.claims,
       ...(valid.numbers ? { numbers: numberOrigins(valid) } : {}),
       ...(valid.picture ? { picture: pictureNotes(valid) } : {}),
