@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startUsage } from "./studio-usage.mjs";
-import { routeTopic } from "../src/studio/router.mjs";
+import { CHOOSE_ENGINE, routeTopic } from "../src/studio/router.mjs";
 import { isMain } from "./lib/main.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -700,7 +700,7 @@ export function scaffoldStudio({ slug: rawSlug, topic, engine, mode, dir, force 
   if (route.ambiguous && !engine) {
     const signals = route.matchedSignals.length > 0 ? route.matchedSignals.join(", ") : "none";
     throw new Error(
-      `Low-confidence / ambiguous topic "${prompt}" (confidence ${Math.round(route.confidence * 100)}% < 60%, matchedSignals: ${signals}). Refusing to guess silently — re-run with --engine A (3D physical CAD) or --engine C (2D tactile conceptual).`,
+      `Low-confidence / ambiguous topic "${prompt}" (confidence ${Math.round(route.confidence * 100)}% < 60%, matchedSignals: ${signals}). Refusing to guess silently — re-run with --engine A (3D physical CAD) or --engine C (2D tactile conceptual). ${CHOOSE_ENGINE}`,
     );
   }
 

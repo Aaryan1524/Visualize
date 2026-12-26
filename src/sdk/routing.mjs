@@ -1,6 +1,6 @@
 // Read-only advice for hosts that have selected Visualize. No lesson code,
 // original prompt, browser launch or build is part of the result.
-import { routeTopic } from "../studio/router.mjs";
+import { CHOOSE_ENGINE, routeTopic } from "../studio/router.mjs";
 import { CatalogError } from "./catalog.mjs";
 
 // These are output constraints and unrelated tasks. Simply mentioning a
@@ -123,7 +123,11 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
     throw new CatalogError("INVALID_INPUT", "Supply a topic of 1 to 2048 characters.");
   }
   const text = prompt.trim().normalize("NFKC").toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ");
-  const routing = routeTopic(text, { engine, mode });
+  const found = routeTopic(text, { engine, mode });
+  // An agent follows a named renderer even at 35% confidence, so name none.
+  const routing = !found.ambiguous ? found : { ...found,
+    engine: null, name: null, tagline: null, kitPath: null, recommendedPrimitives: [],
+    reason: (found.matchedSignals.length ? "Words for both renderers matched. " : "No known word matched. ") + CHOOSE_ENGINE };
   if (otherRequests.some(rule => rule.test(text))) {
     return { action: "skip", reason: "Honor the requested format or task outside Visualize.",
       routing, existingMatches: [], skipped: 0, nextScanOffset: null };
@@ -155,6 +159,6 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
   if (nextScanOffset != null) return { ...result, action: "scan",
     reason: "Continue with nextScanOffset before concluding that no lesson matches." };
   if (routing.ambiguous) return { ...result, action: "clarify",
-    reason: "Clarify the subject or perspective before choosing a renderer." };
+    reason: "The lookup cannot choose a renderer. " + CHOOSE_ENGINE };
   return { ...result, action: "build", reason: scope + "No close match in this scan. Use the recommended engine and view for a new lesson." };
 }

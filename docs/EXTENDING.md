@@ -357,7 +357,7 @@ node scripts/studio-voice.mjs --from-spec <lesson>.spec.json   # writes <lesson>
 node scripts/spec.mjs build <lesson>.spec.json --out <new.html>
 ```
 
-This records every sentence the lesson can say: steps, what-ifs, comparisons and guide answers, at every reading level. Run it again after an edit and it records only the new sentences. The page plays a sentence only when it matches the words on screen, so the voice cannot fall behind an edit. A strict build with a voice fails if a sentence is missing. A lesson without a voice hides the Sound button.
+This records every sentence the lesson can say: steps, what-ifs, comparisons and guide answers, at each reading level the lesson has. Run it again after an edit and it records only the new sentences. The page plays a sentence only when it matches the words on screen, so the voice cannot fall behind an edit. A strict build with a voice fails if a sentence is missing. A lesson without a voice hides the Sound button.
 
 `steps[].cues` keeps the picture in step with the voice:
 
@@ -420,7 +420,9 @@ A comparison puts a second machine beside the first and says which one wins, on 
 
 ## Word a lesson for different readers
 
-One lesson can speak to a twelve-year-old and an engineer. The model, parts and steps stay the same. Add `depths-v1` to `requiredCapabilities` and list 2 to 4 `depths`. Exactly one, the lesson as written, has no `steps`:
+Write a lesson once, at one level. Every extra level rewrites each sentence and records it again. In the ten lessons that have two extra levels, those take up about a third of the spec. Add a level only when the user asks for it, or when a reader [wants the whole lesson that way](LIVE.md#explain-it-at-another-level), and add only the one they asked for.
+
+The model, parts and steps stay the same. Add `depths-v1` to `requiredCapabilities` and list 2 to 4 `depths`. Exactly one, the lesson as written, has no `steps`:
 
 ```json
 "depths": [
@@ -437,3 +439,5 @@ One lesson can speak to a twelve-year-old and an engineer. The model, parts and 
 - `steps[].show` typesets up to two model equations, using `symbols` for the letters.
 
 The build checks words and numbers. It cannot tell whether a simpler sentence is still true, so read each depth against the lesson.
+
+A lesson opened as a file shows a button for each level. On a [live page](LIVE.md) the reader asks in words, so the buttons appear once someone has.

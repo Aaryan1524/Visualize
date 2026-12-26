@@ -11,10 +11,10 @@ const lessons = createCatalog().list().lessons.filter(m => ids.has(m.id));
 const catalog = { list: () => ({ lessons, skipped: 0, nextScanOffset: null }) };
 const route = (prompt, options) => routeTopicWithCatalog(catalog, { prompt, ...options });
 
-test("routing examples cover 100 distinct requests against the original nine subjects", () => {
+test("routing examples cover 114 distinct requests against the original nine subjects", () => {
   const prompts = Object.values(examples).flat().map(item => Array.isArray(item) ? item[0] : item);
-  assert.equal(prompts.length, 100);
-  assert.equal(new Set(prompts).size, 100);
+  assert.equal(prompts.length, 114);
+  assert.equal(new Set(prompts).size, 114);
   assert.equal(lessons.length, 9);
 });
 
@@ -36,6 +36,16 @@ test("unknown subjects and tied signals need clarification", () => {
     assert.equal(result.routing.ambiguous, true, prompt);
     assert.equal(result.action, "clarify", prompt);
   }
+});
+
+test("a subject the word list does not know gets no renderer, only the rule for choosing one", () => {
+  for (const prompt of [...examples.unlisted, ...examples.clarify]) {
+    const { routing } = route(prompt);
+    assert.deepEqual([routing.engine, routing.name, routing.kitPath, routing.recommendedPrimitives], [null, null, null, []], prompt);
+    assert.match(routing.reason, /show that thing/, prompt);
+  }
+  // Naming the engine settles it.
+  assert.equal(route(examples.unlisted[0], { engine: "A" }).routing.engine, "A");
 });
 
 test("explicit output constraints take priority without reading the catalog", () => {

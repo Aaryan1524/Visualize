@@ -137,6 +137,7 @@ function installCauses(lesson, studio) {
     if (next === depth) return;
     const telling = answering;
     depth = next;
+    showDial();
     spec = atDepth(lesson, depth?.id);
     studio.causes.depth = depth?.id ?? null;
     for (const b of dial.children) b.setAttribute("aria-pressed", String(b.dataset.depth === (depth?.id ?? lesson.depths.find(d => !d.steps).id)));
@@ -276,6 +277,9 @@ function installCauses(lesson, studio) {
   if (challenge) new MutationObserver(() => { if (!challenge.hidden) leave(); place(); }).observe(challenge, { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(() => requestAnimationFrame(place)).observe(document.body, { attributes: true, attributeFilter: ["data-controls-open", "data-mode"] });
   addEventListener("resize", place);
+  function showDial() {
+    if (!dial.isConnected) document.querySelector(".sd-brand").append(dial);
+  }
   if (lesson.depths) {
     dial.className = "sd-depth";
     dial.setAttribute("role", "group");
@@ -287,7 +291,9 @@ function installCauses(lesson, studio) {
       button.setAttribute("aria-pressed", String(!d.steps));
       button.addEventListener("click", () => studio.session ? studio.session.edit({ op: "set_view", depth: d.id }) : setDepth(d.id));
     }
-    document.querySelector(".sd-brand").append(dial);
+    // On a live page the reader asks for a level in words, so the buttons wait until
+    // someone does. A lesson opened as a file has nowhere to ask, so it shows them.
+    if (window.parent === window || location.hash !== "#live") showDial();
   }
   studio.causes = {
     depth: null, setDepth, words: () => spec,
