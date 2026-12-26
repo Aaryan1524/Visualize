@@ -8,7 +8,7 @@ metadata:
 
 # Visualize Studio (`v5.0`) — Interactive & Studio + Evidence V2 + Local Code Review
 
-For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. Install dependencies once with `pnpm install` or `npm install`.
+For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. In a new session, first run `node <skill>/scripts/setup.mjs`. It returns at once when everything is in place. Add `--voice` before recording narration.
 
 ## Visualize a code change
 
@@ -121,7 +121,7 @@ Before writing the model or the scene:
 ### 3. Check, Look at It Yourself & Add the Voice
 Build each time to a new path. Record the voice after the words are final, and skip it for silent builds. Use `--gpu` locally for fast hardware-accelerated Chrome checks. Test both modes in the final HTML.
 
-Open every sheet `look` writes. For each picture, say what a newcomer would see and its weakest part, and score it. Fix the weakest, rebuild and look again until `judge` says ready, at most 3 rounds.
+Open every sheet `look` writes, and every `step-N.png` at full size, because the sheets are too small to show a wrong edge, gap or water line. For each picture, say what a newcomer would see and its weakest part, and score it. Fix the weakest, rebuild and look again until `judge` says ready, at most 3 rounds. The limit is for polish. If you find something false after that, fix it and look again.
 
 Then run `--picture` and compare every step and what-if with the note. Are the parts there, in the right place, and moving the right way? Does anything contradict the words or a source? Correct what is wrong, then record what you saw with `--saw "<what you saw>" --look <folder>/critique`. **The finished build stops until this is done for the drawing as it is now**, with every `Fix` that `look` lists either gone or explained under `accepted`. Never record a look you did not take. Do this before showing the lesson to anyone. It does not replace the review below.
 

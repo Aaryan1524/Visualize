@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # The README installs with npm, and npm ignores the pnpm lockfile.
+  # What a new user gets: setup uses npm, and npm ignores the pnpm lockfile.
   install:
     strategy:
       fail-fast: false
@@ -21,8 +21,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm install
-      - run: node --test scripts/lib/main.test.mjs scripts/domain-quality.test.mjs "src/codebase/*.test.mjs"
+      - run: node scripts/setup.mjs
+      - run: node scripts/spec.mjs build examples/specs/heartbeat.spec.json --voice examples/specs/heartbeat.voice.json --out dist/heartbeat.html
+      - run: node --test scripts/setup.test.mjs scripts/lib/main.test.mjs scripts/domain-quality.test.mjs "src/codebase/*.test.mjs"
 
   # Each part runs on its own machine. In a single job they took almost three hours.
   part:

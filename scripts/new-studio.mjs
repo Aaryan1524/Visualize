@@ -619,8 +619,9 @@ const preview = process.argv.includes("--preview");
 const saved = join(HERE, ".sources");
 function research(work) {
   try {
-    const { warnings, drawing } = requireResearch(evidence, { preview, snapshots: existsSync(saved) ? saved : undefined, ...work });
+    const { problems, warnings, drawing } = requireResearch(evidence, { preview, snapshots: existsSync(saved) ? saved : undefined, ...work });
     if (work) for (const w of warnings) console.error("Reminder. " + w);
+    if (work && problems.length) console.error("Still needed for the finished build:\\n" + problems.map(p => "  - " + p).join("\\n"));
     if (evidence.draft === true && !preview) throw new Error("Finish evidence.json and remove draft, or pass --preview.");
     return drawing;
   } catch (err) {

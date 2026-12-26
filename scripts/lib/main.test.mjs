@@ -39,10 +39,10 @@ test("every command decides whether it was run with isMain", () => {
 });
 
 test("npm installs a TypeScript that has the parts the code comparison imports", async () => {
-  const { devDependencies } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const { dependencies } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   // These entry points are unstable and moved in 7.1, so a range would let npm install a version without them.
-  assert.match(devDependencies.typescript, /^\d+\.\d+\.\d+$/);
-  assert.equal(createRequire(import.meta.url)("typescript/package.json").version, devDependencies.typescript);
+  assert.match(dependencies.typescript, /^\d+\.\d+\.\d+$/);
+  assert.equal(createRequire(import.meta.url)("typescript/package.json").version, dependencies.typescript);
   await import("../../src/codebase/syntax.mjs");
 });
 

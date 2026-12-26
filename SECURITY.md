@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes go into the latest release. Please upgrade with `git pull` in the folder where the skill is installed.
+Security fixes go into the latest release. Please upgrade with `npx skills update visualize -g`, or with `git pull` in the skill folder if you installed it with Git.
 
 | Version | Supported |
 |---|---|

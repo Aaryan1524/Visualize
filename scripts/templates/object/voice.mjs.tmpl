@@ -35,7 +35,7 @@ try {
   const req = createRequire(new URL("__ROOT__/package.json", import.meta.url));
   ({ KokoroTTS } = await import(pathToFileURL(req.resolve("kokoro-js")).href));
 } catch {
-  console.error("voice: kokoro-js is not installed. Run `pnpm install` in the skill folder.");
+  console.error("voice: kokoro-js is not installed. Run `node scripts/setup.mjs --voice` in the skill folder.");
   process.exit(1);
 }
 const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });

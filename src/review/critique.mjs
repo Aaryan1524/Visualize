@@ -25,7 +25,7 @@ export function findings({ pictures, controls = [], errors = [], stale = [] }) {
   }
   for (const s of stale) add("fix", "step-" + (s.step + 1), "stale-" + s.label.replace(/\W+/g, "-").slice(0, 24),
     `“${s.label}” still says ${s.figure} after ${s.after}. ${s.id ? `Write {${s.id}} there, so it follows ${s.name}.` : "Leave the figure out, or say which setting it belongs to."}`);
-  for (const c of controls) if (!c.visible) add("fix", "page", "dead-" + c.id, `Moving “${c.label}” from end to end changes nothing in the picture.`);
+  for (const c of controls) if (!c.visible) add("fix", "page", "dead-" + c.id, `Moving “${c.label}” changes nothing in the picture.`);
   return found;
 }
 

@@ -88,6 +88,9 @@ export function tabsOf(steps) {
   return out;
 }
 
+// "&" comes last. Otherwise "&amp;lt;", which shows as "&lt;", would be read as "<".
+export const svgText = (s) => s.replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+
 export function auditPage(o) {
   const strip = (h) => String(h).replace(/<[^>]+>/g, " ");
   const texts = [
@@ -96,7 +99,7 @@ export function auditPage(o) {
     ...o.facts.map((f, i) => ({ where: `details.facts.${i}`, text: strip(f) })),
     ...o.legend.map(([, t], i) => ({ where: `details.legend.${i}`, text: t })),
     // the drawing's own words: callouts, the title block, detail titles
-    ...Object.entries(o.data.variants ?? {}).flatMap(([name, v]) => [...String(v.svg ?? "").matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m, i) => ({ where: `drawing.${name}.${i}`, text: m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<") }))),
+    ...Object.entries(o.data.variants ?? {}).flatMap(([name, v]) => [...String(v.svg ?? "").matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m, i) => ({ where: `drawing.${name}.${i}`, text: svgText(m[1]) }))),
   ];
   // step 0 is the concept (the problem, before the first tab): a topic it teaches is placed there too
   const places = [...o.steps.map((_, k) => `step:${k}`), "whatif", "practice", ...(o.data.lab ? ["lab"] : [])];

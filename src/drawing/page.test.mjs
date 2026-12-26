@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tabsOf } from "./page.mjs";
+import { svgText, tabsOf } from "./page.mjs";
 
 test("a short page gets one tab a step, the concept step none", () => {
   assert.deepEqual(tabsOf([{ tab: "concept" }, { tab: "Add" }, { tab: "Ask" }]), [
@@ -23,4 +23,9 @@ test("a step with no chapter stays in the chapter before it", () => {
     { label: "Core", first: 1, last: 2 },
     { label: "Edge", first: 3, last: 3 },
   ]);
+});
+
+test("a drawing's words are read the way a browser shows them", () => {
+  assert.equal(svgText("a &lt; b &amp; c"), "a < b & c");
+  assert.equal(svgText("type &amp;lt; for a less-than sign"), "type &lt; for a less-than sign");
 });
