@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadKokoro } from "../lib/narrator.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const args = process.argv.slice(2);
@@ -25,9 +26,7 @@ const only = opt("only", null);
 const files = Object.fromEntries(Object.entries(mod.variants ?? { [mod.default.id]: mod.default }).filter(([n]) => !only || n === only));
 const { compile } = await import(pathToFileURL(join(ROOT, "src/core/scene.ts")).href);
 
-let KokoroTTS;
-try { ({ KokoroTTS } = await import("kokoro-js")); }
-catch { console.error("voice: kokoro-js is not installed. Run `node scripts/setup.mjs --voice` in the skill folder."); process.exit(1); }
+const { KokoroTTS } = await loadKokoro().catch(error => { console.error("voice: " + error.message); process.exit(1); });
 const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
 
 const parse = (say) => {

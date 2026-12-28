@@ -13,6 +13,7 @@
 
 import { extractStudioConfigFromHtml, normalizeDisplayText } from "../src/contracts/embedded.mjs";
 import { isMain } from "./lib/main.mjs";
+import { loadKokoro } from "./lib/narrator.mjs";
 export { extractStudioConfigFromHtml, normalizeDisplayText };
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -233,17 +234,9 @@ async function synthesizeClip(tts, rawNarration, { voice, speed, tag, lead: lead
   };
 }
 
-async function narrator() {
-  try {
-    return await import("kokoro-js");
-  } catch {
-    throw new Error("The narrator is not installed yet. Run `node scripts/setup.mjs --voice` in the skill folder once, then try again.");
-  }
-}
-
 /** Loads the voice once. Returns a function that records one sentence. */
 export async function createNarrator({ voice = "af_heart", speed = 0.95 } = {}) {
-  const { KokoroTTS } = await narrator();
+  const { KokoroTTS } = await loadKokoro();
   const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
   let n = 0;
   return async sentence => {
@@ -305,7 +298,7 @@ async function main() {
 
   const variantSteps = resolveVariantSteps(config);
 
-  const { KokoroTTS } = await narrator();
+  const { KokoroTTS } = await loadKokoro();
 
   const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
     dtype: "q8",
