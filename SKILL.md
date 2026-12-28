@@ -8,7 +8,7 @@ metadata:
 
 # Visualize Studio (`v5.0`) — Interactive & Studio + Evidence V2 + Local Code Review
 
-For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. In a new session, first run `node <skill>/scripts/setup.mjs`. It returns at once when everything is in place. Add `--voice` before recording narration.
+For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. In a new session, first run `node <skill>/scripts/setup.mjs`. It returns at once when everything is in place. It also says whether a voice is installed. If there is none and the lesson should speak, tell the user before you build: a voice is a one-time download of about 210 MB, takes about 180 MB on disk, and the lesson works silent without it. Run `node <skill>/scripts/setup.mjs --voice` only after they agree. If they say no or do not answer, build the lesson silent. A voice can be added later: record it and build again.
 
 ## Visualize a code change
 
@@ -23,7 +23,7 @@ Honor the requested format. When the user wants a visual explanation, use the or
 
 Both use one full-quality scene, tested simulation, guided sequence and Evidence panel. Never reduce detail, resolution, source checks or review to save time. Use the same HTML for follow-ups. Play enters Studio. Switching back pauses playback and preserves the experiment.
 
-Before building, call MCP `route_topic` or run `node <skill>/scripts/inspect-lesson.mjs --topic "<question>"` with the question as one argument. Read `action` first. Respect other formats on `skip`, follow `reason` on `clarify` (when `routing.engine` is null, choose the renderer yourself), continue an incomplete `scan`, or `inspect` candidates before deciding to `build`. Confirm that the steps and controls answer the question. Inspect evidence and report the exact file's review status. Topic overlap alone establishes neither relevance nor correctness.
+Before building, call MCP `route_topic` or run `node <skill>/scripts/inspect-lesson.mjs --topic "<question>"` with the question as one argument. Read `action` first. Respect other formats on `skip`, follow `reason` on `clarify` (when `routing.engine` is null, choose the renderer yourself), continue an incomplete `scan`, or `inspect` candidates before deciding to `build`. Confirm that the steps and controls answer the question. A match with a `download` command is not on this computer yet. If it looks relevant, run that command from the skill folder (2 to 19 MB), then inspect it. The ten examples need no download. Their recordings are separate, and a build says how to fetch one. Inspect evidence and report the exact file's review status. Topic overlap alone establishes neither relevance nor correctness.
 
 For follow-ups about the same lesson, use its exact ID. Read `get_lesson` and `inspect_evidence` (CLI `--details` and `--evidence`). Pass the earlier `review.sha256` as `expectedSha256` on subsequent reads. Use [open_lesson](docs/MCP.md#resume-an-experiment) for a checked link to the requested mode, zero-based step, preset or slider values. Never claim a result from link creation alone. A mode switch in the open page preserves the experiment. For local drafts the trusted host must opt into `--include-dist`. Reusing unchanged bytes requires no generation. Never transfer a review or usage receipt to changed bytes.
 
@@ -36,7 +36,7 @@ When the user asks to see a finished lesson differently ("take the casing off", 
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 
 ### 0. Usage Accounting (Always On)
-Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact <page>` and report model, total tokens, active duration, estimated cost (with pricing basis or explicit gaps), and reviewer threads (`--worker <id>`).
+Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact <page>` directly in the shell. Report the model, total tokens, active time and estimated cost, and repeat any `notes`. Say that the cost is an API-price equivalent, not a bill. In Claude Code, subagents you started during the run are included. Use `--worker <id>` to choose them yourself. In Codex, name each reviewer thread with `--worker <id>`. If you rebuild the page, run `finish` again.
 
 ### The commands, in order
 `<lesson>` is `<folder>/<slug>.spec.json`, with its `<slug>.scene.mjs` beside it. `<sources>` is `<folder>/.sources/<slug>`. Every build needs a new `<page>` path. The sections below say what to do at each step.
@@ -53,7 +53,7 @@ node <skill>/scripts/evidence-sources.mjs --recheck <lesson>   # then again with
 node <skill>/scripts/spec.mjs build <lesson> --preview --out <page>
 node <skill>/scripts/critique.mjs look <page> --out <folder>/critique   # open the sheets and strips, fill in notes.json, then: critique.mjs judge <folder>/critique
 node <skill>/scripts/evidence-sources.mjs --picture <lesson>   # then again with --saw "<what you saw>" --look <folder>/critique
-# 4. Add the voice unless the lesson is silent. Build the finished page, verify it and take the final shots.
+# 4. Add the voice if one is installed and the lesson is not silent. Build the finished page, verify it and take the final shots.
 node <skill>/scripts/studio-voice.mjs --from-spec <lesson>
 node <skill>/scripts/spec.mjs build <lesson> --strict-visual --out <page>
 node <skill>/scripts/evidence-sources.mjs <page> --sources <sources>
@@ -79,7 +79,7 @@ node <skill>/scripts/critique.mjs look <page> --out <folder>/critique   # open t
 node <skill>/scripts/evidence-sources.mjs --picture <folder>/evidence.json   # then again with --saw "<what you saw>" --look <folder>/critique
 node <folder>/build.mjs --no-voice && node <skill>/scripts/evidence-sources.mjs <page> --sources <folder>/.sources
 node <skill>/scripts/check-studio.mjs <page> --fast --evidence [--gpu]
-# 4. Add the voice unless the lesson is silent, then take the final shots.
+# 4. Add the voice if one is installed and the lesson is not silent, then take the final shots.
 node <skill>/scripts/studio-voice.mjs --from-html <page> --out <folder>/voice.json && node <folder>/build.mjs
 node <skill>/scripts/check-studio.mjs <page> --evidence --shots <folder>/shots [--gpu]
 ```

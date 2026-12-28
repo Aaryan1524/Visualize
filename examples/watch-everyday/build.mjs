@@ -5,13 +5,14 @@
 //   node scripts/check-drawing.mjs dist/watch-everyday.html
 
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BASE, MODELS, VARIANTS, escapementAt } from "./model.mjs";
 import { cameraFor, figure } from "./figure.mjs";
 import { CLAIMS, COVERAGE, PRED_STEP, STEPS, captions, headings, prediction } from "./story.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -25,7 +26,7 @@ const out = outArg > 0 ? process.argv[outArg + 1] : join(HERE, "..", "..", "dist
 const VBW = 14200, VBH = 6550, FS = 152, LX = 2780, RX = 9500;
 const BOX = { x: 3300, y: 340, w: 5150, h: 5820 };
 const CLEAR = { x0: 3500, y0: 960, x1: 8100, y1: 6180 };
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 const label = (id, text, x, y, to, beats, anchor = "end") => ({ id, text, at: [x, y], to, beats, anchor });
 const LABELS = [

@@ -1,7 +1,9 @@
 // Only the host selects a workspace. Clients supply a catalog ID, never a path.
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { reviewByDigest } from "../review/status.mjs";
 import { inspectArtifact } from "./lesson.mjs";
+import { fetchCommand, howToFetch } from "./media.mjs";
 
 const slug = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const SCAN_BYTES = 256 * 1024 * 1024;
@@ -68,6 +70,13 @@ export function checkPlateIdentity(config, slug, stage) {
   }
 }
 
+// What media.json on main says about a lesson kept on the media branch.
+function publishedLesson(site, path) {
+  const index = file(join(site, ".."), ["media.json"], MAX_JSON);
+  const { files = {} } = index ? JSON.parse(readFileSync(index.path)) : {};
+  return Object.hasOwn(files, path) ? files[path] : null;
+}
+
 export function inspectPlate(site, plate, budget) {
   const { slug: id, stage } = plate;
   if (typeof id !== "string" || !slug.test(id)) throw new CatalogError("INVALID_ID", "Invalid lesson slug.");
@@ -76,12 +85,16 @@ export function inspectPlate(site, plate, budget) {
   const parts = community ? [...folder, "lesson.html"] : ["lessons", id + ".html"];
   if (plate.lesson !== parts.join("/")) throw new CatalogError("INVALID_PATH", "Lesson path must match the catalog ID.");
   const lesson = file(site, parts, MAX_LESSON_BYTES, budget);
-  if (!lesson) throw new CatalogError("NOT_FOUND", "Lesson file missing.");
+  const path = "gallery/" + plate.lesson, published = lesson || community ? null : publishedLesson(site, path);
+  if (!lesson && !published) throw new CatalogError("NOT_FOUND", "Lesson file missing.");
+  // A listing works without the file. Anything that needs its contents says how to fetch it, and never fetches it.
+  if (!lesson && !budget?.cache) throw new CatalogError("NOT_FETCHED", howToFetch(path, published));
   const review = file(site, community ? [...folder, "review.json"] : ["catalog", "reviews", id + ".json"], MAX_JSON, budget);
-  const { bytes, config, manifest, proof } = readPair(lesson, review, id, stage, budget);
-  checkPlateIdentity(config, id, stage);
+  const { bytes, config, manifest, proof } = lesson ? readPair(lesson, review, id, stage, budget) : {
+    manifest: { ...published.lesson, review: reviewByDigest(published.sha256, review && readFileSync(review.path)), download: fetchCommand(path) } };
+  if (lesson) checkPlateIdentity(config, id, stage);
   const text = (value, fallback = "") => typeof value === "string" ? value : fallback;
-  return { bytes, config, proof, manifest: { ...manifest, filePath: "gallery/" + plate.lesson,
+  return { bytes, config, proof, manifest: { ...manifest, filePath: path,
     source: community ? "community" : "curated", wing: text(plate.wing), shelf: text(plate.shelf),
     // Curated vocabulary helps discovery only. It is not part of a signed artifact.
     ...(!community && Array.isArray(plate.searchPhrases) ? {

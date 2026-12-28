@@ -4,11 +4,12 @@
 //   node examples/venturi-atomizer/build.mjs [--out <page.html>]
 //
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,7 @@ const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", "venturi-
 
 // Auto-load Kokoro voiceover clips if present
 const voicePath = join(HERE, "voice.json");
-const VOICE = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const VOICE = recording(voicePath);
 
 // Single Source of Truth Bernoulli / Venturi Atomizer Physics Model
 const modelSrc = `

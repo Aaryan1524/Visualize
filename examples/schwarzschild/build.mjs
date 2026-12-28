@@ -4,11 +4,12 @@
 //   node build.mjs [--out <page.html>]
 //
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE,"../..");
@@ -20,7 +21,7 @@ const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : join(REPO_ROOT, "di
 // Automatically embed offline Kokoro narration when voice.json exists beside build.mjs
 const voicePath = join(HERE, "voice.json");
 const evidence = JSON.parse(readFileSync(join(HERE, "evidence.json"), "utf8"));
-const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const VOICE = process.argv.includes("--no-voice") ? null : recording(voicePath);
 
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 

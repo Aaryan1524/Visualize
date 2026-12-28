@@ -6,7 +6,7 @@
 // predictions, per-step cameraKit() framing, 6-layer exploded 3D calibre, What if beat-rate
 // comparison (28,800 vph · 4 Hz vs 18,000 vph · 2.5 Hz), Regulate it lab, and seeded Now you try.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
@@ -14,6 +14,7 @@ import { MODELS, VARIANTS, WATCH, barrelAt, escapementAt, makeModel, regulatorAt
 import { cameraFor, figure } from "./figure.mjs";
 import { CLAIMS, COVERAGE, STEPS, captions, fmt, headings, predictions, ratio } from "./story.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
@@ -25,7 +26,7 @@ const BOX = { x: 4100, y: 260, w: 6000, h: 6000 };
 const CLEAR = { x0: LX + 150, y0: 150, x1: 9500, y1: VBH - 150 };
 const CARD_CLEAR = { x0: 5000, y0: 150, x1: 9500, y1: VBH - 150 };
 
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 // Short, non-crossing callouts: left column y >= 2200 (clear of .vz-caption), right column y <= 3100
 // on prediction/reveal steps (clear of #predict at 1280x800 and title block y0 = 4980).

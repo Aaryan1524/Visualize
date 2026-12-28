@@ -2,11 +2,12 @@
 // No dependencies. The page runs the same model.mjs the tests run (inlined below), inside the
 // shared Drawing page and player (src/drawing/).
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MODELS, VARIANTS, arcPts as modelArcPts } from "./model.mjs";
 import { drawingPage } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
@@ -598,7 +599,7 @@ function captions(M) {
   ];
 }
 
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 function variantData(name) {
   const v = VARIANTS[name], M = MODELS[name];

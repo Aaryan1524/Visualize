@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-demo.mp4"><img src=".github/assets/turbofan-studio.gif" width="820" alt="High-Bypass Turbofan Jet Engine complete 7-step 3D cutaway demo: spinning matte-clay blades, diffused volumetric blue bypass air, flickering annular combustor flames, blazing red-orange exhaust, Airliner 8:1 to Fighter 1:1 morph, and Dark Obsidian studio mode."></a>
+  <a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-demo.mp4"><img src="https://raw.githubusercontent.com/Aaryan1524/Visualize/18fae2a1cd22dfe85163c2922f6bad6715d408d9/.github/assets/turbofan-studio.gif" width="820" alt="High-Bypass Turbofan Jet Engine complete 7-step 3D cutaway demo: spinning matte-clay blades, diffused volumetric blue bypass air, flickering annular combustor flames, blazing red-orange exhaust, Airliner 8:1 to Fighter 1:1 morph, and Dark Obsidian studio mode."></a>
 </p>
 
 <p align="center"><sub><b>High-Bypass Turbofan Jet Engine — Complete End-to-End 7-Step Demo</b> — built from <code>/visualize explain how a jet engine works</code>.<br>Orthographic matte-clay 3D CAD, procedural GLSL volumetric airflow &amp; jet exhaust, Dim &amp; Illuminate camera tour, Airliner (8:1) ↔ Fighter (1:1) morph, and Light/Dark modes.<br><a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-demo.mp4"><b>▶ Watch the complete end-to-end HD demo (MP4, 1280×800)</b></a> · <a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-tour.mp4"><b>▶ Narrated voice tour (MP4, with sound)</b></a></sub></p>
@@ -54,7 +54,7 @@ Select a linked preview to open a lesson, or [browse the interactive gallery](ht
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/showcase-helion-polaris.jpg" width="380" alt="Cutaway of the pulsed-fusion chamber and magnets."><br>
+      <img src="https://raw.githubusercontent.com/Aaryan1524/Visualize/18fae2a1cd22dfe85163c2922f6bad6715d408d9/.github/assets/showcase-helion-polaris.jpg" width="380" alt="Cutaway of the pulsed-fusion chamber and magnets."><br>
       <b>Helion Polaris Pulsed Fusion</b>
     </td>
     <td width="50%" valign="top">
@@ -74,7 +74,7 @@ Select a linked preview to open a lesson, or [browse the interactive gallery](ht
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/showcase-neuralink-n1.jpg" width="380" alt="The implant and electrode threads beneath the skull."><br>
+      <img src="https://raw.githubusercontent.com/Aaryan1524/Visualize/18fae2a1cd22dfe85163c2922f6bad6715d408d9/.github/assets/showcase-neuralink-n1.jpg" width="380" alt="The implant and electrode threads beneath the skull."><br>
       <b>Neuralink N1</b>
     </td>
     <td width="50%" valign="top">
@@ -94,11 +94,11 @@ Select a linked preview to open a lesson, or [browse the interactive gallery](ht
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/showcase-concert-grand-piano.jpg" width="380" alt="The piano and the mechanism that strikes its strings."><br>
+      <img src="https://raw.githubusercontent.com/Aaryan1524/Visualize/18fae2a1cd22dfe85163c2922f6bad6715d408d9/.github/assets/showcase-concert-grand-piano.jpg" width="380" alt="The piano and the mechanism that strikes its strings."><br>
       <b>Concert Grand Piano</b>
     </td>
     <td width="50%" valign="top">
-      <img src=".github/assets/showcase-mitochondria-atp.jpg" width="380" alt="ATP synthase embedded in the inner mitochondrial membrane."><br>
+      <img src="https://raw.githubusercontent.com/Aaryan1524/Visualize/18fae2a1cd22dfe85163c2922f6bad6715d408d9/.github/assets/showcase-mitochondria-atp.jpg" width="380" alt="ATP synthase embedded in the inner mitochondrial membrane."><br>
       <b>How Mitochondria Make ATP</b>
     </td>
   </tr>
@@ -197,7 +197,7 @@ The plan lists the representation, why it fits, how to test it and three indepen
 
 ### Inspect lessons from an agent
 
-Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/inspect-lesson.mjs nvidia-rubin-nvl72` to see one file’s engine, evidence counts, digest and review status.
+Run `node scripts/inspect-lesson.mjs` to list curated lessons or `node scripts/inspect-lesson.mjs nvidia-rubin-nvl72` to see one file’s engine, evidence counts, digest and review status. The second command needs the lesson itself. If it is not downloaded yet, the message gives the command that fetches it.
 
 The [read-only MCP server](docs/MCP.md) lets an agent find lessons, inspect controls, trace disputed claims to sources and suggest a renderer. It reads embedded data without running a lesson. Local drafts require explicit opt-in. The gallery and CLI share the same review checks. A signed review applies only to the exact file the reviewers checked.
 
@@ -248,7 +248,7 @@ Visualize follows the open [Agent Skills](https://agentskills.io) standard — t
 npx skills add Aaryan1524/Visualize -g -y
 ```
 
-The open source [skills](https://github.com/vercel-labs/skills) tool finds the agents on your computer and gives them one shared copy. The download is about 130 MB. Start a new session, then use `/visualize …` in Claude Code and Antigravity, or `$visualize …` in Codex. Leave out `-g` to install for one project only.
+The open source [skills](https://github.com/vercel-labs/skills) tool finds the agents on your computer and gives them one shared copy. The download is about 6 MB, and 11 MB on disk. Start a new session, then use `/visualize …` in Claude Code and Antigravity, or `$visualize …` in Codex. Leave out `-g` to install for one project only.
 
 **If you are an agent asked to install Visualize:** run the command above with `npx --yes`, then run `node scripts/setup.mjs` in the installed folder and tell the user to start a new session.
 
@@ -256,9 +256,16 @@ The open source [skills](https://github.com/vercel-labs/skills) tool finds the a
 |---|---|
 | Update | `npx skills update visualize -g` |
 | Remove | `npx skills remove visualize -g` |
-| Add the narrator, about 450 MB | `node scripts/setup.mjs --voice` in the installed folder |
+| Add the voice, about 210 MB to download and 180 MB on disk | `node scripts/setup.mjs --voice` in the installed folder |
+| Remove the voice | Delete `~/.cache/visualize` |
 
 **What setup does.** The first time your agent uses Visualize, it runs [`scripts/setup.mjs`](scripts/setup.mjs). That installs the exact package versions in `package-lock.json` into the skill's own folder, about 100 MB. npm checks each one against its recorded hash, and none of their install scripts run. It needs no administrator rights.
+
+If the connection drops, setup tries again by itself. The voice model goes on from where it stopped, also when you run setup again later. If a download does not match its hash, it stops.
+
+**The voice is optional.** Lessons work silent. A voice is a one-time download of about 210 MB and takes about 180 MB on disk. It is kept in `~/.cache/visualize`, outside the skill, so an update does not delete it. Removing the skill does not delete it either. Delete that folder to free the space.
+
+**What a lesson cost.** Each lesson comes with a `usage.json` that lists the models, tokens, active time and an estimated cost. It works in Claude Code and Codex. The cost is what the same tokens would cost at public API prices. It is not a bill, and a subscription does not charge per token. Antigravity does not record usage where the skill can read it, so there you get the time only.
 
 **What to know first.** A skill runs with your agent's permissions, so install only skills you trust, and check that the name is `Aaryan1524/Visualize`. The skills tool sends anonymous usage data. Put `DISABLE_TELEMETRY=1` before the command to turn that off.
 
@@ -355,7 +362,7 @@ New projects go under [examples/studio/](examples/studio/) or [examples/legacy/]
 | **Git** | Code comparison | Both revisions must already be available locally. |
 | **Node.js 24+** | Builds & checks | Runs TypeScript directly via native type stripping. |
 | **Chrome or Chromium** | Visual & runtime QA | Auto-detected on macOS, Linux, and Windows (`CHROME_PATH` override supported). |
-| **~90 MB (once)** | Offline voiceover | Kokoro TTS downloads once on first narration run, then runs 100% offline. |
+| **~210 MB (once), optional** | Offline voiceover | `node scripts/setup.mjs --voice` downloads Kokoro TTS and its model. After that it runs 100% offline. |
 
 ## Limits
 
@@ -379,6 +386,7 @@ For development, use **Node 24+**, **pnpm 11** and **Chrome or Chromium**. Run t
 
 ```sh
 pnpm install --frozen-lockfile
+node scripts/media.mjs --all   # finished lessons and recordings, 188 MB, once
 pnpm test
 pnpm typecheck
 pnpm check:reproducible

@@ -13,6 +13,7 @@ import puppeteer from "puppeteer-core";
 import { benchmarkCases, runBenchmarks } from "../src/review/benchmarks.mjs";
 import { extractStudioConfigFromHtml } from "../src/contracts/embedded.mjs";
 import { requireCurrent } from "../src/evidence/source-proof.mjs";
+import { notFetched } from "../src/sdk/media.mjs";
 import { auditStates, checkLesson, replayCases } from "../src/validation/evidence-check.mjs";
 import { checkLaptop } from "./lib/check-laptop.mjs";
 import { checkPresentation } from "./lib/check-presentation.mjs";
@@ -902,7 +903,7 @@ async function main() {
 
   const absFile = resolve(file);
   if (!existsSync(absFile)) {
-    console.error(`FAIL: File not found: ${absFile}`);
+    console.error("FAIL: " + (notFetched(absFile) ?? `File not found: ${absFile}`));
     process.exit(1);
   }
 

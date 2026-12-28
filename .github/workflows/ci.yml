@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/setup.mjs
+      # The same download a user makes. The lessons are for the freshness test below.
+      - run: node scripts/media.mjs examples/specs/heartbeat.voice.json gallery/lessons
       - run: node scripts/spec.mjs build examples/specs/heartbeat.spec.json --voice examples/specs/heartbeat.voice.json --out dist/heartbeat.html
       - run: node --test scripts/setup.test.mjs scripts/lib/main.test.mjs scripts/domain-quality.test.mjs "src/codebase/*.test.mjs"
 
@@ -79,6 +81,13 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Finished lessons, recordings and pictures sit on the media branch. The last line checks every one.
+      - name: Get the media
+        shell: bash
+        run: |
+          git fetch --depth 1 origin "$(node -p 'JSON.parse(fs.readFileSync("media.json")).commit')"
+          git archive FETCH_HEAD | tar -x
+          node scripts/media.mjs --check
       # Google Chrome is preinstalled on GitHub's Ubuntu runners; scripts/lib/browser.mjs finds it.
       - run: ${{ matrix.run }}
       - name: Keep screenshots and contact sheets for review

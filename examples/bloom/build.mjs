@@ -6,12 +6,13 @@
 //   node examples/bloom/build.mjs [--out <page.html>]     then: node scripts/check-drawing.mjs dist/bloom.html
 
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BASE, MODELS, VARIANTS } from "./model.mjs";
 import { STEPS, PRED_STEP, headings, captions, prediction, CLAIMS, COVERAGE } from "./story.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -28,7 +29,7 @@ const BOX = { x: 3300, y: 350, w: 7000, h: 4200 };
 // The clear area stops above the cards that open at the stage's lower right (the prediction, the
 // concept): a framed word, its working and its bits never sit under them, at 1280 x 800 either.
 const CLEAR = { x0: LX + 150, y0: 150, x1: RX - 150, y1: 4650 };
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 // Callouts, on the concept step only (the overview); later steps are framed close and name their bits
 // in the heading. Text in the columns, a leader drawn live to the part's anchor (figure.mjs `at`).
