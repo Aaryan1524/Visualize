@@ -2,6 +2,23 @@
 
 One version covers the kit and the skill (`package.json` `version` and `SKILL.md` `metadata.version` move together). Each entry names the failure that caused it, so the reason for a rule is never lost.
 
+## [Unreleased]
+
+### Installing
+
+- The first install failed when npm timed out once, and only worked when it was run again by hand. Setup now tries again by itself when the connection drops, and says so each time. Anything else stops at once with the reason, and a download that does not match its hash is never accepted.
+- People met a 450 MB download in the middle of their first lesson. Setup now says at the start that a voice is optional and what it costs. Nothing is downloaded until it is asked for. Without a voice the lesson works silent, and one can be added later.
+- The voice took about 580 MB with its model, mostly files for other systems and for browsers. It now takes about 180 MB and sounds the same.
+- Every update deleted the voice and its model. They now live in `~/.cache/visualize`, outside the skill. Delete that folder to remove them.
+
+### What a lesson cost
+
+- In Claude Code, the usage receipt was empty and linked to OpenAI's prices. It now reads the session's own log, counts each response once, includes the subagents that worked on the lesson, and uses Anthropic's prices.
+- Claude Code writes its log a moment late, so a receipt could miss the last reply or count the wrong agent. The timer now waits for the log to catch up, and says so if it cannot confirm.
+- Only one model had a price. Current Claude and OpenAI models now have official prices, with the page and the date. A model without a known price shows its tokens and says so.
+- A receipt could be read as a bill. It now says that it is an API-price equivalent. On a host with no readable log it showed blanks. It now says why.
+- `finish` could not run again after a rebuild. Now it can.
+
 ## [5.0.0] (2026-12-26) — Lessons You Can Talk To
 
 Ask a question, get a working model, then talk to it and watch it change. Lessons now speak while their parts move, answer what-ifs, compare two things side by side and, when asked, explain at other reading levels. A new lesson is only finished once its sources are credible and its drawing has been checked. Nine new lessons show it: a heartbeat, sound, a black hole, electricity, a zipper, attention, a cache, inflation and a web request. The jet engine is rebuilt the same way. Existing v4 lessons, imports and commands keep working.

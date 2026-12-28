@@ -256,9 +256,16 @@ The open source [skills](https://github.com/vercel-labs/skills) tool finds the a
 |---|---|
 | Update | `npx skills update visualize -g` |
 | Remove | `npx skills remove visualize -g` |
-| Add the narrator, about 450 MB | `node scripts/setup.mjs --voice` in the installed folder |
+| Add the voice, about 210 MB to download and 180 MB on disk | `node scripts/setup.mjs --voice` in the installed folder |
+| Remove the voice | Delete `~/.cache/visualize` |
 
 **What setup does.** The first time your agent uses Visualize, it runs [`scripts/setup.mjs`](scripts/setup.mjs). That installs the exact package versions in `package-lock.json` into the skill's own folder, about 100 MB. npm checks each one against its recorded hash, and none of their install scripts run. It needs no administrator rights.
+
+If the connection drops, setup tries again by itself. If a download does not match its hash, it stops.
+
+**The voice is optional.** Lessons work silent. A voice is a one-time download of about 210 MB and takes about 180 MB on disk. It is kept in `~/.cache/visualize`, outside the skill, so an update does not delete it. Removing the skill does not delete it either. Delete that folder to free the space.
+
+**What a lesson cost.** Each lesson comes with a `usage.json` that lists the models, tokens, active time and an estimated cost. It works in Claude Code and Codex. The cost is what the same tokens would cost at public API prices. It is not a bill, and a subscription does not charge per token. Antigravity does not record usage where the skill can read it, so there you get the time only.
 
 **What to know first.** A skill runs with your agent's permissions, so install only skills you trust, and check that the name is `Aaryan1524/Visualize`. The skills tool sends anonymous usage data. Put `DISABLE_TELEMETRY=1` before the command to turn that off.
 
@@ -355,7 +362,7 @@ New projects go under [examples/studio/](examples/studio/) or [examples/legacy/]
 | **Git** | Code comparison | Both revisions must already be available locally. |
 | **Node.js 24+** | Builds & checks | Runs TypeScript directly via native type stripping. |
 | **Chrome or Chromium** | Visual & runtime QA | Auto-detected on macOS, Linux, and Windows (`CHROME_PATH` override supported). |
-| **~90 MB (once)** | Offline voiceover | Kokoro TTS downloads once on first narration run, then runs 100% offline. |
+| **~210 MB (once), optional** | Offline voiceover | `node scripts/setup.mjs --voice` downloads Kokoro TTS and its model. After that it runs 100% offline. |
 
 ## Limits
 

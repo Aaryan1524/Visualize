@@ -8,7 +8,7 @@ metadata:
 
 # Visualize Studio (`v5.0`) — Interactive & Studio + Evidence V2 + Local Code Review
 
-For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. In a new session, first run `node <skill>/scripts/setup.mjs`. It returns at once when everything is in place. Add `--voice` before recording narration.
+For Claude Code, Codex and Antigravity. Use Node.js 24+ and Chrome or Chromium. In a new session, first run `node <skill>/scripts/setup.mjs`. It returns at once when everything is in place. It also says whether a voice is installed. If there is none and the lesson should speak, tell the user before you build: a voice is a one-time download of about 210 MB, takes about 180 MB on disk, and the lesson works silent without it. Run `node <skill>/scripts/setup.mjs --voice` only after they agree. If they say no or do not answer, build the lesson silent. A voice can be added later: record it and build again.
 
 ## Visualize a code change
 
@@ -36,7 +36,7 @@ When the user asks to see a finished lesson differently ("take the casing off", 
 ## Pipeline for new or changed lessons (`<skill>` = this repo)
 
 ### 0. Usage Accounting (Always On)
-Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact <page>` and report model, total tokens, active duration, estimated cost (with pricing basis or explicit gaps), and reviewer threads (`--worker <id>`).
+Follow [references/usage.md](references/usage.md). Scaffolding starts the active development timer; pause unrelated work or external waits. After QA, run `node <skill>/scripts/studio-usage.mjs finish <folder> --artifact <page>` directly in the shell. Report the model, total tokens, active time and estimated cost, and repeat any `notes`. Say that the cost is an API-price equivalent, not a bill. In Claude Code, subagents you started during the run are included. Use `--worker <id>` to choose them yourself. In Codex, name each reviewer thread with `--worker <id>`. If you rebuild the page, run `finish` again.
 
 ### The commands, in order
 `<lesson>` is `<folder>/<slug>.spec.json`, with its `<slug>.scene.mjs` beside it. `<sources>` is `<folder>/.sources/<slug>`. Every build needs a new `<page>` path. The sections below say what to do at each step.
@@ -53,7 +53,7 @@ node <skill>/scripts/evidence-sources.mjs --recheck <lesson>   # then again with
 node <skill>/scripts/spec.mjs build <lesson> --preview --out <page>
 node <skill>/scripts/critique.mjs look <page> --out <folder>/critique   # open the sheets and strips, fill in notes.json, then: critique.mjs judge <folder>/critique
 node <skill>/scripts/evidence-sources.mjs --picture <lesson>   # then again with --saw "<what you saw>" --look <folder>/critique
-# 4. Add the voice unless the lesson is silent. Build the finished page, verify it and take the final shots.
+# 4. Add the voice if one is installed and the lesson is not silent. Build the finished page, verify it and take the final shots.
 node <skill>/scripts/studio-voice.mjs --from-spec <lesson>
 node <skill>/scripts/spec.mjs build <lesson> --strict-visual --out <page>
 node <skill>/scripts/evidence-sources.mjs <page> --sources <sources>
@@ -79,7 +79,7 @@ node <skill>/scripts/critique.mjs look <page> --out <folder>/critique   # open t
 node <skill>/scripts/evidence-sources.mjs --picture <folder>/evidence.json   # then again with --saw "<what you saw>" --look <folder>/critique
 node <folder>/build.mjs --no-voice && node <skill>/scripts/evidence-sources.mjs <page> --sources <folder>/.sources
 node <skill>/scripts/check-studio.mjs <page> --fast --evidence [--gpu]
-# 4. Add the voice unless the lesson is silent, then take the final shots.
+# 4. Add the voice if one is installed and the lesson is not silent, then take the final shots.
 node <skill>/scripts/studio-voice.mjs --from-html <page> --out <folder>/voice.json && node <folder>/build.mjs
 node <skill>/scripts/check-studio.mjs <page> --evidence --shots <folder>/shots [--gpu]
 ```
