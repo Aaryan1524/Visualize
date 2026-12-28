@@ -4,8 +4,8 @@
 // none of the packages' own install scripts. A lost connection is tried again. Nothing else is.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { createReadStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,7 @@ export function npmArguments({ voice = false } = {}) {
 }
 
 // What npm, Node and the servers report when the connection is at fault.
-const NETWORK = /^(E\w*TIMEOUT|ETIMEDOUT|ECONN\w+|ENOTFOUND|EAI_AGAIN|ENET\w+|EHOST\w+|EPIPE|ERR_STREAM_PREMATURE_CLOSE|UND_ERR_(SOCKET|\w+_TIMEOUT)|FETCH_ERROR|E408|E429|E5\d\d)$/;
+const NETWORK = /^(E\w*TIMEOUT|ETIMEDOUT|ECONN\w+|ENOTFOUND|EAI_AGAIN|ENET\w+|EHOST\w+|EPIPE|ERR_STREAM_PREMATURE_CLOSE|UND_ERR_(SOCKET|INFO|\w+_TIMEOUT)|ERR_HTTP2_\w+|FETCH_ERROR|E408|E429|E5\d\d)$/;
 export const isNetwork = code => NETWORK.test(code ?? "");
 
 const REASONS = {
@@ -45,14 +45,16 @@ const REASONS = {
 
 const failure = (code, message) => Object.assign(new Error(message), { code });
 
-async function retrying(attempt) {
+// Three more tries. When `gained` says the last one brought something in, the count starts again.
+async function retrying(attempt, gained = () => false) {
   const waits = [2, 5, 10];
   for (let n = 0; ; n++) {
     try { return await attempt(); }
     catch (error) {
       const code = error.cause?.code ?? error.code;
-      if (!isNetwork(code)) throw failure(code, `Setup stopped${code ? ` (${code})` : ""}. ${REASONS[code] ?? error.message}`);
-      if (n === waits.length) throw failure(code, `Setup could not finish: the connection failed ${n + 1} times (${code}). Check it, then run this again. Finished downloads are kept.`);
+      if (!error.cut && !isNetwork(code)) throw failure(code, `Setup stopped${code ? ` (${code})` : ""}. ${REASONS[code] ?? error.cause?.message ?? error.message}`);
+      if (gained()) n = 0;
+      if (n === waits.length) throw Object.assign(failure(code, `Setup could not finish: the connection failed ${n + 1} times (${code}). Check it, then run this again. It goes on from what is already here.`), { cut: true });
       console.error(`The connection failed (${code}). Trying again in ${waits[n]} seconds, ${n + 1} of ${waits.length}.`);
       await sleep(waits[n] * 1000);
     }
@@ -111,25 +113,71 @@ async function downloadModel() {
     symlinkSync(shared, cache, "junction");
   }
   for (const file of missingModelFiles(ROOT)) {
-    const [bytes, sha256] = MODEL.files[file], path = join(cache, MODEL.name, file), part = path + ".part";
+    const path = join(cache, MODEL.name, file);
     mkdirSync(dirname(path), { recursive: true });
-    await retrying(async () => {
-      const response = await fetch(`https://huggingface.co/${MODEL.name}/resolve/${MODEL.commit}/${file}`);
-      if (!response.ok) throw failure("E" + response.status, `${response.url.split("?")[0]} answered ${response.status}.`);
-      const hash = createHash("sha256");
-      let done = 0, quarter = 1;
-      await writeFile(part, async function* () {
-        for await (const chunk of response.body) {
-          hash.update(chunk);
-          done += chunk.length;
-          if (bytes > 1e6 && done >= bytes * quarter / 4) console.log(`Voice model: ${Math.round(done / 1e6)} of ${Math.round(bytes / 1e6)} MB`), quarter++;
-          yield chunk;
-        }
-      }());
-      if (hash.digest("hex") !== sha256) throw failure("EINTEGRITY");
-      renameSync(part, path);
-    }).finally(() => rmSync(part, { force: true }));
+    await download(`https://huggingface.co/${MODEL.name}/resolve/${MODEL.commit}/${file}`, path, MODEL.files[file]);
   }
+}
+
+// A cut leaves its first part in <path>.part, and the next try or the next run asks for the rest.
+// Nothing gets its real name before the whole file has the right hash.
+async function download(url, path, [bytes, sha256]) {
+  const part = path + ".part", size = () => statSync(part, { throwIfNoEntry: false })?.size ?? 0;
+  const say = text => { if (bytes > 1e6) console.log("Voice model: " + text); }, of = done => `${Math.round(done / 1e6)} of ${Math.round(bytes / 1e6)} MB`;
+  let best = size(), restarted = false;
+  const startOver = () => { console.log(`The part of ${basename(path)} that was kept is of no use. Starting it again.`); rmSync(part, { force: true }); };
+
+  // Returns whether it added to a part that was already here.
+  async function rest() {
+    // Without 64 kB in 30 seconds the line counts as dead. Node itself would wait five minutes.
+    const line = new AbortController(), dead = setTimeout(() => line.abort(failure("ETIMEDOUT", "Nothing arrived.")), 30_000);
+    const ask = from => fetch(url, { signal: line.signal, headers: { "accept-encoding": "identity", ...(from ? { range: `bytes=${from}-` } : {}) } });
+    try {
+      let have = size(), response = await ask(have);
+      const [, from, total] = /^bytes (\d+)-\d+\/(\d+)$/.exec(response.headers.get("content-range")) ?? [];
+      if (have && (response.status === 416 || response.status === 206 && (Number(from) !== have || Number(total) !== bytes))) {
+        startOver();
+        response = await ask(have = 0);
+      }
+      if (!response.ok) throw failure("E" + response.status, `${response.url.split("?")[0]} answered ${response.status}.`);
+      if (response.status !== 206) have = 0; // The server sends the whole file, asked or not.
+      const added = have > 0;
+      if (added) say(`going on from ${of(have)}`);
+      const out = await open(part, have ? "a" : "w"), body = response.body[Symbol.asyncIterator]();
+      try {
+        for (let quarter = Math.floor(have * 4 / bytes) + 1, fresh = 0; have <= bytes;) {
+          // Whatever breaks here is the connection, under any name. Writing is outside, so a full disk still stops setup.
+          const { done, value } = await body.next().catch(error => { throw Object.assign(failure(error.cause?.code ?? error.code ?? "CUT", error.message), { cut: true }); });
+          if (done) break;
+          await out.appendFile(value);
+          have += value.length;
+          if ((fresh += value.length) >= 65536) { fresh = 0; dead.refresh(); }
+          if (have >= bytes * quarter / 4) { say(of(have)); quarter = Math.floor(have * 4 / bytes) + 1; }
+        }
+      } finally { await out.close(); }
+      // Without a length, a body that was cut looks finished.
+      if (have < bytes) throw Object.assign(failure("CUT", "The download ended early."), { cut: true });
+      return added;
+    } finally { clearTimeout(dead); line.abort(); }
+  }
+
+  async function whole() {
+    if (size() > bytes) startOver();
+    const pieces = size() < bytes ? await rest() : true;
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(part)) hash.update(chunk);
+    if (hash.digest("hex") === sha256) return renameSync(part, path);
+    // A file put together from pieces may hold a damaged one, so it gets one fresh start. A whole one is wrong.
+    if (!pieces || restarted) throw failure("EINTEGRITY");
+    restarted = true;
+    best = 0;
+    startOver();
+    return whole();
+  }
+
+  // Only a new high mark counts as progress, one percent at a time, so this always ends.
+  await retrying(whole, () => size() >= best + bytes / 100 && Boolean(best = size()))
+    .catch(error => { if (!error.cut) rmSync(part, { force: true }); throw error; });
 }
 
 async function main(args) {

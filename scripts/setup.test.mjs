@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { describe, test } from "node:test";
@@ -184,7 +186,7 @@ describe("the voice", { concurrency: true }, () => {
       let n = 0;
       globalThis.fetch = async () => {
         if (n++ === 0) throw new TypeError("fetch failed", { cause: Object.assign(new Error("slow"), { code: "ETIMEDOUT" }) });
-        return new Response("not the model");
+        return new Response("x".repeat(44)); // as long as config.json, the first file
       };` });
     const { code, stderr } = await s.run("setup.mjs", "--voice");
     assert.equal(code, 1);
@@ -201,5 +203,150 @@ describe("the voice", { concurrency: true }, () => {
     assert.deepEqual(Object.keys(packages).filter(Boolean).map(path => path.replace("node_modules/", "")).sort(),
       ["@huggingface/jinja", "@huggingface/transformers", "kokoro-js", "onnxruntime-common", "onnxruntime-node", "phonemizer"]);
     for (const [path, entry] of Object.entries(packages)) if (path) for (const key of ["version", "resolved", "integrity"]) assert.equal(entry[key], locked[path][key], path);
+  });
+});
+
+// The model comes from a server here that misbehaves as told. `answers` holds one handler for each request,
+// and later requests are served well. Waits are short. A line counts as dead after half a second.
+const WHOLE = randomBytes(4_000_000), HALF = 2_000_000;
+
+function serve(response, from, { to = WHOLE.length, range = `bytes ${from}-${WHOLE.length - 1}/${WHOLE.length}`, body = WHOLE, length = true, headers = {} } = {}) {
+  response.writeHead(from ? 206 : 200, { ...(length ? { "content-length": body.length - from } : {}), ...(from ? { "content-range": range } : {}), ...headers });
+  return new Promise(done => response.write(body.subarray(from, to), done));
+}
+const well = (request, response) => serve(response, Number(/\d+/.exec(request.headers.range ?? "0")[0])).then(() => response.end());
+const pause = () => new Promise(done => setTimeout(done, 150));
+
+async function model(t, answers, { kept, preload = "" } = {}) {
+  const asked = [], server = createServer((request, response) => { asked.push(request.headers.range ?? "all"); (answers[asked.length - 1] ?? well)(request, response); });
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const s = skill(t, ["ok", "ok"], { fetch: `${preload}
+    const real = fetch;
+    globalThis.fetch = async (url, options) => {
+      const response = await real(String(url).replace("https://huggingface.co", "http://127.0.0.1:${server.address().port}"), options), code = response.headers.get("x-cut-as");
+      return !code ? response : new Response((async function* () {
+        try { yield* response.body; } catch { throw new TypeError("terminated", { cause: Object.assign(new Error(code), { code }) }); }
+      })(), { status: response.status, headers: response.headers });
+    };` });
+  const edit = (file, from, to) => { const path = join(s.root, "scripts", file); writeFileSync(path, readFileSync(path, "utf8").replace(from, to)); };
+  edit("setup.mjs", "[2, 5, 10]", "[0.05, 0.1, 0.2]");
+  edit("setup.mjs", "30_000", "500");
+  edit("lib/narrator.mjs", /("onnx\/model_quantized.onnx": )\[.*?\]/, `$1[${WHOLE.length}, "${createHash("sha256").update(WHOLE).digest("hex")}"]`);
+  const { MODEL } = await import(pathToFileURL(join(s.root, "scripts/lib/narrator.mjs")).href), path = join(s.cache, "model", MODEL.name, "onnx/model_quantized.onnx");
+  putModel(s.cache, MODEL);
+  rmSync(path);
+  if (kept) writeFileSync(path + ".part", kept);
+  return {
+    asked, path, part: path + ".part", run: () => s.run("setup.mjs", "--voice"),
+    async finishes() {
+      const result = await s.run("setup.mjs", "--voice");
+      assert.equal(result.code, 0, result.stdout + result.stderr);
+      assert.ok(readFileSync(path).equals(WHOLE), "the file is whole");
+      assert.ok(!existsSync(path + ".part"));
+      return result;
+    },
+  };
+}
+
+describe("the voice model on a bad line", { concurrency: 4, timeout: 60_000 }, () => {
+  const cuts = {
+    "closed before its length": async (_, response) => { await serve(response, 0, { to: HALF }); await pause(); response.socket.end(); },
+    "reset": async (_, response) => { await serve(response, 0, { to: HALF }); await pause(); response.socket.resetAndDestroy(); },
+    "closed in the middle of a chunk": async (_, response) => { await serve(response, 0, { to: HALF, length: false }); await pause(); response.socket.destroy(); },
+    "ended cleanly without a length": async (_, response) => { await serve(response, 0, { to: HALF, length: false }); await pause(); response.end(); },
+    "gone silent": (_, response) => serve(response, 0, { to: HALF }),
+    // Node reports every cut over HTTP/2 this way, and the model's host speaks HTTP/2.
+    "cut over HTTP/2": async (_, response) => { await serve(response, 0, { to: HALF, headers: { "x-cut-as": "UND_ERR_RES_CONTENT_LENGTH_MISMATCH" } }); await pause(); response.socket.destroy(); },
+    "broken in a way nobody has listed": async (_, response) => { await serve(response, 0, { to: HALF, headers: { "x-cut-as": "ERR_NEW" } }); await pause(); response.socket.destroy(); },
+  };
+  for (const [name, cut] of Object.entries(cuts)) test(`goes on where a body was ${name}`, { timeout: 20_000 }, async t => {
+    const m = await model(t, [cut]), { stdout, stderr } = await m.finishes();
+    assert.deepEqual(m.asked, ["all", `bytes=${HALF}-`]);
+    assert.equal(stderr.match(/Trying again/g)?.length, 1);
+    assert.match(stdout, /going on from 2 of 4 MB/);
+  });
+
+  test("tries that bring something in do not use up the few there are", async t => {
+    const step = 400_000, some = async (request, response) => {
+      const from = Number(/\d+/.exec(request.headers.range ?? "0")[0]);
+      await serve(response, from, { to: from + step });
+      if (from + step >= WHOLE.length) return response.end();
+      await pause();
+      response.socket.end();
+    };
+    const m = await model(t, Array(20).fill(some));
+    await m.finishes();
+    assert.equal(m.asked.length, 10);
+  });
+
+  test("stops in the end, and the next run goes on from there", async t => {
+    // This server never carries on, so after the first try nothing new arrives.
+    const again = async (_, response) => { await serve(response, 0, { to: HALF }); await pause(); response.socket.end(); };
+    const m = await model(t, Array(4).fill(again)), { code, stderr } = await m.run();
+    assert.equal(code, 1);
+    assert.match(stderr, /the connection failed 4 times/);
+    assert.equal(m.asked.length, 4);
+    assert.equal(readFileSync(m.part).length, HALF);
+    await m.finishes();
+    assert.equal(m.asked.at(-1), `bytes=${HALF}-`);
+  });
+
+  test("a line that only trickles counts as dead", { timeout: 20_000 }, async t => {
+    const drip = (_, response) => { response.writeHead(200, { "content-length": WHOLE.length }); const timer = setInterval(() => response.write("x".repeat(100)), 100); response.on("close", () => clearInterval(timer)); };
+    const m = await model(t, Array(9).fill(drip)), { code, stderr } = await m.run();
+    assert.equal(code, 1);
+    assert.match(stderr, /failed 4 times \(ETIMEDOUT\)/);
+  });
+
+  test("takes the whole file from a server that ignores the range", async t => {
+    const m = await model(t, [(_, response) => serve(response, 0).then(() => response.end())], { kept: WHOLE.subarray(0, HALF) });
+    await m.finishes();
+    assert.deepEqual(m.asked, [`bytes=${HALF}-`]);
+  });
+
+  test("starts again when the server sends another range than the one asked for", async t => {
+    for (const answer of [
+      (_, response) => serve(response, HALF, { range: `bytes 5-${WHOLE.length - 1}/${WHOLE.length}` }).then(() => response.end()),
+      (_, response) => serve(response, HALF, { range: `bytes ${HALF}-4999999/5000000` }).then(() => response.end()),
+      (_, response) => { response.writeHead(416); response.end(); },
+    ]) {
+      const m = await model(t, [answer], { kept: WHOLE.subarray(0, HALF) }), { stdout } = await m.finishes();
+      assert.deepEqual(m.asked, [`bytes=${HALF}-`, "all"]);
+      assert.match(stdout, /of no use\. Starting it again/);
+    }
+  });
+
+  test("throws away a kept part that is damaged or too long", async t => {
+    for (const [kept, asked] of [[randomBytes(HALF), [`bytes=${HALF}-`, "all"]], [randomBytes(WHOLE.length), ["all"]], [Buffer.concat([WHOLE, WHOLE]), ["all"]]]) {
+      const m = await model(t, [], { kept }), { stdout } = await m.finishes();
+      assert.deepEqual(m.asked, asked);
+      assert.match(stdout, /of no use\. Starting it again/);
+    }
+  });
+
+  test("refuses a whole file with the wrong hash at once, and one in pieces after one fresh start", async t => {
+    const body = randomBytes(WHOLE.length), wrong = (request, response) => serve(response, Number(/\d+/.exec(request.headers.range ?? "0")[0]), { body }).then(() => response.end());
+    for (const [kept, asked] of [[undefined, ["all"]], [WHOLE.subarray(0, HALF), [`bytes=${HALF}-`, "all"]]]) {
+      const m = await model(t, Array(9).fill(wrong), { kept }), { code, stderr } = await m.run();
+      assert.equal(code, 1);
+      assert.match(stderr, /EINTEGRITY/);
+      assert.doesNotMatch(stderr, /Trying again/);
+      assert.deepEqual(m.asked, asked);
+      assert.ok(!existsSync(m.path) && !existsSync(m.part));
+    }
+  });
+
+  test("a full disk stops it at once", async t => {
+    const m = await model(t, [], { preload: `
+      import fs from "node:fs/promises";
+      import { syncBuiltinESMExports } from "node:module";
+      const open = fs.open;
+      fs.open = async (...args) => Object.assign(await open(...args), { appendFile: async () => { throw Object.assign(new Error("write"), { code: "ENOSPC" }); } });
+      syncBuiltinESMExports();` }), { code, stderr } = await m.run();
+    assert.equal(code, 1);
+    assert.match(stderr, /Setup stopped \(ENOSPC\)\. The disk is full/);
+    assert.equal(m.asked.length, 1);
+    assert.ok(!existsSync(m.part));
   });
 });
