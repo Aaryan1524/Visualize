@@ -100,11 +100,11 @@ test("never writes outside the skill folder", async t => {
   const m = await setup(t, undefined, { "../out.json": good, "examples/../../out.json": good, [PATH]: good });
   assert.match((await m.run("--all")).err, /unsafe path/);
   assert.equal(m.asked.length, 0);
-  const outside = mkdtempSync(join(tmpdir(), "outside-"));
+  const outside = mkdtempSync(join(tmpdir(), "outside-")), linked = await setup(t);
   t.after(() => rmSync(outside, { recursive: true, force: true }));
-  mkdirSync(join(m.root, "examples"));
-  symlinkSync(outside, join(m.root, "examples/bloom"), "junction");
-  assert.equal((await m.run(PATH)).status, 1);
+  mkdirSync(join(linked.root, "examples"));
+  symlinkSync(outside, join(linked.root, "examples/bloom"), "junction");
+  for (const args of [["--all"], [PATH]]) assert.equal((await linked.run(...args)).status, 1);
   assert.deepEqual(readdirSync(outside), []);
   assert.match((await m.run("examples/nothing")).err, /not a published file or folder/);
   assert.match((await m.run()).err, /Name what to fetch/);
