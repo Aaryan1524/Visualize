@@ -8,6 +8,7 @@
 import { projectDirs } from "../lib/projects.mjs";
 import { build } from "esbuild";
 import { bundledStyles } from "../lib/styles.mjs";
+import { silentForNow } from "../lib/recording.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -36,6 +37,7 @@ const escapeHtml = (s) =>
 /** A recorded narration (scripts/voice.mjs) travels inside the page. */
 function voiceScript(dir, id) {
   const file = join(dir, "voice", `${id}.json`);
+  silentForNow(file);
   return existsSync(file) ? `<script>window.__VZ_VOICE=${readFileSync(file, "utf8").replace(/<\//g, "<\\/")}</script>\n` : "";
 }
 

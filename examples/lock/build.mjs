@@ -7,11 +7,12 @@
 // the turn, a wrong key (with a prediction and a tolerance What if), and the second idea, picking.
 // The lab lets the reader cut a key of their own.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MODELS, VARIANTS, LOCK, KEYS, keyOutline, OFFSETS, bindingOrder, pickStacks, stacks, keyPinLength } from "./model.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
@@ -98,7 +99,7 @@ function captions(M, name) {
   ];
 }
 
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 // ---------------------------------------------------------------- the drawing for one variant
 const DC = [11300, 2420], DR = 1600, DK = 190, DYC = 1.6; // detail circle: centre, radius (units), scale (units/mm), mm y at its centre

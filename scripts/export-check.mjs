@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { notFetched } from "../src/sdk/media.mjs";
 import { validateExportArtifact } from "../src/validation/export-gate.mjs";
 
 const { values, positionals } = parseArgs({
@@ -32,6 +33,8 @@ const results = [];
 let allOk = true;
 
 for (const file of targets) {
+  const absent = notFetched(file);
+  if (absent) { console.error(absent); process.exit(1); }
   const bytes = readFileSync(resolve(file));
   const receipt = values.publication
     ? (await import("../src/validation/spec-publication.mjs")).validateSpecPublication(bytes, {

@@ -9,7 +9,7 @@
 // (with the prediction: what turns the cage forward?), the limit and B screws, and cable
 // tension with the barrel adjuster. The lab sets a gear, a cable error and the L screw.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
@@ -17,6 +17,7 @@ import { MODELS, VARIANTS, DR, makeModel, clickPull, indexing, BANDS, shares } f
 import { cameraFor, figure, XCUT } from "./figure.mjs";
 import { screenOf } from "../../src/rig/index.ts";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
@@ -73,7 +74,7 @@ function captions(M) {
   ];
 }
 
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 // ---------------------------------------------------------------- planted faults
 // `--plant <fault>` builds a page with one fault the camera's checks must catch (scripts/check-drawing.mjs

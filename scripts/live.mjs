@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { createHash } from "node:crypto";
 import { sentences } from "../src/contracts/speech.mjs";
 import { createLiveServer, MAX_LESSON } from "../src/live/server.mjs";
+import { notFetched } from "../src/sdk/media.mjs";
 import { catalogForArtifact } from "../src/sdk/session.mjs";
 
 const USAGE = [
@@ -46,6 +47,8 @@ async function waitForQuestion() {
 }
 
 async function open(lesson, browser) {
+  const absent = notFetched(lesson);
+  if (absent) throw Error(absent);
   if (statSync(lesson).size > MAX_LESSON) throw Error("Expected a lesson up to 25 MB.");
   const html = readFileSync(lesson);
   const { config, manifest } = (catalog => catalog.load(catalog.list().lessons[0].id))(catalogForArtifact(html, { filePath: "lesson.html" }));

@@ -5,12 +5,13 @@
 //   node scripts/check-drawing.mjs dist/perfume-atomizer.html
 
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BASE, MODELS, VARIANTS } from "./model.mjs";
 import { CLAIMS, COVERAGE, PRED_STEP, STEPS, captions, headings, prediction } from "./story.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,7 @@ const out = outArg > 0 ? process.argv[outArg + 1] : join(HERE, "..", "..", "dist
 const VBW = 14200, VBH = 6550, FS = 152, LX = 2850;
 const BOX = { x: 3450, y: 450, w: 5150, h: 5500 };
 const CLEAR = { x0: 3250, y0: 200, x1: 8780, y1: 6250 };
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 const label = (id, text, x, y, to, beats, anchor) => ({ id, text, at: [x, y], to, beats, anchor });
 const LABELS = [

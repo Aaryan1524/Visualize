@@ -7,6 +7,7 @@ const reasons = {
   missing: ["No review", "No review record accompanies this file."],
   malformed: ["Unreadable review", "The review record could not be read."],
   unbound: ["No file digest", "The record lacks a valid SHA-256 digest for the HTML."],
+  unchecked: ["Not downloaded", "The review names this exact file. Fetch the lesson to check the rest of it."],
   changed: ["Review outdated", "The review covers a different version of this lesson."],
   expired: ["Review expired", "A signature or reviewer registration is outside its validity period."],
   revoked: ["Reviewer revoked", "A signing key was revoked."],
@@ -37,9 +38,11 @@ export function reviewStatus(bytes, recordBytes) {
   return inspectReview(bytes, recordBytes).summary;
 }
 
+// A lesson that is not downloaded is known by its digest. That can show an outdated review, never a valid one.
+export const reviewByDigest = (sha256, recordBytes) => inspectReview(null, recordBytes, sha256).summary;
+
 // Keep the full verifier result available to local gallery maintainers only.
-export function inspectReview(bytes, recordBytes) {
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+export function inspectReview(bytes, recordBytes, sha256 = createHash("sha256").update(bytes).digest("hex")) {
   function result(status, integrity, proof = {}) {
     const [label, why] = reasons[status];
     const authenticated = status === "authenticated";
@@ -54,6 +57,7 @@ export function inspectReview(bytes, recordBytes) {
   if (!review || typeof review !== "object" || Array.isArray(review)) return result("malformed", "unknown");
   if (typeof review.htmlSha256 !== "string" || !/^[a-f0-9]{64}$/.test(review.htmlSha256 ?? "")) return result("unbound", "missing");
   if (review.htmlSha256 !== sha256) return result("changed", "changed");
+  if (!bytes) return result("unchecked", "unknown");
   try {
     const proof = checkReviewRecord(bytes, review);
     return result(proof.authenticated ? "authenticated" : "unsigned", "matched", proof);

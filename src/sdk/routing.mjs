@@ -104,6 +104,7 @@ function matchLesson(m, { terms, pairs, query }) {
   return {
     id: m.id, title: m.title, engine: m.engine, mode: m.mode, muted: m.muted,
     controlLinkVersion: m.controlLinkVersion, evidenceStatus: m.evidenceStatus, review: m.review,
+    ...(m.download ? { download: m.download } : {}),
     matchScore: direct ? 4 * hits.length + 2 * titlePairs.length + Math.min(3, extra.length) : 0.5,
     matchBasis: direct ? [...titlePairs, ...hits, ...extra].slice(0, 5)
       : related ? [related.join(" ")] : [...hits, support],
@@ -155,6 +156,7 @@ export function routeTopicWithCatalog(catalog, { prompt, engine, mode, scanOffse
   const scope = illustrative ? "Use hypothetical inputs only. The actual cause remains unknown. " : "";
   if (existingMatches.length) return { ...result, action: "inspect",
     reason: scope + (existingMatches[0].matchScore < 1 ? "A related lesson may cover part of this question. " : "") +
+      (existingMatches[0].download ? "The lesson is not downloaded yet. If it looks relevant, run its download command from the skill folder. " : "") +
       "Check the subject, controls, evidence and review status before reusing a lesson." };
   if (nextScanOffset != null) return { ...result, action: "scan",
     reason: "Continue with nextScanOffset before concluding that no lesson matches." };
