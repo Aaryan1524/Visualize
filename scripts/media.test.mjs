@@ -56,9 +56,9 @@ test("fetches only what is named, and nothing again", async t => {
 
 // Each failure gives one plain message, leaves no file behind, and the same command works once the cause is gone.
 const failures = {
-  "no network": [/Could not reach 127\.0\.0\.1:1 for examples\/bloom\/voice\.json\. Check the connection, then run the same command again/, null],
+  "no network": [/Could not reach 127\.0\.0\.1:1 for examples\/bloom\/voice\.json\. Nothing was saved for this file\. Check the connection/, null],
   "404": [/not on the server \(404\)/, (_, reply) => { reply.statusCode = 404; reply.end("404: Not Found"); }],
-  "too many requests": [/refused .* \(429\)\. Wait a few minutes/, (_, reply) => { reply.statusCode = 429; reply.end(); }],
+  "too many requests": [/refused .* \(429\)\..* Wait a few minutes/, (_, reply) => { reply.statusCode = 429; reply.end(); }],
   "a wrong hash": [/something other than the published/, (_, reply) => reply.end(Buffer.alloc(good.length, "x"))],
   "another page": [/something other than the published/, (_, reply) => reply.end("<html>Please sign in")],
   "too many bytes": [/something other than the published/, (_, reply) => reply.end(Buffer.concat([good, good]))],
@@ -74,7 +74,7 @@ for (const [name, [message, answer]] of Object.entries(failures)) test("a fetch 
   assert.equal(failed.status, 1);
   assert.match(failed.err, message);
   assert.equal(failed.err.trim().split("\n").length, 1, failed.err);
-  assert.match(failed.err, /run the same command again\. Nothing was saved for this file\./);
+  assert.match(failed.err, /Nothing was saved for this file\..* run the same command again\./i);
   assert.deepEqual(m.all(), before, "nothing is left behind");
   Object.assign(m, { answer: undefined, url });
   assert.equal((await m.run(PATH)).status, 0);

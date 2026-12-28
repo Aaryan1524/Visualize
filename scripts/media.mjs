@@ -12,6 +12,8 @@ node scripts/media.mjs --all                         fetch everything
 node scripts/media.mjs --check [<file or folder>...] compare with media.json, without the network
   --replace   also fetch over a file that differs, such as your own recording`;
 const STALLED_MS = 30_000;
+const ONLINE = "Check the connection, then run the same command again.";
+const RETRY = "Run the same command again. If this keeps happening, ";
 
 const { repo, commit, files } = readMedia();
 // Another server, for tests and mirrors. It cannot change which bytes are accepted.
@@ -51,19 +53,19 @@ async function download(path) {
   try {
     wait();
     try { response = await fetch(server + "/" + path, { signal: stop.signal }); }
-    catch { throw Error(`Could not reach ${new URL(server).host} for ${path}. Check the connection`); }
-    if (response.status === 404) throw Error(`${path} is not on the server (404). If this keeps happening, update Visualize`);
-    if (!response.ok) throw Error(`The server refused ${path} (${response.status}). Wait a few minutes`);
+    catch { throw Error(`Could not reach ${new URL(server).host} for ${path}`, { cause: ONLINE }); }
+    if (response.status === 404) throw Error(`${path} is not on the server (404)`, { cause: RETRY + "update Visualize." });
+    if (!response.ok) throw Error(`The server refused ${path} (${response.status})`, { cause: "Wait a few minutes, then run the same command again." });
     try {
       for await (const chunk of response.body) {
         wait();
         if ((got += chunk.length) > size) break;
         chunks.push(chunk);
       }
-    } catch { throw Error(`The download of ${path} stopped after ${megabytes(got)} of ${megabytes(size)}. Check the connection`); }
+    } catch { throw Error(`The download of ${path} stopped after ${megabytes(got)} of ${megabytes(size)}`, { cause: ONLINE }); }
   } finally { clearTimeout(timer); }
   const bytes = Buffer.concat(chunks);
-  if (got !== size || !matches(bytes, files[path])) throw Error(`The server sent something other than the published ${path}. If this keeps happening, report it`);
+  if (got !== size || !matches(bytes, files[path])) throw Error(`The server sent something other than the published ${path}`, { cause: RETRY + "report it." });
   return bytes;
 }
 
@@ -74,7 +76,7 @@ function save(path, bytes) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(part, bytes, { flag: "wx" });
     renameSync(part, target);
-  } catch (error) { throw Error(`Could not save ${path} (${error.code ?? error.message}). Fix that`); }
+  } catch (error) { throw Error(`Could not save ${path} (${error.code ?? error.message})`, { cause: "Fix that, then run the same command again." }); }
   finally { rmSync(part, { force: true }); }
 }
 
@@ -99,7 +101,7 @@ async function main() {
   for (const [i, path] of wanted.entries()) {
     console.log(`Fetching ${path} (${megabytes(files[path].size)})${wanted.length > 1 ? `, ${i + 1} of ${wanted.length}` : ""}`);
     try { save(path, await download(path)); }
-    catch (error) { throw Error(error.message + ", then run the same command again. Nothing was saved for this file."); }
+    catch (error) { throw Error(`${error.message}. Nothing was saved for this file. ${error.cause}`); }
   }
   console.log(`Fetched ${wanted.length}. Already here: ${ready}.`);
   if (different.length && !values.replace) throw Error(changed);
