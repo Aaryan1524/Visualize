@@ -33,6 +33,14 @@ An agent can call `list_lessons` with `{"query":"Rubin"}`, then `inspect_evidenc
 
 By default the catalog reads curated records under `gallery/catalog/plates/`, the corresponding HTML in `gallery/lessons/` and reviews in `gallery/catalog/reviews/`. Community submissions are outside this agent catalog.
 
+A new install has the records but not the finished pages, which are 2 to 19 MB each. `list_lessons` and `route_topic` work without them. An entry that is not on this computer has a `download` command, and its `review.sha256` is the digest recorded in `media.json`. Tools that read the page, such as `get_lesson`, `inspect_evidence` and `open_lesson`, return an error with the same command:
+
+```sh
+node scripts/media.mjs gallery/lessons/nvidia-rubin-nvl72.html
+```
+
+Run it from the skill folder, then repeat the call. No tool here uses the network. Status `unchecked` means that a review names this exact file and the rest of it can be checked only after the download.
+
 For a trusted local workspace, append `"--include-dist"` to the server's argument list to expose **all matching top-level drafts** in `dist/` to the client. This includes narration and claims. The client cannot enable this flag. To inspect an existing local build from the CLI, run the following command.
 
 ```sh

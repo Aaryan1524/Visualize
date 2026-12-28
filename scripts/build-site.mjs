@@ -3,7 +3,7 @@
 //   node scripts/build-site.mjs            write data/catalog.json and every generated page
 //   node scripts/build-site.mjs --check    validate only; exit 1 on any problem
 //
-// Hand-written: gallery/assets/*, gallery/catalog/*, gallery/lessons/*, gallery/previews/*,
+// Hand-written: gallery/assets/*, gallery/catalog/*, gallery/previews/*, gallery/lessons/* (fetched by scripts/media.mjs),
 // gallery/commons/<github>/<slug>/*. Everything else this script owns and rewrites.
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";

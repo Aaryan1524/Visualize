@@ -25,11 +25,28 @@ You need Node.js 24 or later, pnpm 11 and Google Chrome (or Chromium; set `CHROM
 git clone https://github.com/Aaryan1524/Visualize.git
 cd Visualize
 pnpm install
+node scripts/media.mjs --all   # finished lessons and recordings, 188 MB, once
 pnpm test && pnpm typecheck
 node scripts/build.mjs examples/lru-3d --out dist && open dist/lru-3d.html
 ```
 
 To try your copy as a skill, link it into your agent's skills folder as `visualize` (for Claude Code, `~/.claude/skills/visualize`) and ask for an explanation in a new session.
+
+## Files kept off main
+
+An install copies everything on `main`, so the large finished files sit on the `media` branch: the lessons in `gallery/lessons/`, the recordings beside the examples and the pictures in `.github/assets/`. `media.json` names the exact commit, and the size and SHA-256 of each file. Git ignores the files themselves.
+
+```sh
+node scripts/media.mjs gallery/lessons/raptor-engine.html   # one file, or a folder
+node scripts/media.mjs --all                                # everything
+node scripts/media.mjs --check                              # compare with media.json, offline
+```
+
+A file is saved only when it matches `media.json`. A file you changed yourself is kept unless you add `--replace`. After you pull a newer `media.json`, `--check` lists what changed and `--all --replace` fetches it. In a page, link a picture by its full address at the commit in `media.json`.
+
+Only a maintainer can add or change one of these files. In a pull request, attach the new recording and say which example it is for.
+
+**For the maintainer:** with the new file in place and all the others fetched, run `node scripts/media-pack.mjs`. It adds one commit to your local `media` branch and updates `media.json`. Push `media` first, then the pull request that names it. Never force-push or delete `media`, because older installs fetch from its earlier commits.
 
 ## Studio contributions
 
