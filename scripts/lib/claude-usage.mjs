@@ -1,14 +1,14 @@
 // Token counts from Claude Code's own transcripts, one JSON object per line.
 // Only times, model names, counters and ids are used. Ids stay in memory, and no error
 // or result may carry transcript text, because the receipt can be published.
-import { closeSync, fstatSync, globSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, globSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { withoutGaps } from "./intervals.mjs";
 
 const MAIN = "main";
 const TAIL = 8 << 20;
-const TIMER_COMMANDS = /studio-usage|new-lesson|new-studio/;
+const WAIT = 3000;
 
 // The folder name comes from the working directory, which can change, so search by session id.
 function transcripts() {
@@ -16,7 +16,7 @@ function transcripts() {
   const found = new Map();
   if (!/^[a-f0-9-]{36}$/i.test(id ?? "")) return found;
   const cwd = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects");
-  const add = (name, path) => found.set(name, [...found.get(name) ?? [], join(cwd, path)]);
+  const add = (name, path) => existsSync(join(cwd, path)) && found.set(name, [...found.get(name) ?? [], join(cwd, path)]);
   for (const path of globSync(`*/${id}.jsonl`, { cwd })) add(MAIN, path);
   for (const path of globSync(`*/${id}/subagents/**/agent-*.jsonl`, { cwd })) add(basename(path).slice(6, -6), path);
   return found;
@@ -101,28 +101,54 @@ function read(paths) {
   return { responses, tools, gaps, first, last };
 }
 
-// CLAUDE_CODE_SESSION_ID is the same for the main conversation and all its subagents. The one that
-// is running the timer has a shell call that names a timer command and has no result yet.
-export function claudeCaller(folder) {
-  const lesson = basename(resolve(folder));
-  let best = null;
-  for (const [agent, paths] of transcripts()) for (const path of paths) {
-    const open = new Map();
-    for (const line of lines(path, TAIL)) {
-      if (!line.includes('"tool_use"') && !line.includes('"tool_result"')) continue;
-      const entry = parse(line), blocks = entry?.message?.content;
-      for (const block of Array.isArray(blocks) ? blocks : []) {
-        if (block?.type === "tool_result") open.delete(block.tool_use_id);
-        if (block?.type !== "tool_use") continue;
-        // Only shell commands count: the prompt given to a subagent can name the script too.
-        const command = String(block.input?.command ?? "");
-        if (TIMER_COMMANDS.test(command)) open.set(block.id, { agent, named: command.includes(lesson), at: Date.parse(entry.timestamp) });
-      }
+// The shell calls in these lines that run a timer command on this folder and have no result yet.
+// A line counts only once it has a stop reason: that arrives with the final usage of the reply.
+function openCalls(path, cmd, folder) {
+  const open = new Map();
+  for (const line of lines(path, TAIL)) {
+    if (!line.includes('"tool_use"') && !line.includes('"tool_result"')) continue;
+    const entry = parse(line), blocks = entry?.message?.content;
+    for (const block of Array.isArray(blocks) ? blocks : []) {
+      if (block?.type === "tool_result") open.delete(block.tool_use_id);
+      // Only shell commands count: the prompt given to a subagent can name the script too.
+      if (block?.type !== "tool_use" || !entry.message.stop_reason) continue;
+      const text = String(block.input?.command ?? "");
+      if (COMMANDS[cmd].every(part => part.test(text)) && names(text, folder)) open.set(block.id, { call: block.id, at: Date.parse(entry.timestamp) });
     }
-    for (const call of open.values())
-      if (!best || call.named > best.named || (call.named === best.named && call.at > best.at)) best = call;
   }
-  return best?.agent ?? null;
+  return [...open.values()];
+}
+
+// The folder can be typed as a full path, a relative one or ".", so accept its name or the text as given.
+function names(text, folder) {
+  if (text.includes(basename(resolve(folder)))) return true;
+  const at = text.indexOf(` ${folder}`);
+  return at >= 0 && /^["']?(?:[\s;&|)]|$)/.test(text.slice(at + 1 + folder.length));
+}
+
+const COMMANDS = { start: [/new-lesson|new-studio|studio-usage[^]*\bstart\b/], status: [/studio-usage/, /\bstatus\b/], finish: [/studio-usage/, /\bfinish\b/] };
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// CLAUDE_CODE_SESSION_ID is the same for the main conversation and all its subagents. The one that is
+// running this command has an unanswered call for it. Claude Code writes transcripts in batches, a
+// moment late, so wait for that call: everything the agent did before it is on disk by then.
+// `before` is the call that ran the last finish. Its result can be late in the same way.
+export function claudeCaller(folder, cmd, { before, limit = WAIT } = {}) {
+  const until = Date.now() + limit, sizes = new Map(), found = new Map();
+  for (;;) {
+    for (const [agent, paths] of transcripts()) for (const path of paths) {
+      const { size } = statSync(path);
+      if (sizes.get(path) === size) continue;
+      sizes.set(path, size);
+      found.set(path, openCalls(path, cmd, folder).map(call => ({ ...call, agent })));
+    }
+    const calls = [...found.values()].flat().sort((a, b) => b.at - a.at);
+    const fresh = calls.find(({ call }) => call !== before);
+    if (fresh) return fresh;
+    // One shell call can run two timer commands. By now a finished call would have its result.
+    if (Date.now() >= until) return calls[0] ?? null;
+    sleep(50);
+  }
 }
 
 function parentOf(path) {
@@ -134,11 +160,12 @@ function parentOf(path) {
 
 // The agent that ran the timer, plus the subagents it started while the timer was running.
 // Naming subagents replaces that automatic choice for its own direct subagents.
-export function claudeRun({ folder, starter, named = [], intervals, end }) {
+export function claudeRun({ folder, cmd, starter, before, named = [], intervals, end }) {
+  const now = claudeCaller(folder, cmd, { before });
   const files = transcripts();
   if (!files.has(MAIN)) return null;
   if (named.some(id => id === MAIN || !files.has(id))) throw Error("Expected a subagent of this session");
-  const caller = claudeCaller(folder);
+  const caller = now?.agent;
   const known = [caller, starter].filter(id => files.has(id));
   const root = known.includes(MAIN) ? MAIN : known[0] ?? MAIN;
   const cache = new Map(), load = id => cache.get(id) ?? cache.set(id, read(files.get(id))).get(id);
@@ -168,5 +195,5 @@ export function claudeRun({ folder, starter, named = [], intervals, end }) {
       workers.push({ name: `subagent ${workers.length + 1}`, ranges, usage: calls });
     else if (named.includes(id)) throw Error("A named subagent has no recorded calls in this run");
   }
-  return { ...main, workers, skipped };
+  return { ...main, workers, skipped, call: now?.call, root: root === MAIN ? "the main conversation" : "the subagent that started the timer" };
 }

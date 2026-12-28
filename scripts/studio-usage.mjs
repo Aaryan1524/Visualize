@@ -84,12 +84,12 @@ function unpriced(m) {
   return needed.every(k=>Number.isFinite(m.rates[k]) && m.rates[k]>=0) ? null : "A price for this model is missing.";
 }
 
-function scopeOf(rows,priced) {
-  if (!rows.length) return "Only the time was measured. Model, tokens and cost are unknown.";
+function scopeOf(rows,priced,logRead) {
+  if (!rows.length) return logRead ? "The log was read, but it shows no model calls in the active time." : "Only the time was measured. Model, tokens and cost are unknown.";
   return "Recorded model calls in active intervals only."+(priced.length ? " The cost is an API-price equivalent, not a bill: it prices these tokens at the provider's public API rates. A subscription does not charge per token." : "")+" Tools and local speech are excluded.";
 }
 
-export function receipt(intervals, events, table=PRICES, notes=[]) {
+export function receipt(intervals, events, table=PRICES, {notes=[],logRead=false}={}) {
   let durationMs = 0, last = -1;
   for (const [from,to] of intervals) {
     if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < last || to < from) throw Error("Invalid or overlapping intervals");
@@ -129,13 +129,13 @@ export function receipt(intervals, events, table=PRICES, notes=[]) {
     intervals:intervals.map(([a,b])=>[new Date(a).toISOString(),new Date(b).toISOString()]),
     models:rows, totalTokens:rows.length ? rows.reduce((n,m)=>n+m.total,0) : null,
     estimatedUsd:known ? usd : null, ...(priced.length && !known && {partialUsd:usd}),
-    scope:scopeOf(rows,priced), ...(said.length && {notes:said}),
+    scope:scopeOf(rows,priced,logRead), ...(said.length && {notes:said}),
     pricing:sources.map(s=>s.url).join(", ") || null, rateDate:sources.map(s=>s.read).join(", ") || null};
 }
 
 // A parallel worker contributes its own calls. Its elapsed time counts only
 // where the worker was active outside the builder's active intervals.
-export function combineRuns(intervals,events,workers,notes=[]) {
+export function combineRuns(intervals,events,workers,options) {
   const active = intervals.map(range=>[...range]);
   const inRun = (e,ranges) => ranges.some(([a,b])=>e.at>=a && e.at<b);
   const calls = events.filter(e=>inRun(e,intervals));
@@ -153,7 +153,7 @@ export function combineRuns(intervals,events,workers,notes=[]) {
     if (last && last[1]>=a) last[1]=Math.max(last[1],b);
     else merged.push([a,b]);
   }
-  return {...receipt(merged,calls,PRICES,notes),builder:receipt(intervals,events),workers:contributions};
+  return {...receipt(merged,calls,PRICES,options),builder:receipt(intervals,events),workers:contributions};
 }
 
 function readWorker(id,start,end) {
@@ -209,7 +209,7 @@ export function startUsage(folder, since=now()) {
 // Scaffolding starts the timer too, so a log that cannot be read must not stop it.
 function startingAgent(folder) {
   if (host() !== "claude") return undefined;
-  try { return claudeCaller(folder) ?? undefined; } catch { return undefined; }
+  try { return claudeCaller(folder,"start")?.agent; } catch { return undefined; }
 }
 
 const NO_LOG = {
@@ -220,7 +220,7 @@ const NO_LOG = {
 const BACKGROUND = "Claude Code's own background calls, such as compacting the conversation or summarizing a web page, are not counted.";
 
 // Everything the receipt needs from the host's own log, or from a file the user supplies.
-function measure({folder,run,end,ids,file}) {
+function measure({folder,cmd,run,end,ids,file}) {
   if (file) {
     let events;
     try { events=JSON.parse(readFileSync(file,"utf8")); } catch {}
@@ -229,15 +229,19 @@ function measure({folder,run,end,ids,file}) {
     return {ranges:run.intervals,events,workers:ids.map(id=>readWorker(id,run.intervals[0][0],end)),notes:[]};
   }
   if (host() === "claude") {
-    const found=claudeRun({folder,starter:run.agent,named:ids,intervals:run.intervals,end});
+    let found;
+    try { found=claudeRun({folder,cmd,starter:run.agent,before:run.call,named:ids,intervals:run.intervals,end}); }
+    catch (e) { throw e.code ? Error("The Claude Code log could not be read.") : e; } // a file error names its path
     if (!found) return {ranges:run.intervals,events:[],workers:[],notes:[NO_LOG.claude]};
     const notes=[BACKGROUND];
+    if (!found.call) notes.push("The log did not show the reply that ran this command in time, so the latest reply may be missing. The agent that ran it could not be confirmed, so this receipt covers "+found.root+". Run the command again to check.");
+    else if (!run.agent) notes.push("The agent that started the timer could not be confirmed. If it was not the one that ran this command, its calls are missing.");
     if (found.skipped) notes.push(some(found.skipped,"other subagent","other subagents")+" started during this run and not counted. Name each one with --worker to include it.");
-    return {...found,ranges:activeOnly(run.intervals,found.gaps),notes};
+    return {...found,ranges:activeOnly(run.intervals,found.gaps),notes,logRead:true};
   }
   const log=sessionFile(), raw=log && existsSync(log) ? readFileSync(log,"utf8") : "";
   return {ranges:activeIntervals(run.intervals,raw),events:usageEvents(raw),
-    workers:ids.map(id=>readWorker(id,run.intervals[0][0],end)),notes:raw ? [] : [NO_LOG[host() ?? "none"]]};
+    workers:ids.map(id=>readWorker(id,run.intervals[0][0],end)),notes:raw ? [] : [NO_LOG[host() ?? "none"]],logRead:Boolean(raw)};
 }
 
 // After finish the timer is kept under another name, so work after a rebuild can still be added.
@@ -271,8 +275,8 @@ function main([cmd,folder,...args]) {
   if (["pause","resume"].includes(cmd)) return writeFileSync(clock,JSON.stringify(run));
   const ids = args.flatMap((k,i)=>k==="--worker" ? [args[i+1]] : []);
   if (new Set(ids).size !== ids.length) throw Error("Duplicate worker");
-  const {ranges,events,workers,notes} = measure({folder,run,end,ids,file:arg("--events")});
-  const result = workers.length ? combineRuns(ranges,events,workers,notes) : receipt(ranges,events,PRICES,notes);
+  const {ranges,events,workers,call,...options} = measure({folder,cmd,run,end,ids,file:arg("--events")});
+  const result = workers.length ? combineRuns(ranges,events,workers,options) : receipt(ranges,events,PRICES,options);
   if (arg("--artifact")) result.artifactSha256 = digest(readFileSync(arg("--artifact")));
   if (cmd === "finish") {
     const file = join(folder,"usage.json");
@@ -282,7 +286,7 @@ function main([cmd,folder,...args]) {
       if (!existsSync(history)) writeFileSync(history,old,{flag:"wx"});
     }
     writeFileSync(file,JSON.stringify(result,null,2)+"\n");
-    writeFileSync(join(folder,DONE),JSON.stringify(run),{mode:0o600});
+    writeFileSync(join(folder,DONE),JSON.stringify({...run,call}),{mode:0o600});
     rmSync(clock,{force:true});
   }
   console.log(JSON.stringify(result,null,2));

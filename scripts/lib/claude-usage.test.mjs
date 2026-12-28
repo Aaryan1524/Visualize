@@ -1,8 +1,9 @@
 // Every transcript here is invented. Nothing is copied from a real session.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { receipt } from "../studio-usage.mjs";
@@ -25,28 +26,42 @@ function reply(id, second, usage, { model = "claude-opus-5-6", stop = "tool_use"
 }
 const prompt = second => JSON.stringify({ type: "user", timestamp: when(second), message: { role: "user", content: "words" } });
 
-function session(t, { main = [], agents = {}, project = "-invented-project" }) {
+// The unanswered shell call that is running the command under test. It is outside every timer here.
+const asking = (cmd, second = 9999, usage = counts(1, 0, 0, 0, 1), more) => reply("asking-" + cmd + second, second, usage,
+  { tools: [["call-" + cmd + second, `node scripts/studio-usage.mjs ${cmd} lesson-under-test`]], ...more });
+
+function session(t, { main = [], agents = {}, project = "-invented-project", known = true }) {
   const home = mkdtempSync(join(tmpdir(), "claude-usage-")), lesson = join(home, "lesson-under-test");
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(lesson);
   const save = (path, lines) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, lines.join("\n") + "\n"); };
   const base = join(home, "projects", project, SESSION);
-  save(base + ".jsonl", main.flat());
+  save(base + ".jsonl", [...main, ...known ? ["start", "status", "finish"].map(cmd => asking(cmd)) : []].flat());
   for (const [id, { lines, ...meta }] of Object.entries(agents)) {
     save(join(base, "subagents", `agent-${id}.jsonl`), lines.flat());
     save(join(base, "subagents", `agent-${id}.meta.json`), [JSON.stringify(meta)]);
   }
   const { CODEX_THREAD_ID, ...env } = process.env;
-  const run = (cmd, ...args) => spawnSync(process.execPath, [SCRIPT, cmd, lesson, ...args], { encoding: "utf8",
-    env: { ...env, CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: SESSION } });
+  const options = { encoding: "utf8", env: { ...env, CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_SESSION_ID: SESSION } };
+  const run = (cmd, ...args) => spawnSync(process.execPath, [SCRIPT, cmd, lesson, ...args], options);
+  // Run a command while the host is still writing: each [ms, path, lines] lands that long after the launch.
+  const late = (cmd, ...writes) => new Promise((done, fail) => {
+    const began = Date.now(), child = spawn(process.execPath, [SCRIPT, cmd, lesson], options);
+    let out = "", err = "";
+    child.stdout.on("data", data => { out += data; });
+    child.stderr.on("data", data => { err += data; });
+    child.on("error", fail);
+    for (const [ms, path, lines] of writes) setTimeout(() => appendFileSync(path, lines.join("\n") + "\n"), ms);
+    child.on("close", status => status ? fail(Error(err)) : done({ result: out && JSON.parse(out), ms: Date.now() - began }));
+  });
   const clock = join(lesson, ".studio-timer.json");
   const timer = (from, to, more) => {
-    if (!existsSync(clock)) assert.equal(run("start").status, 0);
-    writeFileSync(clock, JSON.stringify({ ...JSON.parse(readFileSync(clock)), start: null,
+    const started = existsSync(clock) ? JSON.parse(readFileSync(clock)) : { agent: "main" };
+    writeFileSync(clock, JSON.stringify({ session: createHash("sha256").update(SESSION).digest("hex"), ...started, start: null,
       intervals: [[T + from * 1000, T + to * 1000]], ...more }));
   };
   const read = (...args) => { const out = run(...args); assert.equal(out.status, 0, out.stderr); return JSON.parse(out.stdout); };
-  return { home, lesson, base, save, run, read, timer };
+  return { home, lesson, base, clock, save, run, late, read, timer };
 }
 
 test("a response written on several lines counts once, at the official Claude prices", t => {
@@ -117,12 +132,12 @@ test("subagents started during the run count once, and earlier or copied work do
 
 test("a subagent that runs the timer is billed for its own work, not for the main conversation", t => {
   const one = counts(10, 0, 0, 0, 1);
-  const command = "node scripts/studio-usage.mjs finish lesson-under-test";
-  const s = session(t, {
+  const command = "node scripts/studio-usage.mjs status lesson-under-test";
+  const s = session(t, { known: false,
     main: [reply("m1", 5, one, { tools: [["spawn-a", "x"], ["spawn-b", "x"]] }), reply("m2", 20, one)],
     agents: { a: { toolUseId: "spawn-a", lines: [reply("a1", 20, one), reply("a2", 40, one, { tools: [["call", command]] })] },
       b: { toolUseId: "spawn-b", lines: [reply("b1", 20, one), reply("b2", 41, one, { tools: [["other", command.replace("under-test", "of-someone-else")]] })] } } });
-  s.timer(10, 60);
+  s.timer(10, 60, { agent: "a" });
   assert.equal(s.read("status").models[0].requests, 2);
   // The main conversation started the timer and this subagent finishes it: both count, once each.
   s.timer(1, 60, { agent: "main" });
@@ -144,6 +159,56 @@ test("lines copied into a second folder for the same session count once", t => {
   s.save(join(s.home, "projects/-invented-worktree", SESSION + ".jsonl"), [...one, ...reply("b", 30, counts(10, 0, 0, 0, 1))]);
   s.timer(10, 60);
   assert.equal(s.read("status").models[0].requests, 2);
+});
+
+// Claude Code writes its transcript in batches, so the reply that runs a command can land after the command starts.
+test("the reply that runs finish counts even when its line is written late", async t => {
+  const s = session(t, { known: false, main: [prompt(1)] });
+  s.timer(10, 60);
+  const log = s.base + ".jsonl";
+  const { result } = await s.late("finish",
+    [500, log, asking("finish", 20, counts(10, 0, 0, 0, 1), { stop: null })], // not final yet
+    [900, log, asking("finish", 20, counts(10, 0, 0, 0, 7))]);
+  assert.equal(result.models[0].requests, 1);
+  assert.equal(result.models[0].output, 7);
+  assert.equal(result.notes.length, 1);
+});
+
+test("a subagent is recognized at start and finish even when its lines are written late", async t => {
+  const one = counts(10, 0, 0, 0, 1);
+  const s = session(t, { known: false, main: [reply("m1", 5, one, { tools: [["spawn-a", "x"]] }), reply("m2", 20, one), reply("m3", 30, one)],
+    agents: { a: { toolUseId: "spawn-a", lines: [prompt(6)] } } });
+  const log = join(s.base, "subagents", "agent-a.jsonl");
+  await s.late("start", [600, log, asking("start", 9)]);
+  assert.equal(JSON.parse(readFileSync(s.clock)).agent, "a");
+  s.timer(10, 60);
+  const { result } = await s.late("finish", [600, log, asking("finish", 40, one)]);
+  assert.equal(result.models[0].requests, 1);
+  assert.equal(result.totalTokens, 11);
+});
+
+test("a second finish waits for its own reply, not for the late result of the first", async t => {
+  const s = session(t, { known: false, main: [asking("finish", 20, counts(10, 0, 0, 0, 1))] });
+  s.timer(10, 60, { call: "call-finish20" });
+  const { result } = await s.late("finish", [600, s.base + ".jsonl", asking("finish", 40, counts(10, 0, 0, 0, 1))]);
+  assert.equal(result.models[0].requests, 2);
+});
+
+test("when the reply never lands, the receipt says what it could not confirm", async t => {
+  const s = session(t, { known: false, main: [reply("m1", 5, counts(1, 0, 0, 0, 1))] });
+  s.timer(10, 60, { agent: undefined });
+  const { result, ms } = await s.late("status");
+  assert.ok(ms > 2500 && ms < 6000, ms + " ms");
+  assert.match(result.notes.join(" "), /latest reply may be missing\. The agent that ran it could not be confirmed, so this receipt covers the main conversation/);
+  assert.equal(result.totalTokens, null);
+  assert.match(result.scope, /^The log was read, but it shows no model calls/);
+  assert.doesNotMatch(result.scope + result.notes, /does not record usage|was not found/);
+});
+
+test("a line that is already there is found without waiting", async t => {
+  const s = session(t, { main: [reply("a", 20, counts(1, 0, 0, 0, 1))] });
+  s.timer(10, 60);
+  assert.ok((await s.late("status")).ms < 2000);
 });
 
 test("no secret, path or id from a transcript reaches the receipt or an error", t => {
