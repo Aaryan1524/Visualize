@@ -1,0 +1,513 @@
+{
+ "repo": "Aaryan1524/Visualize",
+ "commit": "18fae2a1cd22dfe85163c2922f6bad6715d408d9",
+ "files": {
+  ".github/assets/attention.jpg": {
+   "size": 154583,
+   "sha256": "cf484539cc0897f6faed7cd71bccbc55a48335dc20628d96e8bb6bf8528fa543"
+  },
+  ".github/assets/automatic-watch.jpg": {
+   "size": 252423,
+   "sha256": "6f5d0ba9f6592457e50d6dcd7aaf88fddc1ead87df89df32f28a5d8ece7f4ba3"
+  },
+  ".github/assets/bloom.jpg": {
+   "size": 199249,
+   "sha256": "5119705e036ae5dcb79523833c7c2e2480609f4c1bccbb24d732e334f4b87450"
+  },
+  ".github/assets/derailleur.gif": {
+   "size": 6656167,
+   "sha256": "fc6fb00e85098203e0c4c4bed5084a7ce57a34ae2a431ba94b6b9519dc39c2ca"
+  },
+  ".github/assets/differential-dark.jpg": {
+   "size": 248722,
+   "sha256": "7b717ffdd4c480e6f5adc3b2e84a6d2dfbdeb34eec83427025918ecc1eb6ade1"
+  },
+  ".github/assets/differential.jpg": {
+   "size": 311022,
+   "sha256": "998a5bf03f752eabf88b52456f079fd810bc65b7a18b7f752883c392e7f124fd"
+  },
+  ".github/assets/escalator.jpg": {
+   "size": 302197,
+   "sha256": "9b51d63b25726a33015cc505d666048443c8d09161ed259f65019558b182170c"
+  },
+  ".github/assets/lock.jpg": {
+   "size": 258207,
+   "sha256": "547f59ac14dd1df3add42bab4024cd7b2e2a2cab7220ccf764f93dc3637bbcdd"
+  },
+  ".github/assets/lru-cache-clay.jpg": {
+   "size": 114236,
+   "sha256": "673c5f189bc4a01943f4ba6b0f2ee2f9dfd2251ca670b743a262f7befe9534cd"
+  },
+  ".github/assets/lru-cache-evict.jpg": {
+   "size": 143087,
+   "sha256": "6d9c01236b38e820b9c57981e18b75962b588f22c15fc4aa03c820b14700f50e"
+  },
+  ".github/assets/lru-cache-predict.jpg": {
+   "size": 162095,
+   "sha256": "80ce80a489180329f216434cec367848552ae580ee6afdd3e95c5bab2f72040a"
+  },
+  ".github/assets/multi-agent.jpg": {
+   "size": 260758,
+   "sha256": "b6b6582b9a2a8484278ac1767de8e452bd5f39b3370176efb9454ad06c2efc57"
+  },
+  ".github/assets/multiagent-orchestration-light.jpg": {
+   "size": 554509,
+   "sha256": "f220e2b6af8f0cdc62a154bac2b64103efb8f5cbd575218c06b6f59a0119b3b4"
+  },
+  ".github/assets/multiagent-orchestration.gif": {
+   "size": 203667,
+   "sha256": "bc1fac6111dfe993d76fa0a92f4b38994327c642dbbbccb5d445164c6b5215bc"
+  },
+  ".github/assets/perfume-atomizer.jpg": {
+   "size": 207800,
+   "sha256": "c421643270cb0996952433d3e2a87ad60db06b53897f1e3e952623db48df9f0c"
+  },
+  ".github/assets/raptor-engine-core.jpg": {
+   "size": 494158,
+   "sha256": "c559661a3699e10bd11207021ea6770c3318303c2410f63729f7b2f5d59ac3fa"
+  },
+  ".github/assets/raptor-engine-light.jpg": {
+   "size": 454738,
+   "sha256": "d0cac45ceb6df1280a4668de789cadef57ed2458d9d581de428206dc916c4dee"
+  },
+  ".github/assets/retries.jpg": {
+   "size": 146363,
+   "sha256": "5a5e02d8917ea2fafcd160cb0ea16d3ccc5a6609de668bd58c385faf3afeae47"
+  },
+  ".github/assets/showcase-concert-grand-piano.jpg": {
+   "size": 40249,
+   "sha256": "dafd8c9745decdf2efd2c76a041e00a0fb4f38c9b3ae351d79e9fca627c0c3d2"
+  },
+  ".github/assets/showcase-helion-polaris.jpg": {
+   "size": 51450,
+   "sha256": "882f40a871aa4ec5bd5c8fdead75535b9818c700104bbbf6a3878f5ba847b309"
+  },
+  ".github/assets/showcase-mitochondria-atp.jpg": {
+   "size": 35924,
+   "sha256": "d600236131ca86e5b4f763cc9f43eb9769c6e975655fef0bc1610eab7fa623f5"
+  },
+  ".github/assets/showcase-neuralink-n1.jpg": {
+   "size": 42458,
+   "sha256": "e772d6606ddbe54950cd8d2765ef78f0c4969d1897ed85be3d7cfecaa22c0a81"
+  },
+  ".github/assets/turbofan-dark.jpg": {
+   "size": 223043,
+   "sha256": "ac314ebb80a058f7d7269a0ec3c99028a7f344a3bec66d27631d07875c5fa915"
+  },
+  ".github/assets/turbofan-studio-dark.jpg": {
+   "size": 587437,
+   "sha256": "ddd9d7bf394dfcd560469f90759603749faa10eba9fdc774737fc2766562a5a1"
+  },
+  ".github/assets/turbofan-studio-light.jpg": {
+   "size": 602672,
+   "sha256": "7125063e5de162cce0c6b5884af21006ab1edb8cefbe0ce4a3c66374abe240a5"
+  },
+  ".github/assets/turbofan-studio.gif": {
+   "size": 3671432,
+   "sha256": "0516d586e67114d7ff5120749b7758b25d6dc4e6b66d5dbf0b6d4af8d3cbc9c9"
+  },
+  ".github/assets/turbofan.jpg": {
+   "size": 273291,
+   "sha256": "355c21954c1d2ee4412abe70b84b03dc7246ef939989a9cf0e2a6acea5cbbc49"
+  },
+  ".github/assets/v6-engine-dark.jpg": {
+   "size": 515877,
+   "sha256": "90c9dcca1d923d9b43f70db3949fed50da53966ffa74a78d254ce0734af66e51"
+  },
+  ".github/assets/v6-engine-light.jpg": {
+   "size": 535566,
+   "sha256": "253369c8088a4dd7bc7a3c02688f525afe7f1b322e8dbf36f7857610462796df"
+  },
+  ".github/assets/v6-engine.gif": {
+   "size": 1046508,
+   "sha256": "6134ee46ea8dc1089669d04a79f5b971d0b8fd84ee64f1ad9f24f1af4e2b53d5"
+  },
+  ".github/assets/venturi-atomizer-light.jpg": {
+   "size": 406872,
+   "sha256": "773000edc66d7b3d264621253896f73ef9f1fe6aa8fec9410cce36719ff3d671"
+  },
+  ".github/assets/venturi-atomizer.gif": {
+   "size": 283702,
+   "sha256": "d5723da42198a9b0e0d39eba57fd417352796ac6110f547c1d571734f08f5fb2"
+  },
+  ".github/assets/watch-everyday-dark.jpg": {
+   "size": 285556,
+   "sha256": "251d8d20bd2c1f56f61345c3c2d23cd16b3b565ea05d066f86357c0bb759722c"
+  },
+  ".github/assets/watch-everyday.jpg": {
+   "size": 300471,
+   "sha256": "828ee0d8ae0b874e747b7f2338996303ea1c002a21df0558d11a3b4c55d440eb"
+  },
+  "examples/automatic-watch/voice.json": {
+   "size": 4956818,
+   "sha256": "5377b4fcc0052813c693a395727e5bd06b453a994458cfaa87d33a27e6b9b2c4"
+  },
+  "examples/bloom/voice.json": {
+   "size": 6137365,
+   "sha256": "60ef17a3902eef46590993a6ef93ca770273de3145ae85355ef15f9589b39588"
+  },
+  "examples/concert-grand-piano/voice.json": {
+   "size": 2748525,
+   "sha256": "35898afd586b0abf0dcabe25be59b28156526ced7bc9ec15b4383b46240735a8"
+  },
+  "examples/derailleur/voice.json": {
+   "size": 3769300,
+   "sha256": "c73db7a47bc3770be395e7c03d2666fad599cbd93665ceb79b3ec8a20c8e700d"
+  },
+  "examples/differential/voice.json": {
+   "size": 2815855,
+   "sha256": "be26a2fc342cb0e12a90368e005b4becd9ad5eb87f9fd3aa278e6d61081c2ea3"
+  },
+  "examples/escalator/voice.json": {
+   "size": 2318997,
+   "sha256": "de035f289c2b469d6eb756664a2bde612448f330e9d1225385a23ebc7fa32324"
+  },
+  "examples/helion-polaris/voice.json": {
+   "size": 4197285,
+   "sha256": "fab1dd3d1b1dd84f0199821d29f4deda5b74239c287122e62ec15d0b07309ab0"
+  },
+  "examples/lock/voice.json": {
+   "size": 2763887,
+   "sha256": "149f43d666aef4790fc3ccd28fe1584cbc46e0023936bec3cffa103e61c590cb"
+  },
+  "examples/lru-3d/voice/lru-3d-paper.json": {
+   "size": 910278,
+   "sha256": "343264a70fb79ad1b4fc8a9f14deec5d9cd765993c5d3ea03ee819028d6c9403"
+  },
+  "examples/lru-3d/voice/lru-3d.json": {
+   "size": 910278,
+   "sha256": "a9fcd0251f438bc37c3f2f449f6891a12c9dfd92654d89f024268bf636e09075"
+  },
+  "examples/lru-studio/voice.json": {
+   "size": 1538336,
+   "sha256": "655a3a844ee9f0213766707439581879be3654e3a170e333743e0b6b61ae73c6"
+  },
+  "examples/mechazilla-catch/voice.json": {
+   "size": 3045519,
+   "sha256": "c6c6b34d0163d2de9df2845cbffbca3d6bc8cc4b97013de5928bfaa4c001ef65"
+  },
+  "examples/multi-agent/voice.json": {
+   "size": 2789265,
+   "sha256": "89061b2c6b1e41d4c7f0a43fc804325c57a1c4873498eb225592d353639af625"
+  },
+  "examples/neuralink-n1/voice.json": {
+   "size": 2362317,
+   "sha256": "4cd647a1824952e30da9edc98347380f686952ae1fe0fccd1acfb502ac55d401"
+  },
+  "examples/perfume-atomizer/voice.json": {
+   "size": 2222415,
+   "sha256": "1d341781c67a269413089870712d9d00740c349987ce5ad0f5737755a3d7f882"
+  },
+  "examples/raptor-engine/voice.json": {
+   "size": 3247767,
+   "sha256": "ba4f59834fad42f90809a2a9102538e2a6e8c7f0ddf3ca6534daac25f630821a"
+  },
+  "examples/schwarzschild/voice.json": {
+   "size": 1181745,
+   "sha256": "b96d876ff9f24bea160d006f8a3fc0ad528428ef81d4d9aa8ddc130627be1a53"
+  },
+  "examples/specs/attention.voice.json": {
+   "size": 5002585,
+   "sha256": "aa24338d3d93d83ed7949529ca464e4f3af6010a448dffef573a66f3cb3766a6"
+  },
+  "examples/specs/black-hole.voice.json": {
+   "size": 4951981,
+   "sha256": "2deddde84cfb6b9333531b815010d1abd60cdaef2dd05dc72263d6d36b827a9b"
+  },
+  "examples/specs/cache.voice.json": {
+   "size": 4827831,
+   "sha256": "149ce3335c5940918138a065472a4ad13de868748fdce229246af624febb6bc3"
+  },
+  "examples/specs/electricity.voice.json": {
+   "size": 5071352,
+   "sha256": "9920714384e3464e4b31fb3456634565c6033256080020e9ba6b86b25e354eca"
+  },
+  "examples/specs/heartbeat.voice.json": {
+   "size": 6016026,
+   "sha256": "d0282ba1db55f3976602f75ec4a1aa14db7602b552d1d5ef5569b9fafa3f5c4e"
+  },
+  "examples/specs/inflation.voice.json": {
+   "size": 4566749,
+   "sha256": "2a4bdf40f879d32d2351e40c70dad0bc77d26645b40b3d476036d221f792ebe9"
+  },
+  "examples/specs/jet-engine.voice.json": {
+   "size": 7853774,
+   "sha256": "faaf012fa0bd2c60d3541900bd4d74e8c6dabb50634b9fe0b56fe1ff5c3ce95e"
+  },
+  "examples/specs/sound.voice.json": {
+   "size": 4931816,
+   "sha256": "49df03cd9cbde2dc8c9e05ca8b31f31f0c5dea0882412c7fb096d6d547e11f75"
+  },
+  "examples/specs/web-request.voice.json": {
+   "size": 4618735,
+   "sha256": "b632e3ad0284c882d4b1572c201ba52c1bd56ef94c4b2cfeffccbbda4402b653"
+  },
+  "examples/specs/zipper.voice.json": {
+   "size": 4766481,
+   "sha256": "9532db73e2abce5d3bb2196eba16198259e28ff071100febbaff9d07ae0bf869"
+  },
+  "examples/turbofan-studio/voice.json": {
+   "size": 1299170,
+   "sha256": "80f376d84ab17bf2262b9bc95fe4c080f9241175195f2ef751f776e239461fb3"
+  },
+  "examples/turbofan/voice.json": {
+   "size": 2800694,
+   "sha256": "4cc23cefcfd90c4946cc51e4cbfab8cbbecb0f98c9586a927c34761b2fa56eda"
+  },
+  "examples/venturi-atomizer/voice.json": {
+   "size": 2029951,
+   "sha256": "17072416a0441c087912b30c2dc6563aae71629f0f7782ba86263daf64954b8a"
+  },
+  "examples/watch-everyday/voice.json": {
+   "size": 2342567,
+   "sha256": "6db92290fb64f28bcd5106df76459931f4d503da84a6feeb48ad46dcc6833576"
+  },
+  "gallery/lessons/asml-euv.html": {
+   "size": 4150643,
+   "sha256": "65d1411c5ba8bd159c8de23c8f5cfd06b19501e87dbfcb1758044b4aa6b2f3ed",
+   "lesson": {
+    "version": 1,
+    "id": "asml-euv",
+    "sceneId": "asml-euv",
+    "title": "How ASML EUV Lithography Works",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Pulse timing",
+     "CO₂ laser",
+     "Optics NA"
+    ],
+    "stepCount": 7,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  },
+  "gallery/lessons/mechazilla-catch.html": {
+   "size": 3791881,
+   "sha256": "6d43979aa4f53355ea65561796b0ec10ab0d7b3416eccba4b6df18cca2cb2eb9",
+   "lesson": {
+    "version": 1,
+    "id": "mechazilla-catch",
+    "sceneId": "mechazilla-catch",
+    "title": "How Mechazilla Catches Super Heavy",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Approach",
+     "Divert offset",
+     "Modeled mass"
+    ],
+    "stepCount": 7,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  },
+  "gallery/lessons/morphing-evtol.html": {
+   "size": 3449200,
+   "sha256": "a11f0c84d468b7089d063050444720f2508d674cc7c4f17e5f6ae346ec5881b8",
+   "lesson": {
+    "version": 1,
+    "id": "morphing-evtol",
+    "sceneId": "morphing-evtol",
+    "title": "How Morphing Flying Cars & eVTOLs Fly",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Flight transition",
+     "Payload",
+     "Altitude"
+    ],
+    "stepCount": 6,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  },
+  "gallery/lessons/multiagent-orchestration.html": {
+   "size": 18968192,
+   "sha256": "dca223fc93a76f321ddff56c64a9ce239485e5cc67ceb49af636fcba78d63f8e",
+   "lesson": {
+    "version": 1,
+    "id": "multiagent-orchestration",
+    "sceneId": "multiagent-orchestration",
+    "title": "How Multiagent Orchestration Works",
+    "engine": "C",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Merge time"
+    ],
+    "stepCount": 7,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  },
+  "gallery/lessons/nvidia-rubin-nvl72.html": {
+   "size": 2201883,
+   "sha256": "b81fdfdd41cc0567347fead74f3b582720ff7088acb7fa02c83206c617fa5c69",
+   "lesson": {
+    "version": 1,
+    "id": "nvidia-rubin-nvl72",
+    "sceneId": "nvidia-rubin-nvl72",
+    "title": "Inside NVIDIA Vera Rubin NVL72",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Coolant flow",
+     "Rack load",
+     "Inlet water"
+    ],
+    "stepCount": 6,
+    "hasEvidence": true,
+    "evidenceVersion": 2,
+    "evidenceStatus": "present",
+    "domain": null,
+    "claimCount": 5,
+    "sourceCount": 2
+   }
+  },
+  "gallery/lessons/raptor-engine.html": {
+   "size": 3955115,
+   "sha256": "191d5f56394c03ac8b5557886179f7ddd1629388966c450ab70b5767203110db",
+   "lesson": {
+    "version": 1,
+    "id": "raptor-engine",
+    "sceneId": "raptor-engine",
+    "title": "How a Raptor Rocket Engine Works",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Throttle",
+     "Altitude",
+     "Bell ratio"
+    ],
+    "stepCount": 7,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  },
+  "gallery/lessons/tesla-roadster-thrusters.html": {
+   "size": 3487111,
+   "sha256": "c384556a0e0141068bebb50e7214326bc452551c067a2e8d823866e8b84ba46f",
+   "lesson": {
+    "version": 1,
+    "id": "tesla-roadster-thrusters",
+    "sceneId": "tesla-roadster-thrusters",
+    "title": "How Tesla Roadster Sticks Upside Down & Hops",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Skirt gap",
+     "Suction fan",
+     "Cold thrusters"
+    ],
+    "stepCount": 6,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  },
+  "gallery/lessons/turbofan-studio.html": {
+   "size": 1996178,
+   "sha256": "c1219019690af0cebecb448a0400732d088e1702bb6d4e55133b6a09fd50e8d1",
+   "lesson": {
+    "version": 1,
+    "id": "turbofan-studio",
+    "sceneId": "turbofan-studio",
+    "title": "How a Jet Engine Works",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Throttle",
+     "Bypass ratio"
+    ],
+    "stepCount": 7,
+    "hasEvidence": true,
+    "evidenceVersion": 2,
+    "evidenceStatus": "present",
+    "domain": "turbofan-split",
+    "claimCount": 6,
+    "sourceCount": 2
+   }
+  },
+  "gallery/lessons/v6-engine.html": {
+   "size": 17398099,
+   "sha256": "5a61596ef5fcfb0c9b8a5d8b6ec3f3a1a51a205b302ca8738e9bc4598cf9ede1",
+   "lesson": {
+    "version": 1,
+    "id": "v6-engine",
+    "sceneId": "v6-engine",
+    "title": "How a V6 Engine Works",
+    "engine": "A",
+    "engineSource": "catalog",
+    "mode": null,
+    "muted": null,
+    "controlLinkVersion": null,
+    "sessionVersion": null,
+    "controlLabels": [
+     "Engine speed"
+    ],
+    "stepCount": 7,
+    "hasEvidence": false,
+    "evidenceVersion": null,
+    "evidenceStatus": "missing",
+    "domain": null,
+    "claimCount": 0,
+    "sourceCount": 0
+   }
+  }
+ }
+}
