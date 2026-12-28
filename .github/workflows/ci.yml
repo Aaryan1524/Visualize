@@ -22,8 +22,8 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/setup.mjs
-      # The same download a user makes.
-      - run: node scripts/media.mjs examples/specs/heartbeat.voice.json
+      # The same download a user makes. The lessons are for the freshness test below.
+      - run: node scripts/media.mjs examples/specs/heartbeat.voice.json gallery/lessons
       - run: node scripts/spec.mjs build examples/specs/heartbeat.spec.json --voice examples/specs/heartbeat.voice.json --out dist/heartbeat.html
       - run: node --test scripts/setup.test.mjs scripts/lib/main.test.mjs scripts/domain-quality.test.mjs "src/codebase/*.test.mjs"
 
