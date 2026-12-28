@@ -5,12 +5,12 @@
 //   node examples/watch-everyday/voice.mjs [--voice af_heart] [--speed 0.96]
 
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { MODELS } from "./model.mjs";
 import { script } from "./story.mjs";
+import { loadKokoro } from "../../scripts/lib/narrator.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -29,15 +29,7 @@ const parse = (say) => {
   return out;
 };
 
-let KokoroTTS;
-try {
-  const req = createRequire(new URL("../../package.json", import.meta.url));
-  ({ KokoroTTS } = await import(pathToFileURL(req.resolve("kokoro-js")).href));
-} catch {
-  console.error("voice: kokoro-js is not installed. Run `pnpm install` in the skill folder.");
-  process.exit(1);
-}
-
+const { KokoroTTS } = await loadKokoro().catch(error => { console.error("voice: " + error.message); process.exit(1); });
 const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
 const out = { voice: VOICE, variants: {} };
 for (const [name, M] of Object.entries(MODELS)) {

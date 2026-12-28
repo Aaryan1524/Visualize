@@ -3,14 +3,17 @@
 // Installs the exact versions in package-lock.json, checks each one against its recorded hash, and runs
 // none of the packages' own install scripts. A lost connection is tried again. Nothing else is.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { isMain } from "./lib/main.mjs";
+import { linkNarrator, loadKokoro, missingModelFiles, MODEL, modelFolder, narratorFolder, narratorLock, VOICE_SIZE, voiceHome, voiceReady } from "./lib/narrator.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const USAGE = "node scripts/setup.mjs [--voice]   --voice also installs the narrator (about 450 MB)";
+const USAGE = `node scripts/setup.mjs [--voice]   --voice also installs the voice (${VOICE_SIZE})`;
 
 /** The packages that are missing or not at the locked version. */
 export function missing(root = ROOT, { voice = false } = {}) {
@@ -22,6 +25,7 @@ export function missing(root = ROOT, { voice = false } = {}) {
   });
 }
 
+/** The skill's own install leaves the voice out. The voice is installed from a lock of its own. */
 export function npmArguments({ voice = false } = {}) {
   return ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--json", ...(voice ? [] : ["--omit=dev"])];
 }
@@ -70,17 +74,85 @@ function npm(cwd, options) {
   throw failure(result.error?.code, error?.summary || result.error?.message || "See the npm message above.");
 }
 
+/** Deletes what npm brings but this computer never runs: other systems' binaries and browser builds. */
+export function slim(folder) {
+  const prune = (path, keep) => { for (const name of readdirSync(path)) if (!keep.includes(name)) rmSync(join(path, name), { recursive: true, force: true }); };
+  const modules = join(folder, "node_modules"), bin = join(modules, "onnxruntime-node/bin/napi-v3");
+  if (!existsSync(join(bin, process.platform, process.arch))) throw failure(undefined, `The voice has no version for ${process.platform} ${process.arch}. Lessons work silent.`);
+  prune(bin, [process.platform]);
+  prune(join(bin, process.platform), [process.arch]);
+  prune(join(modules, "@huggingface/transformers/dist"), ["transformers.node.mjs", "transformers.node.cjs"]);
+  // transformers.js imports sharp when it loads, and only calls it for images.
+  mkdirSync(join(modules, "sharp"));
+  writeFileSync(join(modules, "sharp/index.js"), 'module.exports = () => { throw new Error("Visualize installs the voice without image support."); };\n');
+}
+
+async function installNarrator() {
+  const folder = narratorFolder(ROOT), lock = narratorLock(ROOT);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, ...lock.packages[""] }));
+  writeFileSync(join(folder, "package-lock.json"), JSON.stringify(lock));
+  await retrying(() => npm(folder, { voice: true }));
+  slim(folder);
+  writeFileSync(join(folder, "ready"), "");
+  linkNarrator(ROOT);
+  // Voices for older locks are of no more use. One that is being read on Windows stays until next time.
+  const kind = basename(folder).replace(/\w+$/, "");
+  for (const name of readdirSync(voiceHome())) if (name.startsWith(kind) && name !== basename(folder)) {
+    try { rmSync(join(voiceHome(), name), { recursive: true, force: true }); } catch { /* in use */ }
+  }
+}
+
+async function downloadModel() {
+  const cache = modelFolder(ROOT), shared = join(voiceHome(), "model");
+  mkdirSync(shared, { recursive: true });
+  if (!existsSync(cache)) {
+    if (lstatSync(cache, { throwIfNoEntry: false })) unlinkSync(cache);
+    symlinkSync(shared, cache, "junction");
+  }
+  for (const file of missingModelFiles(ROOT)) {
+    const [bytes, sha256] = MODEL.files[file], path = join(cache, MODEL.name, file), part = path + ".part";
+    mkdirSync(dirname(path), { recursive: true });
+    await retrying(async () => {
+      const response = await fetch(`https://huggingface.co/${MODEL.name}/resolve/${MODEL.commit}/${file}`);
+      if (!response.ok) throw failure("E" + response.status, `${response.url.split("?")[0]} answered ${response.status}.`);
+      const hash = createHash("sha256");
+      let done = 0, quarter = 1;
+      await writeFile(part, async function* () {
+        for await (const chunk of response.body) {
+          hash.update(chunk);
+          done += chunk.length;
+          if (bytes > 1e6 && done >= bytes * quarter / 4) console.log(`Voice model: ${Math.round(done / 1e6)} of ${Math.round(bytes / 1e6)} MB`), quarter++;
+          yield chunk;
+        }
+      }());
+      if (hash.digest("hex") !== sha256) throw failure("EINTEGRITY");
+      renameSync(part, path);
+    }).finally(() => rmSync(part, { force: true }));
+  }
+}
+
 async function main(args) {
   if (args.some(arg => arg !== "--voice")) { console.error(USAGE); return 1; }
   const voice = args.includes("--voice");
   const major = Number(process.versions.node.split(".")[0]);
   if (major < 24) { console.error(`Visualize needs Node.js 24 or newer. This is ${process.versions.node}. Get it from https://nodejs.org`); return 1; }
-  if (!missing(ROOT, { voice }).length) { console.log("Visualize is ready."); return 0; }
-  if (existsSync(join(ROOT, "node_modules", ".pnpm"))) { console.error("This copy uses pnpm. Run: pnpm install --frozen-lockfile"); return 1; }
-  console.log(voice ? "Installing the narrator. This happens once." : "Installing what Visualize needs. This happens once.");
-  await retrying(() => npm(ROOT, { voice }));
-  if (missing(ROOT, { voice }).length) throw new Error("Setup did not finish. These are still missing: " + missing(ROOT, { voice }).join(", "));
-  console.log("Visualize is ready.");
+  const pnpm = existsSync(join(ROOT, "node_modules", ".pnpm"));
+  if (pnpm && missing(ROOT, { voice }).length) { console.error("This copy uses pnpm. Run: pnpm install --frozen-lockfile"); return 1; }
+  if (missing(ROOT).length) {
+    console.log("Installing what Visualize needs. This happens once.");
+    await retrying(() => npm(ROOT));
+    if (missing(ROOT).length) throw new Error("Setup did not finish. These are still missing: " + missing(ROOT).join(", "));
+  }
+  if (!pnpm) linkNarrator(ROOT);
+  if (voice && !voiceReady(ROOT)) {
+    console.log(`Installing the voice. This happens once: ${VOICE_SIZE}, in ${voiceHome()}`);
+    if (missing(ROOT, { voice }).length) await installNarrator();
+    await downloadModel();
+    await loadKokoro(ROOT).catch(error => { throw new Error(`The voice is installed but does not start on this computer. Lessons work silent. ${error.message}`); });
+  }
+  console.log(voiceReady(ROOT) ? "Visualize is ready, with a voice." : "Visualize is ready. There is no voice yet, and lessons work silent.\n" +
+    `A voice is a one-time download: ${VOICE_SIZE}. Tell the user before you start a lesson that should speak.\nTo add it now or later: node scripts/setup.mjs --voice`);
   return 0;
 }
 

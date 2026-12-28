@@ -357,6 +357,8 @@ node scripts/studio-voice.mjs --from-spec <lesson>.spec.json   # writes <lesson>
 node scripts/spec.mjs build <lesson>.spec.json --out <new.html>
 ```
 
+The first recording needs the voice: `node scripts/setup.mjs --voice`, once. It is about 210 MB to download and 180 MB on disk, so say so before the lesson is started. Without it the lesson works silent. Record later with the same two commands. The voice sits in `~/.cache/visualize`, outside the skill, so an update keeps it. Delete that folder to remove it.
+
 This records every sentence the lesson can say: steps, what-ifs, comparisons and guide answers, at each reading level the lesson has. Run it again after an edit and it records only the new sentences. The page plays a sentence only when it matches the words on screen, so the voice cannot fall behind an edit. A strict build with a voice fails if a sentence is missing. A lesson without a voice hides the Sound button.
 
 `steps[].cues` keeps the picture in step with the voice:
