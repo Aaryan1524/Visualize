@@ -94,7 +94,7 @@ async function main() {
     if (missing.length) console.error(`Not downloaded: ${missing.length} of ${paths.length} files (${megabytes(missing.reduce((sum, path) => sum + files[path].size, 0))}), such as ${missing[0]}.\nFrom the skill folder, run: ${again}`);
     if (different.length) console.error(changed);
     if (missing.length || different.length) process.exitCode = 1;
-    else console.log(`All ${ready} files match media.json.`);
+    else console.log(`${ready} of ${paths.length} files match media.json.`);
     return;
   }
   const wanted = values.replace ? [...missing, ...different] : missing;

@@ -42,9 +42,13 @@ function main() {
   const when = "2026-12-27T00:00:00Z", who = "Visualize media", mail = "media@visualize.invalid";
   const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "index"),
     GIT_AUTHOR_NAME: who, GIT_AUTHOR_EMAIL: mail, GIT_AUTHOR_DATE: when, GIT_COMMITTER_NAME: who, GIT_COMMITTER_EMAIL: mail, GIT_COMMITTER_DATE: when };
-  const git = (args, input) => execFileSync("git", args, { cwd: ROOT, env, input, encoding: "utf8" }).trim();
+  const git = (args, input) => execFileSync("git", args, { cwd: ROOT, env, input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] }).trim();
   let { commit } = before;
   try {
+    if (commit) {
+      try { git(["cat-file", "-e", commit]); }
+      catch { throw Error("The last media commit is not in this clone. Run: git fetch origin media"); }
+    }
     const ids = git(["hash-object", "-w", "--no-filters", "--stdin-paths"], paths.join("\n") + "\n").split("\n");
     git(["update-index", "--index-info"], paths.map((path, i) => `100644 ${ids[i]}\t${path}\n`).join(""));
     const tree = git(["write-tree"]);

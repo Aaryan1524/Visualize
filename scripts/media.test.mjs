@@ -113,6 +113,7 @@ test("never writes outside the skill folder", async t => {
 test("media.json describes every heavy file here, and git keeps them off main", () => {
   const { files, commit } = readMedia(), here = onDisk();
   assert.match(commit, /^[a-f0-9]{40}$/);
+  assert.deepEqual(Object.keys(files).filter(path => !here.includes(path)), [], "Run node scripts/media.mjs --all first.");
   assert.deepEqual(here.filter(path => !files[path]), [], "Run scripts/media-pack.mjs to publish these.");
   for (const path of here) assert.deepEqual(files[path], describe(path), path + " changed. Run scripts/media-pack.mjs.");
   for (const place of PLACES) assert.ok(read(".gitignore").split("\n").includes("/" + place), place);
@@ -120,7 +121,7 @@ test("media.json describes every heavy file here, and git keeps them off main", 
   assert.equal(git(["ls-files", "--", ...Object.keys(files)]), "");
   const bytes = git(["ls-files", "-z"]).split("\0").filter(path => path && !path.startsWith("gallery/commons/") && existsSync(join(ROOT, path)))
     .reduce((sum, path) => sum + readFileSync(join(ROOT, path)).length, 0);
-  assert.ok(bytes < 20e6, "An install is now " + (bytes / 1e6).toFixed(1) + " MB. Keep it under 20 MB.");
+  assert.ok(bytes < 15e6, "An install is now " + (bytes / 1e6).toFixed(1) + " MB. Keep it under 15 MB.");
 });
 
 /** A fresh install: everything the lookup reads, without the lessons. */
