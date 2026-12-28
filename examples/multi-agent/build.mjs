@@ -2,12 +2,13 @@
 // Multi-agent orchestration as an elevated Concept Plate on Visualize's upgraded rig
 // (src/rig + src/rig/concept.ts) inside the shared Drawing page and player (src/drawing/).
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 import { MA, MODELS, VARIANTS, makeModel, simulate, snapshotAt } from "./model.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
@@ -85,7 +86,7 @@ function captions(M) {
   ];
 }
 
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 
 const label = (id, text, x, y, to, beats, anchor = "end") => ({ id, text, at: [x, y], to, beats, anchor });
 const LX = 2780;

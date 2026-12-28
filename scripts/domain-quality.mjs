@@ -15,6 +15,7 @@ import { evaluateFreshness } from "../src/evidence/freshness.mjs";
 import { listDomains, inspectDomain } from "../src/review/domains.mjs";
 import { registry } from "../src/review/attestation.mjs";
 import { reviewStatus } from "../src/review/status.mjs";
+import { fetchCommand, mediaPath, notFetched } from "../src/sdk/media.mjs";
 import { runAdversarialSuite } from "../src/validation/adversarial.mjs";
 import { simModel as lruModel } from "../examples/lru-studio/model.mjs";
 import { simModel as schwarzschildModel } from "../examples/schwarzschild/model.mjs";
@@ -22,7 +23,8 @@ import { simulateEngine as turbofanSimulate, VARIANTS as TURBOFAN_VARIANTS } fro
 import { isMain } from "./lib/main.mjs";
 
 function loadSubject(filePath) {
-  const abs = resolve(filePath);
+  const abs = resolve(filePath), absent = notFetched(abs);
+  if (absent) throw Error(absent);
   const raw = readFileSync(abs);
   if (extname(abs).toLowerCase() === ".json") {
     return { kind: "spec", config: JSON.parse(raw.toString("utf8")), review: null, abs };
@@ -109,6 +111,7 @@ export function runCli(argv = process.argv.slice(2)) {
     const today = values["as-of"] ?? new Date().toISOString().slice(0, 10);
     const windowDays = values["window-days"] ? Number(values["window-days"]) : 30;
     const abs = resolve(target);
+    if (!existsSync(abs) && mediaPath(abs) === "gallery/lessons") throw Error("The finished lessons are not downloaded yet. From the skill folder, run: " + fetchCommand("gallery/lessons"));
     const reviewers = registry();
     if (statSync(abs).isDirectory()) {
       const files = readdirSync(abs).filter(f => f.endsWith(".html") || f.endsWith(".spec.json")).sort();

@@ -5,13 +5,14 @@
 //   node examples/differential/build.mjs [--out <page.html>]
 
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DIFF, MODELS, VARIANTS } from "./model.mjs";
 import { cameraFor, figure } from "./figure.mjs";
 import { CLAIMS, COVERAGE, PRED_STEP, STEPS, captions, headings } from "./story.mjs";
 import { drawingPage, esc } from "../../src/drawing/page.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,7 @@ const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", "differen
 const VBW = 14200, VBH = 6550, FS = 150, LX = 3550, RX = 10550;
 const BOX = { x: 3750, y: 500, w: 6600, h: 5200 };
 const CLEAR = { x0: LX + 150, y0: 150, x1: RX - 150, y1: VBH - 150 };
-const VOICE = existsSync(join(HERE, "voice.json")) ? JSON.parse(readFileSync(join(HERE, "voice.json"), "utf8")) : null;
+const VOICE = recording(join(HERE, "voice.json"));
 const ratio = (a, b) => `${a}\u00a0:\u00a0${b}`;
 
 // Callouts placed around the figure so leaders stay short, never cross, and clear the heading,

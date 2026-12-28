@@ -1,6 +1,6 @@
 # Working on Visualize
 
-For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use Node 24+ and pnpm 11. Install with `pnpm install --frozen-lockfile`. Browser checks require Chrome or Chromium.
+For lesson generation, follow [SKILL.md](SKILL.md). For repository changes, use Node 24+ and pnpm 11. Install with `pnpm install --frozen-lockfile`, then `node scripts/media.mjs --all` for the finished lessons and recordings the tests read. Browser checks require Chrome or Chromium.
 
 ## Design and review on laptops first
 
@@ -66,6 +66,7 @@ Keep existing phone and tablet regression checks running. Defer dedicated mobile
 | Declarative spec, component registry & follow-up Q&A | `src/spec/{expr,schema,components,followup,compile,runtime,integrators,scene}.mjs`, `examples/specs/`, `scripts/spec.mjs`, `scripts/lib/spec-files.mjs` | `node --test src/spec/*.test.mjs`, then `pnpm check:spec` |
 | Concept exploration, visual quality gate, Studio active learning & 34-topic eval | [Guided replay contract](docs/GUIDED.md), `src/spec/{concept,capabilities,consistency,compatibility,planning}.mjs`, `src/validation/{visual-quality,spec-evidence,challenges,guided-replay,guided-scenarios}.mjs`, `src/runtime/learning-view.mjs`, `domains/pid-control/`, `evals/generalization-30.json`, `scripts/eval-generalization.mjs`, `test/v5-{generalization,phase5}.test.mjs` | `node --test src/spec/*.test.mjs src/validation/*.test.mjs test/v5-generalization.test.mjs test/v5-phase5.test.mjs`, then `node scripts/eval-generalization.mjs` and `node scripts/check-pid-grid.mjs <pid-control.html>` for PID changes |
 | Interactive reasoning, failure lab, validated exports & V5 extension API | [Extending Visualize](docs/EXTENDING.md), `src/codebase/reasoning.mjs`, `src/sdk/reasoning.mjs`, `src/validation/export-gate.mjs`, `scripts/export-check.mjs`, `test/v5-proof.test.mjs` | `node --test src/codebase/reasoning.test.mjs src/sdk/reasoning.test.mjs src/validation/export-gate.test.mjs test/v5-proof.test.mjs`, then `pnpm check:export` |
+| Finished lessons, recordings and README pictures, which are kept off main | [Media guide](CONTRIBUTING.md#files-kept-off-main), `media.json`, `src/sdk/media.mjs`, `scripts/{media,media-pack}.mjs`, `scripts/lib/recording.mjs` | `node --test scripts/media.test.mjs src/sdk/catalog.test.mjs` |
 | Change the gallery | `scripts/build-site.mjs`, `gallery/assets/` | `node scripts/build-site.mjs --check` |
 | Maintain older projects | `scripts/legacy/`, [examples](examples/legacy/README.md) | `pnpm verify`, `pnpm check:drawing` |
 

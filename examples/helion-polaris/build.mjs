@@ -4,12 +4,13 @@
 //   node examples/helion-polaris/build.mjs [--out <page.html>]
 //
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
 import { CHALLENGE_CHECK_SRC, STEP6_OFFSET_US } from "./model.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,7 @@ const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? resolve(process.argv[outArg + 1]) : join(ROOT, "dist", "helion-polaris.html");
 
 const voicePath = join(HERE, "voice.json");
-const VOICE = existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const VOICE = recording(voicePath);
 
 const modelSrc = readFileSync(join(HERE, "model.mjs"), "utf8");
 

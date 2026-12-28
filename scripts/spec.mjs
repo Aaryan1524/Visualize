@@ -10,10 +10,12 @@ import { exploreRepresentations } from "../src/spec/concept.mjs";
 import { evaluateVisualQuality } from "../src/validation/visual-quality.mjs";
 import { compileSpecToStudio } from "../src/spec/compile.mjs";
 import { knownComponentKinds } from "../src/spec/components.mjs";
+import { notFetched } from "../src/sdk/media.mjs";
 import { answerFollowUp } from "../src/spec/followup.mjs";
 import { applySpecEdit, validateSpec } from "../src/spec/schema.mjs";
 import { voiceFor } from "../src/spec/speech.mjs";
-import { readJson, sceneFor, voiceBeside } from "./lib/spec-files.mjs";
+import { silentForNow } from "./lib/recording.mjs";
+import { readJson, sceneFor, voiceBeside, voicePath } from "./lib/spec-files.mjs";
 import { leftovers } from "./new-lesson.mjs";
 
 const USAGE = [
@@ -53,7 +55,8 @@ function main() {
     if (!positionals[2]) throw Error("Supply the exact strict HTML file for review.");
     const expected = Buffer.from(compileSpecToStudio(spec, {strictVisual:true, scenePath:sceneFor(spec,file,values.scene), voice: voiceBeside(file, values.voice)}));
     if (statSync(positionals[2]).size !== expected.length || !readFileSync(positionals[2]).equals(expected)) {
-      throw Error("Review HTML differs from the strict build. Check the spec and compiler revision.");
+      const absent = notFetched(voicePath(file, values.voice));
+      throw Error("Review HTML differs from the strict build. Check the spec and compiler revision." + (absent ? " " + absent : ""));
     }
     const report = evaluateVisualQuality(spec);
     console.log(JSON.stringify({
@@ -118,7 +121,7 @@ function main() {
     const spoken = voiceBeside(file, values.voice);
     const html = compileSpecToStudio(spec, { strictVisual: values["strict-visual"], scenePath, voice: spoken });
     const missing = spoken ? voiceFor(spec, spoken).missing.length : null;
-    if (missing !== 0) console.error((spoken ? missing + " sentences have no recording. " : "This lesson is silent. ") + "Run studio-voice.mjs --from-spec " + file + ", then build again.");
+    if (!silentForNow(voicePath(file, values.voice)) && missing !== 0) console.error((spoken ? missing + " sentences have no recording. " : "This lesson is silent. ") + "Run studio-voice.mjs --from-spec " + file + ", then build again.");
     console.error(values["strict-visual"] ? "Review pending. Run spec.mjs review with the spec and built HTML before publication." : "Preview only. Use --strict-visual for export.");
     if (!spec.visual) console.error("Legacy diagram. Add a visual plan before release.");
     mkdirSync(dirname(values.out), { recursive: true });

@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "gallery/**"
+      - "media.json"
+      - "scripts/media.mjs"
       - "scripts/build-site.mjs"
       - "scripts/lib/plates.mjs"
       - "scripts/lib/review-record.mjs"
@@ -41,10 +43,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # The finished lessons sit on the media branch. Without them the publish step would delete them from the
+      # live site, so this stops the job unless every one is here with the hash media.json gives.
+      - name: Get the finished lessons
+        run: |
+          git fetch --depth 1 origin "$(node -p 'JSON.parse(fs.readFileSync("media.json")).commit')"
+          git archive FETCH_HEAD gallery | tar -x
+          node scripts/media.mjs --check gallery
       - name: Build the Stacks
         run: node scripts/build-site.mjs
       - name: Publish to gh-pages
         run: |
+          node scripts/media.mjs --check gallery
           touch gallery/.nojekyll
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

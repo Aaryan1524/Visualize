@@ -4,11 +4,12 @@
 //   node examples/lru-studio/build.mjs [--out <page.html>] [--spatial --mode interactive|studio]
 //
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMode } from "../../scripts/lib/presentation.mjs";
 import { studioPage } from "../../src/studio/director.mjs";
+import { recording } from "../../scripts/lib/recording.mjs";
 
 const { buildSync } = createRequire(new URL("../../package.json", import.meta.url))("esbuild");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +20,7 @@ if (spatial && !mode) throw Error("--spatial requires --mode interactive or stud
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? process.argv[outArg + 1] : join(ROOT, "dist", spatial ? "lru-studio-spatial.html" : "lru-studio.html");
 const voicePath = join(HERE, "voice.json");
-const VOICE = !process.argv.includes("--no-voice") && existsSync(voicePath) ? JSON.parse(readFileSync(voicePath, "utf8")) : null;
+const VOICE = process.argv.includes("--no-voice") ? null : recording(voicePath);
 
 /**
  * Single Source of Truth deterministic LRU Cache simulation model.

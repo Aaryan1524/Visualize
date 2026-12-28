@@ -1,5 +1,6 @@
 // Finds the files that belong to a declarative spec.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { notFetched } from "../../src/sdk/media.mjs";
 
 /** Read one JSON file of a sensible size. */
 export function readJson(file, limit = 512 * 1024) {
@@ -17,8 +18,10 @@ export function sceneFor(spec, file, chosen) {
 }
 
 // Recordings sit beside the spec as <name>.voice.json unless --voice names them.
+export const voicePath = (file, chosen) => chosen ?? file.replace(/(\.spec)?\.json$/, ".voice.json");
+
 export function voiceBeside(file, chosen) {
-  const voice = chosen ?? file.replace(/(\.spec)?\.json$/, ".voice.json");
-  if (!existsSync(voice)) { if (chosen) throw Error("Voice file not found: " + voice); return null; }
+  const voice = voicePath(file, chosen);
+  if (!existsSync(voice)) { if (chosen) throw Error(notFetched(voice) ?? "Voice file not found: " + voice); return null; }
   return readJson(voice, 24 * 1024 * 1024);
 }

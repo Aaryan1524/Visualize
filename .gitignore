@@ -38,3 +38,10 @@ gallery/commons/*/*/lesson.safe.html
 
 .studio-timer.json
 .studio-timer-done.json
+
+# Finished lessons, recordings and README pictures: kept on the media branch and fetched by scripts/media.mjs
+/.github/assets/*
+/examples/*/voice.json
+/examples/lru-3d/voice/*.json
+/examples/specs/*.voice.json
+/gallery/lessons/*.html

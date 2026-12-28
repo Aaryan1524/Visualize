@@ -8,7 +8,7 @@ Call `routeTopic(prompt, { mode: "auto" })` from `src/sdk/index.mjs`. Pass its r
 
 ## Use Visualize from a Node agent
 
-From the repository root, run this example with `node --input-type=module`. It reads the embedded JSON without loading the lesson in a browser or executing its model.
+From the repository root, run this example with `node --input-type=module`. Fetch the lesson first with `node scripts/media.mjs gallery/lessons/nvidia-rubin-nvl72.html`. The example reads the embedded JSON without loading the lesson in a browser or executing its model.
 
 ```js
 import { readFileSync } from "node:fs";
