@@ -261,7 +261,7 @@ The open source [skills](https://github.com/vercel-labs/skills) tool finds the a
 
 **What setup does.** The first time your agent uses Visualize, it runs [`scripts/setup.mjs`](scripts/setup.mjs). That installs the exact package versions in `package-lock.json` into the skill's own folder, about 100 MB. npm checks each one against its recorded hash, and none of their install scripts run. It needs no administrator rights.
 
-If the connection drops, setup tries again by itself. If a download does not match its hash, it stops.
+If the connection drops, setup tries again by itself. The voice model goes on from where it stopped, also when you run setup again later. If a download does not match its hash, it stops.
 
 **The voice is optional.** Lessons work silent. A voice is a one-time download of about 210 MB and takes about 180 MB on disk. It is kept in `~/.cache/visualize`, outside the skill, so an update does not delete it. Removing the skill does not delete it either. Delete that folder to free the space.
 

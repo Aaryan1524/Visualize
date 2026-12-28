@@ -7,7 +7,7 @@ One version covers the kit and the skill (`package.json` `version` and `SKILL.md
 ### Installing
 
 - An install copied the whole repository, 199.7 MB, and took minutes on a slow connection. It is now 11.3 MB. Finished lessons, recordings and README pictures sit on the `media` branch, and `node scripts/media.mjs <file>` fetches one when it is wanted. Each file is saved only when its size and SHA-256 match `media.json`. Lookup still lists every lesson and says how to fetch one. Contributors run `node scripts/media.mjs --all` once.
-- The first install failed when npm timed out once, and only worked when it was run again by hand. Setup now tries again by itself when the connection drops, and says so each time. Anything else stops at once with the reason, and a download that does not match its hash is never accepted.
+- The first install failed when npm timed out once, and only worked when it was run again by hand. Setup now tries again by itself when the connection drops, and says so each time. A cut in the 92 MB voice model goes on from where it stopped instead of starting again. Anything else stops at once with the reason, and a download that does not match its hash is never accepted.
 - People met a 450 MB download in the middle of their first lesson. Setup now says at the start that a voice is optional and what it costs. Nothing is downloaded until it is asked for. Without a voice the lesson works silent, and one can be added later.
 - The voice took about 580 MB with its model, mostly files for other systems and for browsers. It now takes about 180 MB and sounds the same.
 - Every update deleted the voice and its model. They now live in `~/.cache/visualize`, outside the skill. Delete that folder to remove them.
