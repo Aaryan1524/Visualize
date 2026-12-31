@@ -1,0 +1,22 @@
+{
+  "slug": "kv-restore",
+  "title": "KV Cache Offload：恢复前缀需要多久？",
+  "summary": "调整前缀长度、内存驻留比例和读取带宽，对比全量与分层回盘的理论时间，挑战在 50 毫秒内恢复 8192 个 token 的 KV 缓存。",
+  "prompt": "用中文交互图解 KV Cache Offload 的容量与回盘时间",
+  "wing": "computing",
+  "shelf": "ai-agents",
+  "variants": [
+    "一半驻留",
+    "驻留四分之三",
+    "带宽减半",
+    "驻留四分之一"
+  ],
+  "voiced": false,
+  "author": {
+    "name": "Zaiping Bie",
+    "github": "zbie"
+  },
+  "added": "2026-12-31",
+  "builtFrom": null,
+  "stage": "2d"
+}

@@ -1,0 +1,100 @@
+{
+  "publicationAuthor": "zbie",
+  "reviewer": "independent",
+  "round": 2,
+  "htmlSha256": "4723121973517a4aaab414b7e6a98471eb417ff66d375eb9133eee97a6d4622c",
+  "modelSha256": "3770fea170e8cd38fabc72cd09151c7f4f09c230ccf4970f134610ab734543e0",
+  "shotSha256s": {
+    "step0-light.png": "cf53fba81bb95893adaf90365c9a70fac6a519c346b61080b6da37cbe55c70d5",
+    "step0-dark.png": "cd9ddad23e2e896f4179a42b4849dee4b13d3d7f0ea9d2460fb38a020896cf60",
+    "mid-focus.png": "e096f68ecee435a8fd24864411786c571dbcda195aaf41311db4f71478639e7d",
+    "final-step.png": "be9baa2306758bb5d6f8ddefb4300629a19413200edc632c6df5799214a5c9c6"
+  },
+  "sceneId": "kv-restore",
+  "conceptual": {
+    "verifiedFacts": [
+      "Opened both MLCommons/storage originals at c97cda22bb7136eb0608a1ce7d4a2e85759c0e06. The normalized excerpts match the three citations. Access date 2026-12-31 and recheck date 2027-12-31 are consistent with a pinned snapshot, not a current hardware measurement.",
+      "For one unsharded FP16 sequence, each K or V head has 4096/32 = 128 elements. Two tensors × 32 layers × 8 KV heads × 128 elements × 2 bytes = 131072 bytes/token. The config's binary divisors warrant KiB and GiB despite its informal MB/GB labels.",
+      "At a constant positive payload rate, milliseconds = 1000 × missing bytes / (2^30 × GiB/s). Across 1024–16384 tokens, 1–20 GiB/s before slowdown, 0–100% resident and slowdown off/on, capacity is 128–2048 MiB, effective speed 0.5–20 GiB/s, full time 6.25–4000 ms and partial time 0–4000 ms. No zero divisor. More residency cannot increase time; at zero residency the lines coincide, at full residency the tier line stays at zero.",
+      "The embedded model, six caption texts and challenge agree with the spec. The page is muted without embedded audio. Engine C depicts a quantity relationship, not hardware geometry. Both inspected images show the expected token position, time scale, solid baseline and dashed residual."
+    ],
+    "meaning": {
+      "size/shape": {
+        "relation": "supports",
+        "scope": "MLCommons kv_cache_benchmark/config.yaml, llama3.1-8b: 32 layers, hidden width 4096, 32 query heads, 8 KV heads, float16.",
+        "context": "The adjacent worked comment derives width 128 for this entry. The following 70B model has separate parameters.",
+        "challenge": "Using all 32 query heads as KV heads would overstate storage fourfold. The example correctly uses eight."
+      },
+      "math/shape": {
+        "relation": "limited",
+        "scope": "The same entry and preceding calculation establish 65536 FP16 elements or 131072 payload bytes per token, not a disk rate.",
+        "context": "The quoted kv_heads field needs the other dimensions in size. The upstream arithmetic confirms the payload. Times follow independently from chosen constant rates and missing fractions.",
+        "challenge": "Quantization changes bytes per token; fragmented reads and fixed latency can break proportional elapsed time. The curves exclude those costs."
+      },
+      "limits/io": {
+        "relation": "supports",
+        "scope": "MLCommons kv_cache_benchmark/vllm_lmcache_validate/validation_results.md, Important note immediately after the tier throughput table.",
+        "context": "The authors explicitly distinguish storage throughput from inference speed. They list OS page cache variation as a possible cause of trial differences, not a demonstrated cause.",
+        "challenge": "A page-cache hit can satisfy a logical read without an equivalent device read. Checking device counters is sensible advice, not a claim that the reported benchmark proves TTFT."
+      }
+    },
+    "claimChecks": {
+      "budget": {
+        "verdict": "supported",
+        "reason": "At 8192 tokens, 5 GiB/s and no slowdown, 0.050 s permits 0.25 GiB out of 1 GiB, requiring at least 75% resident. This is a modeled disk-only budget, not a service guarantee.",
+        "citations": {}
+      },
+      "size": {
+        "verdict": "supported",
+        "reason": "The named benchmark example matches all dimensions and dtype; the lesson does not generalize the shape to every model.",
+        "citations": {
+          "shape": "config.yaml → llama3.1-8b → num_layers, hidden_dim, num_heads, kv_heads and dtype match 32, 4096, 32, 8 and float16."
+        }
+      },
+      "math": {
+        "verdict": "supported",
+        "reason": "128 KiB/token gives tokens/8 MiB. Multiply by the nonresident fraction, divide by 1024 MiB/GiB and the effective GiB/s, then multiply by 1000 ms/s. This is payload transfer under disclosed assumptions.",
+        "citations": {
+          "shape": "config.yaml → comment immediately above llama3.1-8b gives 131072 bytes; kv_heads: 8 supplies the grouped KV count. No measured latency or bandwidth follows from this source."
+        }
+      },
+      "limits": {
+        "verdict": "supported",
+        "reason": "The lesson distinguishes the storage calculation from inference and treats device-read verification as a proposed check.",
+        "citations": {
+          "io": "vllm_lmcache_validate/validation_results.md → Important note before section 1 explicitly excludes inference speed; the Trial 3 discussion identifies page cache state as a possible confounder."
+        }
+      }
+    },
+    "stepChecks": [
+      "容量: 8192 × 128 KiB = 1024 MiB for all presets. Step0-light shows 512 MiB missing and 200/100 ms at half residency. At the same token count, warm, limited and partial give full/tier pairs 200/50, 400/200 and 200/150 ms respectively.",
+      "全量: 1 GiB at 5 GiB/s takes 200 ms. The selected 16384 tokens double it to 400 ms on the solid curve, independent of residency; with slowdown the corresponding pair is 400 and 800 ms. The spoken example is conditional on rate.",
+      "分层: The dashed curve counts disk only. Half resident leaves 512 MiB and takes 100 ms at 5 GiB/s; warm leaves 256 MiB and partial 768 MiB. The comparison correctly gives 75% of both baseline bytes and time for partial. Copy cost is excluded.",
+      "带宽: Mid-focus shows 100/50 ms at 10 GiB/s and unchanged 1024/512 MiB. The guide labels its 5 GiB/s example as a different starting state. Prediction 50 ms is correct, not 25 or 100. Halving available rate doubles nonzero time; the what-if handles zero missing bytes separately.",
+      "实测: 4096 tokens give 512 MiB; half resident leaves 256 MiB, taking 50 ms at 5 GiB/s. Halving both payload and rate preserves the preceding time. The caption proposes checking device reads, not inferring an observed latency from the curves.",
+      "挑战: The prompt, predicate and success message agree on 8192 tokens, 5 GiB/s, no slowdown and at most 50 ms. Warm reaches equality, normal and partial miss, limited is excluded. Each 5-point increase saves 10 ms here. The zero-resident transfer question correctly selects 200 ms, not 100 or 400. No separate variant narration."
+    ],
+    "caseChecks": {
+      "start": "8192 × 128 KiB × 0.5 = 512 MiB; 0.5/5 s = 100 ms.",
+      "fast": "8192 × 128 KiB × 0.5 = 512 MiB; 0.5/10 s = 50 ms.",
+      "short": "4096 × 128 KiB × 0.5 = 256 MiB; 0.25/5 s = 50 ms.",
+      "goal": "8192 × 128 KiB × 0.25 = 256 MiB; 0.25/5 s = 50 ms, accepted at equality.",
+      "cold": "8192 × 128 KiB × 1 = 1024 MiB; 1/5 s = 200 ms.",
+      "near": "8192 × 128 KiB × 0.30 = 307.2 MiB; 0.30/5 s = 60 ms, rejected."
+    },
+    "status": "pass",
+    "summary": "Both pinned originals support the configuration and benchmark scope. All six cases and both inspected plots agree with the stated constant-rate disk-payload model.",
+    "blockers": [],
+    "nits": [
+      "Label the rate slider as the pre-slowdown rate or show the resulting speed beside it: the limited preset turns a 5 GiB/s setting into 2.5 GiB/s."
+    ]
+  },
+  "visual": {
+    "status": "pass",
+    "summary": "All four screenshots show distinct curves, readable axes and unobstructed labels. At 8192 tokens, the markers match the displayed 200/100 ms values and the rescaled 100/50 ms bandwidth example. No clipping or overlap.",
+    "blockers": [],
+    "nits": [
+      "In dark mode, the selected step, Studio and 一半驻留 labels have weak contrast against their gray backgrounds."
+    ]
+  }
+}
